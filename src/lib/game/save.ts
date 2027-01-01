@@ -14,6 +14,7 @@ import type {Body} from "./grapple";
 import {readStory, Story} from "./story/progress";
 import {Knocks, readKnocks} from "./story/knocks";
 import {Bought, readBought} from "./story/shopping";
+import {readStreet, StreetKept} from "./story/streetDead";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -67,7 +68,7 @@ export interface Game {
 	/** Seconds into the story */
 	story: number;
 	/** Only in the survival story (#1148): how far it has come, what has been read on the phone, what was bought today, the tank, and who came to the door */
-	survival?: {progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks};
+	survival?: {progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks; street?: StreetKept};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -183,6 +184,7 @@ export function readGame(text: string | null): Game | null {
 			read: Array.isArray(raw.survival.read) ? raw.survival.read.filter((key: unknown) => typeof key === 'string') : [],
 			...(raw.survival.bought ? {bought: readBought(raw.survival.bought)} : {}),
 			...(raw.survival.knocks ? {knocks: readKnocks(raw.survival.knocks)} : {}),
+			...(raw.survival.street ? {street: readStreet(raw.survival.street)} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {})
 		}} : {}),
 		story,

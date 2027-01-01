@@ -2,7 +2,7 @@
  * What the dead do around the player on the map (#4): where they come from, whom they bite, and who turns later.
  * No drawing here; the rules of one of them are in `lib/game/dead`.
  */
-import {createDead, Dead, DeadTints, DeadWorld, Prey, separate, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
+import {createDead, Dead, DeadTints, DeadVariety, DeadWorld, Prey, separate, strikeDead, updateDead, Weapon} from "../../../lib/game/dead";
 import Crowd, {Walker} from "../people/Crowd";
 import {Tuning} from "../../../lib/game/tuning";
 
@@ -45,13 +45,16 @@ const BroughtFar = 13;
 /** Walls stop them this far off, metres */
 const Body = 0.3;
 
-export interface Around {
+/** `manner`, `lures` and `lead` are only there in a game whose days and nights are not alike (#1148) */
+export interface Around extends Pick<DeadWorld, 'manner' | 'lures' | 'lead'> {
 	x: number;
 	z: number;
 	scale: number;
 	seconds: number;
 	/** Null when the player is not on foot, or dead */
-	player: {moving: boolean; indoors: boolean} | null;
+	player: {moving: boolean; indoors: boolean; noise?: number} | null;
+	/** A bitten neighbour runs home and is out of it, and does not turn in the street (#1148) */
+	hasRefuge?: boolean;
 	night: boolean;
 	light: {x: number; z: number} | null;
 	/** Seconds in one day: a bitten neighbour turns after one */
@@ -85,6 +88,8 @@ export default class Outbreak {
 	public readonly sick: Map<string, number> = new Map();
 	/** Neighbours who are dead or walking dead: they do not come out of their homes again */
 	public readonly gone: Set<string> = new Set();
+	/** Bitten and on the run, with `Around.hasRefuge` */
+	public readonly fled: Set<string> = new Set();
 	private struckAgo: number = Infinity;
 	/** How far off the last blow is heard, metres */
 	private struckNoise: number = Tuning.game.fightNoise;
@@ -198,6 +203,7 @@ export default class Outbreak {
 		this.sinceGroup = Infinity;
 		this.sick.clear();
 		this.gone.clear();
+		this.fled.clear();
 	}
 
 	/** So many more at once, a few steps in front of somebody who looks along `yaw` (0 is +x), and coming their way */
@@ -223,11 +229,11 @@ export default class Outbreak {
 	}
 
 	/** Somebody the player knows turns right there (#1148): one of the herd with the same body */
-	public rise(x: number, z: number, look: number, heading: number): Dead {
+	public rise(x: number, z: number, look: number, heading: number, more: DeadVariety = {}): Dead {
 		this.add(x, z);
 		const dead = this.herd[this.herd.length - 1];
 
-		return Object.assign(dead, {look, heading, tall: 1});
+		return Object.assign(dead, {look, heading, tall: 1}, more);
 	}
 
 	/** Looks and tints still to hand out: shuffled bags, so one group never wears the same twice (#406) */
@@ -273,22 +279,31 @@ export default class Outbreak {
 
 		const near = (walker: Walker): boolean => !walker.hidden && around.isOut(walker) &&
 			Math.hypot(walker.x - x, walker.z - z) < PreyRange * scale;
-		const neighbours = crowd.walkers.filter(walker => walker.resident && near(walker) && !this.sick.has(walker.resident.id));
+		const neighbours = crowd.walkers.filter(walker => walker.resident && near(walker) && !this.sick.has(walker.resident.id) &&
+			!this.fled.has(walker.resident.id));
 		const prey: Prey[] = neighbours.map(walker => ({x: walker.x, z: walker.z, noise: walker.walking ? Tuning.game.walkNoise / 2 : StillNoise}));
 
 		if (player) {
-			const noise = this.struckAgo < 2 ? this.struckNoise : player.moving ? Tuning.game.walkNoise : StillNoise;
+			const noise = this.struckAgo < 2 ? this.struckNoise : player.noise ?? (player.moving ? Tuning.game.walkNoise : StillNoise);
 			// walls hide from the eyes, not from the ears
 			prey.push({x, z, noise, hidden: player.indoors, grabbable: true});
 		}
 
-		const world: DeadWorld = {scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: [], isEarly: this.time < RunnerAfter};
+		const world: DeadWorld = {
+			scale, prey, light: around.light, night: around.night, allows: () => true, grabbed: [], isEarly: this.time < RunnerAfter,
+			manner: around.manner, lures: around.lures, lead: around.lead
+		};
 		this.grabbed = world.grabbed;
 		const before = new Map(this.herd.map(dead => [dead, {x: dead.x, z: dead.z}]));
 		const bitten = updateDead(this.herd, world, seconds, this.random);
 		for (const at of bitten) {
 			// the player is never among them: taken hold of instead
-			this.sick.set(neighbours[at].resident.id, around.day);
+			if (around.hasRefuge) {
+				this.fled.add(neighbours[at].resident.id);
+				neighbours[at].isHurried = true;
+			} else {
+				this.sick.set(neighbours[at].resident.id, around.day);
+			}
 		}
 
 		// before the walls, which have the last word

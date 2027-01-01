@@ -37,4 +37,6 @@ export interface TileHooks {
 	isTaken?: (x: number, z: number) => boolean;
 	/** Houses of the game's own on ground where the map has nothing (#1148) */
 	getLots?: (tileX: number, tileY: number) => OwnLot[];
+	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
+	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

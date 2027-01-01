@@ -86,9 +86,19 @@ export interface KnockWords {
 	posts: Record<string, Omit<Post, 'id' | 'event'>>;
 	/** Of neighbours who hold it against the player that somebody was sent away */
 	cold: string[];
+	/** Somebody at the door sees one of the dead come (W5) */
+	scared: string;
 	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'none', string> &
 		Record<'eat' | 'store' | 'take', ButtonWords>;
 	neighbour: {title: string; knock: ButtonWords; hurt: string[]; calm: string[]; afraid: string[]; nobody: string};
+}
+
+/** The dark, the lamp of the house and the front door (W5) */
+export interface NightWords {
+	/** Before it gets dark: on the days when one of them may come, on the last day, and when the lamp burns */
+	dusk: Record<'stray' | 'gone' | 'lamp', string>;
+	lamp: Record<'isOn' | 'isOff' | 'seen', string> & Record<'on' | 'off', ButtonWords>;
+	door: Record<'title' | 'holds' | 'weak' | 'helped' | 'quiet' | 'broken' | 'gone' | 'loose' | 'later', string> & Record<'mend', ButtonWords>;
 }
 
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
@@ -104,6 +114,7 @@ export interface Words {
 	shop: ShopWords;
 	fuel: FuelWords;
 	knock: KnockWords;
+	night: NightWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -237,7 +248,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock}: Words, {events}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night}: Words, {events}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -290,7 +301,12 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock}:
 		}
 	};
 
-	texts('knock', knock, ['heard', 'full', 'goSee', 'title']);
+	texts('knock', knock, ['heard', 'full', 'goSee', 'title', 'scared']);
+	texts('night.dusk', night?.dusk, ['stray', 'gone', 'lamp']);
+	texts('night.lamp', night?.lamp, ['isOn', 'isOff', 'seen']);
+	texts('night.lamp', night?.lamp, ['on', 'off'], 2);
+	texts('night.door', night?.door, ['title', 'holds', 'weak', 'helped', 'quiet', 'broken', 'gone', 'loose', 'later']);
+	texts('night.door', night?.door, ['mend'], 2);
 	texts('knock.seen', knock?.seen, [...Signs.filter(sign => sign !== 'slip'), 'cut', 'none'], 1);
 	texts('knock.buttons', knock?.buttons, ['ask', 'letIn', 'shutIn', 'sendAway'], 2);
 	texts('knock.replies', knock?.replies, ['letIn', 'shutIn', 'sendAway', 'left'], 1);

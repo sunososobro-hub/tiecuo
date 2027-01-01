@@ -9,7 +9,7 @@
 		{"where": "body", "name": "身體", "share": 0.3},
 		{"where": "limb", "name": "手腳", "share": 0.5}
 	],
-	"spread": {"bitesPerDay": 4, "killedPerBite": 0.2, "fledShare": 0.03, "runKmh": 10, "runHours": 8},
+	"spread": {"bitesPerDay": 4, "killedPerBite": 0.2, "fledShare": 0.03},
 	"news": {"convincedPerCase": 0.01, "spreadPerDay": 4.5},
 	"shops": {"buyPerDay": 0.48, "busiest": 2.5, "calmest": 1.9},
 	"goods": {"water": 1, "food": 0.9, "medicine": 0.6},
@@ -33,6 +33,16 @@
 		"fateHours": 8,
 		"fateBitten": 0.5,
 		"coldShare": 0.3
+	},
+	"dead": {
+		"day": {"walkKmh": 1.6, "runKmh": 0, "sight": 9, "hearing": 0.6},
+		"night": {"walkKmh": 3.2, "runKmh": 18, "sight": 9, "hearing": 1.5},
+		"rush": {"share": 0.7, "seconds": 4, "restSeconds": 5},
+		"noise": {"crouch": 1.5, "run": 14, "car": 30, "bang": 18, "walls": 0.6},
+		"comeFrom": {"least": 42, "most": 62},
+		"horde": {"waves": [4, 5, 6, 6], "everyHours": 1.6, "most": 16, "phoneMost": 9},
+		"door": {"holdSeconds": 90, "atOnce": 3, "brace": 0.6},
+		"warnHours": 1.5
 	},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},

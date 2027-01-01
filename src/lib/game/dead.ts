@@ -24,7 +24,12 @@ export interface Dead {
 	/** Blows taken */
 	hits: number;
 	/** Where it is going, and for how many more seconds it keeps at it */
-	goal: {x: number; z: number; left: number; run?: boolean; flank?: boolean} | null;
+	goal: {x: number; z: number; left: number; run?: boolean; flank?: boolean; lure?: 'call' | 'echo'} | null;
+	/** Where it keeps to while nothing draws it (#1148); `isStill`: it stands there, else it wanders about */
+	haunt?: {x: number; z: number; isStill?: boolean};
+	/** Seconds left of this rush, and of the rest after one: only with `DeadWorld.manner` */
+	rush?: number;
+	tired?: number;
 	/** Seconds until it can bite again */
 	wait: number;
 	/** Seconds it still reels from a blow: it does not walk (#532) */
@@ -47,6 +52,31 @@ export interface Prey {
 	grabbable?: boolean;
 }
 
+/** How they are at this hour, in a game whose days and nights are not alike (#1148). Metres a second, metres, seconds */
+export interface DeadManner {
+	walk: number;
+	/** 0: none of them runs */
+	run: number;
+	/** They run for so long, and then walk for so long before they can again */
+	runSeconds: number;
+	restSeconds: number;
+	sight: number;
+	/** Times how far a noise carries */
+	hearing: number;
+}
+
+/** A noise or a light that draws those who notice nobody: to the place it comes from */
+export interface Lure {
+	x: number;
+	z: number;
+	/** Metres; of a noise as they hear it */
+	reach: number;
+	/** Those this near are not drawn by it, metres */
+	from?: number;
+	/** `echo`: only others of the dead at work there: one comes along, and has no reason of its own */
+	kind: 'call' | 'echo';
+}
+
 export interface DeadWorld {
 	scale: number;
 	prey: Prey[];
@@ -55,6 +85,11 @@ export interface DeadWorld {
 	night: boolean;
 	/** The first moments in the street: nobody runs yet (#614) */
 	isEarly?: boolean;
+	/** Without it they are at every hour as tuning.game says */
+	manner?: DeadManner;
+	lures?: Lure[];
+	/** The next place on the way to where that one wants to go: round a house, or along a wall it got stuck at */
+	lead?(dead: Dead, to: {x: number; z: number}): {x: number; z: number};
 	allows(x: number, z: number): boolean;
 	/** Filled in by the step: who has just started a lunge, and whose lunge has reached */
 	lunged?: Dead[];
@@ -100,7 +135,7 @@ export function notices(dead: Dead, prey: Prey, world: DeadWorld): boolean {
 	const dz = prey.z - dead.z;
 	const distance = Math.hypot(dx, dz) / world.scale;
 
-	if (distance <= prey.noise) {
+	if (distance <= prey.noise * (world.manner?.hearing ?? 1)) {
 		return true;
 	}
 
@@ -110,7 +145,59 @@ export function notices(dead: Dead, prey: Prey, world: DeadWorld): boolean {
 
 	const off = Math.atan2(Math.sin(Math.atan2(dx, dz) - dead.heading), Math.cos(Math.atan2(dx, dz) - dead.heading));
 
-	return distance <= (world.night ? Tuning.game.sightNight : Tuning.game.sightDay) && Math.abs(off) <= SightHalfAngle;
+	return distance <= (world.manner?.sight ?? (world.night ? Tuning.game.sightNight : Tuning.game.sightDay)) && Math.abs(off) <= SightHalfAngle;
+}
+
+/** The nearest of the lures that this one notices, or null */
+function findLure(dead: Dead, {lures = [], scale}: DeadWorld): Lure | null {
+	let found: Lure = null;
+	let least = Infinity;
+
+	for (const lure of lures) {
+		const distance = Math.hypot(lure.x - dead.x, lure.z - dead.z) / scale;
+
+		// what calls by itself comes before what only others make of it
+		if (distance <= lure.reach && distance >= (lure.from ?? 0) && distance + (lure.kind === 'echo' ? 1e6 : 0) < least) {
+			found = lure;
+			least = distance + (lure.kind === 'echo' ? 1e6 : 0);
+		}
+	}
+
+	return found;
+}
+
+/** Whether this one is running now. Where days and nights differ it can for a while only, and has to rest then */
+function isRushing(dead: Dead, {manner, isEarly}: DeadWorld, seconds: number): boolean {
+	const wants = dead.runner && dead.goal?.run && !isEarly;
+
+	if (!manner) {
+		return wants;
+	}
+
+	dead.tired = Math.max(0, (dead.tired ?? 0) - seconds);
+
+	if (!wants || manner.run <= 0 || dead.tired > 0) {
+		dead.rush = undefined;
+
+		return false;
+	}
+
+	dead.rush = (dead.rush ?? manner.runSeconds) - seconds;
+
+	if (dead.rush <= 0) {
+		dead.rush = undefined;
+		dead.tired = manner.restSeconds;
+	}
+
+	return true;
+}
+
+/** Nearer than this to where it keeps to it stands still, or wanders, metres */
+const StillWithin = 0.5;
+const WanderWithin = 5;
+
+function getHaunt({haunt, x, z}: Dead, scale: number): Dead['haunt'] | null {
+	return haunt && Math.hypot(haunt.x - x, haunt.z - z) > (haunt.isStill ? StillWithin : WanderWithin) * scale ? haunt : null;
 }
 
 /**
@@ -137,7 +224,7 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 
 		if (best) {
 			// what was heard from far off is walked to all the way
-			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / Tuning.game.shambleSpeed)};
+			dead.goal = {x: best.x, z: best.z, left: Math.max(Interest, bestDistance / scale / (world.manner?.walk ?? Tuning.game.shambleSpeed))};
 
 			if (best.grabbable) {
 				dead.goal.run = true;
@@ -146,6 +233,9 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 		} else if (!dead.goal && world.light && world.night &&
 			Math.hypot(world.light.x - dead.x, world.light.z - dead.z) <= Tuning.game.lightReach * scale) {
 			dead.goal = {...world.light, left: Interest};
+		} else if (world.lures && (!dead.goal || dead.goal.lure)) {
+			const lure = findLure(dead, world);
+			dead.goal = lure ? {x: lure.x, z: lure.z, left: Interest, lure: lure.kind} : dead.goal;
 		}
 	}
 
@@ -181,18 +271,29 @@ export function updateDead(herd: Dead[], world: DeadWorld, seconds: number, rand
 			continue;
 		}
 
-		if (dead.goal) {
-			dead.heading = Math.atan2(dead.goal.x - dead.x, dead.goal.z - dead.z) + dead.drift;
-			dead.goal.left -= seconds;
-		} else {
+		const haunt = dead.goal ? null : getHaunt(dead, scale);
+		const isResting = !dead.goal && !haunt && dead.haunt?.isStill;
+
+		if (dead.goal || haunt) {
+			const to = dead.goal ?? haunt;
+			const next = world.lead?.(dead, to) ?? to;
+
+			// whoever has to go through a door does not fan out
+			dead.heading = Math.atan2(next.x - dead.x, next.z - dead.z) + (next === to ? dead.drift : 0);
+
+			if (dead.goal) {
+				dead.goal.left -= seconds;
+			}
+		} else if (!isResting) {
 			dead.heading += (random() - 0.5) * seconds;
 		}
 
-		const near = dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
+		const near = isResting || dead.goal && Math.hypot(dead.goal.x - dead.x, dead.goal.z - dead.z) < BiteReach * 0.92 * scale;
 		dead.stagger = Math.max(0, dead.stagger - seconds);
-		const running = dead.runner && dead.goal?.run && !world.isEarly;
-		const speed = running ? Tuning.game.runSpeed * (1 + (dead.pace - 1) * RunSpread) : Tuning.game.shambleSpeed * dead.pace;
-		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : speed * (dead.goal ? 1 : 0.4) * scale * seconds;
+		const running = isRushing(dead, world, seconds);
+		const speed = running ? (world.manner?.run ?? Tuning.game.runSpeed) * (1 + (dead.pace - 1) * RunSpread) :
+			(world.manner?.walk ?? Tuning.game.shambleSpeed) * dead.pace;
+		const step = near || dead.stagger > 0 || dead.lunge > 0 ? 0 : speed * (dead.goal || haunt ? 1 : 0.4) * scale * seconds;
 		const x = dead.x + Math.sin(dead.heading) * step;
 		const z = dead.z + Math.cos(dead.heading) * step;
 

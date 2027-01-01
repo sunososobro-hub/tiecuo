@@ -4,11 +4,12 @@ import type WalkCollision from "~/app/controls/WalkCollision";
 import type {InnerDoor, Room} from "~/app/controls/WalkCollision";
 import type {Dead} from "~/lib/game/dead";
 import type {Hurt} from "~/lib/game/inspect";
-import {DoorAlong, getHouseFrame, getHouseMiddle, HouseFrame, placeAtHouse} from "~/lib/game/story/house";
+import {DoorAlong, findAtHouse, getHouseFrame, getHouseMiddle, getWayIn, HouseFrame, placeAtHouse} from "~/lib/game/story/house";
 import {Guest, getArms, getPerson, getWho, isBehindDoor} from "~/lib/game/story/knocks";
 import type {Scenario} from "~/lib/game/story/scenario";
 import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
-import {ArcadeDepth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {woodBursts} from "~/lib/game/woodBursts";
 import {isMoving, isRaised} from "../../interiors/shutters";
 
 const WalkSpeed = 1.2;
@@ -60,7 +61,7 @@ export interface HouseBody {
 	wait: number;
 }
 
-type Goal = 'door' | 'front' | 'back' | 'bang' | 'street' | 'loose';
+type Goal = 'door' | 'front' | 'back' | 'bang' | 'street' | 'loose' | 'brace';
 
 interface Corner extends Spot {
 	/** Opened when they set out for this corner, shut when they are there */
@@ -83,6 +84,10 @@ interface Layout {
 	fronts: Spot[];
 	backs: Spot[];
 	stash: Spot;
+	/** Against the front door from the inside (W5) */
+	braces: Spot[];
+	/** On the whole ground floor; asked often, so it is remembered */
+	isFree(x: number, z: number): boolean;
 	isFrontFree(x: number, z: number): boolean;
 	isBackFree(x: number, z: number): boolean;
 }
@@ -93,6 +98,8 @@ export default class HomeScene {
 	/** On the floor before the small door, and that door */
 	public readonly doorstep: Spot;
 	public readonly door: Spot;
+	/** Under the ceiling of the arcade */
+	public readonly lamp: Spot;
 	private readonly inner: InnerDoor;
 	private room: Room = null;
 	private layout: Layout = null;
@@ -100,12 +107,18 @@ export default class HomeScene {
 	/** Those who have turned and are out of the room: of the herd, wherever they go */
 	private readonly loose: Map<string, Dead> = new Map();
 	private wait: number = 0;
+	/** The front door is hit from outside: those who live here hold it (W5) */
+	public isBraced: boolean = false;
+	/** Of the dead in the house: where they go, and seconds until that is looked at again */
+	private readonly ways: WeakMap<Dead, {to: Spot; way: Spot[]; wait: number}> = new WeakMap();
+	private free: {isInnerOpen: boolean; cells: Map<number, boolean>} = null;
 
 	public constructor(private readonly scenario: Scenario, private readonly place: HomePlace) {
 		this.frame = getHouseFrame(scenario.outbreak.home);
 		this.middle = getHouseMiddle(this.frame);
 		this.door = placeAtHouse(this.frame, -ArcadeDepth, DoorAlong);
 		this.doorstep = placeAtHouse(this.frame, -ArcadeDepth + 0.95, DoorAlong);
+		this.lamp = placeAtHouse(this.frame, -ArcadeDepth / 2);
 		this.inner = {x: this.frame.x, z: this.frame.z, state: {isLocked: false, isOpen: true, isTried: true, swing: 1, rattle: 0}};
 	}
 
@@ -187,7 +200,7 @@ export default class HomeScene {
 		this.keepShut(guests.some(isBehindDoor));
 
 		for (const guest of guests) {
-			const goal = HomeScene.getGoal(guest);
+			const goal = HomeScene.getGoal(guest, this.isBraced);
 
 			if (!goal || goal === 'street' && !this.walkers.has(guest.id)) {
 				this.walkers.delete(guest.id);
@@ -208,7 +221,7 @@ export default class HomeScene {
 
 			if (walker.goal !== goal) {
 				walker.way = this.getWay(walker, goal, guest.state === 'fled');
-				walker.isRunning = guest.state === 'fled';
+				walker.isRunning = guest.state === 'fled' || this.scared.has(guest.id) || goal === 'brace';
 				walker.goal = goal;
 			}
 
@@ -253,12 +266,12 @@ export default class HomeScene {
 		}
 	}
 
-	private static getGoal(guest: Guest): Goal | null {
+	private static getGoal(guest: Guest, isBraced: boolean): Goal | null {
 		switch (guest.state) {
 			case 'waits':
 				return 'door';
 			case 'livesHere':
-				return 'front';
+				return isBraced ? 'brace' : 'front';
 			case 'shutIn':
 				return 'back';
 			case 'turned':
@@ -316,8 +329,31 @@ export default class HomeScene {
 		const near = free.filter(({x, z}) => Math.hypot(x - entry.x, z - entry.z) < 3.5 * scale);
 		const [stash = entry] = spreadOut(near.length ? near : free, 1, [hall, entry]);
 
+		const braces = [DoorAlong - 0.35, DoorAlong + 0.4, 0.5].map(right => placeAtHouse(this.frame, -ArcadeDepth - 0.75, right)).filter(({x, z}) => isEmpty(x, z));
+		const cell = Cell * scale / 2;
+
 		return {
-			entry, hall, back, stash, isFrontFree, isBackFree,
+			entry, hall, back, stash, isFrontFree, isBackFree, braces,
+			isFree: (x, z): boolean => {
+				const isInnerOpen = this.inner.state.isOpen;
+
+				if (this.free?.isInnerOpen !== isInnerOpen) {
+					this.free = {isInnerOpen, cells: new Map()};
+				}
+
+				const [i, j] = [Math.round((x - this.middle.x) / cell), Math.round((z - this.middle.z) / cell)];
+				const key = i * 4096 + j;
+				const known = this.free.cells.get(key);
+
+				if (known !== undefined) {
+					return known;
+				}
+
+				const isFree = isEmpty(this.middle.x + i * cell, this.middle.z + j * cell);
+				this.free.cells.set(key, isFree);
+
+				return isFree;
+			},
 			fronts: spreadOut(free, Lodgers, [stash, entry, hall]),
 			backs: spreadOut(listFree(this.middle, 9 * scale, isBackFree, Cell * scale), Lodgers, [back])
 		};
@@ -340,8 +376,8 @@ export default class HomeScene {
 
 	/** A place in the room that nobody has */
 	private getSpot(goal: Goal): Spot {
-		const {fronts, backs, hall, back} = this.layout;
-		const spots = goal === 'back' ? backs : fronts;
+		const {fronts, backs, hall, back, braces} = this.layout;
+		const spots = goal === 'back' ? backs : goal === 'brace' && braces.length ? braces : fronts;
 		const isTaken = (spot: Spot): boolean => [...this.walkers.values()].some(other => {
 			const end = other.way[other.way.length - 1] ?? other;
 
@@ -366,7 +402,8 @@ export default class HomeScene {
 
 		switch (goal) {
 			case 'front':
-				return [...toFront, ...front(from, this.getSpot('front'))];
+			case 'brace':
+				return [...toFront, ...front(from, this.getSpot(goal))];
 			case 'back':
 				return isBehind ? behind(walker, this.getSpot('back')) :
 					[...toFront, ...front(from, hall), {...back, opens: 'inner', shuts: 'inner'}, ...behind(back, this.getSpot('back'))];
@@ -446,6 +483,12 @@ export default class HomeScene {
 		}
 
 		const {fx, fz, scale} = this.frame;
+
+		if (walker.goal === 'brace') {
+			walker.heading = HomeScene.turn(walker.heading, Math.atan2(fx, fz), seconds);
+			return;
+		}
+
 		const isNear = Math.hypot(x - walker.x, z - walker.z) < Heeds * scale;
 		const [dx, dz] = isNear ? [x - walker.x, z - walker.z] :
 			walker.goal === 'door' ? [-fx, -fz] : [this.middle.x - walker.x, this.middle.z - walker.z];
@@ -472,6 +515,112 @@ export default class HomeScene {
 			this.inner.state.rattle = 0.4;
 			this.place.playAt('door_thump', x, z, 1);
 		}
+	}
+
+	private readonly scared: Set<string> = new Set();
+
+	/** They do not walk off, they run */
+	public scare(id: string): void {
+		this.scared.add(id);
+	}
+
+	/** How many of those who live here stand at the door */
+	public get helpers(): number {
+		return [...this.walkers.values()].filter(({goal, way}) => goal === 'brace' && !way.length).length;
+	}
+
+	/** In the house or in the arcade before it */
+	public isUnderRoof(x: number, z: number): boolean {
+		const {out, right} = findAtHouse(this.frame, {x, z});
+
+		return out < 0.5 && out > -HouseDepth && Math.abs(right) < HouseWidth / 2;
+	}
+
+	/** In the arcade, within arm's length of the shut front (W5) */
+	public isAtFront(x: number, z: number): boolean {
+		const {out, right} = findAtHouse(this.frame, {x, z});
+
+		return out > -ArcadeDepth && out < -ArcadeDepth + 1.25 && Math.abs(right) < 2.1;
+	}
+
+	/** A blow from outside: the small door and the shutter shake */
+	public hitFront(volume: number): void {
+		const {state, shutter} = this.room.leaf;
+
+		state.rattle = 0.4;
+
+		if (shutter) {
+			shutter.rattle = 0.45;
+		}
+
+		this.place.playAt('door_thump', this.door.x, this.door.z, volume);
+	}
+
+	/** It gives way, and hangs open from then on: call `keepBroken` as long as it is */
+	public breakFront(): void {
+		const {leaf, floorHeight} = this.room;
+		const {x, z} = this.door;
+		const {fx, fz, scale} = this.frame;
+
+		leaf.state.isOpen = true;
+		leaf.state.isLocked = false;
+		this.place.playAt('floor_collapse', x, z, 1);
+		woodBursts.push({x, y: floorHeight + scale, z, floor: floorHeight, dx: -fx, dz: -fz, scale});
+	}
+
+	/** Nobody can shut it */
+	public keepBroken(): void {
+		const leaf = this.room?.leaf;
+
+		if (leaf && !(leaf.shutter && isMoving(leaf.shutter))) {
+			leaf.state.isOpen = true;
+		}
+	}
+
+	public shutFront(): void {
+		if (this.room) {
+			this.room.leaf.state.isOpen = false;
+		}
+	}
+
+	/** The next place for one of the dead on the way to somewhere in the house, or out of it; null when the house is not in the way */
+	public leadDead(dead: Dead, to: Spot, seconds: number): Spot | null {
+		if (!this.layout) {
+			return null;
+		}
+
+		const isIn = this.isInside(dead.x, dead.z);
+		const isGoalIn = this.isInside(to.x, to.z);
+
+		if (!isIn) {
+			return isGoalIn ? getWayIn(this.frame, dead, !this.isFrontShut, DoorAlong + Math.max(-0.6, Math.min(2.4, (dead.pace - 0.85) * 6))) : null;
+		}
+
+		// out again through the door
+		const end = isGoalIn ? to : this.layout.entry;
+		const {scale} = this.frame;
+
+		if (!isGoalIn && Math.hypot(end.x - dead.x, end.z - dead.z) < 0.5 * scale) {
+			return this.doorstep;
+		}
+
+		const known = this.ways.get(dead);
+
+		if (known) {
+			known.wait -= seconds;
+		}
+
+		if (!known || known.wait <= 0 || Math.hypot(known.to.x - end.x, known.to.z - end.z) > 0.5 * scale) {
+			this.ways.set(dead, {to: {x: end.x, z: end.z}, way: findWay({x: dead.x, z: dead.z}, end, this.layout.isFree, Cell * scale), wait: LookEvery * 2});
+		}
+
+		const {way} = this.ways.get(dead);
+
+		while (way.length > 1 && Math.hypot(way[0].x - dead.x, way[0].z - dead.z) < 2 * There * scale) {
+			way.shift();
+		}
+
+		return way[0] ?? end;
 	}
 
 	/** The player lets somebody out or shuts somebody in: the door goes with it */

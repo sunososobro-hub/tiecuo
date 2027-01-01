@@ -97,13 +97,17 @@ export function getHouseLines({storeys, flights, unit}: House): HouseLine[] {
  */
 export function isInSeenWall({storeys}: House, x: number, z: number, y: number, radius: number): boolean {
 	return storeys.some(({rooms, floorHeight, ceilingHeight}) => (
-		y > floorHeight - radius && y < ceilingHeight + radius && rooms.some(sides => sides.some(({ax, az, bx, bz, inset, gaps}) => {
-			const l = Math.hypot(bx - ax, bz - az);
-			const [dx, dz] = [(bx - ax) / l, (bz - az) / l];
+		y > floorHeight - radius && y < ceilingHeight + radius && rooms.some(sides => sides.some(({ax, az, bx, bz, inX, inZ, inset, gaps}) => {
 			const reach = inset + radius;
-			const along = (x - ax) * dx + (z - az) * dz;
 
-			if (inset < 0.01 || along < -reach || along > l + reach || Math.abs((x - ax) * dz - (z - az) * dx) >= reach) {
+			// most walls are ruled out here: this is asked some hundred times a frame
+			if (inset < 0.01 || Math.abs((x - ax) * inX + (z - az) * inZ) >= reach) {
+				return false;
+			}
+
+			const along = (x - ax) * inZ - (z - az) * inX;
+
+			if (along < -reach || along > Math.hypot(bx - ax, bz - az) + reach) {
 				return false;
 			}
 

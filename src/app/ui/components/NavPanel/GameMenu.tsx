@@ -12,6 +12,11 @@ import {getToolItems} from "./HudTools";
 import Config from "~/app/Config";
 import FrameMeter from "~/app/FrameMeter";
 import devTools from "~/app/ui/devTools";
+import {searchArea} from "~/app/ui/components/SearchPanel/searchPlaces";
+import {nearestPlaces} from "~/lib/game/quickPlaces";
+import config from "~/resources/config.json";
+import {hasDead} from "~/lib/game/mode";
+import type {Viewpoint} from "~/lib/game/streetView";
 import Menu from "~/app/menu/menuState";
 import session from "~/app/duel/session";
 import gameHud from "~/app/gameHud";
@@ -26,6 +31,15 @@ const Support = '';
 const Keys: [string, string][] = [
 	['WASD', '走'], ['Shift', '跑'], ['E', '開門、上下車'], ['R', '換彈'], ['C', '蹲'], ['V', '換視角'], ['M', '靜音'], ['Esc', '回遊戲']
 ];
+
+/** What the mouse does in the mode played */
+const getMouse = (): ['left' | 'right' | 'move', string][] => [
+	...(hasDead(Menu.mode) ? [['left', '攻擊、開槍'], ['right', '瞄準']] as ['left' | 'right', string][] : []),
+	...(Menu.mode === 'infect' ? [['left', '撲咬']] as ['left', string][] : []),
+	['move', '轉頭看']
+];
+
+const isWalking = (): boolean => !sideways.isPhone && document.body.classList.contains('walking');
 
 export interface GameMenuProps {
 	isOpen: boolean;
@@ -57,27 +71,43 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 	const [boxes] = useState(() => ({
 		goTo: document.createElement('div'), here: document.createElement('div'), full: document.createElement('div')
 	}));
+	// where one is as the menu opens, and what that place is called (the columns of a wide screen, partmoor#152)
+	const view = useRef<Viewpoint | null>(null);
+	const area = useRef('');
+	const travel = useRef<((lat: number, lon: number) => Promise<void>) | null>(null);
 	// what the menu asks for when it is drawn: always of the newest render
 	const latest = useRef<PartmoorMenuOptions>(null);
 
 	const tools = (): ReturnType<typeof getToolItems> => getToolItems(() => actions.toggleThirdPerson());
 
 	latest.current = {
-		items: (): PartmoorMenuItem[] => {
-			const {view, sound} = tools();
+		items: ({desk} = {desk: false}): PartmoorMenuItem[] => {
+			const {view: look, sound} = tools();
 
-			// with the search box on the screen the place to go to would be there twice (#1084)
-			return [view, sound, isHudHidden && {node: boxes.goTo}];
+			// with the search box on the screen the place to go to would be there twice (#1084); in the columns it has its own
+			return [look, sound, desk && {node: boxes.full}, !desk && isHudHidden && {node: boxes.goTo}];
 		},
-		more: (): PartmoorMenuItem[] => [
+		more: ({desk} = {desk: false}): PartmoorMenuItem[] => [
 			{label: '回主選單', stat: 'nav-home', onClick: (): void => Menu.reopen()},
 			{label: '設定', stat: 'nav-settings', onClick: (): void => onWindow('settings')},
 			tools().shot,
 			devTools && {label: '收藏地點', onClick: (): void => onWindow('savedPlaces')},
 			{label: '關於', stat: 'nav-about', onClick: (): void => onWindow('info')},
-			{node: boxes.full},
-			{node: boxes.here}
+			!desk && {node: boxes.full},
+			!desk && {node: boxes.here}
 		],
+		panels: {
+			nav: {
+				compass: () => view.current && {heading: view.current.heading, text: area.current},
+				items: (): PartmoorMenuItem[] => [{node: boxes.here}, {node: boxes.goTo}],
+				places: (): PartmoorMenuItem[] => nearestPlaces(config.places, view.current).map(({name, lat, lon}) => ({
+					label: name, keep: true, stat: 'goto-quick', onClick: (): void => {
+						travel.current?.(lat, lon);
+					}
+				}))
+			},
+			help: {mouse: () => isWalking() ? getMouse() : []}
+		},
 		bottom: (): PartmoorMenuItem[] => [
 			{label: FrameMeter.isShown ? '不顯示幀率' : '顯示幀率', stat: 'frame-meter', onClick: (): void => FrameMeter.toggle()},
 			{label: '複製效能紀錄', stat: 'copy-perf', onClick: (): void => {
@@ -91,7 +121,7 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 			value: (): string => quality.statusValue,
 			pick: (value): void => setQuality({...quality, statusValue: String(value)})
 		},
-		keys: (): [string, string][] => !sideways.isPhone && document.body.classList.contains('walking') ? Keys : [],
+		keys: (): [string, string][] => isWalking() ? Keys : [],
 		onClose
 	};
 
@@ -105,8 +135,16 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 				{label: 'GitHub', icon: 'github', href: Repository, stat: 'menu-github'},
 				{label: 'Support', icon: 'heart', href: Support, stat: 'menu-support'}
 			],
-			items: (): PartmoorMenuItem[] => (latest.current.items as () => PartmoorMenuItem[])(),
-			more: (): PartmoorMenuItem[] => (latest.current.more as () => PartmoorMenuItem[])(),
+			items: (layout): PartmoorMenuItem[] => latest.current.items(layout),
+			more: (layout): PartmoorMenuItem[] => latest.current.more(layout),
+			panels: {
+				nav: {
+					compass: () => latest.current.panels.nav.compass(),
+					items: (layout): PartmoorMenuItem[] => latest.current.panels.nav.items(layout),
+					places: (layout): PartmoorMenuItem[] => latest.current.panels.nav.places(layout)
+				},
+				help: {mouse: () => latest.current.panels.help.mouse()}
+			},
 			bottom: (): PartmoorMenuItem[] => (latest.current.bottom as () => PartmoorMenuItem[])(),
 			keys: (): [string, string][] => (latest.current.keys as () => [string, string][])(),
 			onClose: (): void => latest.current.onClose()
@@ -123,7 +161,22 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 
 		// with other players the world goes on without you
 		menu.current.update({pause: session.round ? undefined : pause, quality: latest.current.quality});
+		view.current = actions.getStreetViewpoint();
+		area.current = '';
 		menu.current.open();
+
+		// only the columns show it; a partmoor without them never asks
+		const desk = menu.current.element?.classList.contains('pm-desk') ?? false;
+
+		if (desk && view.current && Config.NominatimEnabled) {
+			const asked = view.current;
+			searchArea(asked.lat, asked.lon).then(name => {
+				if (view.current === asked) {
+					area.current = name;
+					menu.current.refresh();
+				}
+			}).catch(e => console.warn('The area cannot be named', e));
+		}
 	}, [isOpen]);
 
 	// the chosen quality is shown once it has been taken
@@ -145,6 +198,7 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 				}
 			}}
 			onArrive={onClose}
+			travelRef={travel}
 		/>, boxes.goTo)}
 		{createPortal(<HereItem onStreetView={(): void => {
 			pause.add('street');

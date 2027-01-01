@@ -121,6 +121,19 @@ export function getFloor(area: Area, x: number, z: number): number | null {
 	return found;
 }
 
+/** How far from what can be stood on, and from the middle of a house or a stall, nothing grows. Meters */
+const [FloorMargin, HouseReach] = [0.6, 3.5];
+
+/** Whether something of an area is built at a place, or right beside it: grass and trees would stand in it */
+export function isBuilt(area: Area, x: number, z: number): boolean {
+	if (getDistance(area, x, z) > HouseReach) {
+		return false;
+	}
+
+	return [[0, 0], [-FloorMargin, 0], [FloorMargin, 0], [0, -FloorMargin], [0, FloorMargin]].some(([dx, dz]) => getFloor(area, x + dx, z + dz) !== null) ||
+		!!area.big?.some(slot => area.props[slot].some(([px, , pz]) => Math.hypot(x - px, z - pz) < HouseReach));
+}
+
 /** Upright walls around all solids of an area, as triangles in Mercator meters around `center` of the map */
 export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 	const positions: number[] = [];

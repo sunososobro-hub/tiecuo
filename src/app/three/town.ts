@@ -8,7 +8,7 @@ import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance, setPaving} from "~/lib/scenery/town";
+import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -137,6 +137,12 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		group.scale.setScalar(IslandScale);
 	}
 
+	const clearGround = (): void => context.heights.addClearing((x, z) => {
+		const at = toIsland(x, z);
+
+		return isBuilt(area, at.x, at.z);
+	});
+
 	const keep = (piece: Piece, distance: number, within: number, deltaTime: number): void => {
 		piece.wait = Math.max(0, piece.wait - deltaTime);
 
@@ -185,6 +191,10 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		if (!hasGround && collision && distance < LoadWithin) {
 			hasGround = true;
 			addTownGround(collision, area, Config.TileSize);
+
+			if (!area.paved) {
+				clearGround();
+			}
 		}
 
 		pavingWait = Math.max(0, pavingWait - deltaTime);
@@ -192,7 +202,10 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		// asked for on its own: one walks on it also before the walls have come
 		if (area.paved && !hasPaving && pavingWait === 0 && distance < LoadWithin) {
 			hasPaving = true;
-			fetchReserved('town', area.paved.file).then(file => setPaving(area, file)).catch(e => {
+			fetchReserved('town', area.paved.file).then(file => {
+				setPaving(area, file);
+				clearGround();
+			}).catch(e => {
 				console.error('Could not load the paving of the town', e);
 				hasPaving = false;
 				pavingWait = RetryAfter;

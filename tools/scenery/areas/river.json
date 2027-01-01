@@ -2,7 +2,7 @@
 	"note": "溪邊（瀑布、河道、石橋、觀景台、兩座茶亭、河畔步道、竹林小道、櫻花、山坡的樹）。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
 	"box": [-33, -9, 47, 160],
 	"lift": 4, "small": 1.6, "pixels": 110,
-	"error": {"far": 0.03, "near": 0.018},
+	"error": {"far": 0.006, "near": 0.018},
 	"thin": 0.07,
 	"big": ["townPavilion"],
 	"wood": ["townCherry", "townBamboo", "townPineFar", "townRoundTreeFar"],

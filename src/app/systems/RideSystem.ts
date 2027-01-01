@@ -573,8 +573,8 @@ export default class RideSystem extends System {
 			this.obstacles.push(...getFootprint(pose, spec, scale));
 		}
 
-		// those in line before a filling station (#1148)
-		for (const {vehicle, ...pose} of this.systemManager.getSystem(PeopleSystem).survival?.station.waiting ?? []) {
+		// those in line before a filling station, and those of the people who fled (#1148)
+		for (const {vehicle, ...pose} of this.systemManager.getSystem(PeopleSystem).survival?.standing ?? []) {
 			if (Math.hypot(pose.x - x, pose.z - z) < Around * scale) {
 				this.obstacles.push(...getFootprint(pose, getVehicleSpec(vehicle.type, vehicle.kind), scale));
 			}

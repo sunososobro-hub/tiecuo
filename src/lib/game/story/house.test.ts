@@ -41,7 +41,7 @@ test('the house is one lot of its own tile and of no other, and nothing hangs a 
 	expect(Math.cos(house.rotation)).toBeCloseTo(frame.fz, 5);
 });
 
-test('it is a house with a shutter that shuts, a small door in it, and a back room downstairs that gets a door', () => {
+test('it is a house with a shutter that shuts, and a back room downstairs that gets a door', () => {
 	const [{instanceType}] = build() as any;
 	const recipe = HouseRecipes[+instanceType.slice('house'.length)];
 	const frame = getHouseFrame(home);
@@ -49,7 +49,9 @@ test('it is a house with a shutter that shuts, a small door in it, and a back ro
 	const [ground] = house.storeys;
 
 	expect(recipe.shutter).toBe('shutter');
-	expect(ground.rooms).toHaveLength(2);
+	// the front room, the back room, and a bathroom that is only to be reached from there
+	expect(ground.rooms).toHaveLength(3);
+	expect(ground.rooms[0].filter(({isPartition}) => isPartition).flatMap(({gaps}) => gaps)).toHaveLength(1);
 
 	const state = {isLocked: false, isOpen: false, isTried: true, swing: 0, rattle: 0};
 	const door = createInnerDoor(ground.partitions[0], {x: -1.15, z: -3.2, inX: 0, inZ: -1}, 0, 1, state);

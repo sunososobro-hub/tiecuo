@@ -20,6 +20,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {getShopTile, readShopSites, ShopSite} from "~/lib/game/ownPlaces";
 import {getShopModel, ShopKindName, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
 import {findShopSpot, Rect, toLocal} from "~/lib/game/shopPlacing";
+import {ShopFronts, ShopLook, ShutterWide} from "~/lib/game/story/town";
 import {unpackRoads} from "~/lib/game/traffic";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -40,6 +41,9 @@ const WorkTimeMost = 8;
 /** Corners and triangles that are copied in one step */
 const CopyAtOnce = 2048;
 const RetryAfter = 10000;
+/** After the name of a model: the same one burnt. And how far a notice is before its shutter, metres */
+const Burnt = ' burnt';
+const NoticeOut = 0.065;
 /** 估：一塊圖磚最多幾間，鬧區才不會畫不動 */
 const MaxShops = 60;
 /** No height of the ground is known up to this far from the middle of a shop on a slope: the models go 1 m into the ground */
@@ -57,6 +61,8 @@ interface Shop extends PlacedShop {
 	kind: ShopKindName;
 	/** Its number on the map */
 	id: number;
+	/** One cannot walk in through the shutter before its front (#1148) */
+	isWalled?: boolean;
 }
 
 /** Where a shop has its front, in the world: the middle of its wall, looking along `rotation` */
@@ -118,6 +124,9 @@ export default class StoreSystem extends System {
 	private readonly work: PartmoorBudget = Partmoor.createBudget({onError: (e: unknown) => console.error(e)});
 	/** The next step of the work is a big one */
 	private isBigStep: boolean = false;
+	/** What has become of each shop, in the survival story (#1148). Null: as the map has them */
+	public getLook: (id: number, kind: ShopKindName, model: string) => ShopLook | null = null;
+	private looks: string = '';
 	private wait: number = 0;
 	private thingsAt: {x: number; z: number} = {x: Infinity, z: Infinity};
 
@@ -145,7 +154,7 @@ export default class StoreSystem extends System {
 
 	private load(name: string): Promise<void> {
 		if (!this.loading.has(name)) {
-			this.loading.set(name, ModelManager.loadModel(name, 'mid')
+			this.loading.set(name, (name.endsWith(Burnt) ? ModelManager.loadBurnt(name.slice(0, -Burnt.length)) : ModelManager.loadModel(name, 'mid'))
 				.then(model => {
 					this.models.set(name, model);
 				})
@@ -588,15 +597,102 @@ export default class StoreSystem extends System {
 		object.placeInstances(instances);
 	}
 
+	/** The names of everything `getPieces` has ever given */
+	private readonly pieces: Set<string> = new Set();
+
+	/** What a shop is drawn of, each with its place in metres: in the story another model, and a shutter before it. Whatever is not loaded yet comes later */
+	private getPieces(shop: Shop): [string, number, number, number][] {
+		const look = this.getLook?.(shop.id, shop.kind, shop.model);
+
+		if (!look) {
+			return [[shop.model, 0, 0, 0]];
+		}
+
+		const end = look.isBurnt ? Burnt : '';
+		const front = look.cover && ShopFronts[shop.kind];
+		const pieces: [string, number, number, number][] = [[look.model + end, 0, 0, 0]];
+
+		if (front) {
+			const {out, floor, pieces: count} = front;
+			const torn = shop.id % Math.max(1, count - 2) + 1;
+
+			for (let i = 0; i < count; i++) {
+				pieces.push([(look.cover === 'pried' && i === torn ? 'shopShutterPried' : 'shopShutter') + end, (i - (count - 1) / 2) * ShutterWide, floor, out]);
+			}
+
+			if (look.cover === 'shut') {
+				pieces.push(['shopNotice', ShutterWide / 2 * (shop.id % 2 ? 1 : -1), floor, out + NoticeOut]);
+			}
+		}
+
+		for (const [name] of pieces) {
+			this.pieces.add(name);
+
+			if (!this.models.has(name) && !this.loading.has(name)) {
+				this.load(name).then(() => {
+					this.looks = '';
+				}).catch(e => console.error(e));
+			}
+		}
+
+		// until the other one is there the shop stays as it was
+		return this.models.has(pieces[0][0]) ? pieces : [[shop.model, 0, 0, 0]];
+	}
+
+	/** Shops that look different from before, drawn anew; a shutter that came down is a wall from then on */
+	private updateLooks(): void {
+		if (!this.getLook || !Number.isFinite(this.origin.x)) {
+			return;
+		}
+
+		const shops = this.getShops().map(shop => ({shop, look: this.getLook(shop.id, shop.kind, shop.model)}));
+		const looks = shops.map(({shop: {id}, look}) => `${id}${look?.model}${look?.cover}${look?.isBurnt}`).join();
+
+		if (looks === this.looks) {
+			return;
+		}
+
+		this.looks = looks;
+		this.showShops();
+		this.thingsAt.x = Infinity;
+
+		for (const [tile, {shops: here}] of this.tiles) {
+			const shut = shops.filter(({shop, look}) => here.includes(shop) && look?.cover && !shop.isWalled && ShopFronts[shop.kind]).map(({shop}) => shop);
+
+			if (shut.length && !tile.disposed) {
+				this.systemManager.getSystem(ControlsSystem).collision.rebuild(tile, () => tile.shopTriangles.push(...shut.map(StoreSystem.getShutterWall)));
+				shut.forEach(shop => shop.isWalled = true);
+			}
+		}
+	}
+
+	private static getShutterWall({kind, x, y, z, scale, rotation}: Shop): Float32Array {
+		const {out, pieces} = ShopFronts[kind];
+		const half = pieces * ShutterWide / 2;
+		const [fx, fz] = [Math.sin(rotation) * scale, Math.cos(rotation) * scale];
+		const at = (px: number, py: number): number[] => [x + fz * px + fx * out, y + py * scale, z - fx * px + fz * out];
+		const [a, b, c, d] = [at(-half, 0), at(half, 0), at(half, 2.6), at(-half, 2.6)];
+
+		return new Float32Array([...a, ...b, ...c, ...a, ...c, ...d]);
+	}
+
 	private showShops(): void {
 		const lists = new Map<string, number[]>(Array.from(this.models.keys(), name => [name, []]));
 
-		for (const {model, x, y, z, scale, rotation, tile} of this.getShops()) {
-			lists.get(model)?.push(x + tile.x - this.origin.x, y, z + tile.z - this.origin.z, scale, rotation);
+		for (const shop of this.getShops()) {
+			const {x, y, z, scale, rotation, tile} = shop;
+
+			for (const [name, px, py, pz] of this.getPieces(shop)) {
+				const [fx, fz] = [Math.sin(rotation) * scale, Math.cos(rotation) * scale];
+
+				lists.get(name)?.push(
+					x + tile.x + fz * px + fx * pz - this.origin.x, y + py * scale, z + tile.z - fx * px + fz * pz - this.origin.z, scale, rotation
+				);
+			}
 		}
 
 		for (const [name, instances] of lists) {
-			if (ShopNames.has(name)) {
+			if (ShopNames.has(name) || this.pieces.has(name)) {
 				this.show(`shop_${name}`, this.models.get(name), instances);
 			}
 		}
@@ -609,7 +705,8 @@ export default class StoreSystem extends System {
 		for (const shop of this.getShops()) {
 			const [worldX, worldZ] = [shop.x + shop.tile.x, shop.z + shop.tile.z];
 
-			if (Math.hypot(worldX - x, worldZ - z) > ThingReach * shop.scale) {
+			// whoever shut it took the chairs in
+			if (Math.hypot(worldX - x, worldZ - z) > ThingReach * shop.scale || this.getLook?.(shop.id, shop.kind, shop.model)?.cover) {
 				continue;
 			}
 
@@ -831,6 +928,7 @@ export default class StoreSystem extends System {
 		if (this.wait <= 0 && this.work.size === 0) {
 			this.wait = LookEvery;
 			this.work.add(() => this.refresh());
+			this.updateLooks();
 		}
 
 		const until = performance.now() + Math.max(WorkTime, Math.min((deltaTime || 0) * 100, WorkTimeMost));

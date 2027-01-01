@@ -101,6 +101,17 @@
 | `hotPotEatery` | 小吃火鍋店 | `styles/taiwan/lowpoly/shops/hot_pot_eatery.glb` |
 | `retailShop` | 零售門市 | `styles/taiwan/lowpoly/shops/retail_shop.glb` |
 | `supermarket` | 超市 | `styles/taiwan/lowpoly/shops/supermarket.glb` |
+| `supermarketLow` | 超市（快賣完） | `styles/taiwan/lowpoly/shops/supermarket_low.glb` |
+| `supermarketEmpty` | 超市（架上空的） | `styles/taiwan/lowpoly/shops/supermarket_empty.glb` |
+| `conveniencePlum` | 便利商店（深紫，營業中） | `styles/taiwan/lowpoly/shops/convenience_plum.glb` |
+| `conveniencePlumLow` | 便利商店（深紫，快賣完） | `styles/taiwan/lowpoly/shops/convenience_plum_low.glb` |
+| `conveniencePlumEmpty` | 便利商店（深紫，架上空的） | `styles/taiwan/lowpoly/shops/convenience_plum_empty.glb` |
+| `convenienceBrick` | 便利商店（磚紅，營業中） | `styles/taiwan/lowpoly/shops/convenience_brick.glb` |
+| `convenienceBrickLow` | 便利商店（磚紅，快賣完） | `styles/taiwan/lowpoly/shops/convenience_brick_low.glb` |
+| `convenienceBrickEmpty` | 便利商店（磚紅，架上空的） | `styles/taiwan/lowpoly/shops/convenience_brick_empty.glb` |
+| `shopShutter` | 店面鐵捲門 | `styles/taiwan/lowpoly/shops/shop_shutter.glb` |
+| `shopShutterPried` | 店面鐵捲門（被撬開） | `styles/taiwan/lowpoly/shops/shop_shutter_pried.glb` |
+| `shopNotice` | 今日公休告示 | `styles/taiwan/lowpoly/shops/shop_notice.glb` |
 | `hypermarket` | 大賣場 | `styles/taiwan/lowpoly/shops/hypermarket.glb` |
 | `gasStation` | 加油站 | `styles/taiwan/lowpoly/shops/gas_station.glb` |
 | `postOffice` | 郵局 | `styles/taiwan/lowpoly/civic/post_office.glb` |

@@ -44,6 +44,13 @@
 		"door": {"holdSeconds": 90, "atOnce": 3, "brace": 0.6},
 		"warnHours": 1.5
 	},
+	"town": {
+		"shops": {"closeDays": 0.6, "pryDays": 0.7, "burnDays": 0.5, "pried": 0.75, "burnt": 0.45},
+		"thirst": {"days": 1.2, "drink": 0.5},
+		"torchReach": 16,
+		"traffic": {"calm": 1, "panic": 1, "rush": 0.8, "lawless": 0.15, "firstNight": 0},
+		"jam": {"most": 18, "phoneMost": 10, "roads": 0.55, "gap": 2, "rowOf": 5, "hole": 8}
+	},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},
 	"areas": {

@@ -10,7 +10,7 @@ import type {Scenario} from "~/lib/game/story/scenario";
 import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
 import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {woodBursts} from "~/lib/game/woodBursts";
-import {isMoving, isRaised} from "../../interiors/shutters";
+import {isWayOpen} from "../../interiors/doors";
 
 const WalkSpeed = 1.2;
 const RunSpeed = 3.6;
@@ -29,6 +29,8 @@ const Near = 60;
 /** 估：變了的人隔幾秒撞一次門 */
 const BangEvery = [1.6, 3.4];
 const Lodgers = 6;
+/** 估：撞破的鐵捲門吊在這麼高，人和牠們都鑽得過去（`PassLift` 以上） */
+const TornLift = 0.8;
 /** So near one turns to the player, metres */
 const Heeds = 4.5;
 
@@ -140,9 +142,9 @@ export default class HomeScene {
 		return this.room?.houseId ?? null;
 	}
 
-	/** Neither the small door nor the shutter stands open (W5): nobody just walks in */
+	/** The shutter is down (W5), or not yet up far enough: nobody just walks in */
 	public get isFrontShut(): boolean {
-		return this.room !== null && !this.room.leaf.state.isOpen && !(this.room.leaf.shutter && isRaised(this.room.leaf.shutter));
+		return this.room !== null && !isWayOpen(this.room.leaf);
 	}
 
 	/** On any floor of the house, not in the arcade before it (W5) */
@@ -420,13 +422,23 @@ export default class HomeScene {
 	private setDoor(which: 'front' | 'inner', isOpen: boolean): void {
 		if (which === 'inner') {
 			this.inner.state.isOpen = isOpen;
-		} else if (!this.room.leaf.shutter || !isMoving(this.room.leaf.shutter)) {
-			// a raised shutter has the small door up there with it, and is open enough
-			this.room.leaf.state.isOpen = isOpen;
+		} else {
+			this.pullFront(isOpen);
 		}
 
 		const {x, z} = which === 'inner' ? this.inner.place : this.door;
-		this.place.playAt(isOpen ? 'door_creak' : 'door_slam', x, z, isOpen ? 0.7 : 0.4);
+		this.place.playAt(which === 'front' && this.room.leaf.shutter ? 'shutter_roll' : isOpen ? 'door_creak' : 'door_slam', x, z, isOpen ? 0.7 : 0.4);
+	}
+
+	/** The shutter goes up or down, which takes a moment; a front without one has a leaf */
+	private pullFront(isOpen: boolean): void {
+		const {state, shutter} = this.room.leaf;
+
+		if (shutter) {
+			Object.assign(shutter, {isOpen, rest: 0});
+		} else {
+			state.isOpen = isOpen;
+		}
 	}
 
 	private isOpen(which: 'front' | 'inner'): boolean {
@@ -442,7 +454,14 @@ export default class HomeScene {
 			const [next] = walker.way;
 
 			if (next.opens && !this.isOpen(next.opens)) {
-				this.setDoor(next.opens, true);
+				// a shutter is pulled once and then takes its time: they wait before it
+				if (next.opens === 'inner' || !this.room.leaf.shutter?.isOpen) {
+					this.setDoor(next.opens, true);
+				}
+
+				if (!this.isOpen(next.opens)) {
+					break;
+				}
 			}
 
 			const [dx, dz] = [next.x - walker.x, next.z - walker.z];
@@ -543,7 +562,7 @@ export default class HomeScene {
 		return out > -ArcadeDepth && out < -ArcadeDepth + 1.25 && Math.abs(right) < 2.1;
 	}
 
-	/** A blow from outside: the small door and the shutter shake */
+	/** A blow from outside: the shutter shakes */
 	public hitFront(volume: number): void {
 		const {state, shutter} = this.room.leaf;
 
@@ -562,24 +581,31 @@ export default class HomeScene {
 		const {x, z} = this.door;
 		const {fx, fz, scale} = this.frame;
 
-		leaf.state.isOpen = true;
 		leaf.state.isLocked = false;
+		this.keepBroken();
 		this.place.playAt('floor_collapse', x, z, 1);
 		woodBursts.push({x, y: floorHeight + scale, z, floor: floorHeight, dx: -fx, dz: -fz, scale});
 	}
 
 	/** Nobody can shut it */
 	public keepBroken(): void {
-		const leaf = this.room?.leaf;
+		if (this.room) {
+			const {state, shutter} = this.room.leaf;
 
-		if (leaf && !(leaf.shutter && isMoving(leaf.shutter))) {
-			leaf.state.isOpen = true;
+			this.pullFront(true);
+			state.isBroken = true;
+
+			// it does not roll up, it is torn out of its rails
+			if (shutter) {
+				shutter.lift = Math.max(shutter.lift, TornLift);
+			}
 		}
 	}
 
 	public shutFront(): void {
 		if (this.room) {
-			this.room.leaf.state.isOpen = false;
+			this.pullFront(false);
+			this.room.leaf.state.isBroken = false;
 		}
 	}
 

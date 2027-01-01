@@ -30,6 +30,8 @@ export interface DoorState {
 	swing: number;
 	/** Seconds that a locked door goes on shaking */
 	rattle: number;
+	/** Beaten in: there is nothing left to shut until it is mended (#1148) */
+	isBroken?: boolean;
 	/** How often one of the dead has thrown itself against it (#810) */
 	bashes?: number;
 }

@@ -85,6 +85,7 @@ import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../l
 import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
 import {isStoryMode} from "../storyMode";
 import SurvivalGame from "../world/story/survival/SurvivalGame";
+import {pushOutOf} from "../../lib/game/story/jam";
 import {isWayOpen} from "../world/interiors/doors";
 import {readStoryDay} from "../../lib/game/story/entry";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
@@ -492,6 +493,7 @@ export default class PeopleSystem extends System {
 
 		if (isStoryMode && hasDead(Menu.mode)) {
 			this.survival = new SurvivalGame(this.createSurvivalPlace(), this.saved?.survival);
+			this.systemManager.getSystem(StoreSystem).getLook = (...shop): ReturnType<SurvivalGame['getShopLook']> => this.survival.getShopLook(...shop);
 			this.daySettled = true;
 		}
 	}
@@ -558,7 +560,9 @@ export default class PeopleSystem extends System {
 			return false;
 		}
 
-		const pushed = collision.push(x, z, ground, metres * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const wall = collision.push(x, z, ground, metres * scale);
+		const pushed = pushOutOf(this.survival?.blocks ?? [], wall.x, wall.z, metres, scale);
 
 		return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
 	}
@@ -1130,7 +1134,10 @@ export default class PeopleSystem extends System {
 				// parapets hold those on a bridge, and what is built below does not (#686)
 				const feet = ground === null || !who ? ground : collision.followDeck(who, px, pz, ground);
 
-				return feet === null ? {x: px, z: pz} : collision.pushOnFoot(from, px, pz, feet, radius);
+				const next = feet === null ? {x: px, z: pz} : collision.pushOnFoot(from, px, pz, feet, radius);
+
+				// whoever fled left the car there (#1148)
+				return this.survival?.blocks.length ? pushOutOf(this.survival.blocks, next.x, next.z, radius / scale, scale) : next;
 			}
 		};
 

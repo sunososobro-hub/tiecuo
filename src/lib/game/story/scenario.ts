@@ -5,6 +5,7 @@
 import type {Goods} from "../foraging";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
 import {DeadNumbers, findDeadMistakes} from "./streetDead";
+import {findTownMistakes, TownNumbers} from "./town";
 
 /** [least, most] */
 type Range = [number, number];
@@ -85,6 +86,8 @@ export interface Outbreak {
 	knock: KnockNumbers;
 	/** The dead in the street by day and by night, and the front door (W5) */
 	dead: DeadNumbers;
+	/** Shops, water, light and cars as it all goes down (W6) */
+	town: TownNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -124,7 +127,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -224,7 +227,7 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 		}
 	}
 
-	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead));
+	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead), ...findTownMistakes(outbreak?.town, stageIds));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

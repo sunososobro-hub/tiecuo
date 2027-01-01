@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {StreetPower} from "~/app/three/streetLights";
 import {isStoryMode} from "~/app/storyMode";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import PeopleSystem from "~/app/systems/PeopleSystem";
@@ -29,6 +30,8 @@ export default function createHomeLamp(context: ThreeContext): ThreePart {
 		update(): void {
 			const survival = context.systemManager.getSystem(PeopleSystem).survival;
 			const lamp = survival?.lamp;
+			// the town has its light until the power is off (W6); in the other games it never has
+			StreetPower.isOn = survival?.hasPower ?? false;
 			const night = THREE.MathUtils.clamp(context.systemManager.getSystem(MapTimeSystem).sunDirection.y / 0.07, 0, 1) * (1 - context.mapShare);
 
 			light.intensity = lamp?.isOn ? night * Power : 0;

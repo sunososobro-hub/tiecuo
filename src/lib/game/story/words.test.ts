@@ -41,14 +41,16 @@ test('the words have no mistake, and one put in is found', () => {
 	expect(broken(copy => copy.shop.line.hoarding = ['一句'])).toHaveLength(1);
 	expect(broken(copy => copy.shop.quarrels[0][0].who = '')).toHaveLength(1);
 	expect(broken(copy => copy.fuel.gone = '')).toHaveLength(1);
+	expect(broken(copy => copy.town.said.blackOut = '停電了')).toHaveLength(1);
+	expect(broken(copy => copy.town.shops.burnt = ['', ''])).toHaveLength(1);
 });
 
-test.each([['W2', 7], ['W3', 7], ['W4', 2], ['W5', 2]])('each of the events of %s has something to read, and the phone tells of it when it begins', (part, count) => {
+test.each([['W2', 7], ['W3', 7], ['W4', 2], ['W5', 2]])('each of the events of %s has something to read or to hear, and the phone tells of it when it begins', (part, count) => {
 	const events = scenario.events.filter(({by}) => by === part).map(({id}) => id);
 	expect(events).toHaveLength(count as number);
 
 	for (const event of events) {
-		expect([event, words.posts.some(post => post.event === event)]).toEqual([event, true]);
+		expect([event, words.posts.some(post => post.event === event) || event in words.town.said]).toEqual([event, true]);
 	}
 
 	const told = new Set(getNotices(words, begunAt(5.9)).map(({post}) => post));

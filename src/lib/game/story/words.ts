@@ -101,6 +101,16 @@ export interface NightWords {
 	door: Record<'title' | 'holds' | 'weak' | 'helped' | 'quiet' | 'broken' | 'gone' | 'loose' | 'later', string> & Record<'mend', ButtonWords>;
 }
 
+/** The street as it goes down (W6) */
+export interface TownWords {
+	/** Once, when that event begins: from the radio, or over the wall */
+	said: Record<string, string>;
+	/** In the place of the goods, at a shop that is no longer open */
+	shops: Record<'closed' | 'pried' | 'burnt', [string, string]>;
+	noPower: [string, string];
+	thirst: Record<'title' | 'gauge' | 'none', string> & Record<'drink', ButtonWords>;
+}
+
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
 export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
 
@@ -115,6 +125,7 @@ export interface Words {
 	fuel: FuelWords;
 	knock: KnockWords;
 	night: NightWords;
+	town: TownWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -248,7 +259,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night}: Words, {events}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night, town}: Words, {events}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -324,6 +335,12 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	(knock?.stories ?? []).forEach(({plea, asks}, i) => need(
 		plea && asks?.length === 2 && asks.every(({ask, ok, slip}) => ask && ok && slip && ok !== slip), `knock.stories ${i + 1}：要有來意和兩個問題，各有兩種回答`
 	));
+
+	Object.entries(town?.said ?? {}).forEach(([event, text]) => need(names.has(event) && text, `town.said ${event}：沒有這件事或沒有字`));
+	texts('town.shops', town?.shops, ['closed', 'pried', 'burnt'], 2);
+	texts('town', town, ['noPower'], 2);
+	texts('town.thirst', town?.thirst, ['title', 'gauge', 'none']);
+	texts('town.thirst', town?.thirst, ['drink'], 2);
 
 	for (const name of ['missed', 'fled', 'turnedOutside', 'bittenOutside', 'takenIn']) {
 		const post = knock?.posts?.[name];

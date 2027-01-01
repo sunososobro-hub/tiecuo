@@ -63,6 +63,21 @@ export default class ModelManager {
 		};
 	}
 
+	/** The same model after a fire (#1148): soot over its own colors, in patches */
+	public static async loadBurnt(name: string): Promise<ModelSourceBuffers> {
+		const {position, normal, color, indices} = await ModelLibrary.loadModel(name, 'mid');
+		const sooty = color.map((value, i) => {
+			const at = i - i % 3;
+			const [x, y, z] = [position[at], position[at + 1], position[at + 2]];
+			const patch = 0.5 + 0.25 * (Math.sin(x * 1.9 + y * 1.1) + Math.sin(y * 2.3 - z * 1.7 + x * 0.6));
+
+			// the ground before it less than the house
+			return value * (y < 0.2 ? 0.35 : 0.05 + 0.13 * patch) + 0.004;
+		});
+
+		return {position, normal, indices, uv: ModelPalette.getUVs(sooty), boundingBox: ModelLibrary.getBoundingBox(name)};
+	}
+
 	/** Like `loadModel`, with the exact colors of the file instead of the nearest ones of the palette */
 	public static async loadExactColors(name: string): Promise<ModelSourceBuffers> {
 		const {position, normal, color, indices} = await ModelLibrary.loadModel(name);

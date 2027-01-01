@@ -3,6 +3,7 @@ import {createDead, Dead} from "~/lib/game/dead";
 import {getHouseFrame, placeAtHouse} from "~/lib/game/story/house";
 import {choose, Guest, letOut, shutIn} from "~/lib/game/story/knocks";
 import {getSurvival} from "~/lib/game/story/survival";
+import {moveShutter} from "../../interiors/shutters";
 import HomeScene, {HouseBody} from "./HomeScene";
 
 // The player's house as the map code builds it, with its rooms and doors, and people who walk in it
@@ -65,6 +66,7 @@ function build(): World {
 
 			for (let t = 0; t < seconds; t += 0.05) {
 				felled.push(...scene.update(start.x, start.z, 0.05, guests, 1));
+				collision.getDoors(tile).filter(({shutter}) => shutter).forEach(({shutter, state}) => moveShutter(shutter, state, 0.05, false));
 			}
 
 			return felled;
@@ -131,13 +133,14 @@ test('let in they come through the door, never through a wall, and it is shut be
 	expect(world.placeOf(body).depth).toBeLessThan(Wall);
 	expect(body.walking).toBe(false);
 	expect(world.scene.isFrontShut).toBe(true);
-	expect(world.sounds).toEqual(['door_creak', 'door_slam']);
+	expect(world.sounds).toEqual(['shutter_roll', 'shutter_roll']);
 });
 
 test('shut in they are behind the inside door, which holds until it is opened', () => {
 	const world = build();
 	const guest = guestOf('waits');
-	const inner = -0.8;
+	// where the doorway to the back room is in this house
+	const inner = 1.4;
 	const [hall, room]: [number, number][] = [[Wall - 1, inner], [Wall + 1.2, inner]];
 	world.run(1, [guest]);
 	// nobody in there: one can go in and out

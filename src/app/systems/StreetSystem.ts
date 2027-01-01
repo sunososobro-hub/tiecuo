@@ -304,11 +304,11 @@ export default class StreetSystem extends System {
 		};
 
 		// before a filling station in the survival story (#1148): they stand, the traffic waits behind them
-		for (const {vehicle, ...at} of visible ? people.survival?.station.waiting ?? [] : []) {
+		for (const {vehicle, ...at} of visible ? people.survival?.standing ?? [] : []) {
 			this.shown.push({vehicle, ...getFootprint(vehicle, at)});
 
 			if (vehicle.type === 'car') {
-				this.addCar(vehicle, at, scale);
+				this.addCar(vehicle, at, scale, people.survival.isJamLeft);
 			} else if (this.ridersReady) {
 				const isNear = Math.hypot(at.x - camera.position.x, at.z - camera.position.z) < RiderNearDistance * scale;
 
@@ -326,6 +326,11 @@ export default class StreetSystem extends System {
 
 			for (const vehicle of lane.vehicles) {
 				if (broken && !vehicle.left) {
+					continue;
+				}
+
+				if (people.survival && !people.survival.isAbout(lane, vehicle)) {
+					vehicle.hidden = true;
 					continue;
 				}
 

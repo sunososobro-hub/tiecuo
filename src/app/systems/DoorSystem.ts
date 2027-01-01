@@ -94,7 +94,9 @@ export default class DoorSystem extends System {
 	private findHandle(): DoorHandle | null {
 		const {collision, walkState, personPosition, feetHeight, ride} = this.systemManager.getSystem(ControlsSystem);
 
-		return walkState === 'walking' && !ride ? collision.findHandle(personPosition.x, personPosition.z, feetHeight) : null;
+		const handle = walkState === 'walking' && !ride ? collision.findHandle(personPosition.x, personPosition.z, feetHeight) : null;
+
+		return handle?.door.state.isBroken ? null : handle;
 	}
 
 	/** @param person in the coordinates of the tile, or null. @param move from there to the origin of the curtains */

@@ -70,7 +70,7 @@
 4. 做一塊。**至少每 10 分鐘在單上留一行進度**（so 哥 2026-12-26）：時間、做完什麼、下一步；沒做完、沒能 push、卡住也照留，寫卡在哪。第一次留言在開工 10 分鐘內，有改動就一起 push。
 5. 檢查：本機跑 `npm ci && npm run typecheck && npm run lint && npx jest --changedSince=origin/dev`（改到打包或效能相關再加 `npm run build`）。PR 檢查跑相關的測試、打包、下載大小和開得起來（`docs/dev-line.md`「PR 跑哪些」），沒過合不進去；全套測試和效能關卡等進了 `dev` 才跑，紅了 `main` 不動，弄紅的人先修。不用在本機重跑一次。本來就紅的不算你的，PR 裡寫出來。
 6. 改到畫面：`node tools/preview.mjs <資料夾>` 拍改前改後並看過；拍不到就寫「沒看過畫面」。
-7. 檢查過了就開 PR（到 `dev`）、開自動合併：`gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f merge_method=merge`（`gh pr merge --auto` 在工人這裡不能用），檢查一過就自己合進 `dev`，過關再自動上線，不用等。不要直接推 `main` 或 `dev`（只改文件也走 PR）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
+7. 檢查過了就開 PR（到 `dev`）、開自動合併：`gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f merge_method=merge`（`gh pr merge --auto` 在工人這裡不能用；回 422「clean status」＝已經全綠，直接 `PUT …/pulls/<PR>/merge`），檢查一過就自己合進 `dev`，過關再自動上線，不用等。不要直接推 `main` 或 `dev`（只改文件也走 PR）。還不能上線的東西開草稿 PR，不要開自動合併。衝突：把 base 併進來（不 rebase、不 force-push），解不掉就標 `needs-fix`。
 8. 合完放掉 `claimed`，整張做完才關單；`docs/next.md` 有對應列就打勾。
 9. 單子狀態：做完 → 進 `dev` → 過關上線 → 等 so 哥看。PR 內文的 `Closes #` 對 `dev` 沒作用，要自己關單。開了自動合併就收尾：肉眼看得出的貼 `可以看`、留一行去哪看，整張做完就關單，不要停在待做；`看過` 只由 so 哥決定。
 - 審核：`needs-opus` 的 PR 照對錯和上面的規則看，不審自己寫的。

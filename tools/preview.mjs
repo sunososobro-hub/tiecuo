@@ -158,7 +158,7 @@ if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;wind
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
-await c.route(/^https:/,r=>{const u=r.request().url();
+await c.route(/^https:/,async r=>{const u=r.request().url();
  // PARTMOOR=<checkout> answers for partmoor as released: PARTMOOR_SHA is what its versions.json names, the parts come from dist/ of the checkout (issue #744)
  if(process.env.PARTMOOR){if(u.startsWith('https://raw.githubusercontent.com/sunososobro-hub/partmoor/'))return r.fulfill({json:{tiecuo:process.env.PARTMOOR_SHA},headers:h});if(u.startsWith('https://cdn.jsdelivr.net/combine/')){const files=u.slice(33).split(',').map(f=>path.join(process.env.PARTMOOR,f.slice(f.indexOf('/dist/')+1)));return files.every(f=>fs.existsSync(f))?r.fulfill({body:files.map(f=>fs.readFileSync(f,'utf8')).join('\n'),contentType:'text/javascript',headers:h}):r.fulfill({status:404,headers:h})}}
  // MAPMOOR=<checkout> answers for mapmoor as released: its versions.json, and dist/mapmoor.js of the commit asked for (docs/mapmoor-release.md)
@@ -170,7 +170,10 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // LIBRARY=1 reads the model library as it is online (issue #883: the memory the models of the live site take). Fetched here, so CORS is no matter
- if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/'))return r.fetch({timeout:60000}).then(a=>r.fulfill({response:a,headers:{...a.headers(),...h}}),()=>r.abort());
+ if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/')){
+  // One of four hundred files lost on the way turned whole runs red (#1268). A file that is not there is no accident and still fails
+  for(let i=0;;i++){const a=await r.fetch({timeout:60000}).catch(()=>null);if(a&&a.status()<500||i===2)return a?r.fulfill({response:a,headers:{...a.headers(),...h}}):r.abort();await new Promise(f=>setTimeout(f,2000))}
+ }
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
  if(u.startsWith('https://tile.openstreetmap.org/'))return r.fulfill({body:flatTile(),headers:h});
  if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});

@@ -4,12 +4,18 @@ import {toIsland} from "~/lib/scenery/island";
 // The numbers of snorkelling (#1032, #1208), and where the east reef of the island is, with its garden (#1118). All are
 // in `scenery.snorkel` of src/resources/config.json; the reef line is in the island's own meters
 
+export interface LifeModel {
+	model: string;
+	size: number;
+}
+
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number | boolean>;
 	/** The sea of the rest of the map (lib/scenery/sea.ts): meters of water by meters from the land, and the deepest with a reef */
 	sea: {profile: number[][]; reefDepth: number};
-	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts, and for the turtle none */
-	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string>;
+	/** The models of each kind of life under water: one name of `models`, or several to choose from, each `size` times as big as it is;
+	 * empty: the stand-in of three/reef/standIns.ts, and for the turtle none */
+	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string | LifeModel[]>;
 	/** The world under water where there is WebGPU (abyssal-garden/, #1118): where one comes in and the point looked at, in its own meters; seconds to wait for it;
 	 * meters from the water at which it is made ready and let go of again */
 	garden: {on: boolean; enter: number[]; seconds: number; near: number; far: number;
@@ -19,6 +25,13 @@ export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 		life: {fish: {model: string; size: number}[]; turtle: string; turtles: number[][]; near: number; phone: number};
 	};
 };};}).scenery.snorkel;
+
+/** The models of a kind, none where the stand-in is wanted */
+export function getLife(kind: keyof typeof SnorkelConfig.life): LifeModel[] {
+	const named = SnorkelConfig.life[kind];
+
+	return typeof named === 'string' ? named ? [{model: named, size: 1}] : [] : named;
+}
 
 /** The island's own meters from the reef line */
 export function getReefDistance(x: number, z: number): number {

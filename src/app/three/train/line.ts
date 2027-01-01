@@ -310,6 +310,26 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		}
 	};
 
+	let dug = 0;
+	let shape: string = null;
+
+	// the ground gives way (cuttings before the tunnel, nothing growing on the track); anew only where that changed
+	const dig = (): void => {
+		const made = train.getGroundCut(origin, scale);
+		dug = train.version;
+
+		if (made.shape === shape) {
+			return;
+		}
+
+		const {heights} = context;
+
+		shape = made.shape;
+		heights.setCut(made.cut);
+		// the feet go by the finest squares
+		systemManager.getSystem(TerrainSystem).terrainHeightProvider.lid = (x, z): number => made.cut.top(x, z, heights.cellSizes[0]);
+	};
+
 	let wait = 0;
 	let drawn = 0;
 
@@ -331,6 +351,10 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 					return height === null ? null : height / scale;
 				});
+
+				if (dug !== train.version) {
+					dig();
+				}
 			}
 
 			if (controls.walkState === 'walking') {

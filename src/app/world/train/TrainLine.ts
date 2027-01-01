@@ -1,8 +1,15 @@
 import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
+import Cutting, {Alignment, isInCorridor} from "~/lib/scenery/trainGround";
+import type {GroundCut} from "~/app/three/ringGrid";
 import {buildProfile, getStation, getTrainInput, isInside, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
 
 // Where the train of the line is and where one may stand (#1163). No picture here: three/train/line.ts draws what this
 // says. Meters north and east of the line's origin, heights in meters; the game's map units are the caller's business
+
+/** Meters under the rail of the path from which the land covers the track */
+const Buried = 0.2;
+/** Meters of open track after which the land before a mouth counts as cleared of it */
+const Open = 40;
 
 /** Meters beside a car from which one gets in */
 const Reach = 2.5;
@@ -18,9 +25,11 @@ export default class TrainLine {
 	private path: RailPath;
 	/** Counts up when the heights changed: what is drawn has to follow */
 	public version: number = 0;
+	private readonly track: Alignment;
 
 	public constructor(private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings) {
 		this.land = new Array(Math.floor((line.to - line.from) / ProfileStep) + 1).fill(null);
+		this.track = new Alignment(line.path, 20);
 		this.rebuild();
 		// the middle of the train at the first station
 		this.state = createRailState({distance: line.stations[0].distance + this.length / 2});
@@ -97,6 +106,88 @@ export default class TrainLine {
 	/** Meters of height the track is raised by at d: add what the shape says of itself */
 	public base(d: number): number {
 		return this.profile.at(d);
+	}
+
+	/** The land at d as far as it is known */
+	private landAt(d: number): number | null {
+		const at = Math.max(0, Math.min(this.land.length - 1, (d - this.line.from) / ProfileStep));
+		const [low, high] = [this.land[Math.floor(at)], this.land[Math.ceil(at)]];
+
+		return low === null || high === null ? null : low + (high - low) * (at - Math.floor(at));
+	}
+
+	/**
+	 * Before each mouth of a tunnel, as far out as the land covers the track: what is to be cut down. The track stays
+	 * where it is, so the floor goes by it
+	 */
+	public getCuttings(): Cutting[] {
+		const {cutting, corridor, portal} = this.settings;
+		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
+
+		return this.line.mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
+			let reach = portal;
+
+			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
+				const d = mouth + way * away;
+				const land = this.landAt(d);
+
+				if (land !== null && land > this.profile.at(d) + this.along(d).theirY - Buried) {
+					reach = Math.max(reach, away);
+					gap = 0;
+				} else {
+					gap += ProfileStep;
+				}
+			}
+
+			const open = mouth + way * (reach + ProfileStep);
+			const [from, to] = [Math.min(open, mouth - way * ProfileStep * 2), Math.max(open, mouth - way * ProfileStep * 2)];
+
+			return new Cutting(
+				this.line.path.filter(([d]) => d > from - ProfileStep && d < to + ProfileStep), mouth, open, floorAt, corridor, cutting
+			);
+		}));
+	}
+
+	/**
+	 * What the ground has to give way to: the cuttings before the mouths, and the track, where nothing grows. In Mercator
+	 * meters, of which `scale` are a meter here and `origin` is where the line's are counted from. `shape` changes when the
+	 * cuttings do, which land far down the line does not do
+	 */
+	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
+		// only by land that is there: a floor from a guess would take the hill away
+		const cuttings = this.line.mouths.every(([a, b]) => this.isKnown(a - 100, b + 100)) ? this.getCuttings() : [];
+		const boxes = cuttings.map(({box}) => box);
+		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
+
+		return {
+			shape: JSON.stringify(cuttings.map(({open, mouth, floorAt}) =>
+				[open, ...Array.from({length: 17}, (_, i) => Math.round(floorAt(open + (mouth - open) * i / 16) * 10))])),
+			cut: {
+				box: [
+					origin.x + Math.min(...boxes.map(b => b[0])) * scale, origin.y + Math.min(...boxes.map(b => b[1])) * scale,
+					origin.x + Math.max(...boxes.map(b => b[2])) * scale, origin.y + Math.max(...boxes.map(b => b[3])) * scale
+				],
+				top: (x, z, grid): number => {
+					const [north, east] = toLine(x, z);
+					let top = Infinity;
+
+					for (const cutting of cuttings) {
+						const [x0, z0, x1, z1] = cutting.box;
+
+						if (north > x0 && north < x1 && east > z0 && east < z1) {
+							top = Math.min(top, cutting.top(north, east, grid / scale));
+						}
+					}
+
+					return top * scale;
+				},
+				isCleared: (x, z): boolean => {
+					const beside = this.track.find(...toLine(x, z));
+
+					return !!beside && isInCorridor(beside, this.settings.corridor, 1);
+				}
+			}
+		};
 	}
 
 	private rebuild(): void {

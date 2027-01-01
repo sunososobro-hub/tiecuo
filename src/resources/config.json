@@ -18,7 +18,7 @@
 		"start": {"lat": 25.125586, "lon": 121.467024, "yaw": -147},
 		"maxSpeed": 16.7, "acceleration": 1.2, "braking": 1.8, "drag": 0.1,
 		"cars": 2, "car": "bus_city", "length": 12, "width": 2.6, "spacing": 7.2, "wheelbase": 1.8, "coupling": 0.8,
-		"lift": 0.5, "portal": 40,
+		"lift": 0.5, "portal": 40, "corridor": [9.5, 4.5], "cutting": {"depth": 0.6, "slope": 1.5, "most": 300}, "rail": 4,
 		"clear": 25, "sites": [[25.126129, 121.467454, 25.124892, 121.466557], [25.136242, 121.459602, 25.137868, 121.459535], [25.153513, 121.458954, 25.155138, 121.458837], [25.167334, 121.446315, 25.168328, 121.445003]]
 	},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
@@ -563,6 +563,7 @@
 		"bullet_head": {"file": "base/sfx/fight/bullet_head.wav", "zh": "子彈爆頭", "group": "音效", "sub": "槍"},
 		"body_drop_concrete": {"file": "base/sfx/fight/body_drop_concrete.wav", "zh": "倒在水泥地", "group": "音效", "sub": "殭屍"},
 		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"},
+		"grunt_m_1": {"file": "base/sfx/scream/grunt_m_1.wav", "zh": "悶哼（男）", "group": "音效", "sub": "玩家"},
 		"floor_collapse": {"file": "base/sfx/steps/floor_collapse.wav", "zh": "木板撞破", "group": "音效", "sub": "門"},
 		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"},
 		"door_slam": {"file": "base/sfx/doors/door_slam.wav", "zh": "甩門", "group": "音效", "sub": "門"},

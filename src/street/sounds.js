@@ -58,7 +58,7 @@ const RECORDED = {
 	doors: ['door_creak', 'glass_break', 'door_slam'],
 	steps: ['floor_collapse', 'glass_crunch'],   // a door bashed to pieces (#858); through a broken window (#781)
 	scream: [   // of the living (#773), which one is lib/game/screams.ts
-		'found_f_1', 'found_f_2', 'found_m_1', 'found_m_2', 'chase_f_1', 'chase_f_2', 'chase_m_1', 'chase_m_2', 'bitten_f_1', 'bitten_f_2', 'bitten_m_1', 'bitten_m_2'
+		'found_f_1', 'found_f_2', 'found_m_1', 'found_m_2', 'chase_f_1', 'chase_f_2', 'chase_m_1', 'chase_m_2', 'bitten_f_1', 'bitten_f_2', 'bitten_m_1', 'bitten_m_2', 'grunt_m_1'
 	],
 	ambience: ['mask_breath',   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
 		'dog_bark', 'rooster', 'songbird', 'palm_leaf_fall', 'seabird', 'wave_slap', 'boat_knock'],   // now and then around: lib/game/ambience.ts
@@ -73,7 +73,7 @@ const RECORDED = {
 /** How loud each is played: the files are not all equally loud (the step takes are about ten times the old made steps) */
 export const LEVELS = {
 	step_road: .14, step_tile: .12, step_soil: .1, mask_breath: .45, groan: .8, moan: .8, horde: .5, growl_raspy: .65, gurgle: .6, screech: .6, chew: .9,
-	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9, floor_collapse: .9,
+	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, grunt_m_1: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9, floor_collapse: .9,
 	door_slam: .9, glass_crunch: .8,
 	dog_bark: .25, rooster: .2, songbird: .25, palm_leaf_fall: .3, seabird: .25, wave_slap: .35, boat_knock: .3,
 	tongue_out: .8, tongue_stick: .9, tongue_back: .8,

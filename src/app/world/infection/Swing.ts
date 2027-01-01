@@ -1,4 +1,5 @@
 import type {InfectionKit, InfectionPart} from "./parts";
+import {firstStep} from "./firstSteps";
 
 /** Nothing in reach: a snap at the air */
 export default class Swing implements InfectionPart {
@@ -7,6 +8,7 @@ export default class Swing implements InfectionPart {
 
 	public press(): boolean {
 		this.kit.place.controls.playFight(['swing']);
+		firstStep('miss');
 
 		return true;
 	}

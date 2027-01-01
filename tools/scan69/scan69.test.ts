@@ -5,7 +5,6 @@
 // the highest ground along the walls that face the nearest road (mapmoor slopeFloor.planFloor): nothing built changes.
 // Out: SCAN_OUT (JSON lines), one per building and made-up house.
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/resources/config.json", () => ({__esModule: true, default: jest.requireActual("~/resources/config.json")}));
 // No page here: the notice that the ground is flat is written down instead
 jest.mock("~/app/terrain/TerrainNotice", () => ({__esModule: true, default: (text: string): void => console.warn(text)}));

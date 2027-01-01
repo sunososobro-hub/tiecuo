@@ -59,8 +59,10 @@ export default class WalkSounds {
 
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
 			const isTyping = document.activeElement instanceof HTMLInputElement;
+			// the dead have the island map on M (#1260): their sound is turned in the gear's menu
+			const isDead = document.documentElement.classList.contains('is-infect');
 
-			if (e.code === 'KeyM' && !this.button.hidden && !isTyping && !e.repeat && !e.ctrlKey && !e.metaKey) {
+			if (e.code === 'KeyM' && !isDead && !this.button.hidden && !isTyping && !e.repeat && !e.ctrlKey && !e.metaKey) {
 				pressed('mute');
 				this.toggle();
 			}

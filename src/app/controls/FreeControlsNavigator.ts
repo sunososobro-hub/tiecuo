@@ -295,8 +295,9 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.element.addEventListener('wheel', (e: WheelEvent) => this.wheelEvent(e), {passive: false});
 		document.addEventListener('keydown', (e: KeyboardEvent) => this.keyDownEvent(e));
 		document.addEventListener('keydown', (e: KeyboardEvent) => {
-			if (e.code === 'KeyV' && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
-				if (this.isEnabled && this.walkState === 'walking') {
+			// in the map view V tilts the camera (GroundControlsNavigator): the view of the walking is left alone (#1260)
+			if (e.code === 'KeyV' && this.isEnabled && !e.repeat && !(document.activeElement instanceof HTMLInputElement)) {
+				if (this.walkState === 'walking') {
 					pressed('view');
 				}
 

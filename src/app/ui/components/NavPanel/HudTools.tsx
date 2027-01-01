@@ -24,11 +24,14 @@ export function getToolItems(toggleView: () => void): Partial<Record<HudTool, Pa
 		}
 	};
 
+	// M is the island map of the dead (#1260)
+	const soundKey = document.documentElement.classList.contains('is-infect') ? undefined : 'M';
+
 	return Object.fromEntries(getHudTools(
 		document.body.classList.contains('walking'), sound ? sound.getAttribute('aria-pressed') === 'true' : null
 	).map(({key, label}) => [key, {
 		label,
-		key: key === 'view' ? 'V' : key === 'sound' ? 'M' : undefined,
+		key: key === 'view' ? 'V' : key === 'sound' ? soundKey : undefined,
 		// the sound is turned over with the menu still there, to be seen to have happened
 		keep: key === 'sound',
 		data: {'hud-tool': key},

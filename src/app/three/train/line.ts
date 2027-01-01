@@ -10,6 +10,10 @@ import type {Mover, Ride} from "~/app/controls/FreeControlsNavigator";
 import type {VehicleSpec} from "~/app/vehicles/drive";
 import MathUtils from "~/lib/math/MathUtils";
 import {getAskedStart, LineData, TrainConfig, TrainSegment} from "~/lib/scenery/train";
+import createTracks from "~/app/three/train/tracks";
+import createSurface from "~/app/three/train/surfaces";
+import {Alignment} from "~/lib/scenery/trainGround";
+import {layWall} from "~/lib/scenery/trainTracks";
 import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
@@ -30,12 +34,17 @@ const Every = 1;
 const Ahead = 250;
 const SlowSpeed = 5;
 
-interface Piece {
+export interface Piece {
 	mesh: any;
+	/** Meters from the camera within which it is drawn, when not as far as its chunk */
+	within?: number;
 	/** Meters from the chunk's origin, y above the rail; and d of each vertex */
 	shape: Float32Array;
 	along: Float32Array;
 }
+
+/** Of a piece that has no heights yet */
+const NoSphere = {center: {x: 0, z: 0}, radius: 0};
 
 interface Chunk {
 	from: number;
@@ -155,8 +164,10 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 	const toMap = (x: number, z: number): {x: number; z: number} => ({x: origin.x + x * scale, z: origin.y + z * scale});
 	const toLine = (x: number, z: number): {x: number; z: number} => ({x: (x - origin.x) / scale, z: (z - origin.y) / scale});
 
-	const materials = line.materials.map(createMaterial);
-	const railMaterial = new THREE.LineBasicNodeMaterial({color: '#c8ccd0'});
+	const looks = line.materials.map(look => look.surface ?
+		createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined});
+	const tracks = createTracks();
+	const alignment = new Alignment(line.path, 30);
 
 	const makeChunks = (segment: TrainSegment, rows: Int16Array): Chunk[] => segment.chunks.map(chunk => {
 		const group = new THREE.Group();
@@ -168,18 +179,15 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			const {shape, along} = unpackShape(rows, first, count, segment.base);
 			const geometry = new THREE.BufferGeometry();
 			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			geometry.setAttribute('uv', new THREE.BufferAttribute(layPictures(shape, line.materials[key].tile ?? 1), 2));
+			geometry.setAttribute('uv', new THREE.BufferAttribute(line.materials[key].key === 'parapet' ?
+				layWall(shape, (x, z) => alignment.find(chunk.x + x, chunk.z + z)?.d ?? 0) :
+				layPictures(shape, line.materials[key].tile ?? 1), 2));
+			looks[key].request();
 
-			return {mesh: new THREE.Mesh(geometry, materials[key]), shape, along};
+			return {mesh: new THREE.Mesh(geometry, looks[key].material), shape, along};
 		});
 
-		if (chunk.lines) {
-			const {shape, along} = unpackShape(rows, chunk.lines[0], chunk.lines[1], segment.base);
-			const geometry = new THREE.BufferGeometry();
-			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			pieces.push({mesh: new THREE.LineSegments(geometry, railMaterial), shape, along});
-		}
-
+		pieces.push(...chunk.tracks.flatMap(run => tracks(run, unpackShape(rows, run[1], run[2], segment.base))));
 		pieces.forEach(piece => group.add(piece.mesh));
 		context.world.add(group);
 
@@ -487,6 +495,15 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 				}
 
 				chunk.group.visible = isNear && chunk.version > 0;
+
+				for (const {mesh, within} of chunk.pieces) {
+					if (within) {
+						const {center, radius} = mesh.geometry.boundingSphere ?? NoSphere;
+						mesh.visible = Math.hypot(
+							chunk.x + center.x * scale - camera.x, chunk.z + center.z * scale - camera.z
+						) < (within + radius) * scale;
+					}
+				}
 			}
 
 			placeShades();

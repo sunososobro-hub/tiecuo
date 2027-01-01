@@ -49,7 +49,7 @@
 		"parapet": {"reach": 6, "tall": [1.5, 1.95], "top": [0.4, 0.75]}
 	},
 	"materials": [
-		{"key": "ballast", "surface": "ballast", "color": "#9a948a", "tile": 3.6, "from": ["道碴", "道碴枕木"]},
+		{"key": "ballast", "surface": "ballast", "color": "#ffffff", "tile": 3.6, "from": ["道碴", "道碴枕木"]},
 		{"key": "concrete", "texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4, "from": ["混凝土長面", "直結道床", "電纜溝蓋", "高架護欄", "劍潭_花崗石", "室內_石材", "結構001"]},
 		{"key": "platform", "texture": "pavementDiffuse", "color": "#cfcac0", "tile": 2, "from": ["月台地板", "室內_地磚", "劍潭_月台磚"]},
 		{"key": "tile", "texture": "facadeTileWallDiffuse", "color": "#ddd6c8", "tile": 3, "from": ["磁磚", "車站磁磚牆", "車站大廳", "室內_軌道牆"]},
@@ -67,6 +67,6 @@
 		{"key": "red", "texture": null, "color": "#a8574a", "from": ["室內_紅", "紅鋼"]},
 		{"key": "lamp", "texture": null, "color": "#f4f1e4", "from": ["室內_燈條"]},
 		{"key": "plain", "texture": null, "color": "#bdb9b0", "from": []},
-		{"key": "parapet", "surface": "viaduct_parapet", "color": "#c9c6bf", "from": []}
+		{"key": "parapet", "surface": "viaduct_parapet", "color": "#ffffff", "from": []}
 	]
 }

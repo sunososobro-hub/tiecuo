@@ -22,7 +22,7 @@ import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
-import StretchedInstancedObject, {stretchNone} from "~/app/objects/StretchedInstancedObject";
+import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
@@ -135,8 +135,6 @@ const RoofDepth = 12;
 /** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
-/** At all three distances */
-const TownhouseName = /^house\d+(Mid|Far)?$/;
 /** Cars and scooters, and who rides them: they lean with the road */
 const OnWheels = /^(scooter\d|street_(car|parked|ridden|far|rider))/;
 
@@ -579,7 +577,7 @@ export default class ThreeRenderSystem extends System {
 			...[false, true].map(isOnWheels => createSample(
 				instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
 			)),
-			createSample(instance(InstanceStructure.Stretched), this.materials.townhouse, true),
+			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
 			createSample(instance(InstanceStructure.Advanced), wire)
 		]);
 	}
@@ -1376,9 +1374,8 @@ export default class ThreeRenderSystem extends System {
 			// The last one that was drawn: of a model that never got ready nobody has seen anything
 			const previous = entry && (entry.mesh.parent ? entry.mesh : entry.previous);
 
-			// The townhouses share the shader of what hangs on the plain blocks, which is stretched (#1330)
-			const structure = object instanceof StretchedInstancedObject || TownhouseName.test(name) ? InstanceStructure.Stretched :
-				Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
+			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ??
+				(object instanceof StretchedInstancedObject ? InstanceStructure.Stretched : InstanceStructure.Generic);
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
 				this.getInstanceLook(name, object, structure)
@@ -1422,7 +1419,9 @@ export default class ThreeRenderSystem extends System {
 			entry.choice = this.choice;
 		}
 
-		setViews(entry.mesh, this.getInstanceViews(entry.sorted, entry.mesh.castShadow));
+		const views = this.getInstanceViews(entry.sorted, entry.mesh.castShadow);
+
+		setViews(entry.mesh, object instanceof GenericInstancedObject && object.isShadowOnly ? views & ~1 : views);
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
 
 		const standModel = this.getStandModel(name, object);
@@ -1537,8 +1536,6 @@ export default class ThreeRenderSystem extends System {
 		const {min, max} = object.model.boundingBox;
 		const {x, y, z} = this.systemManager.getSystem(SceneSystem).objects.camera.position;
 		const {position} = object;
-		const places = structure === InstanceStructure.Stretched && !(object instanceof StretchedInstancedObject) ?
-			stretchNone(object.instances) : object.instances;
 		const eye = {x: x - position.x, y: y - position.y, z: z - position.z};
 		const stride = InstanceStructureSchemas[structure].componentsPerInstance;
 		const radius = Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2;
@@ -1548,7 +1545,7 @@ export default class ThreeRenderSystem extends System {
 		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
-			const {instances, counts} = thinOut(places, stride, radius, eye, smallest, this.getShadowReaches());
+			const {instances, counts} = thinOut(object.instances, stride, radius, eye, smallest, this.getShadowReaches());
 
 			return {instances, starts: [0, ...counts.map(() => 0)], counts: [instances.length / stride, ...counts]};
 		}
@@ -1558,7 +1555,7 @@ export default class ThreeRenderSystem extends System {
 		// from the instances to the origin of the scene
 		const [left, top] = [position.x - this.pivot.x, position.z - this.pivot.y];
 
-		return sortViews(places, shape, {
+		return sortViews(object.instances, shape, {
 			eye,
 			smallest,
 			// the four sides; `viewVolume` is that of this frame
@@ -1586,10 +1583,10 @@ export default class ThreeRenderSystem extends System {
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */
 	private getInstanceLook(name: string, object: InstancedObject, structure: InstanceStructure): any {
-		const isHouse = TownhouseName.test(name);
-		const plain = structure === InstanceStructure.Stretched ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name));
+		const isHouse = /^house\d+(Mid|Far)?$/.test(name);
+		const plain = isHouse ? this.materials.townhouse : this.getInstanceMaterial(object, structure, OnWheels.test(name));
 
-		if (!object.model.surface || structure !== InstanceStructure.Generic && !isHouse) {
+		if (!object.model.surface || structure !== InstanceStructure.Generic) {
 			return plain;
 		}
 
@@ -1612,6 +1609,11 @@ export default class ThreeRenderSystem extends System {
 
 		if (structure === InstanceStructure.Advanced) {
 			return this.materials.wire;
+		}
+
+		// What hangs on the plain blocks is made of the parts of the townhouses (#1330)
+		if (structure === InstanceStructure.Stretched) {
+			return this.materials.townhouse;
 		}
 
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};

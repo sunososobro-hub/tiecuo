@@ -3,7 +3,6 @@ import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, is
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
-import {stretchNone} from "~/app/objects/StretchedInstancedObject";
 import type {WindowPlace} from "../../../../mapmoor/buildings";
 
 const Scale = 1.1;
@@ -95,10 +94,6 @@ test('packed for the page', () => {
 	expect(buildings.length).toBe(fittings.length * 2);
 	expect(FittingKinds[places[0]]).toBe(fittings[0].kind);
 	expect(places[FittingNumbers * 2 + 1]).toBe(120);
-});
-
-test('a townhouse among the stretched is as large as it was', () => {
-	expect([...stretchNone(new Float32Array([1, 2, 3, 1.5, 0.5, 4, 5, 6, 1, 0]))]).toEqual([1, 2, 3, 1.5, 0.5, 1, 1, 1, 4, 5, 6, 1, 0, 1, 1, 1]);
 });
 
 test('a door cut into the wall takes the window there, and no other', () => {

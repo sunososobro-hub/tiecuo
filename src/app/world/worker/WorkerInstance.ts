@@ -5,7 +5,7 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
-import {readLand} from "~/lib/scenery/town";
+import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
@@ -92,7 +92,7 @@ class WorkerInstance {
 		footbridges: FootbridgeRules,
 		hasTrain?: boolean,
 		line?: LineData,
-		townLand?: ArrayBuffer,
+		townLand?: (ArrayBuffer | null)[],
 		streetTrees?: StreetTreeRules,
 		fittings?: FittingRules | null
 	): void {
@@ -108,7 +108,7 @@ class WorkerInstance {
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,
-			ownLand: townLand ? readLand(townLand) : null
+			ownLand: townLand ? readLands(townLand) : null
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 

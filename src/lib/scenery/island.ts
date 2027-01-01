@@ -16,6 +16,17 @@ const Rad = Math.PI / 180;
 export const IslandScale = 1 / Math.cos(Origin.lat * Rad);
 const Peak = {x: Math.asinh(Math.tan(Origin.lat * Rad)) / Math.PI * World / 2, z: Origin.lon / 360 * World};
 
+/**
+ * The same upwards, for what has to fit the ground as it is drawn: that takes one number for a whole tile of heights, the one of its
+ * north edge (`GroundHeights`). 0.35 m on the top of the mountain. All of the mountain lies in one such tile
+ */
+export const IslandRise = ((): number => {
+	const size = World / 2 ** 12;
+	const north = Math.ceil(Peak.x / size) * size;
+
+	return Math.cosh(north / World * Math.PI * 2);
+})();
+
 /** From its own meters to those of the map: Mercator, x to the north and z to the east */
 export const toMap = (x: number, z: number): {x: number; z: number} => (
 	{x: Peak.x - (z - Origin.z) * IslandScale, z: Peak.z + (x - Origin.x) * IslandScale}

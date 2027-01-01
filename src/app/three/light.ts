@@ -17,6 +17,7 @@ import {createFilm} from "~/app/three/film";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 import withNightDepth from "~/app/three/nightDepth";
+import {withTownMist} from "~/app/three/townMist";
 import weather from "~/app/world/weather/Weather";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
@@ -75,10 +76,19 @@ export default class MapLight {
 			naturalStars: params.get('naturalstars') !== '0'
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
-		scene.backgroundNode = this.outdoor.skyNode;
 		const depth = withNightDepth(this.outdoor);
 		this.night = depth.night;
-		scene.fogNode = depth.node;
+
+		if (isIslandShown()) {
+			const {fog, background} = withTownMist(this.outdoor.uniforms, depth.node, this.outdoor.skyNode);
+
+			scene.fogNode = fog;
+			scene.backgroundNode = background;
+		} else {
+			scene.fogNode = depth.node;
+			scene.backgroundNode = this.outdoor.skyNode;
+		}
+
 		this.outdoor.filmColor(renderer);
 		// The night sky would show its steps
 		renderer.dithering = true;

@@ -6,6 +6,7 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyMistAir} from "~/app/three/mistAir";
+import {townMist} from "~/app/three/townMist";
 import weather from "~/app/world/weather/Weather";
 import {Lying} from "~/app/three/mistWood";
 import {createMistWood} from "~/app/three/mistWoodNodes";
@@ -21,6 +22,9 @@ export const MistLevels = [
 	{haze: 1 / 380, count: 170, alpha: 0.16},
 	{haze: 1 / 170, count: 260, alpha: 0.22}
 ];
+/** In the clouds of the island two thirds are gone after so many meters, and the puffs are thicker than in any fog */
+const CloudHaze = 1 / 35;
+const CloudAlpha = 0.36;
 /** The puffs live in a square this wide around the camera, and are found again at its other side. Metres */
 const Box = 90;
 /** Above the ground, lowest and highest middle of a puff */
@@ -48,6 +52,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 	const shift = TSL.uniform(new THREE.Vector2());
 	const middle = TSL.uniform(new THREE.Vector3());
 	const strength = TSL.uniform(0);
+	const inCloud = TSL.uniform(0);
 
 	if (count > 0) {
 		const {attribute, uv, vec2, vec3, vec4, mix, step, Fn, varyingProperty, cameraViewMatrix, cameraProjectionMatrix, positionGeometry, mx_noise_float} = TSL;
@@ -82,7 +87,8 @@ export default function createMist(context: ThreeContext): ThreePart {
 		const getWood = createMistWood(context.builtUp, context.view);
 
 		material.vertexNode = Fn(() => {
-			const wood = getWood(foot.xz).toVar();
+			// the clouds of the mountain lie in its wood as well
+			const wood = mix(getWood(foot.xz), vec2(1, 0), inCloud).toVar();
 			const height = seed.z.mul(High - Low).mul(mix(1, Lying.middle, wood.y)).add(Low).toVar();
 			const inView = cameraViewMatrix.mul(vec4(foot.add(vec3(0, height, 0)), 1)).toVar();
 			const shape = corner.mul(vec2(1, mix(1, Lying.size, wood.y))).mul(step(0.001, wood.x)).toVar();
@@ -116,10 +122,6 @@ export default function createMist(context: ThreeContext): ThreePart {
 	const choose = (value: string): void => {
 		level = MistLevels[Number(value) - 1] ?? null;
 		mode = value;
-
-		if (mesh && level) {
-			mesh.geometry.instanceCount = countOf(level.count);
-		}
 	};
 
 	if (asked.has('mist')) {
@@ -139,6 +141,12 @@ export default function createMist(context: ThreeContext): ThreePart {
 			// light.ts sets the haze of the moment anew every frame, before the parts
 			applyMistAir(sky, mode, level?.haze ?? null, share);
 
+			// up the mountain of the island one walks through the clouds (#1194), unless no fog at all is wanted
+			const thickest = MistLevels[MistLevels.length - 1];
+			const cloud = mode === '0' ? 0 : townMist.share * share;
+
+			townMist.haze.value = CloudHaze * cloud;
+
 			weather.state.wind.forEach((speed, i) => carried[i] += speed * deltaTime);
 			// in double precision: Mercator metres are too large for the graphics card
 			shift.value.set(
@@ -146,10 +154,12 @@ export default function createMist(context: ThreeContext): ThreePart {
 				THREE.MathUtils.euclideanModulo(carried[1] - z, Box)
 			);
 			middle.value.set(context.camera.position.x, ground, context.camera.position.z);
-			strength.value = (level?.alpha ?? 0) * share;
-			shown = level !== null && share > 0;
+			inCloud.value = cloud;
+			strength.value = Math.max((level?.alpha ?? 0) * share, CloudAlpha * cloud);
+			shown = level !== null && share > 0 || cloud > 0;
 
 			if (mesh) {
+				mesh.geometry.instanceCount = countOf(cloud > 0 ? thickest.count : level?.count ?? 0);
 				mesh.visible = shown;
 			}
 		}

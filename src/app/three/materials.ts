@@ -28,6 +28,7 @@ import {layOnSnow} from './snow';
 import {getRock} from './rock';
 import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
+import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
@@ -446,15 +447,22 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
+			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope.length(), vHeight);
+
+			if (meadow) {
+				color.assign(mix(color, meadow.color, meadow.amount));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
+			}
+
 			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
 			color.assign(mix(color, rock.color, rock.amount));
 			bump.assign(mix(bump, rock.bump, rock.amount));
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
-			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
-			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage.mul(wild)))).mul(rocky).toVar();
 
 			color.assign(mix(color, steep.color, steepness));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
@@ -465,6 +473,11 @@ export default class MapMaterials {
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
+
+			if (meadow) {
+				// where the wood has no trees yet its floor is not seen either
+				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
+			}
 
 			const up = slopeToNormal(vSlope).toVar();
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();

@@ -95,6 +95,8 @@ export const FolkPoses: Record<string, Pose> = {
 			'UpperArm.L': [-0.62 - 0.95 * down, 0, 0.12], 'Forearm.L': [-1.75 + 1.1 * down, 0, 0.62 - 0.5 * down]
 		};
 	}},
+	/** On the knees, the palms together */
+	kneelStill: {seconds: 8, sink: KneelSink, back: 0.12, bones: t => ({...Kneeling, ...Praying, Chest: [0.08 + breath(t, 8)], Head: [0.2]})},
 	/** On the knees with two blocks in the hands, which are thrown */
 	toss: {seconds: 9, sink: KneelSink, back: 0.12, bones: t => {
 		const thrown = during(4, 5.6, t, 0.35);

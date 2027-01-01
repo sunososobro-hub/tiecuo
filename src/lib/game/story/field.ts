@@ -88,8 +88,11 @@ export function isOnField(field: Field, x: number, z: number): boolean {
 /** So many squares ahead it is looked whether one can walk straight on */
 const Ahead = 8;
 
-/** The next place on the way from here; null where there is none */
-export function followField(field: Field, x: number, z: number): Spot | null {
+/**
+ * The next place on the way from here; null where there is none
+ * @param isCareful from square to square, for one who got stuck: it cuts no corners
+ */
+export function followField(field: Field, x: number, z: number, isCareful: boolean = false): Spot | null {
 	const start = squareAt(field, x, z);
 
 	if (start === -1) {
@@ -111,7 +114,7 @@ export function followField(field: Field, x: number, z: number): Spot | null {
 	let index = field.next[start];
 	let found = placeOf(field, index);
 
-	for (let i = 0; i < Ahead && field.next[index] !== index; i++) {
+	for (let i = 0; i < (isCareful ? 0 : Ahead) && field.next[index] !== index; i++) {
 		index = field.next[index];
 		const spot = placeOf(field, index);
 

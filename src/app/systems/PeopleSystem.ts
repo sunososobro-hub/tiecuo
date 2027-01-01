@@ -208,8 +208,6 @@ const CalledByHit = 0.05;
 const CalledByMiss = 0.3;
 /** Nobody appears within this many radians of where one looks, metres near, unless a wall hides it */
 const SightWide = 0.9;
-/** One of the dead needs so much room to come into the street at, metres (#1148) */
-const DeadRoom = 0.45;
 const SightFar = 34;
 /** The counts of a burst are written together, seconds: a phone writes slowly */
 const RecordEvery = 1;
@@ -523,8 +521,8 @@ export default class PeopleSystem extends System {
 			},
 			findNeighbour: (x, z) => this.findNeighbour(x, z),
 			// the dead in the street (W5)
-			hasRoom: (x, z) => this.hasRoom(x, z),
-			isOpen: (x, z) => this.hasRoom(x, z) && this.settlement.allows(x, z) && controls.collision.findRoom(x, z) === null,
+			hasRoom: (x, z, metres) => this.hasRoom(x, z, metres),
+			isOpen: (x, z, metres) => this.hasRoom(x, z, metres) && this.settlement.allows(x, z) && controls.collision.findRoom(x, z) === null,
 			isInView: (x, z) => this.isSeenAt(x, z, Infinity),
 			isShaded: (x, z): boolean => {
 				const ground = this.getFeet({x, z});
@@ -548,7 +546,7 @@ export default class PeopleSystem extends System {
 	}
 
 	/** One of the dead can stand there: on dry ground, in no wall */
-	private hasRoom(x: number, z: number): boolean {
+	private hasRoom(x: number, z: number, metres: number): boolean {
 		const {collision} = this.systemManager.getSystem(ControlsSystem);
 		const ground = this.getFeet({x, z});
 
@@ -556,7 +554,7 @@ export default class PeopleSystem extends System {
 			return false;
 		}
 
-		const pushed = collision.push(x, z, ground, DeadRoom * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+		const pushed = collision.push(x, z, ground, metres * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
 
 		return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
 	}

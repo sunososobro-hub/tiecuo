@@ -8,7 +8,7 @@ import {getWords} from "~/lib/game/story/words";
 import Outbreak from "../../dead/Outbreak";
 import Crowd, {Walker} from "../../people/Crowd";
 import HomeLife from "./HomeLife";
-import StreetDead, {StreetNow, StreetPlace} from "./StreetDead";
+import StreetDead, {BodyRoom, FieldCell, StreetNow, StreetPlace} from "./StreetDead";
 
 // A whole night before the player's house as the map code builds it: the rules, the herd and the door together
 
@@ -74,8 +74,8 @@ function build(day: number, {guests = [], kept = {}, isPhone = false, isInView =
 			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01 && collision.findRoom(x, z) === null;
 		},
 		isInView, isPhone,
-		hasRoom: (x: number, z: number): boolean => {
-			const pushed = collision.push(x, z, Ground, 0.45 * scale);
+		hasRoom: (x: number, z: number, room: number): boolean => {
+			const pushed = collision.push(x, z, Ground, room * scale);
 
 			return Math.hypot(pushed.x - x, pushed.z - z) < 0.01;
 		},
@@ -185,6 +185,10 @@ test('with the door shut, no light and no steps, a whole horde walks about and l
 	expect(world.outbreak.herd.some(({x, z}) => world.home.isInside(x, z))).toBe(false);
 	// and some of them have been right before it
 	expect(Math.min(...world.outbreak.herd.map(dead => metres(dead, world.home.scene.doorstep)))).toBeLessThan(25);
+});
+
+test('no wall is too thin to be seen between two squares of the ways home', () => {
+	expect(FieldCell / 2).toBeLessThan(BodyRoom);
 });
 
 test('on a phone fewer of them are there at once', () => {

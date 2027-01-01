@@ -41,10 +41,15 @@ const MendAlone = 15;
 /** One of them this near: nobody reads about lamps then, metres */
 const HandsFull = 5;
 const SwitchReach = 2.2;
-/** The ways to the front of the house: from how far off, and the side of a square, metres; squares looked at in one frame */
-const FieldReach = 72;
-const FieldCell = 1;
-const FieldStep = 70;
+/**
+ * The ways to the front of the house: from how far off, and the side of a square, metres; squares looked at in one frame. A square is
+ * narrower than the room that is asked for in it, or a thin wall would stand unseen between two of them
+ */
+const FieldReach = 66;
+export const FieldCell = 0.85;
+/** Metres around the middle of one of them that have to be free */
+export const BodyRoom = 0.45;
+const FieldStep = 45;
 /** From here on it is the house itself that one goes round, metres */
 const FieldEnd = 4;
 
@@ -52,10 +57,10 @@ export interface StreetPlace {
 	rise(x: number, z: number, look: number, heading: number, more?: DeadVariety): Dead;
 	isUp(dead: Dead): boolean;
 	lookOf(id: string): number;
-	/** One of them can walk there */
-	hasRoom(x: number, z: number): boolean;
+	/** On dry ground, with so many metres to the nearest wall */
+	hasRoom(x: number, z: number, metres: number): boolean;
 	/** Open ground near houses where one of them can come from: not in a house, not in deep water */
-	isOpen(x: number, z: number): boolean;
+	isOpen(x: number, z: number, metres: number): boolean;
 	/** The player would see one appear there, however far off */
 	isInView(x: number, z: number): boolean;
 	/** Under an arcade, or where the sun does not get */
@@ -227,12 +232,12 @@ export default class StreetDead {
 		}
 
 		if (this.field && !isFieldReady(this.field)) {
-			growField(this.field, FieldStep, this.place.hasRoom);
+			growField(this.field, FieldStep, (x, z) => this.place.hasRoom(x, z, BodyRoom));
 		}
 	}
 
 	/** Along the streets to the front of the house, for one who is still far from it */
-	private getWayHome({x, z}: Dead, to: {x: number; z: number}): {x: number; z: number} | null {
+	private getWayHome({x, z}: Dead, to: {x: number; z: number}, isCareful: boolean): {x: number; z: number} | null {
 		const {field} = this;
 
 		if (!field || !isFieldReady(field) || this.home.scene.isUnderRoof(x, z)) {
@@ -245,7 +250,7 @@ export default class StreetDead {
 			// whoever only roams about the house goes straight once it is there
 			!isFar(to, RoamWide * 2) && isFar({x, z}, RoamWide * 2);
 
-		return isForHouse ? followField(field, x, z) : null;
+		return isForHouse ? followField(field, x, z, isCareful) : null;
 	}
 
 	private isNear({x, z}: {x: number; z: number}, metres: number): boolean {
@@ -319,7 +324,7 @@ export default class StreetDead {
 
 			this.tried++;
 
-			if (this.place.isOpen(spot.x, spot.z) && this.canGetHere(spot) && !this.place.isInView(spot.x, spot.z)) {
+			if (this.isOpen(spot) && this.canGetHere(spot) && !this.place.isInView(spot.x, spot.z)) {
 				this.tried = isCrowd ? Math.min(this.tried, 10) : 0;
 
 				return spot;
@@ -327,6 +332,10 @@ export default class StreetDead {
 		}
 
 		return null;
+	}
+
+	private isOpen({x, z}: {x: number; z: number}): boolean {
+		return this.place.isOpen(x, z, BodyRoom);
 	}
 
 	/** Not from a yard with a wall around it; away from home that is not known */
@@ -380,7 +389,7 @@ export default class StreetDead {
 		});
 		let found = spot();
 
-		for (let i = 0; i < Tries && !this.place.isOpen(found.x, found.z); i++) {
+		for (let i = 0; i < Tries && !this.isOpen(found); i++) {
 			found = spot();
 		}
 
@@ -404,7 +413,7 @@ export default class StreetDead {
 			const reach = (1.5 + Math.random() * Math.min(ShadeReach, 6 + body.stuck + -body.rest * 4)) * scale;
 			const spot = {x: dead.x + Math.cos(angle) * reach, z: dead.z + Math.sin(angle) * reach};
 
-			if (this.place.isOpen(spot.x, spot.z) && this.isFarFromHome(spot, scale) && this.place.isShaded(spot.x, spot.z)) {
+			if (this.isOpen(spot) && this.isFarFromHome(spot, scale) && this.place.isShaded(spot.x, spot.z)) {
 				dead.haunt = {...spot, isStill: true};
 				body.rest = ShadeAgain;
 				body.isShaded = true;
@@ -439,15 +448,22 @@ export default class StreetDead {
 			body.stuck++;
 			body.detour = 1.5 + Math.min(6, body.stuck);
 			body.side = body.stuck % 3 === 0 ? -body.side : body.side;
-		} else if (body.detour === 0) {
+		} else if (moved > wanted * 0.7) {
 			body.stuck = Math.max(0, body.stuck - 1);
 		}
 	}
 
 	/** For `DeadWorld.lead` */
 	public readonly lead = (dead: Dead, to: {x: number; z: number}): {x: number; z: number} => {
-		const next = this.getWayHome(dead, to) ?? this.home.scene.leadDead(dead, to, this.now.seconds) ?? to;
 		const body = this.byDead.get(dead);
+		const way = this.getWayHome(dead, to, body?.stuck > 0);
+
+		// that one leads past everything by itself
+		if (way) {
+			return way;
+		}
+
+		const next = this.home.scene.leadDead(dead, to, this.now.seconds) ?? to;
 
 		if (!body?.detour) {
 			return next;

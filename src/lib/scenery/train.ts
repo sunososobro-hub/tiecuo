@@ -213,12 +213,19 @@ export interface LineData {
 	/** d, north, east, meters above the flat land of the reference */
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];
-	materials: {key: string; texture: string | null; color: string; tile?: number; opacity?: number}[];
+	/** `surface`: a set of pictures of its own (three/train/surfaces.ts) in the place of a `texture` of the map */
+	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number}[];
 	/** The shapes, one file for some hundreds of meters each (lib/scenery/trainSegments.ts) */
 	segments: TrainSegment[];
 }
 
-export interface TrainChunk {x: number; z: number; from: number; groups: number[][]; lines: number[] | null}
+/** What the rails of a track lie on */
+export type TrackBed = 'slab' | 'sleepers';
+
+/** Of a run of track: its first row, how many, meters from the beginning of its track, meters it lies lower than others */
+export type TrackRun = [bed: TrackBed, first: number, count: number, at: number, low: number];
+
+export interface TrainChunk {x: number; z: number; from: number; groups: number[][]; tracks: TrackRun[]}
 
 export interface TrainSegment {
 	file: string;
@@ -227,7 +234,7 @@ export interface TrainSegment {
 	/** The meters its vertices count their place along the line from */
 	base: number;
 	vertices: number;
-	/** `groups` and `lines` count the vertices of this file */
+	/** `groups` and `tracks` count the vertices of this file */
 	chunks: TrainChunk[];
 }
 

@@ -119,6 +119,7 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 			stat: 'setting-quality',
 			options: Config.SettingsSchema.quality.status.map((value, i) => ({value, label: Config.SettingsSchema.quality.statusLabels[i]})),
 			value: (): string => quality.statusValue,
+			applied: (): string => gameHud.picture,
 			pick: (value): void => setQuality({...quality, statusValue: String(value)})
 		},
 		keys: (): [string, string][] => isWalking() ? Keys : [],

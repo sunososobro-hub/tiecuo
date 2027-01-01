@@ -212,7 +212,7 @@ export default class ControlsSystem extends System {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
 			// shooting is done through one's own eyes (#532); V still steps back
-			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie' && Menu.mode !== 'guess';
+			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie';
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;
@@ -648,17 +648,6 @@ export default class ControlsSystem extends System {
 		return problem;
 	}
 
-	/** To a place of 「猜地點」 (#1100), looking that way: false when one does not stand there within `seconds` */
-	public async visit(x: number, z: number, yaw: number, seconds: number, isWater: (x: number, z: number) => boolean = null): Promise<boolean> {
-		this.preferFlight = true;
-		this.activateNavigator(NavigationMode.Free);
-		this.freeNavigator.isThirdPerson = false;
-		this.freeNavigator.walkToLink(x, z, yaw);
-		this.walkingFromLink = false;
-
-		return this.freeNavigator.waitForLanding(isWater, seconds);
-	}
-
 	/** On foot somewhere else, map units: like opening a link there (?debug) */
 	public teleport(x: number, z: number): void {
 		this.preferFlight = true;
@@ -808,8 +797,7 @@ export default class ControlsSystem extends System {
 
 	private updateHash(): void {
 		// an address written now would skip the home page on the next visit
-		// 「猜地點」 says nothing of where one is (#1100)
-		if (this.awaiting || Menu.mode === 'guess') {
+		if (this.awaiting) {
 			return;
 		}
 

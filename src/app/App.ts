@@ -9,7 +9,6 @@ import CursorStyleSystem from './systems/CursorStyleSystem';
 import SystemManager from "./SystemManager";
 import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
-import GuessSystem from "./systems/GuessSystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
@@ -70,8 +69,7 @@ const SystemNames: [new () => System, string][] = [
 	[UISystem, '介面'],
 	[PhoneHudSystem, '手機按鈕'],
 	[SlippyMapSystem, '平面地圖'],
-	[PickingSystem, '點選'],
-	[GuessSystem, '猜地點']
+	[PickingSystem, '點選']
 ];
 const systemNames = new Map(SystemNames);
 
@@ -160,7 +158,6 @@ class App {
 				PhoneHudSystem,
 				HandsSystem,
 				SlippyMapSystem,
-				GuessSystem,
 				VehicleSystem,
 				this.renderSystem,
 				MapWorkerSystem,

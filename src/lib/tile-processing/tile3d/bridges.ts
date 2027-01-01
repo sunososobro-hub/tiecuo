@@ -58,6 +58,41 @@ export interface BridgeSegment {
 	sideB?: [number, number];
 }
 
+/** Something that goes along below bridges and must not be hit, as a train (#1163). Heights as `getGround` has them */
+export interface Underpass {
+	/** Where a deck of half width `half` is in its way: one with its top between `from` and `to` would be hit. Null: nothing there */
+	at(x: number, z: number, half: number): {from: number; to: number} | null;
+	/** Meters from the underside of a deck to its top */
+	thickness: number;
+	/** Rise per meter of the ramps at most, to get over it */
+	steepest: number;
+}
+
+/** Meters between the looks along a stretch of deck */
+const Look = 1;
+
+/** How high the top of this stretch has to be to clear what goes below it, or null: it is not in the way */
+export function getNeededTop(
+	under: Underpass, ax: number, az: number, ay: number, bx: number, bz: number, by: number, half: number, scale: number
+): number | null {
+	const count = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (Look * scale)));
+	let needed: number = null;
+
+	for (let i = 0; i <= count; i++) {
+		const t = i / count;
+		const way = under.at(ax + (bx - ax) * t, az + (bz - az) * t, half);
+		const top = ay + (by - ay) * t;
+		const least = way && way.to + under.thickness * scale;
+
+		// a hand of slack: what was raised to just that height is clear
+		if (way && top >= way.from && top < least - 0.01 * scale) {
+			needed = Math.max(needed ?? least, least);
+		}
+	}
+
+	return needed;
+}
+
 export interface Point {x: number; y: number}
 export interface Line {nodes: Point[]; osmReference?: {type: number; id: number}; descriptor: {pathType?: string; width?: number; bridgeLayer?: number; bridgeStructure?: string}}
 
@@ -184,7 +219,8 @@ export function *buildDecksInSteps(
 	rules: BridgeRules,
 	scale: number,
 	isLoaded: (x: number, z: number) => boolean = (): boolean => false,
-	foot: FootbridgeRules = null
+	foot: FootbridgeRules = null,
+	under: Underpass = null
 ): Generator<void, BridgeSegment[]> {
 	const nodes: Node[] = [];
 	const edges: {a: number; b: number; half: number; layer: number; length: number; flags: number; paint: DeckPaint}[] = [];
@@ -343,8 +379,50 @@ export function *buildDecksInSteps(
 			}
 		}
 
+		const base = new Map(component.map((n, i) => [n, Math.max(ground[i], levels?.get(n) ?? ground[i])]));
+
+		// over what goes below: higher, with ramps that still come down at the ends, steeper if it has to be
+		if (under) {
+			const wanted = new Map<number, number>();
+
+			for (const n of component) {
+				for (const {to, edge} of nodes[n].links) {
+					const needed = n < to ? getNeededTop(under, nodes[n].x, nodes[n].z, base.get(n) + rise[n],
+						nodes[to].x, nodes[to].z, base.get(to) + rise[to], edges[edge].half, scale) : null;
+
+					if (needed !== null) {
+						[n, to].forEach(m => wanted.set(m, Math.max(wanted.get(m) ?? 0, needed - base.get(m))));
+					}
+				}
+			}
+
+			for (const [node, up] of wanted) {
+				const steep = Math.max(slope, up / (distances.get(node) ?? Infinity));
+
+				// too near an end: this stretch is left out below
+				if (up <= rise[node] || steep > under.steepest) {
+					continue;
+				}
+
+				rise[node] = up;
+
+				const raised = [node];
+
+				while (raised.length) {
+					const n = raised.pop();
+
+					for (const {to, length} of nodes[n].links) {
+						if (rise[n] - length * steep > rise[to] + 0.01) {
+							rise[to] = rise[n] - length * steep;
+							raised.push(to);
+						}
+					}
+				}
+			}
+		}
+
 		component.forEach((n, i) => {
-			height[n] = Math.max(ground[i], levels?.get(n) ?? ground[i]) + rise[n];
+			height[n] = base.get(n) + rise[n];
 			grounds[n] = ground[i];
 		});
 	}
@@ -352,7 +430,9 @@ export function *buildDecksInSteps(
 	const segments: BridgeSegment[] = [];
 
 	for (const {a, b, half, flags, paint} of edges) {
-		if (height[a] === null || height[b] === null) {
+		if (height[a] === null || height[b] === null ||
+			// could not be raised: the stretch across is left out
+			under && getNeededTop(under, nodes[a].x, nodes[a].z, height[a], nodes[b].x, nodes[b].z, height[b], half, scale) !== null) {
 			continue;
 		}
 
@@ -375,7 +455,8 @@ export function *buildDecksInSteps(
 
 		for (const path of beside) {
 			yield;
-			segments.push(...getBeside(path, roads, getGround, scale));
+			segments.push(...getBeside(path, roads, getGround, scale).filter(s =>
+				!under || getNeededTop(under, s.ax, s.az, s.ay, s.bx, s.bz, s.by, s.half, scale) === null));
 		}
 	}
 

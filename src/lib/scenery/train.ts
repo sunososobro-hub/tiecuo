@@ -31,6 +31,16 @@ export interface TrainSettings {
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
+	/**
+	 * Bridges of the map across the line: `headroom` meters over the rail to their underside, those with their top more
+	 * than `below` meters under it pass below the track. Raised with ramps no steeper than `steepest` (`steepestFoot`)
+	 */
+	over: {headroom: number; below: number; steepest: number; steepestFoot: number};
+	/**
+	 * Of a tunnel the line begins in: meters its roof stands over the rail, and the dark deep inside it, where the land
+	 * covers the roof. Nearer the mouth the land inside is cut away
+	 */
+	underground: {roof: number; shade: TrainSettings['shade']};
 }
 
 export interface TrainStart {name: string; lat: number; lon: number; yaw: number}
@@ -98,13 +108,35 @@ const Deep = 30;
 export const isUnderStreet = ({from, mouths}: Pick<LineData, 'from' | 'mouths'>, d: number): boolean =>
 	mouths.some(([a, b]) => a <= from && d < b - Deep);
 
+/** Meters the rail of the path of line.json lies above the land it was made on, at d */
+function getRise(path: number[][], d: number): number {
+	let low = 0;
+	let high = path.length - 1;
+
+	while (high - low > 1) {
+		const middle = (low + high) >> 1;
+
+		if (path[middle][0] > d) high = middle;
+		else low = middle;
+	}
+
+	const [a, b] = [path[low], path[high]];
+
+	return a[3] + (b[3] - a[3]) * Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0] || 1)));
+}
+
 /**
  * What of the town is in the way of this line (#1163), in Mercator meters north and east: `isBare`, where no plant may
- * stand, and `isCrossed`, is the outline of a building within the body of a train on either track
+ * stand, `isCrossed`, is the outline of a building within the body of a train on either track, and `isStrungAcross`,
+ * does a wire hang across it
  */
 export function getLineTown(
 	line: Pick<LineData, 'origin' | 'path' | 'from' | 'mouths'>, settings: TrainSettings = TrainConfig
-): {isBare: (x: number, z: number) => boolean; isCrossed: (ring: number[][]) => boolean} {
+): {
+	isBare: (x: number, z: number) => boolean;
+	isCrossed: (ring: number[][]) => boolean;
+	isStrungAcross: (ax: number, az: number, bx: number, bz: number) => boolean;
+} {
 	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
 	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
 	const path = new Alignment(line.path, Math.max(...settings.corridor, ...settings.body) + 1);
@@ -116,7 +148,25 @@ export function getLineTown(
 	};
 
 	return {
-		isBare: (x, z): boolean => isWithin(...toLine(x, z), settings.corridor, 1),
+		// plants go by the roof of the tunnel and not by the street: where the land is lower than it, they would stand in its walls
+		isBare: (x, z): boolean => {
+			const beside = path.find(...toLine(x, z));
+
+			return !!beside && isInCorridor(beside, settings.corridor, 1) &&
+				!(isUnderStreet(line, beside.d) && getRise(line.path, beside.d) + settings.underground.roof <= 0);
+		},
+		isStrungAcross: (ax, az, bx, bz): boolean => {
+			const [[fromX, fromZ], [toX, toZ]] = [toLine(ax, az), toLine(bx, bz)];
+			const steps = Math.max(1, Math.ceil(Math.hypot(toX - fromX, toZ - fromZ)));
+
+			return Array.from({length: steps + 1}, (_, k) => k / steps).some(share => {
+				const beside = path.find(fromX + (toX - fromX) * share, fromZ + (toZ - fromZ) * share);
+
+				// over a tunnel nobody on the train sees them
+				return !!beside && isInCorridor(beside, settings.body, 1) &&
+					!line.mouths.some(([a, b]) => beside.d >= a && beside.d <= b);
+			});
+		},
 		isCrossed: (ring): boolean => {
 			const corners = ring.map(([x, z]) => toLine(x, z));
 			const [xs, zs] = [0, 1].map(k => corners.map(c => c[k]));

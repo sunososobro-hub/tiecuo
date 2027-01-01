@@ -16,6 +16,7 @@ import type Tile from "~/app/objects/Tile";
 import {unpackRoads} from "~/lib/game/traffic";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
+import {DeckLift, FootSlab as FootSlabSize, RoadSlab} from "~/app/three/deckSizes";
 
 // Decks, railings and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
 // Which roads and paths have one is said in the tiles (`roadBridges.ts`, `footbridges.ts`), the switches are in `bridgeRules.ts`
@@ -30,7 +31,7 @@ const Stride = 200;
 const Many = 40;
 /** Seconds between two looks for new tiles or heights */
 const Every = 1;
-const Slab = 0.8;
+const Slab = RoadSlab;
 /** The concrete under the railing of a road */
 const Parapet = 0.35;
 const PierHalf = 0.9;
@@ -38,7 +39,7 @@ const ParapetHalf = 0.1;
 /** Under a road nearer to the ground than this there is no way through */
 const SolidBelow = 2;
 /** The same of a footbridge, in meters. `RailFrom`: somebody would fall that far without a railing */
-const FootSlab = 0.25;
+const FootSlab = FootSlabSize;
 const RailHeight = 1.1;
 const RailFrom = 0.6;
 const HandrailHalf = 0.05;
@@ -46,7 +47,7 @@ const PostHalf = 0.15;
 /** Higher than this over the ground a footbridge stands on piers, and over water on none: the big ones hang */
 const LowDeck = 3;
 /** Decks lie a little above the ground where the ramp begins, so that neither shows through the other */
-const Lift = 0.06;
+const Lift = DeckLift;
 /** Meters: the end of a hanging bridge this near to the ground is a bank */
 const BankHeight = 0.3;
 /** Seconds before models that did not come are asked for again */
@@ -196,6 +197,13 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		/** Four sides from below the ground up to the deck */
 		const addPier = (px: number, pz: number, ground: number, top: number, half: number): void => {
 			const r = half * scale;
+			const way = context.underpass?.road.at(px, pz, r);
+
+			// none where the train goes, unless the pier ends below the track
+			if (way && top > way.from) {
+				return;
+			}
+
 			const ring = [[-r, -r], [r, -r], [r, r], [-r, r]];
 
 			ring.forEach(([dx, dz], i) => {
@@ -508,7 +516,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			const missing = pieces.flatMap(tile => getPlacesBeyond(tile, scale)).filter(place => !isLoaded(...place)).length;
 			const cell = [camera.x, camera.z].map(v => Math.round(v / scale / Stride)).join();
 			const now = over.map(tile => tile.localId).join() + ` ${missing} ${cell}` +
-				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount}`;
+				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount} ${context.underpass?.version() ?? 0}`;
 
 			if (now === signature || !over.length && !index.segments.length) {
 				return;
@@ -521,13 +529,15 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			const start = performance.now();
 
+			const {road: overRoad, foot: overFoot} = context.underpass ?? {road: null, foot: null};
+
 			isBusy = true;
 			context.work.add(function *(): Generator<void> {
 				try {
-					const segments = roadRules ? yield* buildDecksInSteps(pieces, getGround, roadRules, scale, isLoaded) : [];
+					const segments = roadRules ? yield* buildDecksInSteps(pieces, getGround, roadRules, scale, isLoaded, null, overRoad) : [];
 
 					if (footRules) {
-						segments.push(...yield* buildDecksInSteps(pieces, getGround, footRules, scale, isLoaded, footRules));
+						segments.push(...yield* buildDecksInSteps(pieces, getGround, footRules, scale, isLoaded, footRules, overFoot));
 					}
 
 					// Heights come in for all the map around, and mostly nothing changes here

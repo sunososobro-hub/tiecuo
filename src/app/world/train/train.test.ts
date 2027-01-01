@@ -12,6 +12,8 @@ import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {getLineRail} from "~/lib/scenery/train";
 import MathUtils from "~/lib/math/MathUtils";
+import {addPieces, BridgeSegment, buildDecks, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
+import {isInCorridor} from "~/lib/scenery/trainGround";
 
 const Root = path.join(__dirname, '../../../..');
 const line: LineData = JSON.parse(fs.readFileSync(path.join(Root, 'src/resources/train/line.json'), 'utf8'));
@@ -597,9 +599,11 @@ describe('the scenery train (#1163)', () => {
 			for (const [x, y, z] of points) {
 				const found = beside.find(x, z);
 				// in from the mouth, across the whole opening, from under the rail to over the frame's lintel
-				expect((found.d - mouth) * -outward).toBeCloseTo(TrainConfig.shade.inset, 0);
-				expect(found.right).toBeGreaterThan(-9);
-				expect(found.right).toBeLessThan(4);
+				// of the tunnel the line begins in, deep inside where the land covers the roof
+				const deep = i === 0 ? train.getCuttings([line.mouths[0]])[0].mouth : mouth;
+				expect((found.d - deep) * -outward).toBeCloseTo(TrainConfig.shade.inset, 0);
+				expect(found.right).toBeGreaterThan(i === 0 ? -13 : -9);
+				expect(found.right).toBeLessThan(i === 0 ? 5 : 4);
 				expect(y).toBeLessThan(train.base(mouth) + 7);
 			}
 		});
@@ -617,7 +621,10 @@ describe('the scenery train (#1163)', () => {
 			return !at || at.d < 600 ? 2 : null;
 		});
 		const cuttings = train.getCuttings([line.mouths[0]]);
-		expect(cuttings.map(c => c.mouth)).toEqual([mouth]);
+		// the roof stands out of the land: cut in behind the mouth, up to where the land covers it, short of the platform
+		expect(cuttings).toHaveLength(1);
+		expect(cuttings[0].mouth).toBeLessThan(mouth - 150);
+		expect(cuttings[0].mouth).toBeGreaterThan(line.stations[0].distance + 80);
 		expect(cuttings[0].open).toBeGreaterThan(mouth);
 		const row = line.path.find(p => p[0] >= mouth + 20);
 		const {cut} = train.getGroundCut({x: 0, y: 0}, 1);
@@ -725,5 +732,95 @@ describe('the scenery train (#1163)', () => {
 		expect(getGameParams(false).hooks.isReplacedRail).toBeUndefined();
 		expect(getGameParams(false, true).hooks.isReplacedRail).toBeUndefined();
 		expect(getGameParams(false, true, line).hooks.isReplacedRail).toBeDefined();
+	});
+
+	describe('bridges, wires and plants in the way (the line from end to end)', () => {
+		const settings = TrainConfig;
+		const origin = {x: 0, y: 0};
+		const path = new Alignment(line.path, 60);
+		const ground = (): number => 0;
+		const train = new TrainLine(THREE, line, settings);
+		train.refresh(ground);
+		const railAt = (d: number): number => train.base(d) + line.path.find(p => p[0] >= d)[3];
+		/** A bridge of `reach` meters to each side of the line at d, as the tiles say one */
+		const across = (d: number, reach: number, flags: number = PieceFlags.LandStart | PieceFlags.LandEnd): Float32Array => {
+			const i = line.path.findIndex(p => p[0] >= d);
+			const [, x, z] = line.path[i];
+			const [, px, pz] = line.path[i - 1];
+			const [north, east] = [(x - px) / Math.hypot(x - px, z - pz), (z - pz) / Math.hypot(x - px, z - pz)];
+			const out: number[] = [];
+
+			addPieces(out, [{x: x + east * reach + 5000, y: z - north * reach + 5000}, {x: x - east * reach + 5000, y: z + north * reach + 5000}],
+				1, 8, flags, 100000);
+
+			return new Float32Array(out);
+		};
+		const build = (pieces: Float32Array, steepest: number): BridgeSegment[] => buildDecks(
+			[{x: -5000, z: -5000, pieces}], ground, {clearance: 5, perLayer: 4, slope: 0.06, minLength: 40}, 1,
+			() => false, null, steepest ? train.getUnderpass(origin, 1, 0.74, steepest) : null
+		);
+		/** Lowest top over the bodies of the trains */
+		const lowest = (decks: BridgeSegment[]): number => Math.min(...decks.flatMap(s => [0, 0.25, 0.5, 0.75, 1].map(t => {
+			const beside = path.find(s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t);
+
+			return beside && isInCorridor(beside, settings.body) ? s.ay + (s.by - s.ay) * t : Infinity;
+		})));
+
+		test('a bridge across is raised until the train goes under it, and still comes down at its ends', () => {
+			const d = 12000;
+			const before = build(across(d, 120), 0);
+			const after = build(across(d, 120), settings.over.steepest);
+
+			expect(lowest(before) - 0.74).toBeLessThan(railAt(d) + settings.over.headroom);
+			expect(lowest(after) - 0.74).toBeGreaterThanOrEqual(railAt(d) + settings.over.headroom - 0.05);
+			expect(after).toHaveLength(before.length);
+			expect(Math.min(...after.map(s => Math.min(s.ay, s.by)))).toBeCloseTo(0, 5);
+
+			for (const s of after) {
+				expect(Math.abs(s.by - s.ay) / Math.hypot(s.bx - s.ax, s.bz - s.az)).toBeLessThanOrEqual(settings.over.steepest + 0.001);
+			}
+		});
+
+		test('one too short to get up is open where the train goes', () => {
+			const after = build(across(12000, 25), settings.over.steepest);
+
+			expect(after.length).toBeGreaterThan(0);
+			expect(lowest(after)).toBe(Infinity);
+		});
+
+		test('a bridge under the viaduct stays as it was', () => {
+			expect(build(across(3200, 120), settings.over.steepest)).toEqual(build(across(3200, 120), 0));
+		});
+
+		test('no plant in the walls behind the mouth under 民權西路, the green over the station stays', () => {
+			const town = getLineTown({...line, origin: {lat: 0, lon: 0}});
+			const isBare = (d: number): boolean => {
+				const [, x, z] = line.path.find(p => p[0] >= d);
+
+				return town.isBare(x, z);
+			};
+
+			expect([250, 300, 340, 370, 390].map(isBare)).toEqual([true, true, true, true, true]);
+			expect(isBare(90)).toBe(false);
+		});
+
+		test('no wire across the bodies of the trains; those beside and over a tunnel stay', () => {
+			const town = getLineTown({...line, origin: {lat: 0, lon: 0}});
+			const wire = (d: number, from: number, to: number): boolean => {
+				const i = line.path.findIndex(p => p[0] >= d);
+				const [, x, z] = line.path[i];
+				const [, px, pz] = line.path[i - 1];
+				const [north, east] = [(x - px) / Math.hypot(x - px, z - pz), (z - pz) / Math.hypot(x - px, z - pz)];
+
+				return town.isStrungAcross(x - east * from, z + north * from, x - east * to, z + north * to);
+			};
+
+			expect(wire(3200, -20, 20)).toBe(true);
+			expect(wire(12000, -3, 3)).toBe(true);
+			expect(wire(3200, 12, 40)).toBe(false);
+			expect(wire(13400, -20, 20)).toBe(false);
+			expect(getGameParams(false, true).hooks.isStrungAcross).toBeUndefined();
+			expect(getGameParams(false, true, line).hooks.isStrungAcross).toBeDefined();
+		});
 	});
 });

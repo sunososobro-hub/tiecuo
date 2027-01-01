@@ -350,7 +350,7 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
-	// The edge of a quay (quayFittings.ts)
+	// The edge of a quay (mapmoor's `getQuayFittings`)
 	bollard: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 500,

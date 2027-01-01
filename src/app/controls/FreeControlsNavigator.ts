@@ -1478,7 +1478,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.mover?.floor(x, z, feet) ?? this.collision.getFloorHeight(x, z, feet) :
 			null;
 
-		if (this.swim(x, z, height, floor !== null, deltaTime)) {
+		if (this.swim(x, z, floor !== null, deltaTime)) {
 			return;
 		}
 
@@ -1493,7 +1493,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	/** In the water the eyes go by its surface. False on dry land */
-	private swim(x: number, z: number, height: number, isOnFloor: boolean, deltaTime: number): boolean {
+	private swim(x: number, z: number, isOnFloor: boolean, deltaTime: number): boolean {
 		const eye = this.walkState === 'walking' ?
 			this.swimmer?.update(x, z, this.pitch, deltaTime, isOnFloor, this.yaw, this.pressedKeys) ?? null :
 			null;
@@ -1512,7 +1512,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isCrouchToggled = false;
 		this.floorLift = 0;
 		this.eyeHeight = eye;
-		this.camera.position.y = height + eye;
+		// against the surface, which for the sea is at 0: under a cliff the heights of the land go on over the water
+		this.camera.position.y = eye;
 		// no steps and no panting in the water
 		this.camera.position.y -= this.bobOffset;
 		this.bobOffset = 0;

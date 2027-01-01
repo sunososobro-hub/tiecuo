@@ -5,6 +5,8 @@ export interface AroundForest {
 	object: any;
 	near: any;
 	far: any;
+	/** The flat trees beyond the pictures, or null */
+	distant: any;
 	uniforms: Record<string, any>;
 	rules: {big(x0: number, z0: number, x1: number, z1: number): {kind: string; x: number; y: number; z: number; scale: number}[]};
 	update(deltaTime: number, camera: any): void;
@@ -49,9 +51,18 @@ interface ForestParts {
 		edge?: Place;
 		ready: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 		sun: any;
+		/** Flat trees beyond `levels`, see FOREST_DISTANT in partmoor */
+		distant?: {
+			to?: number;
+			most?: number;
+			height?: Place;
+			trees?: Place;
+			ready?: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
+			[option: string]: any;
+		};
 		[option: string]: any;
 	}): AroundForest;
-	forestCanopy(three: any, tsl: any, options: {sun: any; size?: number}): {
+	forestCanopy(three: any, tsl: any, options: {sun: any; size?: number; soft?: number[]; hold?: number; patchy?: number}): {
 		/** Meters on the ground, its normal, meters per pixel */
 		crowns(xz: any, normal: any, pixel?: any): {colour: any; normal: any; lit: any};
 		wave(p: any): any;

@@ -2,6 +2,7 @@ import Config from "~/app/Config";
 import {isOnLandmarkSite} from "~/app/world/landmarks/list";
 import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
 import {getRoadRank} from "~/lib/game/cars";
+import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import {getHomeLots} from "~/lib/game/story/house";
@@ -46,6 +47,8 @@ export function getGameParams(
 			packRoads: packCarRoads,
 			// Nobody lives there (#30)
 			flagBuilding: kind => NonHomeKinds.includes(kind),
+			// Houses of 綠島 are low (#1189)
+			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
 			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y)} : {}),
 			...(line ? {isReplacedRail: getRail(line)} : {})

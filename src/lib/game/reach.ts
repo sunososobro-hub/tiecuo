@@ -73,9 +73,10 @@ export function layDown(one: Point & {heading: number}, down: Down, world: Infec
 			const at = {x: one.x + Math.sin(angle) * shift * world.scale, z: one.z + Math.cos(angle) * shift * world.scale, stands: one.stands};
 
 			// the body has room there on the same floor, and it is no way through a wall
-			const floor = world.floor?.(at.x, at.z, at.stands) ?? at.stands;
+			const floor = world.floor ? world.floor(at.x, at.z, at.stands) : at.stands;
 
-			if (shift && (Math.abs(floor - at.stands) > 0.02 * world.scale || !isFree(at, 0.2, world) || !world.canSee(one, at))) {
+			// upstairs there is nothing to lie on beyond the floor (#1198)
+			if (shift && (floor === undefined || Math.abs(floor - at.stands) > 0.02 * world.scale || !isFree(at, 0.2, world) || !world.canSee(one, at))) {
 				continue;
 			}
 

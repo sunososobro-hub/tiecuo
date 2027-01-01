@@ -17,7 +17,7 @@ const models = {
 	hotPotEatery: 'shops/hot_pot_eatery', retailShop: 'shops/retail_shop', supermarket: 'shops/supermarket', hypermarket: 'shops/hypermarket',
 	gasStation: 'shops/gas_station', postOffice: 'civic/post_office', bank: 'civic/bank', trainStation: 'civic/train_station',
 	metroEntrance: 'civic/metro_entrance', policeStation: 'civic/police_station', fireStation: 'civic/fire_station',
-	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',
+	doorMap: 'doors/door_wood_wide',
 	shoppingBag: 'handheld/shopping_bag',
 	// the edge of quays (#915)
 	bollard: 'styles/modern/realistic/street/bollard', tyreFender: 'styles/modern/realistic/street/tyre_fender',
@@ -25,6 +25,9 @@ const models = {
 	greenTurtle: 'styles/taiwan/realistic/nature/green_turtle',
 	// the temple of the island (#1033)
 	...Object.fromEntries(Object.entries({templeCenser: 'incense_burner_mid', templeColumnLeft: 'dragon_column_left_mid', templeColumnRight: 'dragon_column_mid', templeLionMale: 'stone_lion_male_mid', templeLionFemale: 'stone_lion_female_mid', templeLantern: 'stone_lantern_mid'}).map(([name, file]) => [name, 'styles/taiwan/realistic/temple/' + file])),
+	// the town of the island (#1194)
+	townColumn: 'temple/column_mid', townPot: 'nature/flower_pot_large_far', townCourtTree: 'nature/court_tree_mid', townPine: 'nature/pine_mid', townRoundTree: 'nature/tree_round_mid', townCherry: 'nature/cherry_tree_mid', townRail: 'outdoor/railing_mid', townBench: 'outdoor/bench_stone_mid', townLantern: 'lighting/lantern_temple_far', townHexLantern: 'lighting/hex_lantern_post_far', townRoundLantern: 'lighting/lantern_round_far',
+	templeFurnace: 'styles/taiwan/realistic/temple/jinlu_furnace_mid', templeSlab: 'styles/taiwan/realistic/temple/carved_dragon_slab_mid', templeRidgeDragons: 'styles/taiwan/realistic/temple/ridge_dragons_mid',
 	// litter on the sidewalks (#740), from another style: whole paths
 	...Object.fromEntries(['litter_bricks', 'litter_glass', 'litter_paper', 'trash_bags'].map(n => [n, 'styles/modern/realistic/street/' + n]))
 };

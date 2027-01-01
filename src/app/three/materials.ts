@@ -12,10 +12,9 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {StripeMark} from "~/lib/tile-processing/tile3d/quayWalls";
+import {SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
-import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
@@ -27,7 +26,7 @@ import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
-import {getSteepGround} from './steepGround';
+import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getWaterSurface} from "~/app/three/waterSurface";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
@@ -41,7 +40,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {PavedBlock} from "~/app/three/pavedBlocks";
-import {getFinerJoints} from "~/app/three/slabJoints";
+import {YardJoints} from "~/app/three/grassLand";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
 import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
@@ -396,7 +395,7 @@ export default class MapMaterials {
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
-				block: PavedBlock, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+				block: PavedBlock, joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
 			}, {groundHash, groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
@@ -642,7 +641,7 @@ export default class MapMaterials {
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
 
-				// The curb of a quay beside a road (quayWalls.ts): yellow and black, slanted, a metre from one yellow to the next
+				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
 				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
 					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
@@ -663,6 +662,7 @@ export default class MapMaterials {
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
 			Discard(this.isMadeGround(at, vNormal.x));
+			Discard(isTooSteepToPave(at, vSlope));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
@@ -673,9 +673,9 @@ export default class MapMaterials {
 
 			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
 			If(id.equal(ProjectedTextures.Concrete), () => {
-				const yard = groundYard(at, float(0.5), place.pixel);
+				const yard = groundYard(at, float(0.5), place.pixel, YardJoints);
 
-				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)).mul(getFinerJoints(at, place.pixel)));
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
 			});
 
 			return light({
@@ -688,7 +688,7 @@ export default class MapMaterials {
 		return material;
 	}
 
-	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see mapmoor's `cutInCell` */
 	private isMadeGround(at: any, share: any): any {
 		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
 

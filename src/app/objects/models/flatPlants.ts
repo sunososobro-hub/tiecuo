@@ -6,7 +6,7 @@ import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import type {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // Plants of groves that are only a few pixels high: a picture that turns to the camera instead of the model (#994). The pictures and the rectangles come from
-// meshmoor (docs/shots/refine/418.md there). New engine only; until the pictures are ready, or when they never come, the models stay
+// meshmoor (docs/shots/refine/418.md there). Until the pictures are ready, or when they never come, the models stay
 
 type Rectangle = [left: number, top: number, right: number, bottom: number];
 

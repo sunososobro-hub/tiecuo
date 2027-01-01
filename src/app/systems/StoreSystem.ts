@@ -2,6 +2,7 @@ import '../../../partmoor/budget.js';
 import System from "../System";
 import SceneSystem from "./SceneSystem";
 import TerrainSystem from "./TerrainSystem";
+import {getShopFloor} from "./shopFloor";
 import TileSystem from "./TileSystem";
 import ControlsSystem from "./ControlsSystem";
 import Tile from "../objects/Tile";
@@ -165,10 +166,14 @@ export default class StoreSystem extends System {
 		return this.loading.get(name);
 	}
 
-	/** The ground under the shop: as high as its highest point, so that no earth comes through the floor. Null while not known */
+	/**
+	 * The ground under the shop: as high as its highest point, so that no earth comes through the floor, but no more than
+	 * `MaxSlope` over the lowest; never under the ground at the street, so that no earth covers its front (mapmoor#69). Null while not known
+	 */
 	private getGround(rect: Rect, tile: Tile, scale: number): number | null {
 		const {terrainHeightProvider} = this.systemManager.getSystem(TerrainSystem);
 		const heights: number[] = [];
+		const front: number[] = [];
 
 		for (const across of [-1, 0, 1]) {
 			for (const along of [rect.back, (rect.back + rect.edge) / 2, rect.edge]) {
@@ -184,10 +189,14 @@ export default class StoreSystem extends System {
 				}
 
 				heights.push(height);
+
+				if (along === rect.edge) {
+					front.push(height);
+				}
 			}
 		}
 
-		return Math.min(Math.max(...heights), Math.min(...heights) + MaxSlope * scale);
+		return getShopFloor(heights, front, MaxSlope * scale);
 	}
 
 	/** Finds a spot for everything in the tile. Null while something is still missing for it */

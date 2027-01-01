@@ -17,6 +17,7 @@ import {applyDuel} from "~/lib/game/duel";
 import {applyGuess} from "~/lib/game/guess";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import unzip from './unzip';
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -26,7 +27,7 @@ const ConfigURL = '/config.json';
 const LibraryTimeout = 20000;
 /** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
 const PinnedTimeout = 8000;
-/** The very first pictures hold up the start: they do not wait for the library longer than this */
+/** The start does not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
 
 /** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
@@ -94,6 +95,11 @@ export default new class ModelLibrary {
 		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
 
+	/** The list and the config have come, or the library is too slow to hold up the start for it */
+	public async waitForStart(): Promise<void> {
+		await Promise.race([this.ready, new Promise(resolve => setTimeout(resolve, FirstFrameTimeout))]);
+	}
+
 	/** How many files the library's list did not have, so the bundled copy stands in */
 	public getMissingCount(): number {
 		return this.missing.size;
@@ -122,21 +128,12 @@ export default new class ModelLibrary {
 
 	/**
 	 * Where to get a flat texture, best first. `local` is its bundled copy
-	 * @param isFirst needed before the first frame: a slow library is not waited for
 	 */
-	public async getTextureURLs(local: string, isFirst: boolean = false): Promise<string[]> {
+	public async getTextureURLs(local: string): Promise<string[]> {
 		const path = Textures[local];
 
 		if (!path) {
 			return [local];
-		}
-
-		if (isFirst) {
-			const late = new Promise<boolean>(resolve => setTimeout(() => resolve(true), FirstFrameTimeout));
-
-			if (await Promise.race([this.ready.then(() => false), late])) {
-				return [local];
-			}
 		}
 
 		await this.ready;
@@ -154,6 +151,11 @@ export default new class ModelLibrary {
 
 	/** `level` picks the _mid/_far copy meshmoor keeps beside the model, when there is one; near is the model itself */
 	public async loadModel(name: string, level: 'near' | 'mid' | 'far' = 'near'): Promise<GLBGeometry> {
+		return this.loadModelAs(name, parseGLB, level);
+	}
+
+	/** The same for who wants more of the file than `parseGLB` reads. Where `read` throws, the next best copy is tried */
+	public async loadModelAs<T>(name: string, read: (data: ArrayBuffer) => T, level: 'near' | 'mid' | 'far' = 'near'): Promise<T> {
 		const file = Models[name];
 
 		if (level !== 'near') {
@@ -162,10 +164,12 @@ export default new class ModelLibrary {
 			const paths = this.swappedLevel(path) ?? [path];
 			const urls = paths.filter(p => this.files[p]).map(p => `${LibraryURL}o/${this.files[p]}`);
 
-			return ModelLibrary.loadFirst([...new Set([...urls, ...this.getURLs(file)])], name, parseGLB);
+			return ModelLibrary.loadFirst([...new Set([...urls, Files[path], ...this.getURLs(file)].filter(Boolean))], name, read);
 		}
 
-		return this.loadFile(file, name);
+		await this.ready;
+
+		return ModelLibrary.loadFirst(this.getURLs(file), name, read);
 	}
 
 	/** Things to put around a model, by the name of their own model: x, y, z and turn in degrees */
@@ -189,7 +193,7 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return read(await response.arrayBuffer());
+				return read(await unzip(await response.arrayBuffer()));
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}

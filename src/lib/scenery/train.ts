@@ -11,6 +11,14 @@ export interface TrainSettings {
 	/** The platforms one may begin on, by the code of `?train=<code>`; `home` is the one of a bare `?train` */
 	home: string;
 	starts: Record<string, TrainStart>;
+	/** One drives it oneself; otherwise one sits in it and it goes by itself (#1283). `?drive` in the address does the same */
+	drive: boolean;
+	/** Seconds it stands at every station */
+	dwell: number;
+	/** The eyes at the window: meters left of the middle of the car, ahead of it and over the rail; `turn`: degrees to the left one looks at first */
+	seat: {left: number; forward: number; up: number; turn: number};
+	/** The other view, ahead of the nose */
+	front: {ahead: number; up: number};
 	/** m/s, m/s² */
 	maxSpeed: number; acceleration: number; braking: number; drag: number;
 	/** The cars: how many, the model of the library that stands in for them (the real ones are stage 3), and of one car in meters */
@@ -31,6 +39,17 @@ export interface TrainSettings {
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
+	/**
+	 * Bridges of the map across the line: `headroom` meters over the rail to their underside, those with their top more
+	 * than `below` meters under it pass below the track. Raised with ramps no steeper than `steepest` (`steepestFoot`)
+	 */
+	over: {headroom: number; below: number; steepest: number; steepestFoot: number};
+	/**
+	 * Of a tunnel the line begins in: meters its roof stands over the rail, and the dark deep inside it, where the land
+	 * covers the roof. Nearer the mouth the land inside is cut away. `inside`: meters behind the other mouths at most in
+	 * which land lower than the cars is cut away too
+	 */
+	underground: {roof: number; inside: number; shade: TrainSettings['shade']};
 }
 
 export interface TrainStart {name: string; lat: number; lon: number; yaw: number}
@@ -40,6 +59,10 @@ export const TrainConfig = (config as unknown as {train: TrainSettings}).train;
 /** `?train` in the address turns it on, or `train.on` */
 export const wantsTrain = (search: string, settings: TrainSettings = TrainConfig): boolean =>
 	settings.on || new URLSearchParams(search).has('train');
+
+/** Does one drive it oneself: off unless asked for (#1283) */
+export const wantsDriving = (search: string, settings: TrainSettings = TrainConfig): boolean =>
+	settings.drive || new URLSearchParams(search).has('drive');
 
 /** The station asked for with `?train=<code>`, or null: a bare `?train` and codes nobody has */
 export function getAskedStart(search: string, settings: TrainSettings = TrainConfig): TrainStart | null {
@@ -98,13 +121,35 @@ const Deep = 30;
 export const isUnderStreet = ({from, mouths}: Pick<LineData, 'from' | 'mouths'>, d: number): boolean =>
 	mouths.some(([a, b]) => a <= from && d < b - Deep);
 
+/** Meters the rail of the path of line.json lies above the land it was made on, at d */
+function getRise(path: number[][], d: number): number {
+	let low = 0;
+	let high = path.length - 1;
+
+	while (high - low > 1) {
+		const middle = (low + high) >> 1;
+
+		if (path[middle][0] > d) high = middle;
+		else low = middle;
+	}
+
+	const [a, b] = [path[low], path[high]];
+
+	return a[3] + (b[3] - a[3]) * Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0] || 1)));
+}
+
 /**
  * What of the town is in the way of this line (#1163), in Mercator meters north and east: `isBare`, where no plant may
- * stand, and `isCrossed`, is the outline of a building within the body of a train on either track
+ * stand, `isCrossed`, is the outline of a building within the body of a train on either track, and `isStrungAcross`,
+ * does a wire hang across it
  */
 export function getLineTown(
 	line: Pick<LineData, 'origin' | 'path' | 'from' | 'mouths'>, settings: TrainSettings = TrainConfig
-): {isBare: (x: number, z: number) => boolean; isCrossed: (ring: number[][]) => boolean} {
+): {
+	isBare: (x: number, z: number) => boolean;
+	isCrossed: (ring: number[][]) => boolean;
+	isStrungAcross: (ax: number, az: number, bx: number, bz: number) => boolean;
+} {
 	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
 	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
 	const path = new Alignment(line.path, Math.max(...settings.corridor, ...settings.body) + 1);
@@ -116,7 +161,25 @@ export function getLineTown(
 	};
 
 	return {
-		isBare: (x, z): boolean => isWithin(...toLine(x, z), settings.corridor, 1),
+		// plants go by the roof of the tunnel and not by the street: where the land is lower than it, they would stand in its walls
+		isBare: (x, z): boolean => {
+			const beside = path.find(...toLine(x, z));
+
+			return !!beside && isInCorridor(beside, settings.corridor, 1) &&
+				!(isUnderStreet(line, beside.d) && getRise(line.path, beside.d) + settings.underground.roof <= 0);
+		},
+		isStrungAcross: (ax, az, bx, bz): boolean => {
+			const [[fromX, fromZ], [toX, toZ]] = [toLine(ax, az), toLine(bx, bz)];
+			const steps = Math.max(1, Math.ceil(Math.hypot(toX - fromX, toZ - fromZ)));
+
+			return Array.from({length: steps + 1}, (_, k) => k / steps).some(share => {
+				const beside = path.find(fromX + (toX - fromX) * share, fromZ + (toZ - fromZ) * share);
+
+				// over a tunnel nobody on the train sees them
+				return !!beside && isInCorridor(beside, settings.body, 1) &&
+					!line.mouths.some(([a, b]) => beside.d >= a && beside.d <= b);
+			});
+		},
 		isCrossed: (ring): boolean => {
 			const corners = ring.map(([x, z]) => toLine(x, z));
 			const [xs, zs] = [0, 1].map(k => corners.map(c => c[k]));
@@ -150,12 +213,19 @@ export interface LineData {
 	/** d, north, east, meters above the flat land of the reference */
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];
-	materials: {key: string; texture: string | null; color: string; tile?: number; opacity?: number}[];
+	/** `surface`: a set of pictures of its own (three/train/surfaces.ts) in the place of a `texture` of the map */
+	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number}[];
 	/** The shapes, one file for some hundreds of meters each (lib/scenery/trainSegments.ts) */
 	segments: TrainSegment[];
 }
 
-export interface TrainChunk {x: number; z: number; from: number; groups: number[][]; lines: number[] | null}
+/** What the rails of a track lie on */
+export type TrackBed = 'slab' | 'sleepers';
+
+/** Of a run of track: its first row, how many, meters from the beginning of its track, meters it lies lower than others */
+export type TrackRun = [bed: TrackBed, first: number, count: number, at: number, low: number];
+
+export interface TrainChunk {x: number; z: number; from: number; groups: number[][]; tracks: TrackRun[]}
 
 export interface TrainSegment {
 	file: string;
@@ -164,7 +234,7 @@ export interface TrainSegment {
 	/** The meters its vertices count their place along the line from */
 	base: number;
 	vertices: number;
-	/** `groups` and `lines` count the vertices of this file */
+	/** `groups` and `tracks` count the vertices of this file */
 	chunks: TrainChunk[];
 }
 

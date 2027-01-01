@@ -69,7 +69,7 @@ export function placeOfTap(u: number, v: number, land: string[] = Island.land): 
 /**
  * Where on the picture a finger is, as shares of it, when it is shown with `object-fit: contain` in `box`: the picture of
  * `width` x `height` is scaled to fit and centred. Shares outside 0..1 are the empty bands. On a turned phone both the
- * finger and the box are given as the turned picture has them (`app/sideways/turn`)
+ * finger and the box are given as the turned picture has them (`app/sideways`)
  */
 export function shareOfTap(
 	x: number, y: number, box: {left: number; top: number; width: number; height: number}, width: number, height: number

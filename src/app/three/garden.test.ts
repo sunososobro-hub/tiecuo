@@ -9,6 +9,7 @@ import {hasGarden, isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 jest.mock("~/app/systems/ControlsSystem", () => ({}));
 jest.mock("~/app/menu/menuState", () => ({}));
+jest.mock("~/app/three/gardenLife", () => ({}));
 
 /** `IslandStart` in the island's own meters */
 const toIslandStart = {x: 72.5, z: 108};
@@ -157,6 +158,19 @@ describe('the page of the garden', () => {
 		}
 	});
 
+	it('keeps a world it has grown, and neither works out the rock nor grows anything when it has one (#1281)', () => {
+		const {text} = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js')(main);
+		const order = ['growModels(LV);', 'await wading;', 'const found = await findWorld(LV);', 'if (!found) {\n  const prims', 'POSES, found);',
+			'r.setPipeline(pTerrSh)', 'if (!found) keepWorld(', 'o.buf = o.data = 0'].map(what => {
+			expect(text).toContain(what);
+			return text.indexOf(what);
+		});
+
+		expect(order).toEqual([...order].sort((a, b) => a - b));
+		// of this very page
+		expect(page).toMatch(/const GROWN = '[0-9a-f]{16}';/);
+	});
+
 	it('does not build from a main.js it does not know', () => {
 		const patch = jest.requireActual('../../../abyssal-garden/bridge/main.js.patch.js');
 
@@ -171,7 +185,7 @@ describe('the door of the garden', () => {
 	const made: any[] = [];
 	const inside = {
 		focus: (): number => steps.push('focus'), enterGarden: (): number => steps.push('enter'),
-		parkGarden: (): number => steps.push('park'), hurryGarden: (): number => steps.push('hurry'), closeGarden: (): number => steps.push('close')
+		parkGarden: (): number => steps.push('park'), growGarden: (): number => steps.push('grow'), hurryGarden: (): number => steps.push('hurry'), closeGarden: (): number => steps.push('close')
 	};
 	const keys = new Set<(e: unknown) => void>();
 	const find = (what: string): any => made.find(e => e.dataset.garden === what && !e.isGone);
@@ -259,6 +273,71 @@ describe('the door of the garden', () => {
 		say('ready');
 		expect(door.isReady).toBe(true);
 		door.release();
+	});
+
+	it('makes only the light part ready until someone wades in (#1281)', async () => {
+		const held: boolean[] = [];
+		const door = createDoor({...game, record: {isBroken: false, why: '', hold: is => held.push(is), fail: () => undefined}});
+
+		garden.seconds = 0.02;
+		door.prepare(true);
+		expect(frame.src).toMatch(/&wait$/);
+		frame.onload();
+		say('step', inside, {what: 'Waiting', share: 0.05});
+		door.prepare(true);
+		// stands on the shore for longer than it may take, and nothing is held against the phone
+		await new Promise(done => setTimeout(done, 60));
+		expect([door.isOpen, door.isLight, steps, held]).toEqual([true, true, [], []]);
+
+		garden.seconds = seconds;
+		door.prepare();
+		door.prepare();
+		expect([door.isLight, steps, held]).toEqual([false, ['grow'], [true]]);
+		// the page may only have come now
+		say('step', inside, {what: 'Compiling', share: 0.1});
+		expect(steps.splice(0)).toEqual(['grow', 'grow']);
+		say('ready');
+		expect(door.isReady).toBe(true);
+		door.release();
+		expect(held).toEqual([true, false]);
+		// at once the whole
+		door.prepare();
+		expect(frame.src).not.toMatch(/wait/);
+		door.release();
+	});
+
+	it('hands over the fish of the library when they come, fetches them once, and waits for them nowhere (#1314)', async () => {
+		const got: unknown[] = [];
+		const life = {fish: []} as any;
+		let arrive: (life: unknown) => void = null;
+		const loadLife = jest.fn(() => new Promise<any>(done => arrive = done));
+		const door = createDoor({...game, loadLife});
+
+		Object.assign(inside, {giveLife: (one: unknown): number => got.push(one)});
+		door.prepare();
+		say('step', inside, {what: 'Compiling', share: 0.1});
+		say('ready');
+		expect([door.isReady, got]).toEqual([true, []]);
+		arrive(life);
+		await settle();
+		expect(got).toEqual([life]);
+		door.release();
+		// another page, the same fish
+		door.prepare();
+		say('step', inside, {what: 'Compiling', share: 0.1});
+		expect(got).toEqual([life, life]);
+		expect(loadLife).toHaveBeenCalledTimes(1);
+		door.release();
+		delete (inside as any).giveLife;
+
+		// not even that
+		const poor = createDoor({...game, loadLife: () => Promise.reject(new Error('no'))});
+
+		poor.prepare();
+		await settle();
+		say('ready');
+		expect(poor.isReady).toBe(true);
+		poor.release();
 	});
 
 	it('takes one in again after another level of detail, and out when that does not come', async () => {

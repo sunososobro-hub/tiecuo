@@ -5,7 +5,7 @@ import {Counties} from './counties';
 import type {Lane, Placed} from './traffic';
 
 export interface GuessRules {
-	/** 猜地點 is asked for on the home page, beside 殭屍 */
+	/** 看點猜點 and its list stand on the home page, under 放鬆模式. `?guess` leads there either way */
 	entry: boolean;
 	rounds: number;
 	/** Standing and looking round, seconds */
@@ -195,6 +195,11 @@ export const revealed = (game: GuessGame): LatLon | null =>
 export const GuessBoardGame = 'tiecuo-guess';
 export const MostGuessScore = 1000;
 export const toGuessScore = (rate: number): number => Math.round(Math.max(0, Math.min(100, rate)) * 10);
+/** Every question is looked at for its whole time, so no game is over sooner than this */
+export const leastGuessSeconds = (rules: GuessRules = DefaultGuessRules): number =>
+	rules.rounds * (rules.canWalk ? rules.walkSeconds : rules.lookSeconds);
+export const isGuessScore = (score: unknown): boolean =>
+	typeof score === 'number' && Number.isInteger(score) && score >= 0 && score <= MostGuessScore;
 export const describeGuessScore = (score: number): string => `命中率 ${(score / 10).toFixed(1)}%`;
 
 /** For 「複製成績」: no places in it */

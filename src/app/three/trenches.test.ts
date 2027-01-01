@@ -96,3 +96,28 @@ it.each([['across', 1, 0, 294, 120], ['slantwise', 0.7, 0.7, 294, 114], ['along 
 		expect(lifts[lifts.length - 1]).toBeCloseTo(0, 3);
 	}
 );
+
+it('opens the land over the floor of an open house with land above it, and closes it when the house goes (mapmoor#69)', async () => {
+	const {tile, land, opening, part} = createPlace();
+	const house = {landAbove: true, floor: [[[298, 118], [302, 118], [302, 122]], [[298, 118], [302, 122], [298, 122]]]};
+	const flat = {floor: [[[310, 118], [314, 118], [314, 122]]]};
+	const lot = {...tile, trenches: null, interiors: [flat]};
+
+	part.addTile(lot, null, []);
+	part.update(0);
+	await new Promise(resolve => setTimeout(resolve));
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+
+	lot.interiors.push(house);
+	part.update(0);
+	await new Promise(resolve => setTimeout(resolve));
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['open', 1]);
+	expect(opening.picture.image.data.some((value: number) => value > 0)).toBe(true);
+
+	lot.interiors.pop();
+	part.update(0);
+	expect([land.material, opening.isOn.value]).toEqual(['plain', 0]);
+	expect(opening.picture.image.data.every((value: number) => value === 0)).toBe(true);
+});

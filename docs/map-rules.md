@@ -36,7 +36,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖上沒標材質和顏色的房子，依建物編號分到：二丁掛六成、洗石子兩成、水泥粉光兩成。有標的照標的畫。比例在 `buildingStyle.ts`，貼圖用 meshmoor 的 `tools/surfaces/drawn.py` 從那邊的材質做。改前改後：`docs/shots/house-walls.jpg`。
 
-零件透天厝牆色的面另外畫二丁掛磚縫（`instanceGeneric.frag`，遠了淡成平均色）。改前改後：`docs/shots/map-house-tiles.jpg`。
+零件透天厝牆色的面另外畫二丁掛磚縫（`three/materials.ts`，遠了淡成平均色）。改前改後：`docs/shots/map-house-tiles.jpg`。
 
 ## 地面
 
@@ -80,9 +80,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖磚沒有土地使用分區，街區用途是用附近建物的 `building` 標籤推的；`yes` 算不明。只看得到同一格圖磚的房子。圖上自己畫的地面（停車場、廣場、有 `surface` 的物件）照舊蓋在上面。程式：`taiwan/forecourts.ts`。
 
-混法在 `src/resources/shaders/terrain.frag`，邊緣在 `projected.frag` 和 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `Config.TerrainUsageSDFPasses` 和 `sdfDownscaleFromUint.frag`。
+混法在 `three/materials.ts` 和 `groundNodes.ts`，邊緣另看 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `three/BuiltUpLand.ts`。
 
-碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`（舊引擎是 `projected.frag` 的 `wearRoad`，沒有下面的舊化）。路口見「標線」。
+碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
 
 ### 柏油的舊化
 
@@ -105,7 +105,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 水
 
-河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。畫法只有一份：`shaders/chunks/water.glsl`，`projected.frag` 和遠處的 `terrain.frag` 都用它。離岸多遠由 mapmoor `src/tile3d/shore/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。 這段是舊引擎。新引擎（#1086）用 partmoor 的 `clearWaterNodes`（移植自 Cozywater，MIT）：近岸灰綠、河心深藍綠，倒映天空，波峰有碎亮點，斷續的白線和岸邊細泡沫；顏色在 `waterSurface.ts` 的 `Look`。改前改後：`docs/shots/1086-clear-water.jpg`。
+河、溪、埤塘、海同一套水色（#121）：綠褐帶濁，波紋會動，反射天空；離岸 9 公尺內由淺變深。離岸多遠由 mapmoor `src/tile3d/shore/shores.ts` 算好放在貼圖座標 U；兩塊河面相接處、圖磚邊界不算岸。小溪中間當成 4 公尺深，不然看起來像泥土路。 畫法（#1086）用 partmoor 的 `clearWaterNodes`（移植自 Cozywater，MIT）：近岸灰綠、河心深藍綠，倒映天空，波峰有碎亮點，斷續的白線和岸邊細泡沫；顏色在 `waterSurface.ts` 的 `Look`。改前改後：`docs/shots/1086-clear-water.jpg`。
 
 會流的水（#248，只有新引擎畫）：有 `waterway` 線穿過的河面和溪照流向動，波紋沿河拉長、往下游跑；埤塘、海、沒有線的水面照舊不流。
 
@@ -145,11 +145,18 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
-**水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
+**水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
-**溝邊不長草**（mapmoor#82）：溝的混凝土緣不在地表資料裡，所以另外記挖開的溝口和平面溝條（規則、索引和退縮數字在 mapmoor `docs/placement.md`；`three/ditchClear.ts` 只挑出平面溝條）；草葉按自己的大小退開，坡面植物退 0.6 公尺；樹林地被在做圖磚時多讓 0.6 公尺（mapmoor `tile3d/forestRoom.ts`），鎮上的雜草叢整叢不放（`keepWeedsOffDitches`）。溝岸的姑婆芋是刻意種在岸上的，不動。改前改後（草葉染成洋紅）：`docs/shots/mapmoor-82/`。
+**溝邊、溝蓋、人孔上不長東西**（mapmoor#82、#102）：什麼會擋什麼、各留多少，是 mapmoor 的一張表（`docs/placement.md` 的「占位」）。要在地上放東西，先問 `context.occupied.mayStand(種類, x, z, 伸到多遠)`（`three/OccupiedGround.ts`），不要自己另外寫退開。
+- 草葉、坡面植物和石塊、樹林地被都照自己的實際寬度問；做圖磚時鎮上的雜草叢問同一張表（`clearWeedClumps`）。這裡只留「哪張貼圖是哪種占位」（`tile3d/occupants.ts`）。
+- 加一種路上的固定物：mapmoor 的表加一列，這裡的 `materialNumbers.ts`、`pictureMaterials.ts`（`use: 'fixture'`）各加一行；撒東西的程式不用改。
+- 溝蓋、人孔在地表格裡算它下面的路。以前算「非路面」，路中間等於有個洞，坡面植物就圍著人孔長。
+- 坡面植物只長在坡旁的路緣，平地的路緣不長。
+- 樹林網格自己讓水溝 0.6 公尺（mapmoor `tile3d/forestRoom.ts`）。溝岸的姑婆芋是刻意種在岸上的，不動。
 
-岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
+改前改後：水溝 `docs/shots/mapmoor-82/`（草葉染成洋紅），溝蓋和人孔 `docs/shots/mapmoor-102/`。
+
+岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`three/waterBank.ts`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
 新引擎的岸（#1085）：同一套畫法在 `three/waterBank.ts`，貼圖用已載入的地面貼圖；海（圖磚帶海面高度的那些）不畫。流動的河和水圳轉角磨圓（mapmoor `src/tile3d/shore/smoothShore.ts`），靜水、海、圖磚切邊、兩塊水共用的點照圖資不動。改前改後：`docs/shots/1085-bank.jpg`。
 
@@ -351,8 +358,6 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 遠山的明暗 | 背光的坡整片暗下來（影子圖畫不到的遠處也是）；遠處單顆樹冠淡成樹群的明暗 | `forestLand.ts` 的 `Crowns` |
 | 走路 | 大樹的樹幹會擋人，小樹和灌木走得過去 | `WalkCollision.getTrunks` |
 
-舊引擎（`?engine=old`）還是每格（約 15 公尺）一棵，位置在整格裡亂數，不放廟口榕樹（#249）。
-
 看圖：觀霧 `24.52017,121.11291,4.9,285,20`（這裡的高度圖要連得到 Terrain Tiles 才有起伏）、清境的山路 `24.08883,121.17241,6,45,14`（自己的高度圖就有）。改前改後：`docs/shots/forest-250.jpg`。
 
 遠山（#1207）：南方澳往山上看 `24.58300,121.86650,3,270,150` 加 `?fly&mist=4`，上改前、下改後：`docs/shots/1207/hills.jpg`。碼頭背後是山：`docs/shots/1207/quay.jpg`（綠島南寮漁港的真圖磚，背後用 `HILL` 墊 30 公尺假山腳）。
@@ -400,13 +405,13 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 | | 近 | 中 | 遠 | 更遠 |
 |---|---|---|---|---|
-| 樹 | 30 公尺內 | 130 公尺 | 500 公尺（48 面的圖片版） | 原本的樹圖（`tree.frag` 調亮到接近） |
+| 樹 | 30 公尺內 | 130 公尺 | 500 公尺（48 面的圖片版） | 原本的樹圖（調亮到接近） |
 | 灌木、野草 | 20 公尺 | 60 公尺 | 350 公尺 | 不畫 |
 | 盆栽 | 18 公尺 | 100 公尺 | | 不畫 |
 
 手機（觸控）是上面的 0.65 倍、葉子貼圖縮一半。影子最細只用中距離模型。檳榔、香蕉還是原本的。程式：`app/objects/Plants.ts`、`models/plantPlacing.ts`。R2 抓不到用打包的同一份檔。
 
-新舊引擎吃同一批實例；葉子材質一邊一份：舊的 `instanceGeneric.frag`，新的 `three/materials.ts` 的 `createFoliage`。新引擎裡草、灌木、盆栽不投影。
+葉子材質在 `three/materials.ts` 的 `createFoliage`。草、灌木、盆栽不投影。
 
 改前改後（新引擎，左改前、右改後；假地圖）：`docs/shots/plants-266.jpg`。軟體繪圖（WebGL2）量的每格面數（含影子）和每格時間，只能前後比：
 

@@ -5,8 +5,7 @@ import {ShopKinds} from "~/lib/game/shopKinds";
 import cutAway from "~/lib/game/cutAway";
 
 // the font and the list of models are not there in tests
-jest.mock("~/app/render/textures/requestMeshTextures", () => ({requestExtrudedTextures: (): void => undefined}));
-jest.mock("~/app/objects/TileLabelBuffers", () => ({}));
+jest.mock("~/app/surfaces/requestMeshTextures", () => ({requestExtrudedTextures: (): void => undefined}));
 
 const wall = {ax: 0, az: 0, bx: 10, bz: 0, nx: 0, nz: 1};
 

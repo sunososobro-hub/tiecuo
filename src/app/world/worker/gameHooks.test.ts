@@ -42,7 +42,7 @@ describe('what the game hangs on the map', () => {
 		expect(getGameParams(true).hooks.getLots).toBeUndefined();
 	});
 
-	test('landmarks take their site only with a key, and only in the new engine', () => {
+	test('landmarks take their site only with a key, and only where they are drawn', () => {
 		const {x, y} = MathUtils.degrees2meters(Tower.lat, Tower.lon);
 
 		expect(isTaken).toBeNull();

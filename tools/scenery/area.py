@@ -3,11 +3,21 @@
 
   python3 tools/scenery/area.py <capture.json> tools/scenery/areas/<area>.json src/resources/reserved/town <area>
 
-The capture has, beside what capture.js gives: props [{id, at: [[x, y, z, turn, scaleX, scaleY, scaleZ]]}], solids [{x, z, r, lo, hi}
-or {x0, z0, x1, z1, lo, hi}], lo and hi the lowest and highest ground around it. The options (see areas/summit.json): box, lift,
-slots {id: name in modelSlots.json, or [name, meters tall]}, props (more of them, in the meters of the scene), floors (the same)."""
-import json, sys
+The capture has, beside what capture.js gives: props [{id, at: [[x, y, z, turn, scaleX, scaleY, scaleZ]]}], solids [{x, z, r, lo, hi},
+{x0, z0, x1, z1, lo, hi} or, turned, {quad: four [x, z], lo, hi}], lo and hi the lowest and highest ground around it; and if the ground
+is paved unevenly, grid {x0, z0, step, columns, rows} with paved: a height in centimeters for each, or null. The options (see
+areas/summit.json): box, lift, slots {id: name in modelSlots.json, or [name, meters tall]; an id which is such a name needs none}, big [names, or patterns for them: what
+is as big as a house and seen from afar],
+props (more of them, in the meters of the scene), floors (the same), leaveOut {pattern for names: which parts of
+such a model are not drawn, a pattern for the names of its nodes}. Handed on as it is: water (src/lib/scenery/town.ts says what
+it is). wood [names]: trees, drawn a kind at a time and seen from afar; their places are many and go into a file of their own,
+<area>_wood.bin, six int16 for each: x, y, z in centimeters, turn in 1/10000, width and height in 1/1000. rooted [those which grow out
+of the ground: land.mjs sets them down on it]."""
+import json, math, re, sys
+from array import array
 
+# No height, in a file of heights
+Nowhere = -32768
 # Shoes stand on the paving, which is drawn this much above the height one walks on
 Paving = 0.06
 Below, Above = 0.5, 3.5
@@ -20,37 +30,66 @@ def main(source, options, folder, area):
 	taken, opt = json.load(open(source)), json.load(open(options))
 	lift, props = opt.get('lift', 0), {}
 	models = json.load(open(f'{folder}/../../models.json'))['models']
+	names = json.load(open(f'{folder}/../../modelSlots.json'))['models']
 
-	def put(slot, x, y, z, turn=0, scale=1, wide=None):
-		props.setdefault(slot, []).append([short(x), short(y + lift), short(z), short(turn, 3), short(scale, 3)] +
-			([short(wide, 3)] if wide is not None and abs(wide - scale) > 1e-3 else []))
+	def put(slot, x, y, z, turn=0, scale=1, wide=None, deep=None):
+		wide = scale if wide is None else wide
+		deep = wide if deep is None else deep
+		more = [wide, deep] if abs(deep - wide) > 1e-3 else [wide] if abs(wide - scale) > 1e-3 else []
+		props.setdefault(slot, []).append([short(x), short(y + lift), short(z), short(turn, 3), short(scale, 3)] + [short(v, 3) for v in more])
 
 	for prop in taken['props']:
-		slot = opt['slots'].get(prop['id'])
+		slot = opt.get('slots', {}).get(prop['id'], prop['id'] if prop['id'] in names else None)
 		if slot is None:
 			print('left out:', prop['id'], len(prop['at']))
 			continue
-		for x, y, z, turn, wide, scale, *_ in prop['at']:
+		for x, y, z, turn, wide, scale, *rest in prop['at']:
+			deep = rest[0] if rest else wide
 			if isinstance(slot, list):
 				model = models[slot[0]]
 				put(slot[0], x, y, z, turn, slot[1] / (model['max'][1] - model['min'][1]) * scale)
 			else:
-				put(slot, x, y, z, turn, scale, wide)
+				put(slot, x, y, z, turn, scale, wide, deep)
 	for slot, places in opt.get('props', {}).items():
 		for place in places: put(slot, *place)
 
-	floors = [{**f, **{k: short(f[k] + lift + Paving) for k in ('y', 'y1') if k in f}} for f in opt['floors']]
+	floors = [{**f, **{k: short(f[k] + lift + Paving) for k in ('y', 'y1') if k in f}} for f in opt.get('floors', [])]
+	more = []
+	if 'paved' in taken:
+		heights = array('h', [Nowhere if h is None else round(h + (lift + Paving) * 100) for h in taken['paved']])
+		if sys.byteorder == 'big': heights.byteswap()
+		open(f'{folder}/{area}_floor.bin', 'wb').write(heights.tobytes())
+		more.append('\t"paved": ' + json.dumps({'file': f'{area}_floor.bin', **taken['grid']}))
+	big = [slot for slot in props if any(re.fullmatch(pattern, slot) for pattern in opt.get('big', []))]
+	if big:
+		more.append('\t"big": ' + json.dumps(big))
+	leftOut = {slot: pattern for slot in props for key, pattern in opt.get('leaveOut', {}).items() if re.fullmatch(key, slot)}
+	if leftOut:
+		more.append('\t"leaveOut": ' + json.dumps(leftOut))
+	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('water',) if key in opt]
+	if 'wood' in opt:
+		numbers = array('h')
+		for slot in opt['wood']:
+			for x, y, z, turn, scale, *wide in props[slot]:
+				wide = wide[0] if wide else scale
+				numbers.extend(round(v) for v in (x * 100, y * 100, z * 100, (turn + math.pi) % (2 * math.pi) * 10000 - 10000 * math.pi, wide * 1000, scale * 1000))
+		if sys.byteorder == 'big': numbers.byteswap()
+		open(f'{folder}/{area}_wood.bin', 'wb').write(numbers.tobytes())
+		more.append('\t"wood": ' + json.dumps({'file': f'{area}_wood.bin', 'kinds': {slot: len(props.pop(slot)) for slot in opt['wood']}, 'rooted': opt.get('rooted', [])}))
 	solids = []
 	for s in taken['solids']:
-		where = ('x', 'z', 'r') if 'r' in s else ('x0', 'z0', 'x1', 'z1')
-		solids.append([short(s[k]) for k in where] + [short(s['lo'] + lift - Below, 1), short(s['hi'] + lift + Above, 1)])
+		if 'quad' in s:
+			where = [v for corner in s['quad'] for v in corner]
+		else:
+			where = [s[k] for k in (('x', 'z', 'r') if 'r' in s else ('x0', 'z0', 'x1', 'z1'))]
+		solids.append([short(v) for v in where] + [short(s['lo'] + lift - Below, 1), short(s['hi'] + lift + Above, 1)])
 
 	rows = lambda items, n=1: ',\n'.join('\t\t' + ', '.join(json.dumps(i) for i in items[k:k + n]) for k in range(0, len(items), n))
 	text = ',\n'.join([
 		'{\n\t"note": ' + json.dumps(opt['note'], ensure_ascii=False), '\t"box": ' + json.dumps(opt['box']),
 		'\t"files": ' + json.dumps({k: f'{area}_{k}.glb' for k in ('far', 'near')}),
 		'\t"props": {\n' + ',\n'.join(f'\t\t"{k}": {json.dumps(v)}' for k, v in props.items()) + '\n\t}',
-		'\t"floors": [\n' + rows(floors) + '\n\t]', '\t"solids": [\n' + rows(solids, 6) + '\n\t]\n}\n'])
+		'\t"floors": [' + ('\n' + rows(floors) + '\n\t' if floors else '') + ']', *more, '\t"solids": [\n' + rows(solids, 6) + '\n\t]\n}\n'])
 	json.loads(text)
 	open(f'{folder}/{area}.json', 'w').write(text)
 	print(f"{area}: {sum(map(len, props.values()))} props of {len(props)} kinds, {len(floors)} floors, {len(solids)} solids")

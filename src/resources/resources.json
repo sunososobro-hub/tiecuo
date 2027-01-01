@@ -443,10 +443,6 @@
   "url": "/textures/surfaces/tennis_pitch_diffuse.webp",
   "type": "image"
  },
- "tennisPitchNormal": {
-  "url": "/textures/surfaces/tennis_pitch_diffuse.webp",
-  "type": "image"
- },
  "manicuredGrassDiffuse": {
   "url": "/textures/surfaces/manicured_grass_diffuse.webp",
   "type": "image"
@@ -747,10 +743,6 @@
   "url": "/textures/surfaces/pitch_generic_normal.webp",
   "type": "image"
  },
- "biomeMap": {
-  "url": "/textures/data/biomes_blurred.webp",
-  "type": "image"
- },
  "genericTerrainColor": {
   "url": "/textures/surfaces/generic_terrain_color.webp",
   "type": "image"
@@ -759,48 +751,8 @@
   "url": "/textures/surfaces/generic_terrain_normal.webp",
   "type": "image"
  },
- "noise": {
-  "url": "/textures/data/noise.webp",
-  "type": "image"
- },
  "windowPanes": {
   "url": "/textures/buildings/facades/window_pane_variants.webp",
-  "type": "image"
- },
- "waterNormal": {
-  "url": "/textures/surfaces/water_normal.webp",
-  "type": "image"
- },
- "blue_noise_rgba": {
-  "url": "/textures/data/blue_noise_rgba.webp",
-  "type": "image"
- },
- "starmap0": {
-  "url": "/textures/starmap/px.webp",
-  "type": "image"
- },
- "starmap1": {
-  "url": "/textures/starmap/nx.webp",
-  "type": "image"
- },
- "starmap2": {
-  "url": "/textures/starmap/py.webp",
-  "type": "image"
- },
- "starmap3": {
-  "url": "/textures/starmap/ny.webp",
-  "type": "image"
- },
- "starmap4": {
-  "url": "/textures/starmap/pz.webp",
-  "type": "image"
- },
- "starmap5": {
-  "url": "/textures/starmap/nz.webp",
-  "type": "image"
- },
- "fontSDF": {
-  "url": "/textures/data/Inter-Regular.webp",
   "type": "image"
  },
  "concreteDiffuse": {

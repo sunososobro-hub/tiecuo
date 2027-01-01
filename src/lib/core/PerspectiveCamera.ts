@@ -35,8 +35,4 @@ export default class PerspectiveCamera extends Camera {
 	public get effectiveFov(): number {
 		return Math.max(this.fov, this.minFov) / this.zoomFactor;
 	}
-
-	public getFocalLength(sensorHeight: number): number {
-		return this.projectionMatrix.values[5] * sensorHeight / 2;
-	}
 }

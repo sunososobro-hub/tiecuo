@@ -2,12 +2,13 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 236 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 240 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
 - 模型的中文名、大類、小類寫在 meshmoor `games/tiecuo/config.json` 的 `info`、`groups`（型錄，#453）；音效清單寫在本倉庫 `config.json` 的 `sounds`。改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
+- 庫裡的內建備份和 meshmoor 是同一個檔；打包出去的 `build/models`、`build/library` 裡的 GLB 是 gzip（同名），讀的時候解開（`src/app/world/unzip.ts`），省下載量（#1194）。
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
@@ -55,10 +56,43 @@
 | `townLantern` | 廟簷燈籠 | `styles/taiwan/lowpoly/lighting/lantern_temple_far.glb` |
 | `townHexLantern` | 殿內六角燈 | `styles/taiwan/lowpoly/lighting/hex_lantern_post_far.glb` |
 | `townRoundLantern` | 小殿圓燈籠 | `styles/taiwan/lowpoly/lighting/lantern_round_far.glb` |
+| `townStreetLantern` | 老街紅燈籠 | `styles/taiwan/lowpoly/lighting/lantern_street_far.glb` |
+| `townShopLantern` | 店簷燈籠 | `styles/taiwan/lowpoly/lighting/lantern_shop_far.glb` |
+| `townPotStreet` | 老街花盆 | `styles/taiwan/lowpoly/nature/flower_pot_street_far.glb` |
+| `townPotShop` | 店口花盆 | `styles/taiwan/lowpoly/nature/flower_pot_shop_far.glb` |
+| `townHouseBrick` | 老街磚厝 | `styles/taiwan/lowpoly/buildings/house_brick_old_mid.glb` |
+| `townStall` | 老街攤車 | `styles/taiwan/lowpoly/buildings/stall_old_mid.glb` |
+| `townStool` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red_mid.glb` |
+| `townTable` | 木方桌 | `styles/taiwan/lowpoly/outdoor/table_wood_mid.glb` |
+| `townBanyan` | 老街榕樹 | `styles/taiwan/lowpoly/nature/banyan_far.glb` |
+| `townShopTea` | 珍珠茶坊 | `styles/taiwan/lowpoly/buildings/shop_tea.glb` |
+| `townShopTeaTall` | 珍珠茶坊（兩層） | `styles/taiwan/lowpoly/buildings/shop_tea_2f.glb` |
+| `townShopSweet` | 甜點餅鋪 | `styles/taiwan/lowpoly/buildings/shop_sweet.glb` |
+| `townShopNoodle` | 古早味麵店 | `styles/taiwan/lowpoly/buildings/shop_noodle.glb` |
+| `townShopNoodleTall` | 古早味麵店（兩層） | `styles/taiwan/lowpoly/buildings/shop_noodle_2f.glb` |
+| `townShopFlower` | 花藝小鋪 | `styles/taiwan/lowpoly/buildings/shop_flower.glb` |
+| `townShopFlowerTall` | 花藝小鋪（兩層） | `styles/taiwan/lowpoly/buildings/shop_flower_2f.glb` |
+| `townShopGeneric` | 雜貨行 | `styles/taiwan/lowpoly/buildings/shop_generic.glb` |
+| `townShopBimo` | 筆墨鋪 | `styles/taiwan/lowpoly/buildings/shop_bimo.glb` |
+| `townShopJinzhi` | 金紙香燭店 | `styles/taiwan/lowpoly/buildings/shop_jinzhi.glb` |
+| `townPavilion` | 溪邊茶亭 | `styles/taiwan/lowpoly/buildings/pavilion_mid.glb` |
+| `townRiverLantern` | 茶亭燈籠 | `styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb` |
+| `townTelescope` | 投幣望遠鏡 | `styles/taiwan/lowpoly/outdoor/telescope_coin.glb` |
+| `townBamboo` | 竹林小道的竹子 | `styles/taiwan/lowpoly/nature/bamboo_far.glb` |
+| `townPineFar` | 山坡松樹 | `styles/taiwan/lowpoly/nature/pine_far.glb` |
+| `townRoundTreeFar` | 山坡圓樹 | `styles/taiwan/lowpoly/nature/tree_round_far.glb` |
+| `townLighthouse` | 港口燈塔 | `styles/taiwan/lowpoly/temple/lighthouse.glb` |
+| `townFerry` | 港口渡船 | `styles/taiwan/lowpoly/vehicles/ferry_small.glb` |
+| `townMaitreya` | 港邊彌勒佛 | `styles/taiwan/lowpoly/figures/maitreya.glb` |
+| `townLionSmall` | 媽祖小廟石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `templeFurnace` | 廟口金爐 | `styles/taiwan/realistic/temple/jinlu_furnace_mid.glb` |
 | `templeSlab` | 廟口御路石 | `styles/taiwan/realistic/temple/carved_dragon_slab_mid.glb` |
 | `templeRidgeDragons` | 廟頂雙龍 | `styles/taiwan/realistic/temple/ridge_dragons_mid.glb` |
-| `greenTurtle` | 綠蠵龜（浮潛，佔位版） | `styles/taiwan/realistic/nature/green_turtle.glb` |
+| `greenTurtle` | 綠蠵龜（浮潛） | `styles/taiwan/realistic/nature/green_turtle.glb` |
+| `fishButterfly` | 漂浮蝴蝶魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_butterfly.glb` |
+| `fishSergeant` | 條紋豆娘魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_sergeant.glb` |
+| `fishParrot` | 綠鸚哥魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_parrot.glb` |
+| `fishIdol` | 角蝶魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_idol.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |

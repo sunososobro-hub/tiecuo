@@ -1,5 +1,5 @@
 /**
- * The texture lists of the old engine name the same picture many times (`commonMask`, `noGlow`).
+ * The lists of surfaces/pictureLayers.ts name the same picture many times (`commonMask`, `noGlow`).
  * Here every picture is stored once and a table says where it is.
  */
 export default function getLayerTable(names: string[], perTexture: number): {

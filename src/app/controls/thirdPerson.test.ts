@@ -1,4 +1,4 @@
-import {BoomOutdoors, easeViewBlend, getBoom, getSwitchedPitch, StandPitch, stepViewBlend, ViewSwitchSeconds, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
+import {BoomOutdoors, easeViewBlend, getBoom, getSwitchedPitch, StandPitch, stepViewBlend, ViewSwitchSeconds, limitPitch, MaxBoomPitch, getIndoorSide} from "~/app/controls/thirdPerson";
 
 const eye = {x: 0, y: 1.6, z: 0};
 
@@ -33,6 +33,36 @@ describe('third person camera', () => {
 		const climbing = getBoom(eye, 0, 0, () => false, BoomOutdoors, BoomOutdoors, 0.1, 1);
 
 		expect(climbing.y).toBeLessThan(level.y - 1);
+	});
+});
+
+// Facing +x the right hand is +z (#1189)
+describe('third person camera in a room', () => {
+	const boom = (isBlocked: (x: number, y: number, z: number) => boolean, previousSide: number | null = null): ReturnType<typeof getBoom> => (
+		getBoom(eye, 0, 0, isBlocked, 2.6, 2.6, 1 / 30, 0, isBlocked, previousSide)
+	);
+
+	it('looks over the right shoulder with room around, and from the middle in a narrow passage', () => {
+		expect(boom(() => false).z).toBeCloseTo(0.35);
+		expect(boom((_x, _y, z) => Math.abs(z) > 0.35).z).toBeCloseTo(0);
+		expect(getIndoorSide(0.3, 0.3)).toBeCloseTo(0);
+	});
+
+	it('goes over to the other shoulder along a wall on the right', () => {
+		expect(boom((_x, _y, z) => z > 0.05).z).toBeCloseTo(-0.35);
+	});
+
+	it('glides to the other side, but is never in what is beside the person', () => {
+		expect(boom((_x, _y, z) => z > 0.45, 0.35).z).toBeCloseTo(0.3);
+		expect(boom((_x, _y, z) => z > 0.15, 0.35).z).toBeLessThan(0.15);
+	});
+
+	it('finds the side with room behind', () => {
+		// a wardrobe behind the right shoulder and the middle
+		const isWardrobe = (x: number, _y: number, z: number): boolean => x < -1.1 && z > -0.1;
+
+		expect(boom(isWardrobe).distance).toBeCloseTo(2.6);
+		expect(boom(isWardrobe).z).toBeCloseTo(-0.35);
 	});
 });
 

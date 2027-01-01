@@ -5,8 +5,6 @@ import {ScenerySky} from "~/lib/scenery/start";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
-import RenderSystem from "./RenderSystem";
-import * as RG from "~/lib/render-graph";
 import ControlsSystem from "./ControlsSystem";
 import PeopleSystem from "./PeopleSystem";
 import {getAtoms} from "~/app/ui/state/atoms";
@@ -16,7 +14,6 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import SettingsStorageDecorator from "~/app/settings/SettingsStorageDecorator";
 import TileLoadingSystem, {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
 import UISystemState from "~/app/ui/UISystemState";
-import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 import UIActions from "~/app/ui/UIActions";
 import {pickMode} from "~/app/three/pickMode";
 
@@ -39,7 +36,6 @@ export default class UISystem extends System {
 		mapTime: this.sky.time,
 		mapTimeMode: this.getMapTimeMode(),
 		mapTimeMultiplier: this.sky.multiplier,
-		renderGraph: null,
 		resourcesLoadingProgress: 0,
 		resourceInProgressPath: '',
 		isFlying: true,
@@ -97,7 +93,6 @@ export default class UISystem extends System {
 		const atoms = getAtoms(commonStorage, settingsStorage);
 
 		const actions: UIActions = {
-			updateRenderGraph: () => this.updateRenderGraph(),
 			goToLatLon: (lat: number, lon: number): Promise<string | null> =>
 				this.systemManager.getSystem(ControlsSystem).goToLatLon(lat, lon),
 			goToState: (lat: number, lon: number, pitch: number, yaw: number, distance: number): void => {
@@ -190,63 +185,6 @@ export default class UISystem extends System {
 
 	public get mapTime(): number {
 		return this.state.mapTime;
-	}
-
-	private getRenderGraph(): RenderGraphSnapshot {
-		const renderSystem = this.systemManager.getSystem(RenderSystem);
-
-		// The new engine has no render graph
-		if (!renderSystem) {
-			return null;
-		}
-
-		const sourceGraph = renderSystem.getLastRenderGraph();
-		const sourcePassList = renderSystem.getLastRenderGraphPassList();
-
-		if (!sourceGraph || !sourcePassList) {
-			return null;
-		}
-
-		const {indegree, outdegree} = renderSystem.getRenderGraphNodeConnectionSets();
-
-		return <RenderGraphSnapshot>{
-			graph: Array.from(sourceGraph).map(node => {
-				const prev = Array.from(indegree.get(node)).map(n => n.name);
-				const next = Array.from(outdegree.get(node)).map(n => n.name);
-				const metadata: Record<string, string> = {};
-				let localResources: Record<string, string>[] = null;
-				let type: string = '';
-
-				if (node instanceof RG.Pass) {
-					type = 'pass';
-					metadata.index = sourcePassList.indexOf(node).toString();
-					const localResourcesSet = node.getAllResourcesOfType(RG.InternalResourceType.Local);
-					localResources = Array.from(localResourcesSet).map(r => ({
-						name: r.name,
-						isTransient: r.isTransient.toString(),
-						isUsedExternally: r.isUsedExternally.toString()
-					}));
-				} else if (node instanceof RG.Resource) {
-					type = 'resource';
-					metadata.isTransient = node.isTransient.toString();
-					metadata.isUsedExternally = node.isUsedExternally.toString();
-				}
-
-				return {
-					type,
-					name: node.name,
-					prev,
-					next,
-					metadata,
-					localResources
-				};
-			}),
-			passOrder: sourcePassList.map(p => p.name)
-		}
-	}
-
-	public updateRenderGraph(): void {
-		this.ui.setStateFieldValue('renderGraph', this.getRenderGraph());
 	}
 
 	private getMapTimeMode(): number {

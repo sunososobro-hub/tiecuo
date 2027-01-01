@@ -43,7 +43,6 @@ export default class Object3D {
 			this.matrix = Mat4.zRotate(this.matrix, this.rotation.z);
 		}
 
-
 		return this.matrix;
 	}
 

@@ -2,6 +2,7 @@ import {device, DeviceNames} from "~/app/device";
 import Menu from "~/app/menu/menuState";
 import {isPhone} from "~/app/three/engineChoice";
 import createDoor from "~/app/three/gardenDoor";
+import loadGardenLife from "~/app/three/gardenLife";
 import createGardenRecord, {GardenRecord} from "~/app/three/gardenRecord";
 import {createNotice, createPanel, createStatus, describeStatus, getWish} from "~/app/three/gardenStatus";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -14,8 +15,8 @@ import {hasGarden, SnorkelConfig} from "~/lib/scenery/snorkel";
 // With WebGPU one who goes under water in the sea is in the garden of abyssal-garden/ (#1118). It is made
 // ready near the water, which is where 雲蓮島 and the beach of 綠島 are entered, and let go of again far from it (gardenDoor.ts). Whoever goes
 // under before it is ready waits behind the colour of water. Where there is no garden, and once it has failed, there is the
-// water of reef/reef.ts, and a line that says so (gardenStatus.ts). A phone with little memory only gets it ready once one
-// wades in, and lets go of it on the way out of the water; one on which it took the page down does not get it again
+// water of reef/reef.ts, and a line that says so (gardenStatus.ts). A phone with little memory gets
+// only its shaders and big models ready there, the world once one wades in, and lets go of that on the way out of the water (#1281); one on which it took the page down does not get it again
 
 /** Seconds between two looks at how far the water is */
 const Look = 0.5;
@@ -129,6 +130,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 	const door = obstacle ? null : createDoor({
 		pause: isPaused => gameHud.isPaused = isPaused,
 		comeUp: () => controls.comeUp(),
+		loadLife: loadGardenLife,
 		record
 	});
 	const dive = createDive(() => door.enter());
@@ -151,14 +153,14 @@ export default function createGarden(context: ThreeContext): ThreePart {
 		distance = getWaterDistance(x, z, garden.far, isDeep);
 
 		// a phone has its hands full until the street stands
-		if (!door || !isRoomy || (record && Menu.isEntering)) {
+		if (!door || (record && Menu.isEntering)) {
 			return;
 		}
 
 		const todo = getShoreTask(distance, garden);
 
 		if (todo === 'prepare') {
-			door.prepare();
+			door.prepare(!isRoomy);
 		} else if (todo === 'release') {
 			door.release();
 		}
@@ -168,7 +170,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 		// not with the pictures of the game: it stands still while one waits or is in
 		setInterval(() => panel(describeStatus(door?.status ?? idle, {
 			離水: Number.isFinite(distance) ? `${Math.round(distance)} 公尺` : `${garden.far} 公尺以上`,
-			裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才開始載）'}`,
+			裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才長出世界）'}`,
 			記憶體: memory && `${memory} GB`,
 			核心: navigator.hardwareConcurrency,
 			繪圖: context.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
@@ -189,7 +191,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 					// wading in: a few seconds before the eyes are under
 					dryFor = 0;
 					door.prepare();
-				} else if (!isRoomy && (dryFor += deltaTime) > Ashore) {
+				} else if (!isRoomy && !door.isLight && (dryFor += deltaTime) > Ashore) {
 					door.release();
 				}
 			}

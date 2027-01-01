@@ -3,7 +3,8 @@
 # 加 --read-only 只看不寫（不改 #551），測試和查漏撿用。
 set -euo pipefail
 R=repos/sunososobro-hub/tin-apocalypse
-SWITCH=495 NOTE=551 MAX=4 STALE=1500   # 同時最多 4 個工人；25 分鐘沒動靜算卡住
+SWITCH=495 NOTE=551 MAX=4 STALE=1500   # 總工頭自己同時最多 4 張；25 分鐘沒動靜算卡住
+OWN=總工頭   # 總工頭自己認領的單貼這個標籤，只有它算進 MAX；沒貼的都是指名派工（#1294）
 READ_ONLY=""; [ "${1:-}" != --read-only ] || READ_ONLY=1
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 for p in 1 2 3; do gh api "$R/issues?state=open&per_page=100&page=$p"; done | jq -s 'add' > "$T/open.json"
@@ -57,7 +58,7 @@ cands=$(jq -r --argjson q "$queue" --slurpfile pr "$T/pulls.json" '
       ((.body//"")|scan("(?i)(?:closes|fixes|resolves|refs) *:? *(?:sunososobro-hub/tin-apocalypse)?#([0-9]+)")|.[0])
     | tonumber]) as $busy
   | .[] | select((.pull_request|not) and .user.login=="sunososobro-hub" and .number!=495 and .number!=551)
-  | select((has("claimed") or has("needs-owner") or has("needs-opus") or has("外包") or (.title|contains("GPT 專用")))|not)
+  | select((has("claimed") or has("needs-owner") or has("needs-opus") or has("外包"))|not)
   | select(.number as $n | ($q|index($n)|not) and ($busy|index($n)|not))
   | select(has("blocked") or (now-(.updated_at|fromdate)>86400 and any(.labels[].name; test("^(P[012]|bug|improve|feat)$"))))
   | "\(.number) \(.comments)"' "$T/open.json")
@@ -95,19 +96,20 @@ miss=$(jq -s --slurpfile open "$T/open.json" '
         else empty end] as $blocked
   | {missed: [$list[] | select(.labels|index("blocked")|not) | "   漏撿 #\(.number) \(.title)（\(((now-(.updated_at|fromdate))/3600)|floor) 小時沒動靜）"],
      blocked: ($blocked|map(.line)), free: ($blocked|map(select(.free))|length)}' "$T/cands.json")
-out=$(jq -rn --argjson miss "$miss" --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --argjson stale $STALE --arg level "$level" '
+out=$(jq -rn --argjson miss "$miss" --arg done "$done_list" --arg daily "$daily" --arg brake "$brake" --arg used "$used/$DAY_CAP" --argjson i "$issues" --argjson d "$runs" --argjson q "$queue" --argjson none "$none" --argjson max $MAX --arg own "$OWN" --argjson stale $STALE --arg level "$level" '
   def has($l): any(.labels[]; .name==$l);
   def age: now-(.updated_at|fromdate);
   def line: "#\(.number) [\([.labels[].name]|join(","))] \(.title)（\((age/60)|floor) 分前有動靜）";
   ($i|map(select(.user.login=="sunososobro-hub"))) as $m
   | ($m|map(select((.pull_request|not) and has("claimed")))) as $c
   | ($c|map(select(age<$stale))) as $run
+  | ($run|map(select(has($own)))) as $mine
   | ($c|map(select(age>=$stale and age<86400))) as $stuck
   | ($m|map(select(.pull_request and (.draft|not) and age>=$stale and age<86400))) as $pr
   | ([$q[] as $n|$m[]|select(.number==$n and (has("claimed")|not) and (has("needs-owner")|not) and (has("needs-opus")|not) and (has("外包")|not))]) as $next
   | ($d.workflow_runs|map(select(.status=="completed" and .conclusion!="cancelled"))|first) as $last
-  | (if $last and $last.conclusion!="success" then ["沒上線（dev 沒過關或部署失敗）：\($last.html_url)"] else [] end) as $bad
-  | (if $brake=="" then ([$max-($run|length),1]|min) else 0 end) as $room
+  | (if $last and $last.conclusion!="success" then ["沒上線（dev 沒過關或部署失敗），先跑 node tools/unblock.mjs：\($last.html_url)"] else [] end) as $bad
+  | (if $brake=="" then ([$max-($mine|length),1]|min) else 0 end) as $room
   # 被擋的單不叫醒人；全部停下來時才叫，好去看擋它的關了沒
   | ($next|map(select((has("blocked")|not) or ($run|length)==0))) as $ready
   # 有空位、排隊少於 2 張：叫醒去補單
@@ -117,10 +119,10 @@ out=$(jq -rn --argjson miss "$miss" --arg done "$done_list" --arg daily "$daily"
   "1 煞車 \(if $brake=="" then "🟢" else "🛑" end) 24 小時開工 \($used) \($brake)",
   "2 上線 \(lamp(($bad|length)==0)) \(if ($bad|length)==0 then "最近一次成功" else $bad[0] end)",
   "3 卡住 \(lamp(($stuck+$pr|length)==0 and $done=="")) \($stuck+$pr|length) 張\(if $done=="" then "" else "；已合併沒收尾：\($done)" end)", ($stuck[]|"   單 "+line), ($pr[]|"   PR "+line),
-  "4 接單 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)、排隊 \($next|length)、這輪可接 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
+  "4 接單 \(lamp($room<=0 or ($ready|length)==0)) 在跑 \($run|length)（總工頭 \($mine|length)/\($max)、指名派工 \(($run|length)-($mine|length))）、排隊 \($next|length)、這輪可接 \([$room,0]|max)", ($run[]|"   在跑 "+line), ($next[]|"   排隊 "+line),
   "5 補單 \(lamp(($low|not) and $daily=="" and $lost==0 and $miss.free==0)) \(if $low then "排隊快空了，要補" else "不用補" end)\(if $daily=="" then "" else "；今天還沒開：\($daily)" end)\(if $lost==0 then "" else "；漏撿 \($lost) 張" end)\(if $miss.free==0 then "" else "；可解除 \($miss.free) 張" end)",
   $miss.missed[], $miss.blocked[],
-  (if ($bad+$stuck+$pr|length)==0 and $done=="" and ($low|not) and $daily=="" and $lost==0 and $miss.free==0 and ($room<=0 or ($ready|length)==0) then "結論 STOP（\(if $brake!="" then $brake elif $room<=0 then "名額滿，\($run|length) 個在做、\($next|length) 張排隊，有人做完就接" elif ($next|length)>0 then "排隊的都被別張擋著" else "沒有單" end)）" else "結論 GO：處理上面 🟡 的步驟" end)')
+  (if ($bad+$stuck+$pr|length)==0 and $done=="" and ($low|not) and $daily=="" and $lost==0 and $miss.free==0 and ($room<=0 or ($ready|length)==0) then "結論 STOP（\(if $brake!="" then $brake elif $room<=0 then "名額滿，總工頭 \($mine|length) 張在做、\($next|length) 張排隊，有人做完就接" elif ($next|length)>0 then "排隊的都被別張擋著" else "沒有單" end)）" else "結論 GO：處理上面 🟡 的步驟" end)')
 echo "$out"
 # 6 記錄：改寫 #551 底下同一則留言，只留最近 12 次
 [ -z "$READ_ONLY" ] || { echo "6 記錄 ⚪ 唯讀，沒寫"; exit 0; }

@@ -4,20 +4,6 @@ import {showRestart} from "~/app/startNotice";
 import {broken, failed} from "~/app/playStats";
 import {reloadIfStale} from "~/app/staleReload";
 
-/** Which engine draws: the new one (docs/engine-three.md), unless the address says `?engine=old` */
-export function isThreeEngine(search: string): boolean {
-	return new URLSearchParams(search).get('engine') !== 'old';
-}
-
-/** The same place in the old engine, for a device on which the new one does not start */
-export function getOldEngineUrl(href: string): string {
-	const url = new URL(href);
-
-	url.searchParams.set('engine', 'old');
-
-	return url.href;
-}
-
 /** The same place in the light picture on WebGL */
 export function getLightUrl(href: string): string {
 	const url = new URL(href);
@@ -28,17 +14,11 @@ export function getLightUrl(href: string): string {
 }
 
 /**
- * What comes after a start that went wrong. Each step is in the address, so without storage too it is one way only:
- * a computer tries the old engine, a phone the light picture (the old engine needs more memory than the new one), and then nothing loads by itself any more (#593)
+ * What comes after a start that went wrong: the light picture on WebGL. The step is in the address, so without storage too it is one way only,
+ * and then nothing loads by itself any more (#593)
  */
-export function getNextTry(href: string, phone: boolean, light: boolean): string | null {
-	const {search} = new URL(href);
-
-	if (!isThreeEngine(search) || (phone && light)) {
-		return null;
-	}
-
-	return phone ? getLightUrl(href) : getOldEngineUrl(href);
+export function getNextTry(href: string, light: boolean): string | null {
+	return light ? null : getLightUrl(href);
 }
 
 let isLeaving = false;
@@ -60,7 +40,7 @@ export function giveUp(error: unknown): void {
 
 	startRecord.fail(error);
 
-	const next = getNextTry(location.href, isPhone(), startRecord.isLight);
+	const next = getNextTry(location.href, startRecord.isLight);
 
 	failed('start', false, error);
 	broken('start');
@@ -100,5 +80,5 @@ export function isPhone(): boolean {
 	return window.matchMedia('(pointer: coarse)').matches;
 }
 
-/** Phones let go of what the new engine does not need (#593). A computer keeps everything as it was */
-export const savesMemory: boolean = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches && isThreeEngine(location.search);
+/** Phones let go of what they do not need (#593). A computer keeps everything as it was */
+export const savesMemory: boolean = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;

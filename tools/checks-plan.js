@@ -2,7 +2,7 @@
 // what comes out of here (tools/checks.mjs), and its last job is red when any of it did not.
 // Only what surely never reaches the game has a row. A path without one needs everything, so a new folder costs time and never a check.
 
-/** tests: with lint and typecheck. start: tools/smoke.mjs. perfgate, not-worse: docs/perf-gate.md */
+/** tests: with lint and typecheck. start: tools/smoke.mjs and the size of the download (tools/sizegate.mjs). perfgate, not-worse: docs/perf-gate.md */
 const Everything = ['tests', 'start', 'perfgate', 'not-worse'];
 /** The interface alone (#1228): no gate of the 3D game, so it can go straight to main. ui: its full tests run in more shards */
 const Ui = ['tests', 'start', 'ui'];
@@ -10,14 +10,14 @@ const Ui = ['tests', 'start', 'ui'];
 const UiEnter = [...Ui, 'enter'];
 /** In src/app/ui, but the game or the systems import these: not the interface alone. quickTests.test.ts keeps this list true */
 const SharedUi = [
-	'infection/Curtain.ts', 'infection/IslandMap.ts', 'UIActions.ts', 'UISystemState.ts', 'RenderGraphSnapshot.ts', 'state/atoms.ts', 'state/utils.ts',
+	'infection/Curtain.ts', 'infection/IslandMap.ts', 'UIActions.ts', 'UISystemState.ts', 'state/atoms.ts', 'state/utils.ts',
 	'components/screens/Menu/reservedArt.ts'
 ].map(file => `src/app/ui/${file}`);
 /** Only seen once somebody opens them in the game (quickTests.test.ts: nothing on the way in imports them). The rest of the interface is on the way in */
-const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel|RenderGraphViewer)\//;
+const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel)\//;
 /** Shared parts that draw the interface alone (quickTests.test.ts: only src/app/ui calls them). All are on the home page or mounted on the way in */
-const UiParts = ['modelist', 'menu', 'titlesign'];
-const UiCopies = /^partmoor\/(modelist\/|(menu|titlesign)\.js$)/;
+const UiParts = ['modelist', 'homepage', 'menu', 'titlesign'];
+const UiCopies = /^partmoor\/((modelist|homepage)\/|(menu|titlesign)\.js$)/;
 const Release = 'src/app/partmoorRelease.ts', Local = 'src/app/partmoorLocal.ts';
 
 /** The first row that fits counts */
@@ -32,12 +32,13 @@ const Paths = [
 	// The server side: deployed beside the build, not in it
 	[/^functions\//, ['tests']],
 	// Map data is cut by its own workflows, and the gates run on a made-up map
-	[/^tools\/(map|dem|patrol)\/|^tools\/(quick-tests|jest-|held)[^/]*$/, ['tests']],
+	[/^tools\/(map|dem|patrol)\/|^tools\/(quick-tests|jest-|held|unblock)[^/]*$/, ['tests']],
 	[/^\.github\/workflows\/(map[^/]*|dem|docker-image|deploy|promote)\.yml$/, ['tests']],
 	// The gates themselves, each with the files that it alone uses
 	[/^tools\/(perfgate[^/]*|memorygate[^/]*|draw-cost\.js)$/, ['tests', 'perfgate']],
 	[/^tools\/(promotegate[^/]*|entergate\.play\.js)$/, ['tests', 'not-worse']],
-	[/^tools\/smoke[^/]*$/, ['tests', 'start']]
+	[/^tools\/smoke[^/]*$/, ['tests', 'start']],
+	[/^tools\/(sizegate\.mjs|download-size\.js)$/, ['tests', 'start', 'perfgate']]
 ];
 function needsOf(file) {
 	const row = Paths.find(([path]) => path.test(file));
@@ -69,7 +70,8 @@ function uiBumpFiles(files, linesOf, differs) {
 const Browser = 'npm install --no-save playwright@1.63.0';
 const Lint = {name: 'lint, typecheck', run: 'npm run lint && npm run typecheck'};
 // NO_LINT: "lint, typecheck" runs beside it. The browser driver comes meanwhile, in a folder of its own: the build reads node_modules
-const Smoke = {name: 'build, smoke', run: `${Browser} --prefix ../browser & NO_LINT=1 npm run build && wait $! && PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs`};
+// sizegate: what the build alone tells is told before the merge, not once it holds up dev (#1268)
+const Smoke = {name: 'build, smoke', run: `${Browser} --prefix ../browser & NO_LINT=1 npm run build && wait $! && PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs && node tools/sizegate.mjs`};
 // Each on a machine of its own (#1104), with the build made once. Side by side on one machine they would slow each other down
 const Gates = {
 	perfgate: ['views', 'walk', 'online'].map(part => ({name: `perfgate ${part}`, run: `ONLY=${part} node tools/perfgate.mjs`})),
@@ -99,4 +101,4 @@ function planChecks(files, isQuick, asUi = []) {
 	return {checks, gates, builds: gates.some(({live}) => live) ? ['next', 'live'] : gates.length ? ['next'] : []};
 }
 
-module.exports = {Everything, Ui, UiEnter, SharedUi, InGame, UiParts, needsOf, planChecks, uiBumpFiles};
+module.exports = {Gates, Everything, Ui, UiEnter, SharedUi, InGame, UiParts, needsOf, planChecks, uiBumpFiles};

@@ -5,6 +5,8 @@
 //   ?from=x,y,z,tx,ty,tz   where one comes in, and the point looked at
 //   tells the game         'step' on the way there, 'ready' once it can be entered, 'surface' when one has come up, 'failed' and
 //                          why when the graphics card is gone or it is no fun at this pace
+//   ?wait                  (before.js) only what takes little memory, until growGarden()
+//   growGarden()           (before.js) goes on to the world itself
 //   hurryGarden()          (before.js) somebody waits for it
 //   enterGarden()          from the start again; nothing is drawn before
 //   parkGarden()           stands still and is silent until it is entered again
@@ -55,6 +57,8 @@
 
   window.enterGarden = () => {
     isIn = true; deep = false;
+    // models that came after the world
+    startLife();
     release();
     F[VX] = F[VY] = F[VZ] = lkx = lky = l2x = l2y = mdx = mdy = 0;
     lookAt(...(hasFrom ? from : POSES[0]));

@@ -441,10 +441,12 @@ export default class MapMaterials {
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
 
-			const snow = getSnow(vPlace, vHeight, slopeToNormal(vSlope), ground, forest.amount);
+			const up = slopeToNormal(vSlope).toVar();
+			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
+			const roughness = float(0.9).toVar();
+			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
 
-			color.assign(mix(color, snow.color, snow.amount));
-			forest.amount = forest.amount.mul(snow.amount.oneMinus());
+			forest.amount = forest.amount.mul(snow.oneMinus());
 
 			if (isDebugMode) {
 				const flags = {
@@ -455,9 +457,6 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
-			const soil = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
-			const normal = mix(soil, snow.normal, snow.amount).normalize().toVar();
-			const roughness = mix(float(0.9), snow.roughness, snow.amount).toVar();
 			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal, this.getSky);
 
 			if (!sea) {
@@ -703,13 +702,12 @@ export default class MapMaterials {
 			});
 
 			// Rock and grass that the map has up there
-			const snow = getSnow(vPlace, vHeight, up, place);
+			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
+			const roughness = picture.mask.x.toVar();
 
-			return light({
-				color: mix(color, snow.color, snow.amount),
-				roughness: mix(picture.mask.x, snow.roughness, snow.amount),
-				normal: mix(tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)), snow.normal, snow.amount).normalize()
-			});
+			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
+
+			return light({color, roughness, normal});
 		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind], kind === 'water');
 
 		return material;

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {float, If, property, smoothstep, vec3} from 'three/tsl';
+import {If, mix, property, smoothstep} from 'three/tsl';
 import {isPhone} from "~/app/three/engineChoice";
 import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -31,18 +31,21 @@ function getPatches(amount: any, {at, pixel}: GroundPlace): any {
 	return smoothstep(0.25, 0.75, amount.add(ragged.mul(amount.min(amount.oneMinus())).mul(2.4)));
 }
 
-export interface SnowSurface {
-	amount: any;
+/** What the ground is made of, as variables: the snow is mixed into them */
+export interface SnowedGround {
 	/** sRGB */
 	color: any;
 	roughness: any;
 	normal: any;
 }
 
-/** For one material: what lies on it, inside `Fn`, and how that takes the light. wood: how much of the ground is under trees. Call it before the first picture */
+/**
+ * For one material: lays snow over its ground, inside `Fn`, and has that take the light as snow does. Call it before the first picture.
+ * up: the normal of the land, wood: how much of the ground is under trees. Returns how much of it is covered
+ */
 export function layOnSnow(
 	material: any, cover: SnowCover
-): (place: any, height: any, normal: any, ground: GroundPlace, wood?: any) => SnowSurface {
+): (on: SnowedGround, place: any, height: any, up: any, ground: GroundPlace, wood?: any) => any {
 	const amount = property('float');
 	const pixel = property('float');
 	const at = property('vec2');
@@ -54,29 +57,26 @@ export function layOnSnow(
 		sparkle: amount.greaterThan(0.01).select(1, 0)
 	});
 
-	return (place, height, normal, ground, wood) => {
+	return (on, place, height, up, ground, wood) => {
 		const lying = cover.getAmountNode(place, height, wood).toVar();
-		const color = vec3(0).toVar();
-		const roughness = float(1).toVar();
-		const facing = vec3(normal).toVar();
 
-		// Nearly all of the map has none, and pays for a comparison
 		amount.assign(0);
 
+		// Nearly all of the map has none, and pays for a comparison
 		If(lying.greaterThan(0), () => {
 			const snow = Partmoor.snowNodes(TSL, look).surface({
-				at: ground.at, amount: getPatches(lying, ground), pixel: ground.pixel, normal
+				at: ground.at, amount: getPatches(lying, ground), pixel: ground.pixel, normal: up
 			});
 
 			amount.assign(snow.amount);
 			pixel.assign(ground.pixel);
 			at.assign(ground.at);
-			color.assign(snow.color);
-			roughness.assign(snow.roughness);
-			facing.assign(snow.normal);
+			on.color.assign(mix(on.color, snow.color, amount));
+			on.roughness.assign(mix(on.roughness, snow.roughness, amount));
+			on.normal.assign(mix(on.normal, snow.normal, amount).normalize());
 		});
 
-		return {amount, color, roughness, normal: facing};
+		return amount;
 	};
 }
 

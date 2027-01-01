@@ -6,7 +6,7 @@ import Menu from "~/app/menu/menuState";
 import Panel from "~/app/ui/components/Panel";
 import styles from './LegalAttributionPanel.scss';
 
-/** Whose data the map is; 關於 shows the same */
+/** Whose data the map and its weather are; 關於 shows the same */
 export const Credits: React.FC = () => <>
 		© <a href={'https://www.openstreetmap.org/copyright'} target={'_blank'}>OpenStreetMap</a>
 		{' '}
@@ -19,6 +19,8 @@ export const Credits: React.FC = () => <>
 		© <a href={'https://esa-worldcover.org/'} target={'_blank'}>ESA WorldCover</a>
 		{' '}
 		<a href={'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'} target={'_blank'}>Terrain Tiles</a>
+		{' '}
+		<a href={'https://open-meteo.com/'} target={'_blank'}>Weather data by Open-Meteo.com</a>
 		{' '}
 		<a href={'/licenses.html'} target={'_blank'}>授權聲明</a>
 </>;

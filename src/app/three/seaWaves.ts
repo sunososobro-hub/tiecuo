@@ -9,6 +9,7 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getLandDistance, getWaveDepth, getWayOut, readWaveDepth, SeaDepth, WaveReach} from "~/app/three/seaDepth";
 import {FieldSide, readSeaField, SeaField, SeaTile, workSeaField} from "~/lib/scenery/seaField";
+import {createSeaReport} from "~/app/world/weather/seaReport";
 import {isUnderSea, setSeaWaves} from "~/lib/scenery/seaLift";
 import {chooseSea, SeaConfig} from "~/lib/scenery/seaState";
 import {isIslandShown} from "~/lib/scenery/island";
@@ -17,7 +18,7 @@ import getMapmoor from "~/lib/mapmoor";
 // The sea that rises and falls (#1293). The waves are partmoor's `seawaves`, and how the water looks is that of all other water
 // (waterSurface.ts). Here is where they are: on a round sheet that goes with the camera, over the sea of the map, lower and
 // lower towards the land and far out, where the flat sea of the tiles goes on (seaDepth.ts). Rivers and ponds have none.
-// Which sea it is: seaState.ts
+// Which sea it is: seaState.ts, and seaReport.ts for the real one
 
 /** x is the north here */
 const North = [1, 0];
@@ -44,7 +45,7 @@ const isBlank = ({water, roads, extrudedMesh, projectedMesh}: Tile): boolean =>
 	!water && !roads?.length && extrudedMesh.data.positionBuffer.length === 0 && !(projectedMesh.boundingBox.max.x > projectedMesh.boundingBox.min.x);
 
 export default function createSeaWaves(context: ThreeContext): ThreePart {
-	const wish = chooseSea(location.search, SeaConfig);
+	const wish = chooseSea(location.search, SeaConfig, navigator.webdriver);
 
 	if (!wish) {
 		return {};
@@ -52,6 +53,7 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 
 	const {view, systemManager} = context;
 	const {picture, corner, size, share} = SeaDepth;
+	const report = wish.isLive ? createSeaReport(wish.state) : null;
 	let field: SeaField = null;
 	let sea: PartmoorSea = null;
 	let mesh: any = null;
@@ -146,6 +148,10 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			if (sinceLook >= Look) {
 				sinceLook = 0;
 				look();
+
+				if (field?.hasSea) {
+					report?.look(camera.position.x, camera.position.z);
+				}
 			}
 
 			if (field?.hasSea && !sea) {
@@ -154,6 +160,10 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 
 			if (!isReady) {
 				return;
+			}
+
+			if (report) {
+				sea.set(report.update(deltaTime, risen > 0));
 			}
 
 			const high = THREE.MathUtils.smoothstep(camera.position.y, High[0], High[1]);

@@ -167,6 +167,21 @@ interface PartmoorSea {
 	dispose(): void;
 }
 
+/** partmoor's `weather`: what a real place has now, by the names of `fallback` */
+interface PartmoorReport<T> {
+	/** Always the same object, gliding to `target` */
+	readonly values: T;
+	readonly target: T;
+	/** False: the game's own numbers */
+	readonly live: boolean;
+	readonly why: string;
+	readonly missing: string[];
+	/** May be called at any time: asks only for a new square of the map, or when the numbers are old */
+	look(lat: number, lon: number): Promise<boolean>;
+	step(seconds: number): T;
+	jump(): T;
+}
+
 /** partmoor's `sit` */
 interface PartmoorSeat {
 	seatTop: number;
@@ -626,6 +641,7 @@ declare const Partmoor: {
 	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWeather<T>(options: {kind: 'sea' | 'land'; fallback: T; url?: string; online?: unknown; on?: (live: boolean) => void}): PartmoorReport<T>;
 	createWeatherState(options?: Record<string, unknown>): PartmoorWeatherState;
 	createRain(three: any, options?: Record<string, unknown>): PartmoorRain;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;

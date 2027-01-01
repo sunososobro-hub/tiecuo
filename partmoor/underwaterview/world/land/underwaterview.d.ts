@@ -5,5 +5,5 @@ export function createUnderwaterView(THREE: any, TSL: any, options?: {
 	attach(scene: any): () => void;
 	apply<T>(material: T): T;
 	update(renderer: any, camera: any, deltaTime?: number): number;
-	set(changes: {sun?: number[]; light?: number}): void;
+	set(changes: {sun?: number[]; light?: number; level?: number}): void;
 };

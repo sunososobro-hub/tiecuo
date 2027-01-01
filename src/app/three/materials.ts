@@ -24,10 +24,13 @@ import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
-import {getSnow} from './snow';
-import {getFujiGround} from './fujiGround';
+import {layOnSnow} from './snow';
+import {getRock} from './rock';
+import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
-import {getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getIslandGround} from './islandGround';
+import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -77,7 +80,7 @@ export interface ViewUniforms {
 	windowLit: any;
 	glassGlow: any;
 	wallNight: any;
-	/** Rain on the streets, 0..1. Nothing sets it yet */
+	/** Rain on the streets, 0..1: `weather.roads` (#1298) */
 	wetness: any;
 	/** Points to the sun */
 	sun: any;
@@ -208,6 +211,11 @@ export class GroundShape {
 		return {xz, shape};
 	}
 
+	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293) */
+	public getSeaRoom(xz: any, ring: any): any {
+		return getSeaRoom(xz, this.view.camera, this.cells.element(ring));
+	}
+
 	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
 	public getSeaHeight(level: any, xz: any, ground: any): any {
 		const away = xz.sub(this.view.camera).abs();
@@ -314,6 +322,7 @@ export default class MapMaterials {
 		private readonly pictures: MapPictures,
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
+		private readonly snow: SnowCover,
 		public readonly palette: any,
 		/** Asked for when the shaders are built: the light is made after the materials */
 		private readonly getSky: () => SkyUniforms
@@ -349,13 +358,32 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** The sea that rises (`seaWaves.ts`). `at`: x, z of a corner where the water lies still, from the pivot */
+	public createSea(at: any, waves: any, depth: any, shore: any): any {
+		const material = new THREE.MeshStandardNodeMaterial({polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+		const vAt = varying(at);
+
+		material.positionNode = vec3(at.x, 0, at.y).add(waves.offset);
+
+		setSurface(material, () => {
+			// nearer to the land, and far out, is the sea of the tiles
+			Discard(depth(vAt).lessThanEqual(0));
+
+			return getSeaSurface(
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves
+			);
+		}, MaterialScale.water, true);
+
+		return material;
+	}
+
 	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
 	public get landPosition(): any {
 		return Fn(() => {
 			const corner = positionGeometry.toVar();
 			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
 
-			return vec3(xz.x, shape.x, xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
 		})();
 	}
 
@@ -366,6 +394,7 @@ export default class MapMaterials {
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
+		const getSnow = layOnSnow(material, this.snow);
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
@@ -375,7 +404,7 @@ export default class MapMaterials {
 			vPlace.assign(xz);
 			vHeight.assign(shape.x);
 
-			return vec3(xz.x, shape.x, xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
 		})();
 
 
@@ -418,31 +447,44 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
-			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
-			color.assign(mix(color, alpine.color, alpine.amount));
-			bump.assign(mix(bump, soilBump, alpine.amount));
+			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope.length(), vHeight);
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
+			if (meadow) {
+				color.assign(mix(color, meadow.color, meadow.amount));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
+			}
+
+			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
+			color.assign(mix(color, rock.color, rock.amount));
+			bump.assign(mix(bump, rock.bump, rock.amount));
+
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
-			const bare = smoothstep(0.75, 1.25, vSlope.length().add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
-			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage))).toVar();
+			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
+			const steepness = steep.amount.mul(max(bare, smoothstep(0, 0.08, usage.mul(wild)))).mul(rocky).toVar();
 
 			color.assign(mix(color, steep.color, steepness));
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: alpine.amount.oneMinus()
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus()
 			});
 
 			// No wood on a wall, and none on a cliff
 			forest.amount = forest.amount.mul(steep.amount.mul(steep.wall).oneMinus()).mul(getHold(vSlope.length()));
 
-			const snow = getSnow(vPlace, vHeight, vSlope, ground.pixel);
+			if (meadow) {
+				// where the wood has no trees yet its floor is not seen either
+				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
+			}
 
-			color.assign(mix(color, snow.color, snow.amount));
-			bump.assign(mix(bump, vec3(0.5, 0.5, 1), snow.amount.mul(0.8)));
-			forest.amount = forest.amount.mul(snow.amount.oneMinus());
+			const up = slopeToNormal(vSlope).toVar();
+			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
+			const roughness = float(0.9).toVar();
+			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
+
+			forest.amount = forest.amount.mul(snow.oneMinus());
 
 			if (isDebugMode) {
 				const flags = {
@@ -453,18 +495,17 @@ export default class MapMaterials {
 				forest.color = lightTerrain(forest.color, flags);
 			}
 
-			const normal = tilt(slopeToNormal(vSlope), bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal));
 			const sea = getFarSea(water, at, vHeight, vPlace.distance(view.camera), view.time, MaterialScale.water.normal, this.getSky);
 
 			if (!sea) {
-				return {color, roughness: float(0.9), normal, forest};
+				return {color, roughness, normal, forest};
 			}
 
 			forest.amount = forest.amount.mul(sea.amount.oneMinus());
 
 			return {
 				color: mix(color, sea.color, sea.amount),
-				roughness: mix(float(0.9), sea.roughness, sea.amount),
+				roughness: mix(roughness, sea.roughness, sea.amount),
 				normal: mix(normal, sea.normal, sea.amount).normalize(),
 				light: sea.light.mul(sea.amount),
 				forest
@@ -582,6 +623,8 @@ export default class MapMaterials {
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
+		const vHeight = varyingProperty('float', 'vHeight');
+		const getSnow = kind === 'surface' ? layOnSnow(material, this.snow) : null;
 
 		material.positionNode = Fn(() => {
 			const ring = int(packed.y.mul(255).round()).toVar();
@@ -596,6 +639,10 @@ export default class MapMaterials {
 
 				vSlope.assign(shape.yz);
 				vPlace.assign(xz);
+
+				if (getSnow) {
+					vHeight.assign(shape.x);
+				}
 
 				const onGround = positionGeometry.y.add(shape.x);
 				const height = kind === 'water' ? select(
@@ -631,13 +678,19 @@ export default class MapMaterials {
 			switch (kind) {
 				case 'road':
 					return light(this.getRoad(at, id, up));
-				case 'water':
+				case 'water': {
 					Discard(this.isMadeGround(at, vNormal.x));
 					// The flat strip of a ditch, where one looks into the trench instead
 					Discard(id.equal(ProjectedTextures.Shore).and(uv().y.greaterThan(1.5)).and(uv().y.lessThan(TrenchFlag - 0.5))
 						.and(isLandOpen(view.opening, vPlace, true)));
 					// Corners of a coast tile say how high the sea lies there, see positionNode
-					return light(this.getWater(at, id, step(SeaLevelFlag / 2, varying(positionGeometry.y)), up));
+					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
+
+					// The waves are drawn there instead (`seaWaves.ts`)
+					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));
+
+					return light(this.getWater(at, id, isSea, up));
+				}
 				case 'paint':
 					return light(this.getPaint(at, id, up));
 			}
@@ -692,11 +745,13 @@ export default class MapMaterials {
 				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
-			return light({
-				color,
-				roughness: picture.mask.x,
-				normal: tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal))
-			});
+			// Rock and grass that the map has up there
+			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
+			const roughness = picture.mask.x.toVar();
+
+			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
+
+			return light({color, roughness, normal});
 		}, MaterialScale[kind === 'fence' || kind === 'surface' ? 'ground' : kind], kind === 'water');
 
 		return material;
@@ -870,7 +925,7 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	private placeInstance(material: any, isOnWheels: boolean = false): void {
+	private placeInstance(material: any, isOnWheels: boolean = false, isStretched: boolean = false): void {
 		const place = attribute('place', 'vec4');
 		const rotate = (v: any): any => this.turnInstance(v);
 
@@ -880,8 +935,10 @@ export default class MapMaterials {
 
 			// All wheels on the ground: what is longer than wide goes up the road with its nose first
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
-		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
-		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+		})() : rotate(isStretched ? positionGeometry.mul(attribute('stretch', 'vec3')) : positionGeometry).mul(place.w).add(place.xyz);
+		material.normalNode = this.toFacingView(varying(rotate(
+			isStretched ? attribute('normal', 'vec3').div(attribute('stretch', 'vec3')) : attribute('normal', 'vec3')
+		)));
 	}
 
 	private turnInstance(v: any): any {
@@ -900,11 +957,12 @@ export default class MapMaterials {
 	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
 	 * @param isTownhouse the palette models of HouseModels, at all three distances
+	 * @param isStretched each instance is wider, higher and deeper in its own way
 	 */
-	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
+	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false, isStretched: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
-		this.placeInstance(material, isOnWheels);
+		this.placeInstance(material, isOnWheels, isStretched);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));

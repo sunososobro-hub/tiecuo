@@ -1,99 +1,99 @@
 import * as THREE from 'three/webgpu';
-import {float, If, mix, renderGroup, smoothstep, uniform, vec2, vec3} from 'three/tsl';
-import MathUtils from "~/lib/math/MathUtils";
-import {groundNoise} from "~/app/three/groundNodes";
-import {FujiBounds, FujiSummit} from "~/lib/tile-processing/vector/providers/fuji";
-import {Tuning} from "~/lib/game/tuning";
+import * as TSL from 'three/tsl';
+import {If, mix, property, smoothstep} from 'three/tsl';
+import {isPhone} from "~/app/three/engineChoice";
+import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {updateRock} from "~/app/three/rock";
+import type SnowCover from "~/app/three/SnowCover";
+import UISystem from "~/app/systems/UISystem";
+import {getMonth} from "~/lib/game/highGround";
 
-// Snow on the top of Mount Fuji (#694), and nowhere else: the mountains of Taiwan stay as they are
+// Snow on the mountains (#694, #1292). How much lies where: SnowCover.ts. What it looks like: partmoor's `snowNodes`
 
-/** The part of Japan on the map and the summit. Mercator meters, x north, z east */
-const [South, West] = toMeters(FujiBounds.south, FujiBounds.west);
-const [North, East] = toMeters(FujiBounds.north, FujiBounds.east);
-const [TopX, TopZ] = toMeters(FujiSummit.lat, FujiSummit.lon);
-/** Mercator stretches the heights of the ground with the latitude */
-const Stretch = MathUtils.getMercatorScaleFactor(FujiSummit.lat);
-/** From farther away than this the mountain is not drawn. Mercator meters */
-const Sight = 150000;
+/** The colors are in sRGB, as all the ground is mixed. A bit darker than snow is, and with less light round the edges than partmoor's own: a white mountain would lose its shape */
+const Look = {
+	fresh: [0.825, 0.845, 0.875], packed: [0.64, 0.68, 0.745], tone: 0.35, soft: 0.3, relief: 1.5, windFrom: 270, north: [1, 0],
+	// Not quite as blue as the shadows of partmoor: the north side of a mountain would look like ice
+	shade: [0.87, 0.95, 1.06], deep: [0.62, 0.78, 1],
+	// The edges of the patches, near by
+	ragged: 1, raggedSize: 2.6
+};
+/** Where little lies it lies in patches: how large, meters, and how much of them there is */
+const Patches = [[70, 0.9], [19, 0.7], [6.5, 0.5]];
+const getLook = (): object => ({...Look, quality: isPhone() ? 'low' : 'high'});
 
-/** Gullies around the mountain that hold the snow, large and small: turns of the noise around the summit */
-const Gullies = 11;
-const Rills = 37;
+/** What is smaller than a pixel fades to its average, or the slopes far away glitter */
+function getPatches(amount: any, {at, pixel}: GroundPlace): any {
+	const ragged = Patches.map(([size, share], i) =>
+		groundNoise(at.div(size).add(i * 29 + 11)).sub(0.5).mul(share).mul(smoothstep(size * 0.3, size * 0.8, pixel).oneMinus())
+	).reduce((sum, patch) => sum.add(patch));
 
-function toMeters(lat: number, lon: number): [number, number] {
-	const {x, y} = MathUtils.degrees2meters(lat, lon);
-
-	return [x, y];
+	// Nothing where there is none, and no holes where it lies thick
+	return smoothstep(0.25, 0.75, amount.add(ragged.mul(amount.min(amount.oneMinus())).mul(2.4)));
 }
 
-/** 1 near Mount Fuji. All of the snow is behind it, so elsewhere it costs one comparison */
-const isNear = uniform(0).setGroup(renderGroup);
-/** From the pivot */
-const summit = uniform(new THREE.Vector2()).setGroup(renderGroup);
-/** Middle of the ragged edge and half its height, in stretched meters */
-const line = uniform(new THREE.Vector2(1e6, 1)).setGroup(renderGroup);
-
-/** Share the already updated Fuji origin with distant ground shading; no new per-frame state. */
-export const fujiRegion = (place: any): {near: any; offset: any} => ({near: isNear, offset: place.sub(summit)});
-
-/** Whether snow lies on the ground there, for what would grow on it. Mercator meters, the height as `GroundHeights` has it */
-export function isSnowy(x: number, z: number, height: number): boolean {
-	return height > Tuning.fuji.snowLine * Stretch && x > South && x < North && z > West && z < East;
+/** What the ground is made of, as variables: the snow is mixed into them */
+export interface SnowedGround {
+	/** sRGB */
+	color: any;
+	roughness: any;
+	normal: any;
 }
 
 /**
- * @param place meters from the pivot
- * @param height stretched meters, as the ground is drawn
- * @param slope rise per meter
- * @param pixel meters one pixel covers
- * @returns how much of the ground is covered, and the color of the snow (sRGB)
+ * For one material: lays snow over its ground, inside `Fn`, and has that take the light as snow does. Call it before the first picture.
+ * up: the normal of the land, wood: how much of the ground is under trees. Returns how much of it is covered
  */
-export function getSnow(place: any, height: any, slope: any, pixel: any): {amount: any; color: any} {
-	const amount = float(0).toVar();
-	const color = vec3(0).toVar();
+export function layOnSnow(
+	material: any, cover: SnowCover
+): (on: SnowedGround, place: any, height: any, up: any, ground: GroundPlace, wood?: any) => any {
+	const amount = property('float');
+	const pixel = property('float');
+	const at = property('vec2');
+	const look = getLook();
 
-	If(isNear.greaterThan(0).and(height.greaterThan(line.x.sub(line.y.mul(2)))), () => {
-		const at = place.sub(summit).toVar();
-		const inside = at.x.greaterThan(South - TopX).and(at.x.lessThan(North - TopX))
-			.and(at.y.greaterThan(West - TopZ)).and(at.y.lessThan(East - TopZ));
-
-		If(inside, () => {
-			const away = at.length().max(1).toVar();
-			const around = at.div(away).toVar();
-			// Bent a little on the way down, so they are no spokes
-			const bend = groundNoise(at.div(900)).sub(0.5).mul(0.12);
-			const gully = groundNoise(around.add(bend).mul(Gullies)).sub(0.5);
-			const rill = groundNoise(around.add(bend).mul(Rills).add(17)).sub(0.5).mul(smoothstep(25, 60, pixel).oneMinus());
-			// Small patches, gone before they are smaller than a pixel
-			const patch = groundNoise(at.div(55)).sub(0.5).mul(smoothstep(15, 45, pixel).oneMinus());
-			const clump = groundNoise(at.div(7).add(31)).sub(0.5).mul(smoothstep(2, 6, pixel).oneMinus());
-			const ragged = gully.mul(1.9).add(rill.mul(1.1)).add(patch.mul(0.5)).add(clump.mul(0.25));
-			// 0 at the snow line, 1 at the upper end of the edge
-			const up = height.sub(line.x).div(line.y).add(ragged);
-			// Bare rock shows through where it is too steep for snow to lie
-			const bare = smoothstep(0.95, 1.5, slope.length().add(patch.mul(0.4))).mul(0.75);
-
-			amount.assign(smoothstep(-0.22, 0.22, up).mul(bare.oneMinus()));
-			// Blown and packed: slightly blue and darker in the hollows
-			color.assign(mix(vec3(0.74, 0.79, 0.87), vec3(0.89, 0.905, 0.925),
-				groundNoise(vec2(at.x.div(23), at.y.div(41)).add(5)).mul(0.6).add(rill.add(0.5).mul(0.4))));
-		});
+	Partmoor.addSnowLight(THREE, TSL, material, {
+		...look, amount, pixel, at,
+		// Nothing is worked out for the ground without snow
+		sparkle: amount.greaterThan(0.01).select(1, 0)
 	});
 
-	return {amount, color};
+	return (on, place, height, up, ground, wood) => {
+		const lying = cover.getAmountNode(place, height, wood).toVar();
+
+		amount.assign(0);
+
+		// Nearly all of the map has none, and pays for a comparison
+		If(lying.greaterThan(0), () => {
+			const snow = Partmoor.snowNodes(TSL, look).surface({
+				at: ground.at, amount: getPatches(lying, ground), pixel: ground.pixel, normal: up
+			});
+
+			amount.assign(snow.amount);
+			pixel.assign(ground.pixel);
+			at.assign(ground.at);
+			on.color.assign(mix(on.color, snow.color, amount));
+			on.roughness.assign(mix(on.roughness, snow.roughness, amount));
+			on.normal.assign(mix(on.normal, snow.normal, amount).normalize());
+		});
+
+		return amount;
+	};
 }
 
-/** Keeps the place of the mountain up to date */
-export default function createSnow(context: ThreeContext): ThreePart {
+/** Keeps the snow and the rock where they belong while the camera moves, and looks at the calendar */
+export default function createSnow({snow, heights, pivot, camera, systemManager}: ThreeContext): ThreePart {
 	return {
 		update(): void {
-			const x = TopX - context.pivot.x;
-			const z = TopZ - context.pivot.y;
+			updateRock(pivot);
 
-			isNear.value = Math.hypot(x, z) < Sight ? 1 : 0;
-			summit.value.set(x, z);
-			line.value.set(Tuning.fuji.snowLine * Stretch, Tuning.fuji.snowEdge * Stretch);
+			const month = getMonth(systemManager.getSystem(UISystem).mapTime, location.search);
+
+			if (snow.update({x: pivot.x + camera.position.x, z: pivot.y + camera.position.z}, pivot, month, performance.now())) {
+				// What grew there looks again
+				heights.cutVersion++;
+			}
 		}
 	};
 }

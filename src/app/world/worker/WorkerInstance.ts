@@ -5,10 +5,12 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
-import {readLand} from "~/lib/scenery/town";
+import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import {setFilledWoods} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
@@ -60,6 +62,7 @@ class WorkerInstance {
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
 				showIsland(data.hasIsland);
+				setFilledWoods(data.filledWoods === true);
 
 				this.fetchTile(
 					x,
@@ -72,7 +75,8 @@ class WorkerInstance {
 					data.hasTrain,
 					line,
 					data.townLand,
-					data.streetTrees
+					data.streetTrees,
+					data.fittings
 				);
 			}
 		});
@@ -88,8 +92,9 @@ class WorkerInstance {
 		footbridges: FootbridgeRules,
 		hasTrain?: boolean,
 		line?: LineData,
-		townLand?: ArrayBuffer,
-		streetTrees?: StreetTreeRules
+		townLand?: (ArrayBuffer | null)[],
+		streetTrees?: StreetTreeRules,
+		fittings?: FittingRules | null
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			...getGameParams(isForestDense, hasTrain, line),
@@ -99,10 +104,11 @@ class WorkerInstance {
 			roadBridges,
 			footbridges,
 			streetTrees,
+			fittings,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,
-			ownLand: townLand ? readLand(townLand) : null
+			ownLand: townLand ? readLands(townLand) : null
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 

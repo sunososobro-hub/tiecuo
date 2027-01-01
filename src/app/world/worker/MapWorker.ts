@@ -3,6 +3,7 @@ import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 export interface TileRequestParams {
@@ -14,7 +15,7 @@ export interface TileRequestParams {
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
 	/** The ground of its town, for the tiles that have it (#1194) */
-	townLand?: ArrayBuffer;
+	townLand?: (ArrayBuffer | null)[];
 	/** The scenery train is asked for: its stations take the place of the map's buildings there (#1163) */
 	hasTrain?: boolean;
 	/** Address of the line of the scenery train, where it is driven: the map's rail along it is left out (#1163) */
@@ -25,6 +26,10 @@ export interface TileRequestParams {
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 	streetTrees: StreetTreeRules;
+	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
+	filledWoods: boolean;
+	/** Null for plain blocks (#1330) */
+	fittings: FittingRules | null;
 }
 
 /** @param isFine only what the island of the scenery mode knows, NaN elsewhere */

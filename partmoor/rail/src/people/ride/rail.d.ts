@@ -13,3 +13,8 @@ export function createRailState(opts?: {distance?: number; speed?: number}): Rai
 export function fitRail(path: RailPath, distance: number, spec?: RailSpec): number;
 export function stepRail(state: RailState, input: {go?: boolean; brake?: boolean; reverse?: boolean}, path: RailPath, spec?: RailSpec, seconds?: number): RailState;
 export function placeRail(path: RailPath, distance: number, spec?: RailSpec, car?: number): {x: number; y: number; z: number; heading: number; pitch: number};
+
+export interface TrainSound {speed: number; acceleration: number; roll: number; motor: number; brake: number; note: number; hz: number}
+export function stepTrainSound(state: {speed: number; acceleration: number}, speed: number, seconds: number, spec?: {root?: number}): TrainSound;
+export function trainAxles(spec?: RailSpec): number[][];
+export function trainJoints(before: number | null, after: number, speed: number, joints: {at: number; gain?: number}[], spec?: {axles?: number[][]; maxStep?: number; count?: number}): {gain: number; rate: number}[];

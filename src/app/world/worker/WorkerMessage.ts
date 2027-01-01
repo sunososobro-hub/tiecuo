@@ -1,5 +1,6 @@
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 export namespace WorkerMessage {
@@ -20,12 +21,14 @@ export namespace WorkerMessage {
 		trainLine?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
-		/** The ground of its town (`readLand`), for the tiles that have it (#1194) */
-		townLand?: ArrayBuffer;
+		/** The ground of its town (`readLands`), for the tiles that have it (#1194) */
+		townLand?: (ArrayBuffer | null)[];
 		groundChoices?: GroundChoices;
 		roadBridges?: BridgeRules;
 		footbridges?: FootbridgeRules;
 		streetTrees?: StreetTreeRules;
+		filledWoods?: boolean;
+		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}
 

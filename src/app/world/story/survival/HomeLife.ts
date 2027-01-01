@@ -6,7 +6,7 @@ import {share} from "~/lib/game/ledger";
 import {moveAtHome, Stash} from "~/lib/game/stash";
 import {
 	bring, choose, Choice, countLodgers, countSentAway, getArms, getPerson, getShutHours, getWaiting, getWho, Guest, Happened, hold, isBehindDoor, isCold, isLodger,
-	isUpset, Knocks, letOut, passKnocks, Person, shutIn, skipKnocks
+	isUpset, Knocks, letOut, passKnocks, Person, scareOff, shutIn, skipKnocks
 } from "~/lib/game/story/knocks";
 import {getDay, getDaySeconds, Story} from "~/lib/game/story/progress";
 import type {Scenario} from "~/lib/game/story/scenario";
@@ -64,7 +64,7 @@ export interface HomeNow {
 }
 
 export default class HomeLife {
-	private readonly scene: HomeScene;
+	public readonly scene: HomeScene;
 	private readonly words: KnockWords;
 	/** Seconds until the next knock is heard */
 	private knockWait: number = 0;
@@ -227,12 +227,36 @@ export default class HomeLife {
 		}
 	}
 
+	/** One of the dead near the door: whoever waits there runs (W5) */
+	public scareVisitor(day: number): void {
+		const waiting = getWaiting(this.knocks);
+
+		if (waiting) {
+			this.scene.scare(waiting.id);
+			scareOff(waiting, day);
+			this.place.report(this.words.scared);
+			this.place.save();
+		}
+	}
+
+	/** What is heard of those who ran when the door gave way (W5) */
+	public tellFled(guests: Guest[]): void {
+		for (const {id} of guests) {
+			this.place.report(fillAll(this.words.news.fled, {name: this.nameOf(id)}));
+		}
+	}
+
+	/** On the ground floor or before it, and not from upstairs */
+	public isDownstairs(feet: number | null, scale: number): boolean {
+		const floor = this.scene.floorHeight;
+
+		return feet !== null && floor !== null && Math.abs(feet - floor) < 1.2 * scale;
+	}
+
 	/** What there is to read and to press right here; null when there is nothing of the house */
 	public describe(now: HomeNow, story: Story, mood: (id: string) => Mood): CardView | null {
 		const {x, z, feet, scale} = now;
-		const floor = this.scene.floorHeight;
-		// not from upstairs
-		const isDownstairs = feet !== null && floor !== null && Math.abs(feet - floor) < 1.2 * scale;
+		const isDownstairs = this.isDownstairs(feet, scale);
 		const isAt = (spot: {x: number; z: number} | null, reach: number): boolean => (
 			isDownstairs && spot !== null && Math.hypot(spot.x - x, spot.z - z) < reach * scale
 		);
@@ -316,7 +340,7 @@ export default class HomeLife {
 		const ask = asks[next];
 
 		return {
-			title, aside: name, lead: this.getSeen(person, guest.id, story.seed), note: '',
+			title, aside: name, lead: this.getSeen(person, guest.id, story.seed), note: '', isSplit: true,
 			buttons: [
 				{key: 'Y', title: buttons.letIn[0], note: buttons.letIn[1], run: decide('livesHere', 'letIn')},
 				{key: 'T', title: buttons.shutIn[0], note: isTaken ? this.words.full : buttons.shutIn[1], run: isTaken ? null : decide('shutIn', 'shutIn')},

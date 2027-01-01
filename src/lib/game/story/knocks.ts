@@ -316,6 +316,25 @@ export function choose(guest: Guest, choice: Choice, day: number): void {
 	}
 }
 
+/** One of the dead comes near while somebody waits at the door (W5): they do not wait any longer */
+export function scareOff(guest: Guest, day: number): void {
+	if (guest.state === 'waits') {
+		put(guest, 'left', day);
+	}
+}
+
+/** The dead have come in by the front door (W5): whoever lives there runs, as from one who turns at the table. Who did */
+export function fleeHome(knocks: Knocks, day: number): Guest[] {
+	const fled = knocks.guests.filter(({state}) => state === 'livesHere');
+
+	for (const guest of fled) {
+		put(guest, 'fled', day);
+		knocks.notes.push({post: 'fled', guest: guest.id, day});
+	}
+
+	return fled;
+}
+
 /** The door of the back room is opened: whoever is in there still themselves lives in the house now; one who has turned is out */
 export function letOut(guest: Guest, day: number): void {
 	if (guest.state === 'shutIn') {

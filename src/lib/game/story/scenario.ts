@@ -4,6 +4,7 @@
 
 import type {Goods} from "../foraging";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
+import {DeadNumbers, findDeadMistakes} from "./streetDead";
 
 /** [least, most] */
 type Range = [number, number];
@@ -68,7 +69,7 @@ export interface Outbreak {
 	incubation: {least: number; mean: number; most: number};
 	/** From the fastest to turn to the slowest */
 	bites: {where: string; name: string; share: number}[];
-	spread: {bitesPerDay: number; killedPerBite: number; fledShare: number; runKmh: number; runHours: number};
+	spread: {bitesPerDay: number; killedPerBite: number; fledShare: number};
 	news: {convincedPerCase: number; spreadPerDay: number};
 	/** How much faster than the average (1) the first shop is bought out, and the last one */
 	shops: {buyPerDay: number; busiest: number; calmest: number};
@@ -82,6 +83,8 @@ export interface Outbreak {
 	fuel: {start: number; tankKm: number; fillSeconds: number; waitSeconds: number};
 	/** Those who come to the player's door (W4) */
 	knock: KnockNumbers;
+	/** The dead in the street by day and by night, and the front door (W5) */
+	dead: DeadNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -111,7 +114,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	home: {...Spots, facing: [0, 360], lot: [1, 1e6]},
 	time: {lightSeconds: [60, 7200], darkSeconds: [30, 7200]},
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
-	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share, runKmh: [0, 40], runHours: [0, 24]},
+	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share},
 	news: {convincedPerCase: [0.0001, 1], spreadPerDay: [0.5, 50]},
 	shops: {buyPerDay: [0, 20], busiest: [1, 20], calmest: [1, 20]},
 	goods: {water: Share, food: Share, medicine: Share},
@@ -121,7 +124,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -221,7 +224,7 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 		}
 	}
 
-	found.push(...findKnockMistakes(outbreak?.knock));
+	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

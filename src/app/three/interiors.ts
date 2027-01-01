@@ -5,6 +5,7 @@ import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {RoomLight} from "~/app/three/homeLamp";
 import Upstairs, {setRoom} from "~/app/three/upstairs";
 import getStoreyShells from "~/app/world/interiors/houseShells";
 import buildRoom, {joinSurfaces, RoomModels, PackedRoom, Surface, SurfaceName} from "~/app/three/roomMesh";
@@ -299,7 +300,7 @@ export default function createInteriors(context: ThreeContext): ThreePart {
 
 				// Under lamps it is warmer and a little darker than by day; the windows show the sky
 				for (const name of ['wall', 'wood', 'tile', 'plain'] as const) {
-					materials[name].color.setRGB(1 - 0.2 * night, 1 - 0.28 * night, 1 - 0.42 * night);
+					materials[name].color.setRGB(1 - 0.2 * night, 1 - 0.28 * night, 1 - 0.42 * night).multiplyScalar(RoomLight.share);
 				}
 
 				materials.glass.color.setRGB(1 - 0.97 * night, 1 - 0.96 * night, 1 - 0.92 * night);

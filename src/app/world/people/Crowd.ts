@@ -23,6 +23,8 @@ export interface Walker {
 	showing?: number;
 	/** The state of their arms, once somebody has asked for it */
 	hurt?: Hurt;
+	/** Runs when on the way home (#1148) */
+	isHurried?: boolean;
 }
 
 /** Where people may be. See Settlement */
@@ -42,6 +44,7 @@ const Lost = 70;
 /** 街上是車多人少：路人大多站在家門口（#24） */
 const IdleShare = 0.55;
 export const WalkSpeed = 1.2;
+const HurrySpeed = 3.4;
 /** Metres covered by one whole walking motion (two steps) */
 const StrideLength = 1.4;
 const IdleSeconds = 4;
@@ -178,7 +181,8 @@ export default class Crowd {
 	/** Walks one step towards home. True once through the door */
 	private stepHome(walker: Walker, scale: number, deltaTime: number): boolean {
 		const {home} = walker.resident;
-		const step = WalkSpeed * scale * deltaTime;
+		const speed = walker.isHurried ? HurrySpeed : WalkSpeed;
+		const step = speed * scale * deltaTime;
 
 		if (Math.abs(walker.x - home.x) <= home.halfX + step && Math.abs(walker.z - home.z) <= home.halfZ + step) {
 			return true;
@@ -188,7 +192,7 @@ export default class Crowd {
 		walker.walking = true;
 		walker.x += Math.sin(walker.heading) * step;
 		walker.z += Math.cos(walker.heading) * step;
-		walker.phase = (walker.phase + WalkSpeed * deltaTime / StrideLength) % 1;
+		walker.phase = (walker.phase + speed * deltaTime / StrideLength) % 1;
 
 		return false;
 	}
@@ -230,6 +234,11 @@ export default class Crowd {
 		const next = Math.hypot(nextX - home.x, nextZ - home.z);
 
 		return next > reach && next > Math.hypot(x - home.x, z - home.z);
+	}
+
+	/** Those who went in may come out again: it is morning (#1148) */
+	public callOut(): void {
+		this.indoors.clear();
 	}
 
 	/** Takes a neighbour off the street for good (#4) */

@@ -11,6 +11,7 @@ import Cast, {Eye, Place, Saddle} from "../world/people/Cast";
 import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import ControlsSystem from "./ControlsSystem";
+import MapTimeSystem from "./MapTimeSystem";
 import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
 import StoreSystem from "./StoreSystem";
@@ -61,7 +62,7 @@ import {CutShare, describeOffer, findLeft, findShop, Offer, ShopReach, takeGoods
 import {getPlaces, setCounts} from "../../lib/game/survival";
 import {createDeadVoices} from "../../lib/game/deadVoices";
 import {canAimWith, createFighter, getBlow, getHeld, getHeldLabel, Held, isAutomatic, isGun, nextHeld, shootThrough, swing, Reload, getReloadSeconds, startReload, stepReload} from "../../lib/game/fight";
-import {aimsAtBody, aimsAtHead, Dead, dodgeLunges} from "../../lib/game/dead";
+import {aimsAtBody, aimsAtHead, Dead, DeadVariety, dodgeLunges} from "../../lib/game/dead";
 import {pushOff, pushTargets} from "../../lib/game/push";
 import {
 	createGrapple, grab, isHeld, passGrapple, pressesNeeded, release, shakeOff, struggle
@@ -207,6 +208,8 @@ const CalledByHit = 0.05;
 const CalledByMiss = 0.3;
 /** Nobody appears within this many radians of where one looks, metres near, unless a wall hides it */
 const SightWide = 0.9;
+/** One of the dead needs so much room to come into the street at, metres (#1148) */
+const DeadRoom = 0.5;
 const SightFar = 34;
 /** The counts of a burst are written together, seconds: a phone writes slowly */
 const RecordEvery = 1;
@@ -511,7 +514,7 @@ export default class PeopleSystem extends System {
 			playAt: (name, x, z, volume): void => {
 				controls.playVoices([{name, x, z, volume}], MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
 			},
-			rise: (x, z, look, heading) => this.outbreak.rise(x, z, look, heading),
+			rise: (x: number, z: number, look: number, heading: number, more?: DeadVariety) => this.outbreak.rise(x, z, look, heading, more),
 			isUp: dead => this.outbreak.isUp(dead),
 			nameOf: (id, look): string => {
 				const face = this.faces[look];
@@ -519,8 +522,64 @@ export default class PeopleSystem extends System {
 				return face ? nameOf(id, face.sex, face.age) : '';
 			},
 			findNeighbour: (x, z) => this.findNeighbour(x, z),
+			// the dead in the street (W5)
+			isOpen: (x, z): boolean => {
+				const ground = this.getFeet({x, z});
+
+				if (ground === null || !controls.collision || !this.settlement?.allows(x, z) || controls.collision.isDeep(x, z)) {
+					return false;
+				}
+
+				const pushed = controls.collision.push(x, z, ground, DeadRoom * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat));
+
+				return Math.hypot(pushed.x - x, pushed.z - z) < 0.01 && controls.collision.findRoom(x, z) === null;
+			},
+			isInView: (x, z) => this.isSeenAt(x, z, Infinity),
+			isShaded: (x, z): boolean => {
+				const ground = this.getFeet({x, z});
+				const sun = this.systemManager.getSystem(MapTimeSystem).sunDirection;
+
+				if (ground === null || !controls.collision || !sun) {
+					return false;
+				}
+
+				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+
+				return controls.collision.isIndoors(x, z, ground) ||
+					!controls.collision.isLit({x, y: ground + ChestHeight * scale, z}, {x: -sun.x, y: -sun.y, z: -sun.z});
+			},
+			callOut: (): void => {
+				this.crowd.callOut();
+				this.outbreak.fled.clear();
+			},
 			save: (): void => this.save()
 		};
+	}
+
+	/** In plain sight of the player from where they stand: looked towards, near enough, and no wall between */
+	private isSeenAt(px: number, pz: number, reach: number): boolean {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {x, z} = controls.personPosition;
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+		const feet = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(px, pz, true);
+		const turn = Math.atan2(pz - z, px - x) - controls.walkYaw;
+
+		return feet !== null && Math.hypot(px - x, pz - z) < reach * scale &&
+			Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < SightWide &&
+			controls.collision.isClear(controls.personPosition, {x: px, y: feet + ChestHeight * scale, z: pz});
+	}
+
+	/** The dead of the survival story before they move (#1148): what the player is heard at, and what draws and leads them */
+	private walkStreet(x: number, z: number, scale: number, seconds: number, speed: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const {driven} = this.systemManager.getSystem(RideSystem);
+		const isOnFoot = controls.walkState === 'walking' && !driven && !isDead(this.survivor);
+
+		this.survival.walkStreet({
+			x, z, scale, seconds, speed: isOnFoot ? speed : null, isCrouching: controls.isCrouching,
+			isUpstairs: isOnFoot && controls.collision.isUpstairs(x, z, controls.feetHeight),
+			car: driven ? {x: driven.pose.x, z: driven.pose.z, speed: driven.pose.speed} : null
+		});
 	}
 
 	/** The shut front door of a house of somebody else that one stands at, in the survival story (#1148) */
@@ -1034,25 +1093,26 @@ export default class PeopleSystem extends System {
 		// behind nailed doors and windows one is neither seen nor heard, and nobody climbs stairs after one
 		// shut in a car one is not seen (#309)
 		this.isMoving = step > 0 && moved / step > HeardSpeed;
+		const street = this.survival && step > 0 ? this.survival.street : null;
+
+		if (street) {
+			this.walkStreet(x, z, scale, step, moved / step);
+		}
+
 		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
 		const player = walking && !controls.isInCar && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
-			indoors: indoors && !this.isInWithDead(x, z, scale)
+			indoors: indoors && !this.isInWithDead(x, z, scale),
+			...(street ? {noise: street.getNoise({...street.now, speed: moved / step})} : {})
 		} : null;
 		const around: Around = {
 			x, z, scale, seconds: step, player,
 			night: isNight(this.story.time, DAY),
 			light: this.lit ? this.home : null,
+			...(street ? {manner: street.manner, lures: street.lures, lead: street.lead, hasRefuge: true} : {}),
 			day: DAY,
 			yaw: controls.walkYaw,
-			isSeen: (px, pz) => {
-				const feet = heights.getHeightGlobalInterpolated(px, pz, true);
-				const turn = Math.atan2(pz - z, px - x) - controls.walkYaw;
-
-				return feet !== null && Math.hypot(px - x, pz - z) < SightFar * scale &&
-					Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < SightWide &&
-					collision.isClear(controls.personPosition, {x: px, y: feet + ChestHeight * scale, z: pz});
-			},
+			isSeen: (px, pz) => this.isSeenAt(px, pz, SightFar),
 			crowd: this.crowd,
 			isOut: walker => Boolean(this.survival) || !(isCareful(walker.look) && this.story.time >= DAY),
 			allows: (px, pz) => this.settlement.allows(px, pz) && !collision.isDeep(px, pz),
@@ -1066,7 +1126,7 @@ export default class PeopleSystem extends System {
 		};
 
 		const {lat, lon} = MathUtils.meters2degrees(x, z);
-		// none walk the street of the survival story yet (#1148, W5)
+		// those of the survival story come by themselves (#1148, StreetDead.ts)
 		const herd = this.survival ? 0 : herdSize(this.page) + (isNearPost(getPlaces(), lat, lon) ? PostHerd : 0);
 
 		const out = around.night ? Math.round(herd * Tuning.game.nightHerd) : herd;
@@ -1256,7 +1316,7 @@ export default class PeopleSystem extends System {
 	private updateVoices(x: number, z: number, scale: number, seconds: number): void {
 		const calls = this.deadVoices.update({
 			herd: this.outbreak.herd, me: {x, z}, scale, seconds, isDown: isDead(this.survivor),
-			light: this.lit ? this.home : null
+			light: this.lit || this.survival?.street.isLampSeen ? this.home : null
 		});
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		controls.playVoices(calls, scale);
@@ -2721,6 +2781,7 @@ export default class PeopleSystem extends System {
 			} else {
 				this.crowd.update(x, z, scale, step, wary, walker => (
 					!this.survival && this.story.time >= CarefulHome && careful(walker) || this.outbreak.gone.has(walker.resident?.id) ||
+					this.survival && (this.survival.isHomeBound(walker.resident?.id) || this.outbreak.fled.has(walker.resident?.id)) ||
 					this.isFallen(walker) ||
 					!this.survival && this.story.time >= DAY && walker.resident && isEmptyHome(walker.resident.home.building)
 				));

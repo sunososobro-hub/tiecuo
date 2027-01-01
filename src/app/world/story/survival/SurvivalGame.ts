@@ -11,6 +11,7 @@ import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
 import {getSurvival} from "../../../../lib/game/story/survival";
 import {createKnocks} from "../../../../lib/game/story/knocks";
+import {createStreet} from "../../../../lib/game/story/streetDead";
 import {fillAll, getLine, getLineTalk, getWords, Mood, moodOf, Words} from "../../../../lib/game/story/words";
 import type {Game} from "../../../../lib/game/save";
 import type {Stash} from "../../../../lib/game/stash";
@@ -23,6 +24,7 @@ import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
 import ShopCrowd, {ShopCrowdPlace} from "./ShopCrowd";
+import StreetDead, {StreetNow, StreetPlace} from "./StreetDead";
 import Station, {StationNow, StationPlace} from "./Station";
 
 /** The keys of the goods, as the other games have them */
@@ -51,7 +53,10 @@ export interface Here {
 }
 
 /** What the parts of the story ask of the town; who is what and where a shop is, is answered here */
-export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'>;
+export type SurvivalPlace = ShopCrowdPlace & StationPlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
+
+/** So near to the middle of the house one sees its rooms and no others, metres */
+const LampNear = 16;
 
 const Bearings = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 
@@ -72,6 +77,8 @@ export default class SurvivalGame {
 	private readonly keepPlaces = createPlaceKeeper();
 	/** The house, who comes there and who lives there (W4) */
 	public readonly home: HomeLife;
+	/** The dead out there, the lamp and the front door (W5) */
+	public readonly street: StreetDead;
 	/** With what the neighbours wrote about those who came: Phone reads it anew each time */
 	private readonly phoneWords: Words;
 	private at: {lat: number; lon: number} = null;
@@ -107,6 +114,12 @@ export default class SurvivalGame {
 				this.caption.say(text, {wait: true});
 			}
 		}, saved?.knocks ?? createKnocks());
+		this.street = new StreetDead(this.scenario, this.words, this.area, {
+			...place, isPhone: isPhone(),
+			report: (text): void => {
+				this.caption.say(text, {wait: true});
+			}
+		}, this.home, saved?.street ?? createStreet());
 		this.shopCrowd = new ShopCrowd(place);
 		this.station = new Station(place, outbreak.fuel, this.words.fuel, saved?.tank ?? outbreak.fuel.start);
 		gameSupplies.sold = createSold(outbreak, () => this.progress.areas[this.area].shelves);
@@ -144,6 +157,7 @@ export default class SurvivalGame {
 		if (this.toJump) {
 			this.toJump = false;
 			this.home.jump(this.progress);
+			this.street.jump(this.progress);
 		}
 
 		if (!isOnFoot) {
@@ -154,6 +168,11 @@ export default class SurvivalGame {
 			this.step = this.progress.step;
 			this.events = getEvents(this.scenario, this.progress, this.area).map(({id}) => id);
 			this.home.pass(this.progress, x, z, scale, survivor, stash);
+
+			if (!isDead(survivor)) {
+				this.street.pass(this.progress);
+			}
+
 			this.ring();
 		}
 	}
@@ -164,6 +183,28 @@ export default class SurvivalGame {
 
 		this.phoneWords.posts = [...this.words.posts, ...posts];
 		this.phone.update({...this.progress.areas[this.area].begun, ...days});
+	}
+
+	/** The lamp of the house, where it hangs; null until the house is there. `isNear`: the rooms one sees are its own */
+	public get lamp(): {x: number; z: number; floor: number; scale: number; isOn: boolean; isNear: boolean} | null {
+		const {scene} = this.home;
+		const {now, kept} = this.street;
+
+		if (scene.floorHeight === null || !now) {
+			return null;
+		}
+
+		const {scale} = scene.frame;
+
+		return {
+			...scene.lamp, floor: scene.floorHeight, scale, isOn: kept.isLampOn,
+			isNear: Math.hypot(now.x - scene.middle.x, now.z - scene.middle.z) < LampNear * scale
+		};
+	}
+
+	/** Every frame, before the dead take a step */
+	public walkStreet(now: StreetNow): void {
+		this.street.update(now, this.progress);
 	}
 
 	/** Every frame one walks or drives: the shops, those before them, and the filling station (W3) */
@@ -193,7 +234,21 @@ export default class SurvivalGame {
 
 	private describeHere(here: Here, now: StationNow): CardView | null {
 		const {x, z, scale, driven} = here;
-		const home = driven ? null : this.home.describe(here, this.progress, id => this.moodOf(id));
+		const attack = driven ? null : this.street.describeAttack(x, z);
+
+		if (attack) {
+			return attack;
+		}
+
+		const atHome = driven ? null : this.home.describe(here, this.progress, id => this.moodOf(id));
+		// the lamp and a door to be mended come after everything but hunger
+		const house = !driven && (!atHome || this.home.isMinor) ? this.street.describeHouse(x, z, this.home.isDownstairs(here.feet, scale)) : null;
+
+		if (house) {
+			return {...house, buttons: [...house.buttons, ...atHome?.buttons ?? []]};
+		}
+
+		const home = atHome;
 
 		// at the door of a shop one can buy what there is against hunger
 		return home && !this.home.isMinor ? home : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven) || home;
@@ -229,7 +284,8 @@ export default class SurvivalGame {
 
 		const {people, phonePeople} = this.scenario.outbreak.queue;
 		const most = isPhone() ? phonePeople : people;
-		const share = this.has('panicBuying') ? 1 : this.has('hoarding') ? 0.6 : 0;
+		// in the dark nobody stands in line any more once there is something in the street (W5)
+		const share = this.street.isHomeBound('panics') ? 0 : this.has('panicBuying') ? 1 : this.has('hoarding') ? 0.6 : 0;
 		const isSelling = SurvivalGame.isSelling(place);
 
 		return {people: isSelling ? Math.round(most * share) : 0, isSelling, isQuarrel: this.has('queueFights')};
@@ -322,6 +378,11 @@ export default class SurvivalGame {
 		return moodOf(this.scenario, this.progress, this.area, id);
 	}
 
+	/** Goes in now, and stays there until it is light (W5) */
+	public isHomeBound(id: string | undefined): boolean {
+		return id !== undefined && this.street.isHomeBound(this.moodOf(id));
+	}
+
 	/** Covers the face, keeps away from others and has both hands full */
 	public isCareful(id: string | undefined): boolean {
 		return id !== undefined && this.moodOf(id) === 'panics';
@@ -335,6 +396,6 @@ export default class SurvivalGame {
 	}
 
 	public write(driven: Owned | null): Game['survival'] {
-		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks};
+		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept};
 	}
 }

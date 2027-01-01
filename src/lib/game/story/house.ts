@@ -1,7 +1,7 @@
 // The player's house in the survival story (#1148, W4): one more lot for the houses made of parts, on open ground, given by
 // `home` of outbreak.json. Its rooms, shutter and stairs are those every such house has. Only where it is, no drawing
 import MathUtils from "~/lib/math/MathUtils";
-import {ArcadeDepth, HouseDepth, HouseDoorway} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {ArcadeDepth, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import type {OwnLot} from "~/lib/tile-processing/tile3d/hooks";
 import type {Outbreak} from "./scenario";
 
@@ -36,6 +36,48 @@ export const placeAtHouse = ({x, z, fx, fz, scale}: HouseFrame, out: number, rig
 	// as `placeIn` of interiors/partHouse.ts, with sin and cos of its turn for fx and fz
 	{x: x + (fz * right + fx * out) * scale, z: z + (-fx * right + fz * out) * scale}
 );
+
+/** The other way round: metres before the front, and to the right */
+export const findAtHouse = ({x, z, fx, fz, scale}: HouseFrame, at: {x: number; z: number}): {out: number; right: number} => ({
+	out: ((at.x - x) * fx + (at.z - z) * fz) / scale, right: ((at.x - x) * fz - (at.z - z) * fx) / scale
+});
+
+/** Where somebody stands who is at the shut front door, metres before the front, and how far inside it one is clear of it */
+const AtDoor = -ArcadeDepth + 0.65;
+const PastDoor = -ArcadeDepth - 1.1;
+/** So far round a corner they go, metres */
+const Corner = 1.1;
+
+/**
+ * The next place on the way from outside to the front door and, when that is open, in (W5)
+ * @param along where of the front it goes to while that is shut, metres to the right: they do not all stand in one place
+ */
+export function getWayIn(frame: HouseFrame, from: {x: number; z: number}, isOpen: boolean, along: number = DoorAlong): {x: number; z: number} {
+	const {out, right} = findAtHouse(frame, from);
+	const half = HouseWidth / 2;
+	const side = right < 0 ? -1 : 1;
+	const at = (o: number, r: number): {x: number; z: number} => placeAtHouse(frame, o, r);
+
+	// behind the house: along its back, then along its side, to before the front
+	if (out < -HouseDepth && Math.abs(right) < half + Corner * 0.7) {
+		return at(Math.min(out, -HouseDepth - 0.6), side * (half + Corner + 0.3));
+	}
+
+	if (out < 0.3 && Math.abs(right) > half - 0.15) {
+		return at(Corner, side * (Math.abs(right) > half + Corner / 2 ? Math.min(Math.abs(right), half + Corner) : half + Corner));
+	}
+
+	if (out >= 0.3 && Math.abs(right) > half - 0.4 && out < 3) {
+		return at(Math.max(out, Corner), DoorAlong);
+	}
+
+	if (!isOpen) {
+		return at(AtDoor, along);
+	}
+
+	// straight through the doorway, which is narrow
+	return Math.abs(right - DoorAlong) < 0.3 ? at(PastDoor, DoorAlong) : at(AtDoor + 0.1, DoorAlong);
+}
 
 /** The middle of the ground floor: what is `HomeRange` (stash.ts) from here is the house */
 export const getHouseMiddle = (frame: HouseFrame): {x: number; z: number} => placeAtHouse(frame, -(ArcadeDepth + HouseDepth) / 2 + 1);

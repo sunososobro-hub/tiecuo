@@ -22,6 +22,10 @@ export interface CardView {
 	/** To be read before one chooses: above the buttons (W4) */
 	lead?: string;
 	buttons: CardButton[];
+	/** A bar under the title, 0..1 (W5) */
+	meter?: number;
+	/** What is to be read at the top and the buttons at the bottom: whoever stands there is seen between them (W5) */
+	isSplit?: boolean;
 }
 
 /**
@@ -35,6 +39,7 @@ export default class CounterCard {
 	private readonly shelves = document.createElement('div');
 	private readonly lead = document.createElement('p');
 	private readonly note = document.createElement('p');
+	private readonly meter = document.createElement('i');
 	private readonly tank = document.createElement('div');
 	/** The words the card had when it was last measured */
 	private measured: string = '';
@@ -42,12 +47,16 @@ export default class CounterCard {
 
 	public constructor() {
 		const head = document.createElement('header');
+		const words = document.createElement('div');
 
+		words.className = styles.words;
+		this.meter.className = styles.meter;
 		this.card.className = styles.card;
 		this.card.dataset.survival = 'counter';
 		this.shelves.className = styles.shelves;
 		head.append(this.title, this.aside);
-		this.card.append(head, this.lead, this.shelves, this.note);
+		words.append(head, this.meter, this.lead);
+		this.card.append(words, this.shelves, this.note);
 		this.tank.className = styles.tank;
 		this.tank.dataset.survival = 'tank';
 		this.tank.append(document.createElement('span'), document.createElement('i'), document.createElement('span'));
@@ -110,6 +119,12 @@ export default class CounterCard {
 			document.body.classList.toggle('at-counter', view !== null);
 		}
 
+		if (this.card.dataset.split !== String(Boolean(view?.isSplit))) {
+			this.card.dataset.split = String(Boolean(view?.isSplit));
+			document.body.classList.toggle('at-visitor', Boolean(view?.isSplit));
+			this.measured = '';
+		}
+
 		for (const [key, {element}] of this.buttons) {
 			element.hidden = !view?.buttons.some(button => button.key === key);
 			element.style.display = element.hidden ? 'none' : '';
@@ -123,6 +138,8 @@ export default class CounterCard {
 		CounterCard.write(this.aside, view.aside);
 		CounterCard.write(this.lead, view.lead ?? '');
 		CounterCard.write(this.note, view.note);
+		this.meter.hidden = view.meter === undefined;
+		this.meter.style.setProperty('--meter', (view.meter ?? 0).toFixed(2));
 
 		for (const {key, title, note, level = '', run, isDocked = false} of view.buttons) {
 			if (!this.buttons.has(key)) {
@@ -152,7 +169,9 @@ export default class CounterCard {
 
 		if (text !== this.measured) {
 			this.measured = text;
-			document.body.style.setProperty('--counter', `${this.card.offsetHeight}px`);
+			const isSplit = this.card.dataset.split === 'true';
+			document.body.style.setProperty('--counter', `${(isSplit ? this.shelves : this.card).offsetHeight}px`);
+			document.body.style.setProperty('--words', `${(this.card.firstElementChild as HTMLElement).offsetHeight}px`);
 		}
 	}
 

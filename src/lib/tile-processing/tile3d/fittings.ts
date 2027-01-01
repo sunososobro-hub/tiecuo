@@ -1,9 +1,9 @@
-import type {BalconyPlace, WallStrip, WindowPlace, RoofPlace} from "../../../../mapmoor/buildings";
+import type {BalconyPlace, WallStrip, WindowPlace, RoofPlace, RoofRoom} from "../../../../mapmoor/buildings";
 import {AddonRules, chooseAddons, TileOrigin, WallRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import SeededRandom from "~/lib/math/SeededRandom";
 
-// Windows, cages, air conditioners and water tanks on the plain blocks of the map (#1330). Where one may hang is worked out by mapmoor
+// Windows, cages, air conditioners, and on the roof water tanks, stair houses and tin rooms, on the plain blocks of the map (#1330). Where one may hang is worked out by mapmoor
 // (`findWallPlaces`); here is which of the parts goes there and how often. Runs in the worker, and the same house always gets the same
 
 /** `fittings` of config.json */
@@ -19,6 +19,9 @@ export interface FittingRules extends AddonRules {
 	/** Share of the flat roofs with a water tank, and of the tanks that lie down */
 	tanks: number;
 	lying: number;
+	/** Share of the flat roofs with room for it that have a stair house, and of the homes with a room of sheet metal up there */
+	stairHouses: number;
+	tinRooms: number;
 	/** Meters over the ground: above it nothing is hung, nobody sees it from the street */
 	highest: number;
 }
@@ -26,7 +29,7 @@ export interface FittingRules extends AddonRules {
 /** The order is the number a fitting has in its tile: only ever added to */
 export const FittingKinds = [
 	'windowWide', 'windowHalf', 'windowBath', 'windowWideCaged', 'windowHalfCaged', 'coolerSplit', 'coolerBox', 'tank', 'tankFlat',
-	'balcony', 'pipe'
+	'stairHouse', 'tinRoom', 'balcony', 'pipe'
 ] as const;
 export type FittingKind = typeof FittingKinds[number];
 
@@ -73,6 +76,18 @@ const TrimBeside = 0.12;
 /** From the foot of the window up to the middle of the cooler */
 const CoolerUp = 0.45;
 
+/** What only some roofs have room for, in the order in which mapmoor is asked (`rooms`). As they are seen from above, eaves and all, meters */
+const RoomKinds = ['stairHouse', 'tinRoom'] as const;
+export const RoomSizes: Record<typeof RoomKinds[number], {width: number; depth: number}> = {
+	stairHouse: {width: 3.28, depth: 3.84}, tinRoom: {width: 4.6, depth: 5.94}
+};
+export const Rooms = RoomKinds.map(kind => RoomSizes[kind]);
+/** A tank takes so much around its middle, and a person gets by between the things on a roof. Meters */
+const TankRadius = 1.05;
+const RoofGap = 0.5;
+/** They stand on the roof, whatever becomes of the walls below */
+export const isOnRoof = (kind: FittingKind): boolean => /^(tank|stairHouse|tinRoom)/.test(kind);
+
 export const isWindowPicture = (textureId: number): boolean => textureId in Painted;
 
 export interface Building {
@@ -97,6 +112,25 @@ const getSeed = (id: number, x: number, y: number, z: number): number => (
 	(Math.imul(id, 31) + Math.imul(Math.round(x / 2), 73856093) + Math.imul(Math.round(y / 2), 19349663) + Math.imul(Math.round(z / 2), 83492791)) & 0x7fffffff
 );
 
+interface Footprint {
+	x: number;
+	z: number;
+	rotation: number;
+	/** To both sides of its middle */
+	wide: number;
+	deep: number;
+}
+
+/** Two rectangles that are less than `gap` apart. Those of one roof are parallel: in the directions of the one both are boxes */
+function isTouching(a: Footprint, b: Footprint, gap: number): boolean {
+	const [c, s] = [Math.cos(a.rotation), Math.sin(a.rotation)];
+	const [dx, dz] = [b.x - a.x, b.z - a.z];
+	const isTurned = Math.abs(Math.cos(b.rotation - a.rotation)) < 0.5;
+	const [wide, deep] = isTurned ? [b.deep, b.wide] : [b.wide, b.deep];
+
+	return Math.abs(c * dx - s * dz) < a.wide + wide + gap && Math.abs(s * dx + c * dz) < a.deep + deep + gap;
+}
+
 function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windowHalf' | 'windowBath'; wider: number; higher: number} | null {
 	const fits = (Object.keys(WindowSizes) as (keyof typeof WindowSizes)[]).map(kind => {
 		const [wider, higher] = [width / WindowSizes[kind][0] * Over, height / WindowSizes[kind][1] * Over];
@@ -113,12 +147,13 @@ function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windo
  * @param buildings the same order as the pieces that were given to `findWallPlaces`
  */
 export function chooseFittings(
-	{windows, roofs, balconies = [], strips = []}: {windows: WindowPlace[]; roofs: RoofPlace[]; balconies?: BalconyPlace[]; strips?: WallStrip[]}, buildings: Building[], rules: FittingRules, scale: number,
-	origin: TileOrigin = [0, 0]
+	{windows, roofs, rooms = [], balconies = [], strips = []}: {
+		windows: WindowPlace[]; roofs: RoofPlace[]; rooms?: RoofRoom[]; balconies?: BalconyPlace[]; strips?: WallStrip[];
+	}, buildings: Building[], rules: FittingRules, scale: number, origin: TileOrigin = [0, 0]
 ): Fitting[] {
 	const fittings: Fitting[] = [];
-	const room = new WallRoom(scale);
-	const addons = chooseAddons({windows, balconies, strips}, buildings, rules, room, ({width, textureId}) => (
+	const walls = new WallRoom(scale);
+	const addons = chooseAddons({windows, balconies, strips}, buildings, rules, walls, ({width, textureId}) => (
 		Painted[textureId] ? width / (Given.to - Given.from) * (Painted[textureId].to - Painted[textureId].from) : Infinity
 	), origin);
 	const ofHouse = (piece: number): SeededRandom => new SeededRandom(buildings[piece].id[0]);
@@ -146,7 +181,7 @@ export function chooseFittings(
 		const half = window.wider * WindowSizes[window.kind][0] / 2;
 		const isCaged = isHigh && out >= CageOut && window.kind !== 'windowBath' && Math.min(left, right) + margin >= CageBeside &&
 			ofHouse(piece).generate() < rules.cagedHouses && cage < rules.cages &&
-			room.isFree({piece, x, y: foot, z, rotation}, [half + CageBeside, half + CageBeside, 0.2, height]);
+			walls.isFree({piece, x, y: foot, z, rotation}, [half + CageBeside, half + CageBeside, 0.2, height]);
 
 		fittings.push({
 			kind: isCaged ? `${window.kind}Caged` as FittingKind : window.kind, x, y: foot, z, rotation,
@@ -161,7 +196,7 @@ export function chooseFittings(
 
 			const at = {piece, x: x + Math.cos(rotation) * far, y: foot + CoolerUp * scale, z: z - Math.sin(rotation) * far, rotation};
 
-			if (room.isFree(at, [CoolerWidth / 2, CoolerWidth / 2, 0.4, 0.7])) {
+			if (walls.isFree(at, [CoolerWidth / 2, CoolerWidth / 2, 0.4, 0.7])) {
 				fittings.push({
 					kind: box < rules.boxed ? 'coolerBox' : 'coolerSplit', x: at.x, y: at.y, z: at.z, rotation, wider: 1, higher: 1, building: id
 				});
@@ -170,9 +205,31 @@ export function chooseFittings(
 
 	}
 
+	const taken = new Map<number, Footprint[]>();
+
+	for (const {piece, x, y, z, rotation, room} of rooms) {
+		const kind = RoomKinds[room];
+		const {id, isHome} = buildings[piece];
+		const lots = ofHouse(piece);
+		const lot = Array.from({length: 5 + room}, () => lots.generate()).pop();
+		const others = taken.get(piece) ?? [];
+		const own = {x, z, rotation, wide: RoomSizes[kind].width / 2 * scale, deep: RoomSizes[kind].depth / 2 * scale};
+
+		if (lot < (kind === 'tinRoom' ? isHome ? rules.tinRooms : 0 : rules.stairHouses) && !others.some(other => isTouching(own, other, RoofGap * scale))) {
+			fittings.push({kind, x, y, z, rotation, wider: 1, higher: 1, building: id});
+			taken.set(piece, [...others, own]);
+		}
+	}
+
 	const done = new Map<number, number>();
 
 	for (const {piece, x, y, z, rotation} of roofs) {
+		const tank = {x, z, rotation, wide: TankRadius * scale, deep: TankRadius * scale};
+
+		if (taken.get(piece)?.some(other => isTouching(tank, other, RoofGap * scale))) {
+			continue;
+		}
+
 		const rnd = ofHouse(piece);
 		const [, has, lies, more] = [rnd.generate(), rnd.generate(), rnd.generate(), rnd.generate()];
 		const count = done.get(piece) ?? 0;

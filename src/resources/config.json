@@ -143,7 +143,7 @@
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
 	"woods": {"filled": true},
 	"fittings": {"on": true, "where": null,
-		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "highest": 30,
+		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,

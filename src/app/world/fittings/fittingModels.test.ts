@@ -5,7 +5,7 @@ import * as libraryFiles from "~/resources/libraryFiles.json";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import {createShadowBox, getShadowPlace} from "~/app/objects/models/shadowBox";
 import {buildFitting, getShadowBounds, PartsOf} from "~/app/world/fittings/fittingModels";
-import {FittingKind, FittingKinds, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {FittingKind, FittingKinds, isOnRoof, RoomSizes, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {BalconySize, PipeHeight, PipeRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 
 jest.mock('~/app/world/ModelLibrary', () => ({default: {}}));
@@ -20,7 +20,7 @@ const readPart = (name: string): GLBGeometry => {
 const build = (kind: FittingKind): ReturnType<typeof buildFitting> => buildFitting(PartsOf[kind], PartsOf[kind].map(readPart));
 
 test('every one of them stands on the wall, not in it', () => {
-	for (const kind of FittingKinds.filter(name => !name.startsWith('tank'))) {
+	for (const kind of FittingKinds.filter(name => !isOnRoof(name))) {
 		const {min, max} = build(kind).boundingBox;
 
 		expect([kind, min.z > -0.01, max.z > 0.1, max.z < (kind === 'balcony' ? 1.3 : 0.8)]).toEqual([kind, true, true, true]);
@@ -35,6 +35,17 @@ test('the windows are as large as the rules take them to be', () => {
 		expect(max.x - min.x).toBeCloseTo(width, 1);
 		expect(min.y).toBeCloseTo(0, 1);
 		expect(max.y).toBeCloseTo(height, 1);
+	}
+});
+
+test('the rooms are no larger than the roof was asked for, around their middle and with their foot on it', () => {
+	for (const [kind, {width, depth}] of Object.entries(RoomSizes)) {
+		const {min, max} = build(kind as FittingKind).boundingBox;
+
+		expect(Math.max(-min.x, max.x) * 2).toBeLessThan(width + 0.01);
+		expect(Math.max(-min.z, max.z) * 2).toBeLessThan(depth + 0.01);
+		expect(Math.min(max.x - min.x - width, max.z - min.z - depth)).toBeGreaterThan(-0.15);
+		expect(min.y).toBeCloseTo(0, 1);
 	}
 });
 

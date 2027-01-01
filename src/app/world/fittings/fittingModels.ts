@@ -1,4 +1,4 @@
-import {joinParts} from "~/app/objects/models/HouseModels";
+import {joinParts, StairHouse} from "~/app/objects/models/HouseModels";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import AABB3D from "~/lib/math/AABB3D";
@@ -21,7 +21,9 @@ export const PartsOf: Record<FittingKind, string[]> = {
 	tank: ['water_tank'],
 	tankFlat: ['water_tank_flat'],
 	balcony: ['balcony', 'door_balcony'],
-	pipe: ['drain_pipe']
+	pipe: ['drain_pipe'],
+	stairHouse: ['stair_house'],
+	tinRoom: ['tin_room']
 };
 /** The windows are made to sit in a hole, 8 to 19 cm behind the front: here they stand on the wall */
 const WindowOut = 0.205;
@@ -32,10 +34,11 @@ const BalconyUp = 0.2;
 /** Its door stands on the wall too, and covers the highest painted windows */
 const DoorOut = 0.16;
 const DoorHigher = 1.09;
-/** As on the townhouses */
+/** The rooms have their door at z = 0 and all of them behind it: so far forward their middle is there, as of a tank */
+const RoomOut: Record<string, number> = {stair_house: 1.465, tin_room: 2.56};
+/** As on the townhouses. Rooms of sheet metal are the green of houseRecipes.ts, the low wall of a balcony has tiles */
 const CageColor = 0xDCDEDB;
-/** The tiles of the low wall */
-const BalconyColor = 0xCDC3AF;
+const Colors: Record<string, number> = {balcony: 0xCDC3AF, stair_house: StairHouse, tin_room: 0x5B8F78};
 /** Hang on no house of parts, so they are not in `houseParts.json`. With a bundled copy of this level */
 const Addons: Record<string, string> = {
 	balcony: 'styles/taiwan/lowpoly/house_parts/walls/balcony_mid.glb',
@@ -96,7 +99,7 @@ function hang(name: string, part: GLBGeometry): {part: GLBGeometry; out: number}
 		return {part: bend(dropBack(part), (x, y, z) => [x, y * DoorHigher + BalconyUp, z]), out: DoorOut};
 	}
 
-	return name.startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: 0};
+	return name.startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: RoomOut[name] ?? 0};
 }
 
 async function loadPart(name: string): Promise<GLBGeometry> {
@@ -115,7 +118,7 @@ async function loadPart(name: string): Promise<GLBGeometry> {
 }
 
 export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSourceBuffers {
-	return joinParts(parts.map((part, i) => hang(names[i], part)), names.includes('balcony') ? BalconyColor : CageColor);
+	return joinParts(parts.map((part, i) => hang(names[i], part)), Colors[names[0]] ?? CageColor);
 }
 
 export default async function loadFitting(kind: FittingKind): Promise<ModelSourceBuffers> {

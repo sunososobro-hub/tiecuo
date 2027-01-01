@@ -12,7 +12,7 @@ import {
 } from "~/app/world/interiors/partHouse";
 import {House, isInRing} from "~/app/world/interiors/housePlan";
 import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
-import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
+import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSeenWall, isInSlab} from "~/app/world/interiors/houseWalls";
 import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
@@ -1227,7 +1227,8 @@ export default class WalkCollision {
 		const {house, tile: {position}} = found;
 
 		return (px, py, pz) => (
-			isInSlab(house, px - position.x, pz - position.z, py, radius) || this.isInWall(px, py, pz, radius)
+			isInSlab(house, px - position.x, pz - position.z, py, radius) ||
+			isInSeenWall(house, px - position.x, pz - position.z, py, radius - 0.01) || this.isInWall(px, py, pz, radius)
 		);
 	}
 

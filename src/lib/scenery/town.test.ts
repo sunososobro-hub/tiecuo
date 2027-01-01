@@ -1,9 +1,12 @@
 import * as fs from "fs";
 import * as path from "path";
+import parseGLB from "~/app/objects/models/parseGLB";
 import {toMap} from "./island";
 import {Areas, getDistance, getFloor, getWalls, isBuilt, LandFile, readLand, setPaving} from "./town";
 
 const Folder = path.join(__dirname, '../../resources/reserved/town');
+/** Pixels of a picture for a meter */
+const LeastPixels = 30;
 const slots = JSON.parse(fs.readFileSync(path.join(Folder, '../../modelSlots.json'), 'utf8')).models;
 const [summit, street] = Areas;
 const read = (name: string): ArrayBuffer => new Uint8Array(fs.readFileSync(path.join(Folder, name))).buffer;
@@ -72,4 +75,44 @@ test('the land stays below every floor, and ends with its file', () => {
 	}
 
 	expect(getLand(toMap(200, 0).x, toMap(200, 0).z)).toBeNull();
+});
+
+/** Width and height out of the head of a WebP file */
+function getPictureSize(bytes: Uint8Array): number[] {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const kind = String.fromCharCode(...bytes.subarray(12, 16));
+
+	if (kind === 'VP8X') {
+		return [view.getUint16(24, true) + (bytes[26] << 16) + 1, view.getUint16(27, true) + (bytes[29] << 16) + 1];
+	}
+
+	if (kind === 'VP8L') {
+		const bits = view.getUint32(21, true);
+
+		return [(bits & 0x3fff) + 1, (bits >> 14 & 0x3fff) + 1];
+	}
+
+	return [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff];
+}
+
+test('no picture is so coarse that one sees its pixels: a page may have been captured with its first tiny ones', () => {
+	for (const name of fs.readdirSync(Folder).filter(file => file.endsWith('.glb'))) {
+		const {position, uv, indices, parts} = parseGLB(read(name));
+
+		for (const {image, name: material, start, count} of parts.filter(part => part.image && /sheet/.test(part.name))) {
+			const [width, height] = getPictureSize(image.bytes);
+
+			for (let i = start; i < start + count; i += 3) {
+				const [a, b, c] = indices.subarray(i, i + 3);
+				const [ab, ac] = [b, c].map(v => [0, 1, 2].map(k => position[v * 3 + k] - position[a * 3 + k]));
+				const [u, v] = [b, c].map(corner => [0, 1].map(k => (uv[corner * 2 + k] - uv[a * 2 + k]) * [width, height][k]));
+				const area = Math.hypot(ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]);
+				const pixels = Math.sqrt(Math.abs(u[0] * v[1] - u[1] * v[0]) / area);
+
+				if (area > 0.5 && pixels < LeastPixels) {
+					throw new Error(`${name}, ${material}: ${pixels.toFixed(0)} pixels for a meter at ${position.subarray(a * 3, a * 3 + 3).join(', ')}`);
+				}
+			}
+		}
+	}
 });

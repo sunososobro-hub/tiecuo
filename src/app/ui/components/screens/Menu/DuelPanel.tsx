@@ -2,7 +2,7 @@ import React, {useEffect, useState} from "react";
 import classes from './Menu.scss';
 import {cleanCode} from '../../../../../../partmoor/net/room.js';
 import session from "~/app/duel/session";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import {isAppBrowser} from "~/app/playStats";
 import {describeClosed, Role} from "../../../../../lib/game/duel";
 

@@ -9,8 +9,8 @@ import type {MaterialName} from "../../../mapmoor/materials";
 export interface PictureMaterial {
 	/** Null: a thing and no material of the ground, as fences, rails and paint */
 	material: MaterialName | null;
-	/** `road`: what vehicles drive on, crossings and car parks too; the same material elsewhere is not one. `paint`: lies on another picture */
-	use?: 'road' | 'paint';
+	/** `road`: what vehicles drive on, crossings and car parks too; the same material elsewhere is not one. `paint`: lies on another picture; `fixture`: is let into it */
+	use?: 'road' | 'paint' | 'fixture';
 }
 
 const Pictures: Record<keyof typeof ProjectedTextures, PictureMaterial> = {
@@ -54,8 +54,8 @@ const Pictures: Record<keyof typeof ProjectedTextures, PictureMaterial> = {
 	Rail: {material: null},
 	GenericPitch: {material: 'pitch'},
 	Concrete: {material: 'concrete'},
-	DrainGrate: {material: null},
-	Manhole: {material: null},
+	DrainGrate: {material: null, use: 'fixture'},
+	Manhole: {material: null, use: 'fixture'},
 	RoadPaint: {material: null, use: 'paint'},
 	RedPaint: {material: null, use: 'paint'},
 	Shore: {material: 'water'}

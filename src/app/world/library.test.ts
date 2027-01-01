@@ -175,7 +175,8 @@ it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
 		'app/three/train/surfaces.ts': 'one plain color until the file has come (#1282)',
-		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
+		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are',
+		'app/world/guess/GuessMap.ts': 'not a picture: the map of the quiz, drawn from the town borders'
 	};
 	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))
 		.map(file => path.relative(Source, file)).filter(file => file.startsWith('app') && !file.startsWith('app/ui'));

@@ -104,8 +104,9 @@ export default class TileLoadingSystem extends System {
 		const mapWorkerSystem = this.systemManager.getSystem(MapWorkerSystem);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 
-		const queuedTile = tileSystem.getNextTileToLoad();
 		const worker = mapWorkerSystem.getFreeWorker();
+		// where they come one after the other, none is taken out of the line for nobody to make (#1148)
+		const queuedTile = worker || !tileSystem.pace ? tileSystem.getNextTileToLoad() : undefined;
 		const overpassEndpoint = this.getNextOverpassEndpoint();
 
 		if (queuedTile && worker && overpassEndpoint) {

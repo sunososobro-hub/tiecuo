@@ -442,6 +442,11 @@ export default class ControlsSystem extends System {
 	}
 
 	/** Where the walking person faces, in radians: 0 is towards +x */
+	/** Somebody on foot turns round by so much, radians */
+	public turnWalk(by: number): void {
+		this.freeNavigator.yaw += by;
+	}
+
 	public get walkYaw(): number {
 		return this.freeNavigator?.yaw ?? 0;
 	}

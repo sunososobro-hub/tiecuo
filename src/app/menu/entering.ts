@@ -12,6 +12,8 @@ import {getCoverName} from "../title";
 import {getEnterShare, isStuck} from "./enterShare";
 import {getEnterLine} from "./enterTip";
 import {part} from "../playStats";
+import {isStoryMode} from "../storyMode";
+import {LookRound, NearMeters, TilePace} from "./storyEntry";
 
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
 const SettleMs = 1200;
@@ -24,6 +26,8 @@ interface Renderer extends System {
 }
 
 let cover: {curtain: Curtain; share: number; began: number; changed: number; ready: number} = null;
+/** Only on the way into the survival story (#1148) */
+let round: LookRound = isStoryMode ? new LookRound() : null;
 /** As of the last frame, for whoever asks how far the map is */
 let seen: {systemManager: SystemManager; renderer: {new(): System}} = null;
 
@@ -72,6 +76,14 @@ function look(systemManager: SystemManager, renderer: Renderer): Parameters<type
 export function updateEntering(systemManager: SystemManager, renderer: {new(): System}): void {
 	seen = {systemManager, renderer};
 
+	if (isStoryMode) {
+		const tiles = systemManager.getSystem(TileSystem);
+
+		tiles.isBuilding = Boolean((systemManager.getSystem(renderer) as Renderer)?.isBuilding);
+		tiles.mostMeters = Menu.isEntering ? NearMeters : Infinity;
+		tiles.pace = Menu.isEntering ? null : tiles.pace ?? new TilePace();
+	}
+
 	if (!Menu.isEntering || Menu.open) {
 		return;
 	}
@@ -101,6 +113,19 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 	}
 
 	cover.ready = share >= 1 ? cover.ready || now : 0;
+
+	// the street is there: once round before anybody sees it. With each side its tiles and shaders come
+	if (round && cover.ready) {
+		if (round.step(now, !drawing?.isBuilding && systemManager.getSystem(TileSystem).isWhole)) {
+			systemManager.getSystem(ControlsSystem).turnWalk(Math.PI / 2);
+		}
+
+		if (!round.isDone) {
+			return;
+		}
+
+		round = null;
+	}
 
 	if (cover.ready && now - cover.ready >= SettleMs || isStuck(now - cover.began, now - cover.changed, state.standing && !drawing?.isBuilding)) {
 		lift();

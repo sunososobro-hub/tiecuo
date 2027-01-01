@@ -13,7 +13,6 @@ const load = (name: string): ReturnType<typeof parseGLB> => {
 describe('surface routes', () => {
 	it('draws nothing new unless asked, and nothing that is not approved', () => {
 		expect(getRoutes('')).toBe(ApprovedRoutes);
-		expect(getRoutes('?pbr=test&engine=old')).toBe(ApprovedRoutes);
 		expect(getRoutes('?pbr=test')).toBe(PreviewRoutes);
 		expect(Object.keys(ApprovedRoutes)).toHaveLength(0);
 		expect(getSurfaceAttributes('water_tank', load('water_tank'), ApprovedRoutes)).toBeUndefined();

@@ -12,10 +12,10 @@
 - 新功能直接做在主地圖，全台生效（#108）；`docs/test-area.md` 那塊是固定的拍圖和檢查地點。`/street/` 只用來快速試玩。
 
 ## 新引擎（so 哥 2026-12-26 10:36：先上線，#224）
-- 新引擎（`src/app/three/`，three.js + WebGPU）已上線、是預設。`?engine=old` 是舊引擎（先不拆），新引擎起不來會自己退回去。
+- 新引擎（`src/app/three/`，three.js + WebGPU）已上線，是唯一的引擎（舊的 #1065 拆掉）。起不來會自己換成省電模式（WebGL2）。
 - 畫面的單直接做進主地圖：分支 `item/<單號>`，不再用 `engine/three-webgpu` 和 `-three` 分支。怎麼加一種東西看 `docs/engine-three.md`。
 - `blocked` 的畫面單由派工的視窗放行，一次最多 5 張；排程工人不要自己拿掉。順序：#197、#222、#212、#261、#243，再 #250、#234；#248 和 #14、#194、#195 等 #224 第二段。
-- **少撞車**：每張單的畫面寫在 `src/app/three/` 自己的新檔，`ThreeRenderSystem.ts` 只加接上去的那幾行。資料層（`lib/tile-processing`、`lib/game`）兩個引擎共用，改了舊引擎也要能跑。
+- **少撞車**：每張單的畫面寫在 `src/app/three/` 自己的新檔，`ThreeRenderSystem.ts` 只加接上去的那幾行。WebGPU 和 WebGL2 都要能跑。
 - **看圖**：同位置拍改前改後（`ENGINE=three`），實際看過。
 
 ## 不准碰（別的視窗正在做）

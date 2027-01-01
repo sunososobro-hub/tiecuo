@@ -16,7 +16,7 @@ import {part} from "../playStats";
 /** Ready for this long before the cover goes: what is wanted of the map is asked anew in every frame */
 const SettleMs = 1200;
 
-/** Of the new engine; the old one has neither */
+/** What the engine tells; nothing until it is there */
 interface Renderer extends System {
 	isReady?: boolean;
 	isBuilding?: boolean;

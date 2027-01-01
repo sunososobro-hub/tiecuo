@@ -1,5 +1,5 @@
 /**
- * Where the wood stands (#250), for the dense wood of the new engine: one number per pixel, how many meters it is from
+ * Where the wood stands (#250), for the dense wood: one number per pixel, how many meters it is from
  * there to the nearest open place; less than 0 on the open place itself. Trees keep a few meters away, shrubs and
  * silvergrass grow up to the road.
  *

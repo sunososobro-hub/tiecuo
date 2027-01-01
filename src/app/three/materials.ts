@@ -707,7 +707,7 @@ export default class MapMaterials {
 		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};
 	}
 
-	/** `wearRoad` of projected.frag: asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
+	/** Asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
 	private getRoad(at: any, id: any, up: any): Surface {
 		const {ground: pictures} = this.pictures;
 		const {wetness} = this.view;
@@ -918,8 +918,8 @@ export default class MapMaterials {
 	}
 
 	/**
-	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
-	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
+	 * Leaves, petals and pots of the models in objects/models/plantList.ts.
+	 * `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
 	 */
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
@@ -1021,7 +1021,7 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.tree.roughness).min(1);
 		// A mask and not Discard: the shadow has to know the shape of the leaves
 		material.maskNode = color.a.greaterThan(0.5);
-		// Toward the green of the models that stand nearer (plantList.ts), as in tree.frag of the old engine
+		// Toward the green of the models that stand nearer (plantList.ts)
 		material.colorNode = vec4(toLinear(color.rgb.mul(vec3(1.3, 1.42, 1.15)).min(1)), 1);
 
 		return material;

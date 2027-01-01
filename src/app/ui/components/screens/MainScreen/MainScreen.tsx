@@ -3,7 +3,6 @@ import LegalAttributionPanel from "~/app/ui/components/LegalAttributionPanel";
 import {useRecoilValue} from "recoil";
 import DebugInfo from "~/app/ui/components/DebugInfo";
 import {ActionsContext, AtomsContext} from "~/app/ui/UI";
-import RenderGraphViewer from "~/app/ui/components/RenderGraphViewer";
 import SearchPanel from "~/app/ui/components/SearchPanel";
 import TimePanel from "~/app/ui/components/TimePanel";
 import NavPanel from "~/app/ui/components/NavPanel";
@@ -26,13 +25,9 @@ const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
 	const actions = useContext(ActionsContext);
 
-	const [isRenderGraphVisible, setIsRenderGraphVisible] = useState<boolean>(false);
 	const loadingProgress = useRecoilValue(atoms.resourcesLoadingProgress);
 	const [activeModalWindow, setActiveModalWindow] = useState<string>('');
 	const [isUIVisible, setIsUIVisible] = useState<boolean>(true);
-
-	const showRenderGraph = useCallback((): void => setIsRenderGraphVisible(true), []);
-	const hideRenderGraph = useCallback((): void => setIsRenderGraphVisible(false), []);
 
 	const closeModal = useCallback((): void => setActiveModalWindow(''), []);
 
@@ -79,7 +74,7 @@ const MainScreen: React.FC = () => {
 			{
 				activeModalWindow === 'savedPlaces' && <SavedPlacesModalPanel onClose={closeModal}/>
 			}
-			{devTools && <DebugInfo showRenderGraph={showRenderGraph}/>}
+			{devTools && <DebugInfo/>}
 			{devTools && <DataTimestamp/>}
 			{devTools && <TimePanel/>}
 			<LegalAttributionPanel/>
@@ -89,14 +84,6 @@ const MainScreen: React.FC = () => {
 			{/* it puts itself away: the first version has no small map but while playing the first of the dead (#807) */}
 			<Minimap/>
 			<ShotReport/>
-			{
-				isRenderGraphVisible && (
-					<RenderGraphViewer
-						update={actions.updateRenderGraph}
-						close={hideRenderGraph}
-					/>
-				)
-			}
 		</div>
 	);
 }

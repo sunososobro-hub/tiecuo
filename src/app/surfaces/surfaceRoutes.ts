@@ -22,11 +22,11 @@ export const PreviewRoutes: Routes = {
 	steelTop: {materials: ['paint'], surface: 'test-steel'}
 };
 
-/** `?pbr=test` draws the candidates, `?pbr=off` nothing; only the three.js engine has the shader */
+/** `?pbr=test` draws the candidates, `?pbr=off` nothing */
 export function getRoutes(search: string): Routes {
 	const query = new URLSearchParams(search);
 
-	return query.get('pbr') === 'test' && query.get('engine') !== 'old' ? PreviewRoutes : ApprovedRoutes;
+	return query.get('pbr') === 'test' ? PreviewRoutes : ApprovedRoutes;
 }
 
 /** For models without a UV of their own (a release list pinned before meshmoor#451 has two): flat from the side that a face looks to, a unit a metre. For previews only */

@@ -4,7 +4,7 @@ import Config from "~/app/Config";
 import {savesMemory} from "~/app/three/engineChoice";
 import {RoomLowest, RoomReach, RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
-/** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m as in the old engine */
+/** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m */
 const Size = RoomSize;
 /** Pixels beyond the tile, so that the seams between tiles do not show */
 const Padding = 1;
@@ -52,7 +52,7 @@ export default class BuiltUpLand {
 
 		// also when the tile goes while it is being drawn: `work.drop` ends the steps
 		try {
-			pixels = yield* this.fill(context, tile.terrainMaskMesh.vertices);
+			pixels = yield* this.fill(context, tile.builtUpLand);
 		} finally {
 			this.spare.push(context);
 		}

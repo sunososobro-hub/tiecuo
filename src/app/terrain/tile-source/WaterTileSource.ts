@@ -1,15 +1,10 @@
 import earcut from 'earcut';
 import TileSource from "./TileSource";
-import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
-import WaterMask from "../../objects/WaterMask";
-import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import type {TilePoint} from "../../../../mapmoor/vector";
 import getMapmoor from "~/lib/mapmoor";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 export default class WaterTileSource extends TileSource<Float32Array> {
-	private mask: WaterMask = null;
-
 	public constructor(x: number, y: number, zoom: number) {
 		super(x, y, zoom);
 	}
@@ -85,19 +80,6 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 		return vertices;
 	}
 
-	public getMesh(renderer: AbstractRenderer): AbstractMesh {
-		if (!this.data) {
-			throw new Error();
-		}
-
-		if (!this.mask) {
-			this.mask = new WaterMask(this.data);
-			this.mask.updateMesh(renderer);
-		}
-
-		return this.mask.mesh;
-	}
-
 	private static isRingClockwise(ring: TilePoint[]): boolean {
 		let sum = 0;
 
@@ -112,9 +94,5 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 
 	public delete(): void {
 		this.deleted = true;
-
-		if (this.mask) {
-			this.mask.delete();
-		}
 	}
 }

@@ -147,7 +147,7 @@ owner 2026-12-25 14:52：**不付費，要在 Cloudflare 免費額度內**，想
 ## 當殭屍：獵人耳（#864，2026-12-29；數字都是估的）
 - 「獵人耳」鈕（電腦 Y，手機在獵人眼左邊）：聽出 40 公尺內哪棟房子躲著人，整棟標出外框和屋頂菱形 6 秒（最後 1.5 秒淡掉），之後冷卻 18 秒。只說這棟有人，不說在哪一間、幾個人；沒有就提示「附近的屋裡沒有聲音」
 - 資料就是躲藏和跑進屋的那份（`hiding.hiders`、進了門的 `runners`），按下那一刻記下來；屋裡要走近到 25 公尺內打開過才會有人躲，所以更遠、沒打開過的房子不會標
-- `lib/game/hunterEars.ts`（`Ears` 是可調的數字）、`app/world/infection/HunterEars.ts`、`app/three/houseMarks.ts`（舊引擎只有提示字和聲音）
+- `lib/game/hunterEars.ts`（`Ears` 是可調的數字）、`app/world/infection/HunterEars.ts`、`app/three/houseMarks.ts`
 - 手機上門口又有家具可翻時，「翻找」佔左邊那格，「獵人耳」暫時收進三個點
 - 圖 `docs/shots/hunter-ears-864.jpg`（標到、冷卻中、附近沒人；假地圖拍的）
 ## 當殭屍：跳到追人的同伴附近（#849，2026-12-29；數字都是估的）

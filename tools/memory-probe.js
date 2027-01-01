@@ -1,6 +1,8 @@
 // What the page asks memory for, by kind: run by preview.mjs with MEMORY=1 before anything else. memoryTable() gives MB, largest first.
 // Counts what is asked for, not what the browser really takes: good for before and after and for finding the large ones, not as the limit of a phone.
 (() => {
+	window.myScenes = new Set();
+	Object.defineProperty(Object.prototype, 'isScene', {configurable: true, set(v) { if (v === true) window.myScenes.add(this); Object.defineProperty(this, 'isScene', {value: v, writable: true, configurable: true, enumerable: true}); }});
 	const items = new Map(); // object → {kind, name, bytes}
 	const live = new Set();
 	const gone = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(item => live.delete(item)) : null;
@@ -20,7 +22,7 @@
 			const s = d.size, [w, h, l] = Array.isArray(s) ? [s[0], s[1] ?? 1, s[2] ?? 1] : [s.width, s.height ?? 1, s.depthOrArrayLayers ?? 1], mips = d.mipLevelCount ?? 1, n = d.sampleCount ?? 1;
 			return add(createTexture.call(this, d), n > 1 || /depth/.test(d.format) || (mips === 1 && d.usage & 16 && !(d.usage & 2)) ? '離屏圖' : '貼圖', `${w}x${h}${l > 1 ? 'x' + l : ''} ${d.format}${n > 1 ? ' MSAA' + n : ''}${d.label ? ' ' + d.label : ''}`, size(w, h, l, mips, texel(d.format), n));
 		};
-		P.createBuffer = function (d) { return add(createBuffer.call(this, d), '幾何和緩衝', d.label || 'buffer', d.size); };
+		P.createBuffer = function (d) { const from = (new Error().stack || '').split('\n').slice(2, 10).map(l => l.trim().replace(/^at (async )?/, '').replace(/https?:\/\/[^/]+\//, '')).join(' < '); return add(createBuffer.call(this, d), '幾何和緩衝', `u${d.usage} ${d.label || ''} ${from}`, d.size); };
 		for (const C of [GPUTexture, GPUBuffer]) { const {destroy} = C.prototype; C.prototype.destroy = function () { drop(this); return destroy.call(this); }; }
 		const {configure} = GPUCanvasContext.prototype;
 		GPUCanvasContext.prototype.configure = function (d) { const c = this.canvas; add(c, '離屏圖', `畫布 ${c.width}x${c.height} x3`, c.width * c.height * 4 * 3); return configure.call(this, d); };
@@ -80,5 +82,23 @@
 			heap: mb(performance.memory?.usedJSHeapSize ?? 0),
 			top: [...rows].sort((a, b) => b[1].b - a[1].b).slice(0, count).map(([k, {n, b}]) => `${mb(b)} MB  ${k}${n > 1 ? ' ×' + n : ''}`)
 		};
+	};
+	window.meshTable = () => {
+		const {backend} = frameTiming.renderer, rows = new Map(), seen = new Set();
+		for (const scene of window.myScenes) scene.traverse(o => {
+			const g = o.geometry;
+			if (!g?.attributes) return;
+			let bytes = 0;
+			for (let a of [...Object.values(g.attributes), g.index, o.instanceMatrix, o.instanceColor]) {
+				a = a?.isInterleavedBufferAttribute ? a.data : a;
+				if (a && !seen.has(a) && backend.get(a).buffer) { seen.add(a); bytes += backend.get(a).buffer.size; }
+			}
+			if (!bytes) return;
+			const key = [o.name, o.parent?.name, o.parent?.parent?.name, o.material?.name, Object.keys(g.attributes).join(','), Object.keys(o.userData).join(','), o.visible && o.parent?.visible ? '' : 'hidden', o.isInstancedMesh ? 'instanced' : ''].join('|');
+			const r = rows.get(key) ?? {n: 0, b: 0};
+			r.n++; r.b += bytes; rows.set(key, r);
+		});
+		const all = [...rows].sort((a, b) => b[1].b - a[1].b);
+		return [`TOTAL ${(all.reduce((s, r) => s + r[1].b, 0) / 1048576).toFixed(2)} MB in ${window.myScenes.size} scenes`, ...all.slice(0, 70).map(([k, {n, b}]) => `${(b / 1048576).toFixed(2)} MB x${n} ${k}`)];
 	};
 })();

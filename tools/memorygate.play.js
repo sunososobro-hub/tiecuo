@@ -71,5 +71,6 @@ const page = await p.evaluate(() => ({
 	engine: frameTiming.renderer?.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2', quality: document.getElementById('frame-meter')?.textContent,
 	walks: document.documentElement.classList.contains('is-infect'), lost: Boolean(document.getElementById('start-stop')), partmoor: window.partmoorSource
 }));
+console.log('TOP ' + (await p.evaluate(() => memoryTable(400).top.filter(r => r.includes('幾何')).slice(0, 60).join('\nTOP '))));
 console.log('MEMORY ' + JSON.stringify({settled, stand, laps, standing, walking, skinSheets, ...page}));
 await shot('memory');

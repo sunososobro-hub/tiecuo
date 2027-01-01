@@ -79,4 +79,5 @@ const page = await p.evaluate(() => ({
 }));
 await p.addStyleTag({content: 'body *{visibility:hidden!important}body canvas{visibility:visible!important}body [class*=adar],body [class*=ap] canvas{display:none!important}'});
 await shot(`gate-${me}`);
-console.log('GATE ' + JSON.stringify({rows, memory, ...page}));
+const top = await p.evaluate(() => meshTable().map(r => 'mesh ' + r));
+console.log('GATE ' + JSON.stringify({top, rows, memory, ...page}));

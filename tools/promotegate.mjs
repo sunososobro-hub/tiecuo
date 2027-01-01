@@ -118,6 +118,7 @@ if (!ONLY || ONLY === 'game') {
 		if (!came.length || failed.length) throw new Error(`${who}: the online models did not come: ${came.length}, failed ${failed.slice(0, 5)}`);
 	}
 	const {live: a, next: b} = both;
+	for (const [who, one] of Object.entries(both)) console.log(one.top.map(row => `TOP ${who} ${row}`).join('\n'));
 	for (const [what, name, frames] of [['all', 'frame ms, drawn', 'drawn'], ['script', 'frame ms, code alone', 'code']]) {
 		const time = pairTimes(a.rows, b.rows, frames, what);
 		console.log(`${name}: next / live in each round ${time.ratios.map(ratio => ratio.toFixed(2)).join(' ')}`);

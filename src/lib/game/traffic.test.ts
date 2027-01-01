@@ -168,3 +168,26 @@ test('a truck waits behind one of another road, not beside or before it', () => 
 	at(40, 2.5, Math.PI / 2);
 	expect(lane.vehicles[0].s).toBe(66);
 });
+
+test('some of the scooters are motorcycles, more of them in the mountains, and nothing else on the road changes (#1335)', () => {
+	applyTuning({});
+	const long: RoadLine = {...road, points: [[0, 0], [40000, 0]]};
+	const count = (isMountain: boolean): number => {
+		const {vehicles} = createLane(long, 1, isMountain);
+		const two = vehicles.filter(({type}) => type !== 'car');
+
+		return two.filter(({type}) => type === 'moto').length / two.length;
+	};
+
+	expect(count(false)).toBeGreaterThan(0.01);
+	expect(count(false)).toBeLessThan(0.1);
+	expect(count(true)).toBeGreaterThan(0.15);
+
+	const withThem = createLane(long, 1).vehicles;
+	applyTuning({traffic: {motoShare: 0}});
+	const without = createLane(long, 1).vehicles;
+	applyTuning({});
+
+	expect(without.some(({type}) => type === 'moto')).toBe(false);
+	expect(withThem.map(({type, kind, rider}) => [type === 'moto' ? 'scooter' : type, kind, rider])).toEqual(without.map(({type, kind, rider}) => [type, kind, rider]));
+});

@@ -191,6 +191,21 @@ interface PartmoorSeat {
 	ankle: number[];
 }
 
+/** How one sits, where it is not as partmoor has it. Radians and metres; `side`, `roll`, `headRoll` and `headYaw` are towards +x */
+interface PartmoorSitHow {
+	hipBack?: number;
+	hipFront?: number;
+	reach?: number;
+	lean?: {root?: number; chest?: number; head?: number};
+	side?: number;
+	roll?: number;
+	headRoll?: number;
+	headYaw?: number;
+	/** How far the knee at +x and the one at -x point outwards */
+	knees?: number[];
+	footPitch?: number;
+}
+
 interface PartmoorSitPose {
 	tracks: Map<string, number[]>;
 	/** Takes a point of the resting head (1.70 m person) to the seat, metres */
@@ -588,7 +603,7 @@ declare const Partmoor: {
 	readStills(glb: ArrayBuffer, frames: Record<string, number>): Record<string, Map<string, number[]>[]>;
 	bakePose(person: PartmoorPerson, tracks: Map<string, number[]>): {position: Float32Array; normal: Float32Array};
 	shambleTracks(tracks: Map<string, number[]>): Map<string, number[]>;
-	sitPose(person: PartmoorPerson, seat: PartmoorSeat): PartmoorSitPose;
+	sitPose(person: PartmoorPerson, seat: PartmoorSeat, how?: PartmoorSitHow): PartmoorSitPose;
 	closeHands(person: PartmoorPerson, seat: PartmoorSeat): Float32Array;
 	createDriveState(pose: PartmoorPose): PartmoorDriveState;
 	getVehiclePoint(pose: PartmoorPose, left: number, forward: number, scale: number): [number, number];

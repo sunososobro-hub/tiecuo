@@ -12,7 +12,7 @@ import ControlsSystem from "./ControlsSystem";
 import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
 import {Thrown} from "../controls/FreeControlsNavigator";
-import {getCrashDamage} from "../vehicles/driveFeel";
+import {getCrashDamage, getRiderShift} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
 import createFaceMaker from "../world/people/faceMaker";
@@ -254,7 +254,7 @@ export default class PeopleSystem extends System {
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** The player's scooter or car, at the door (#292); drawn by StreetSystem */
-	public parked: {kind: 'scooter' | 'car'; color: number; x: number; z: number; heading: number} = null;
+	public parked: {kind: 'scooter' | 'car' | 'moto'; color: number; x: number; z: number; heading: number} = null;
 	private life: Life = null;
 	/** Meals those at home are owed */
 	private readonly table: Table = {owed: 0};
@@ -587,11 +587,10 @@ export default class PeopleSystem extends System {
 		}
 
 		if (driven) {
-			const {vehicle, pose, spec} = driven;
-			const isScooter = spec.lean > 0;
+			const {vehicle, pose} = driven;
 
 			return {
-				kind: isScooter ? 'scooter' : 'car', color: isScooter ? vehicle.kind : this.leftCar?.color ?? 0,
+				kind: vehicle.type, color: vehicle.type === 'car' ? this.leftCar?.color ?? 0 : vehicle.kind,
 				x: pose.x, z: pose.z, heading: pose.heading
 			};
 		}
@@ -695,7 +694,7 @@ export default class PeopleSystem extends System {
 						const ride = this.systemManager.getSystem(RideSystem);
 						const owned = ride.driven;
 
-						if (owned?.vehicle.type !== 'scooter' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+						if (!owned || owned.vehicle.type === 'car' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
 							return null;
 						}
 
@@ -707,7 +706,8 @@ export default class PeopleSystem extends System {
 							pose, spec.length, ride.scale
 						);
 
-						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
+						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance,
+							...(owned.vehicle.type === 'moto' && {over: getRiderShift(pose.lean, spec.lean)})};
 					},
 					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
 						const owned = this.systemManager.getSystem(RideSystem).driven;

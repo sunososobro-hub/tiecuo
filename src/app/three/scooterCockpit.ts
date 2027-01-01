@@ -1,22 +1,37 @@
 import * as THREE from 'three/webgpu';
+import {cameraViewMatrix, mix, normalView, positionGeometry, positionViewDirection, reflect, smoothstep, vec4} from 'three/tsl';
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import Menu from "~/app/menu/menuState";
-import {createMesh, createPicture} from "~/app/three/cockpit";
-import {getHorizon} from "~/app/vehicles/driveFeel";
+import {createMesh, createPicture, KnownPictures} from "~/app/three/cockpit";
+import RideSystem from "~/app/systems/RideSystem";
+import {takeParts} from "~/app/world/street/motorcycleModel";
+import {getBarTurn, getHorizon} from "~/app/vehicles/driveFeel";
+import {getSpeedDigits} from "~/app/vehicles/dials";
+import {MotoPaints} from "~/lib/game/traffic";
 
-// The front of the scooter and the rider's hands, seen through one's own eyes (#321): two library models, hung around the eyes
+// The front of the motorcycle or the scooter and the rider's hands, seen through one's own eyes (#321): two library models, hung around the eyes.
+// The library has one front for both: it is the motorcycle's (#1335)
 
 const Front = 'styles/modern/realistic/vehicles/moto_cockpit.glb';
 const Hands = 'styles/modern/realistic/characters/hands_glove_ride.glb';
 /** The hands of one of the dead (#794), in the same place */
 const DeadHands = 'styles/modern/realistic/characters/hands_zombie_ride.glb';
-/** What turns with the handlebar. Each turns about its own origin, on the steering axis */
+/** What turns with the handlebar, about the steering axis */
 const Steered = ['handlebar', 'hand_l', 'hand_r'];
-/** The origin of all of those in the models, metres */
-const Axis = new THREE.Vector3(0, 0.93, 0.5);
+/** That axis in the models, metres, where the file does not say it: a point of it, and one below */
+const UprightAxis = [[0, 0.93, 0.5], [0, 0, 0.5]];
+/** The bar of the revs: in the file it is as long as this share of the scale */
+const Tach = 'tach_bar';
+const TachInFile = 0.11;
+/** The speed: one picture with 0 to 9 and an empty place side by side */
+const Digits = ['digit_100', 'digit_10', 'digit_1'];
+const Cells = 11;
+const Blank = 10;
+/** 估：the glass of the mirrors looks at the road close behind: turned up by this much the horizon is in it. And it is round, metres of its middle and half its height */
+const Mirror = {up: 0.22, round: 0.22, middle: 1.0333, half: 0.034};
 /** Where the eyes are in the models, metres: up, forward. Lower and farther back than a rider's really are, or the hands are under the picture */
 const Eye = {up: 1.32, forward: -0.36};
 /** A phone held sideways is very wide and shows less from top to bottom: the eyes a little lower, or the hands are cut off */
@@ -24,7 +39,7 @@ const WideAspect = 1.9;
 const WideUp = 1.27;
 /** An upright phone sees little to the sides: from farther back both hands are in it */
 const UprightForward = -0.8;
-/** How far the handlebar turns at full lock, radians */
+/** How far the handlebar of the scooter turns at full lock, radians */
 const BarTurn = 0.3;
 /** 估：how far the engine shakes the front, metres, and how fast, radians a second */
 const Shake = 0.0016;
@@ -37,11 +52,31 @@ export function getRiderTilt({ride, isThirdPerson}: ControlsSystem): number {
 	return ride && !isStill.matches ? getHorizon(ride.spec, ride.state.lean ?? 0, isThirdPerson) : 0;
 }
 
+/** What is behind, without drawing it again: the sky, the dark line of the land, the road, in the colors they have right now */
+function createMirror({sky}: ThreeContext): any {
+	const material = new THREE.MeshBasicNodeMaterial({side: THREE.DoubleSide});
+	const back = vec4(reflect(positionViewDirection.negate(), normalView), 0).mul(cameraViewMatrix).y;
+	const height = back.add(Mirror.up).add(positionGeometry.y.sub(Mirror.middle).div(Mirror.half).mul(Mirror.round)).toVar();
+	const above = mix(sky.horizon, sky.zenith, height.max(0).sqrt());
+	const land = sky.horizon.mul(0.2);
+	// the road is lighter far off, where it is seen flat
+	const road = sky.ground.mul(mix(0.5, 1, smoothstep(-0.3, 0, height)));
+
+	material.colorNode = mix(road, mix(land, above, smoothstep(0.045, 0.065, height)), smoothstep(-0.012, 0.004, height)).mul(0.85);
+
+	return material;
+}
+
 export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const holder = new THREE.Group();
 	const inside = new THREE.Group();
-	const steered: any[] = [];
-	let isAsked = false;
+	const bar = new THREE.Group();
+	const steering = new THREE.Vector3(0, 1, 0);
+	const dials: Map<string, any> = new Map();
+	const painted: {look: any; own: any; which: number}[] = [];
+	let paint = -1;
+	let state: 'nothing' | 'asked' | 'loaded' | 'ready' = 'nothing';
+	let building: Promise<void> = null;
 	let time = 0;
 	// its own picture over the town's, as the car's inside has
 	const scene = new THREE.Scene();
@@ -54,44 +89,78 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	holder.visible = false;
 	scene.add(sun, sun.target, skyLight, holder);
 
-	const load = async (file: string): Promise<void> => {
-		const model = parseGLB(await ModelLibrary.loadRemote(file));
+	/** Everything is there before any of it is seen: one piece after the other came up in the air (#1335) */
+	const load = async (): Promise<void> => {
+		const files = [Front, Menu.mode === 'infect' ? DeadHands : Hands];
+		const models = await Promise.all(files.map(async file => parseGLB(await ModelLibrary.loadRemote(file))));
+		const [top, bottom] = models[0].sockets.steer_axis ?? UprightAxis;
 
-		const skins: Map<string, any> = new Map();
+		bar.position.set(...top as [number, number, number]);
+		steering.copy(bar.position).sub(new THREE.Vector3(...bottom as [number, number, number])).normalize();
+		inside.add(bar);
 
-		for (const part of model.parts) {
-			const mesh = await createMesh(model, part);
+		for (const [i, model] of models.entries()) {
+			const known: KnownPictures = new Map();
+			const skins: Map<string, any> = new Map();
 
-			// the skin of the dead is a file beside the model in the library, one for both hands
-			if (!part.image && part.imageURI) {
-				const path = new URL(part.imageURI, `file:///${file}`).pathname.slice(1);
+			for (const part of model.parts) {
+				const isSteered = Steered.includes(part.node);
+				const isDial = part.node === Tach || Digits.includes(part.node);
+				const pivot = (isSteered ? top : isDial ? part.pivot : [0, 0, 0]) as [number, number, number];
+				const own = takeParts(model, [part], pivot);
+				const mesh = await createMesh(own, own.parts[0], known);
 
-				if (!skins.has(path)) {
-					skins.set(path, await createPicture({bytes: new Uint8Array(await ModelLibrary.loadRemote(path)), type: 'image/jpeg'}, true));
+				// the skin of the dead is a file beside the model in the library, one for both hands
+				if (!part.image && part.imageURI) {
+					const path = new URL(part.imageURI, `file:///${files[i]}`).pathname.slice(1);
+
+					if (!skins.has(path)) {
+						skins.set(path, await createPicture({bytes: new Uint8Array(await ModelLibrary.loadRemote(path)), type: 'image/jpeg'}, true));
+					}
+
+					mesh.material.map = skins.get(path);
 				}
 
-				mesh.material.map = skins.get(path);
+				if (part.name === 'mirror') {
+					mesh.material = createMirror(context);
+				} else if (part.name === 'paint' || part.name === 'accent') {
+					painted.push({look: mesh.material, own: new THREE.Color(...part.material.color.slice(0, 3)), which: part.name === 'paint' ? 0 : 1});
+				}
+
+				if (isDial) {
+					mesh.position.set(...pivot);
+					dials.set(part.node, mesh);
+				}
+
+				if (Digits.includes(part.node)) {
+					// they shine, or nobody could read them at night
+					mesh.material.emissiveMap = mesh.material.map;
+					mesh.material.emissive = new THREE.Color(1, 1, 1);
+					mesh.userData.cell = part.node === Digits[2] ? 0 : Blank;
+				}
+
+				(isSteered ? bar : inside).add(mesh);
 			}
-
-			if (!Steered.includes(part.node)) {
-				inside.add(mesh);
-				continue;
-			}
-
-			let pivot = steered.find(group => group.name === part.node);
-
-			if (!pivot) {
-				pivot = new THREE.Group();
-				pivot.name = part.node;
-				// parseGLB gives the points where they stand in the model: back to the node's own origin
-				pivot.position.copy(Axis);
-				steered.push(pivot);
-				inside.add(pivot);
-			}
-
-			mesh.position.copy(pivot.position).negate();
-			pivot.add(mesh);
 		}
+
+		state = 'loaded';
+	};
+
+	const showSpeed = (speed: number): void => {
+		getSpeedDigits(speed).forEach((cell, i) => {
+			const mesh = dials.get(Digits[i]);
+
+			if (mesh && mesh.userData.cell !== cell) {
+				const places = mesh.geometry.attributes.uv;
+
+				for (let k = 0; k < places.count; k++) {
+					places.setX(k, places.getX(k) + (cell - mesh.userData.cell) / Cells);
+				}
+
+				places.needsUpdate = true;
+				mesh.userData.cell = cell;
+			}
+		});
 	};
 
 	return {
@@ -105,32 +174,49 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			if (!isAsked) {
-				isAsked = true;
-				[Front, Menu.mode === 'infect' ? DeadHands : Hands].forEach(file => load(file).catch(e => console.warn('No front for the scooter', e)));
+			if (state === 'nothing') {
+				state = 'asked';
+				load().catch(e => console.warn('No front for the scooter', e));
 			}
 
-			const {state} = ride;
+			const {driven, revs} = context.systemManager.getSystem(RideSystem);
+			const isMoto = driven?.vehicle.type === 'moto';
+			const wanted = isMoto ? driven.vehicle.kind % MotoPaints.length : 0;
+			const {state: pose} = ride;
+
+			if (paint !== wanted && painted.length > 0) {
+				paint = wanted;
+				painted.forEach(({look, own, which}) => {
+					const {r, g, b} = new THREE.Color(MotoPaints[wanted][which]);
+
+					// its own color is in the corners, with the shade
+					look.color.setRGB(r / own.r, g / own.g, b / own.b);
+				});
+			}
+
+			if (dials.has(Tach)) {
+				dials.get(Tach).scale.x = Math.max(0.01, revs) / TachInFile;
+				showSpeed(pose.speed);
+			}
+
 			const forward = context.camera.aspect < 1 ? UprightForward : Eye.forward;
 
 			const up = context.camera.aspect > WideAspect ? WideUp : Eye.up;
 
 			time += deltaTime || 0;
-			holder.rotation.set(0, state.heading, getRiderTilt(controls));
+			holder.rotation.set(0, pose.heading, getRiderTilt(controls));
 			inside.position.set(0, -up, -forward);
 
 			if (!isStill.matches && !ride.isStalled) {
 				inside.position.y += Math.sin(time * ShakeSpeed) * Shake;
 			}
 
-			for (const pivot of steered) {
-				// a turn to the right is positive steer and goes to -x
-				pivot.rotation.y = -state.steer * BarTurn;
-			}
+			// a turn to the right is positive steer and goes to -x
+			bar.quaternion.setFromAxisAngle(steering, -(isMoto ? getBarTurn(pose) : pose.steer * BarTurn));
 		},
 
 		draw(): void {
-			if (!holder.visible || context.mapShare === 1) {
+			if (!holder.visible || context.mapShare === 1 || state === 'nothing' || state === 'asked') {
 				return;
 			}
 
@@ -149,6 +235,17 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 			skyLight.color.copy(context.skyLight.color);
 			skyLight.groundColor.copy(context.skyLight.groundColor);
 			skyLight.intensity = context.skyLight.intensity;
+
+			if (state === 'loaded') {
+				// its shaders are built for the place it is drawn into: from here. Until the last one is there nothing is shown
+				if (!building) {
+					building = context.renderer.compileAsync(scene, camera)
+						.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
+						.then(() => state = 'ready');
+				}
+
+				return;
+			}
 
 			context.renderer.clearDepth();
 			context.renderer.render(scene, camera);

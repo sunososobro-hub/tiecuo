@@ -4,7 +4,7 @@ import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import sitOnScooter, {sitAsRider} from "./riderSeat";
-import {getRidingPose, closeHands} from "../street/riderPose";
+import {closeHands, getMotorcyclePose, getRidingPose} from "../street/riderPose";
 import {Hurt} from "~/lib/game/inspect";
 import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
@@ -35,6 +35,8 @@ export interface ArmLook {
 export interface Saddle extends Place {
 	pitch: number;
 	lean: number;
+	/** On a motorcycle (#1335): how far the rider hangs into the bend, 1 to the right, -1 to the left */
+	over?: number;
 }
 
 /** Where somebody is right now. Map units; `turn` as atan2(dx, dz) */
@@ -437,7 +439,8 @@ export default class Cast {
 			}
 
 			const person = this.people.models[look];
-			let pose = this.ridingPoses.get(look);
+			// a few dozen sums: no need to keep one for every lean
+			let pose = place.over === undefined ? this.ridingPoses.get(look) : getMotorcyclePose(person, place.over);
 
 			if (!pose) {
 				pose = getRidingPose(person);

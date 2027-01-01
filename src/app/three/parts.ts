@@ -11,6 +11,7 @@ import createGlass from "~/app/three/glass";
 import createTongue from "~/app/three/tongue";
 import createWoodChips from "~/app/three/woodChips";
 import createTiltedScooters from "~/app/three/tiltedScooters";
+import createMotorcycles from "~/app/three/motorcycles";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
@@ -125,6 +126,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['車內', createCockpit],
 	['機車龍頭', createScooterCockpit],
 	['倒車', createTiltedScooters],
+	['重機', createMotorcycles],
 	['房間', createInteriors],
 	['鐵捲門', createShutters],
 	['路燈', createStreetLights],

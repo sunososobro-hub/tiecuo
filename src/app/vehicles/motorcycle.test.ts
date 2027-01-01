@@ -28,7 +28,7 @@ test('the motorcycle is a vehicle of its own, and the scooter stays as it was (#
 	expect(isMotorcycle(moto)).toBe(true);
 	expect(isMotorcycle(scooter)).toBe(false);
 	expect(scooter).toMatchObject({maxSpeed: 14, acceleration: 5, braking: 9, grip: 7.5, lean: 0.35, turnRadius: 2});
-	expect(getVehicleEngineKind('moto', 0)).toBe('scooter');
+	expect(getVehicleEngineKind('moto', 0)).toBe('moto');
 	expect(isThrown(moto, Tuning.game.crashSpeed)).toBe(true);
 });
 

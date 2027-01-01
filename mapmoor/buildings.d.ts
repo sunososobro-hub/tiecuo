@@ -102,6 +102,8 @@ export interface BuildingPiece {
 	/** Which map object it is: its id, and whether that is a way or a relation. Two numbers */
 	idBuffer: Uint32Array;
 	isFlagged?: boolean;
+	/** Only with `floorToRoad`: the height of the ground floor, where the walls facing the road start; same units as y (#69) */
+	floorHeight?: number;
 }
 
 /** Degrees */

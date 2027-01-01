@@ -904,7 +904,8 @@ export default class WalkCollision {
 			tile.extrudedMesh.data, start, size, worldGround,
 			getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
 			getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
-			building.id, this.hasUpstairs
+			building.id, this.hasUpstairs,
+			MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(building.x + tile.position.x, building.z + tile.position.z).lat)
 		);
 
 		if (!interior) {

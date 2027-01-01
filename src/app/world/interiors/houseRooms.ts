@@ -250,8 +250,9 @@ const isFrontRoom = ({storeys}: House, level: number, sides: Side[], door: Door)
 /** What each room of a floor is for, null where that is left to chance */
 function planStorey(house: House, level: number, door: Door): string[] | null {
 	const {rooms} = house.storeys[level];
-	const areas = rooms.map(sides => getArea(sides, house.unit));
-	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, house.unit), 0);
+	const meter = house.meter ?? house.unit;
+	const areas = rooms.map(sides => getArea(sides, meter));
+	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, meter), 0);
 	const [flight] = level > 0 ? house.flights : [];
 	const middle = flight && getStrip(flight, flight.run / 2, flight.run / 2, 0, 0)[0];
 	const stairs = middle ? rooms.findIndex(sides => isInRing(middle[0], middle[1], getCorners(sides))) : -1;

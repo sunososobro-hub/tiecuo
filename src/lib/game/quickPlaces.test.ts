@@ -1,8 +1,8 @@
 import {areaName, nearestPlaces} from './quickPlaces';
-import config from '../../resources/config.json';
+import {readFileSync} from 'fs';
 
 describe('quick places of the menu', () => {
-	const places = config.places as {name: string; lat: number; lon: number}[];
+	const places: {name: string; lat: number; lon: number}[] = JSON.parse(readFileSync('src/resources/config.json', 'utf8')).places;
 
 	it('are those near where one is, north or south', () => {
 		expect(nearestPlaces(places, {lat: 25.04, lon: 121.52}).map(p => p.name)).toContain('台北 101');

@@ -170,6 +170,8 @@ export declare const woodsideRule: GroundRule;
 export declare const harbourRule: BlockRule;
 /** Where the service roads let such a block run out into the land, it ends at them */
 export declare const harbourSideRule: BlockRule;
+/** `wharfRule` for a wider mole, and up to a wall on it as well. In the place of the other */
+export declare const moleRule: GroundRule;
 /** What these leave because it goes on along the coast for too long: between a basin and the street, the houses or the other water behind it */
 export declare const apronRule: GroundRule;
 /** `wharfRoadRule` that also knows the blocks of `harbourRule`: a road without a surface on one is a part of it. In the place of the other */

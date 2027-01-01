@@ -11,7 +11,7 @@ import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 // `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
 
 /** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
-const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'wharf', 'apron'];
+const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron'];
 /** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
 const ShoreRuleName = 'shore';
 /** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */

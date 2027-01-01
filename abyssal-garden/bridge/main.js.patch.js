@@ -95,15 +95,20 @@ growModels(LV);
 [${pipes}] = await piped;
 ${waterGroup}// ---------------------------------------------------------------- one-time bakes`);
 
+	// what needs much memory waits for the game to ask for it, and the rock is not worked out for a world that is there
+	text = swap(text, "await say('Sculpting the seabed…'", "mark('Waiting for the diver…', loaded);\nawait wading;\nconst found = await findWorld(LV);\nawait say('Sculpting the seabed…'");
+	text = swap(text, 'let D;\n{', 'let D;\nif (!found) {');
 	text = swap(text, 'mod(W_DENS)', `mod(${inSlices})`);
 	text = swap(text, cut(text, '  const size = NX * NY * NZ * 4;', Near), Seabed);
 	text = swap(text, cut(text, Near, Carve), 'const CO = 52, CN = 102;\n');
 	text = swap(text, 'const T = buildTerrain(D);\n', '');
-	text = swap(text, cut(text, Grow, Kelp), `const { CI, CG, T, Wd, meshes, allV, allI, floors } = await growWorld(LV, D, flyPts, POSES);
+	text = swap(text, cut(text, Grow, Kelp), `const { CI, CG, T, Wd, meshes, allV, allI, floors } = await growWorld(LV, D, flyPts, POSES, found);
 POSES.forEach((p, i) => p[1] = floors[i]);
 D = null;
 `);
 	text = swap(text, cut(text, Meshes, Uploads), '');
+
+	text = swap(text, '// the GPU has its own copies now', 'if (!found) keepWorld(LV, CI, CG, T, Wd, floors);\n// the GPU has its own copies now');
 
 	// 200 MB go to the graphics card: 8 at a time
 	for (const from of ['new Uint8Array(T.vb)', 'T.ib', 'new Uint8Array(Wd.big.buf)', 'new Uint8Array(Wd.bigF.buf)', 'new Uint8Array(Wd.small.buf)', 'Wd.glints']) {

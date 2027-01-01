@@ -199,6 +199,19 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
+## 海堤（mapmoor#119）
+
+全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：[綠島南寮](shots/mapmoor-119/nanliao.jpg)、[公館、白沙、台中港](shots/mapmoor-119/harbours.jpg)、[出生點](shots/mapmoor-119/spawn.jpg)。
+
+| 規則 | 現在的值 |
+|---|---|
+| 多高 | 有 `height` 照標籤。沒有時面向開闊外海的 4 公尺，其他（碼頭邊、港內）1.3 公尺，站著看得到海。起始值，不是量測值，要改在 `Tile3DFromVectorProvider` 的 `SeaWallOptions` 加 `sizes` |
+| 形狀 | 頂寬 0.8 公尺，往下每公尺兩側各寬 0.15 |
+| 缺口 | 車道、步道穿過的地方留路寬加兩側各 0.6 公尺；圖上本來就斷開的不接起來 |
+| 圖上沒畫的 | `extend`：牆的端點在窄堤的水邊、堤還往前，就沿外海側接到堤頭。推論出來的，不要就拿掉這個開關 |
+| 碰撞 | 2 公尺以上的擋人、殭屍、車、子彈和視線（`tile3d/solidWalls.ts` → `WalkCollision`），不能爬。矮的跟其他圍牆一樣只有畫面（#950） |
+| 貼圖 | 跟水泥圍牆同一張；要跟圍牆分開就在 `materialNumbers.ts` 給 `sea_wall` 編號 |
+
 ## 防波堤的消波塊（#1069）
 
 全台同一套規則，不寫地點。堆法是 mapmoor 的 `stackArmour`（`src/tile3d/shore/breakwaterArmour.ts`，數字全由參數傳入）；這款遊戲的模型和數值在 `tile3d/armourOnTile.ts` 的 `ArmourOfTaiwan`。模型：meshmoor `nature/tetrapod.glb`、`nature/sea_rock_mid`／`_far`。改前改後（左 `dev`、右改後，真圖磚）：`docs/shots/1069/`，安平外堤 22.98336,120.14538 近 30、中 120、高 220 公尺；台北港北堤 25.1717,121.374 從外海側看；烏石南側線狀防波堤 24.8645,121.8440、北側突堤 24.8680,121.8435（俯 45、150 公尺，`wushi-line.jpg`、`wushi-groyne.jpg`）。

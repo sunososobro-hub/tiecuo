@@ -101,6 +101,8 @@ export interface CollisionTile {
 	/** Where water is seen, see mapmoor's `getWaterMap` */
 	water?: Uint8Array;
 	sea?: Uint8Array;
+	/** See `solidWalls.ts` */
+	seaWalls?: Float32Array;
 }
 
 interface MapBuilding {
@@ -668,6 +670,13 @@ export default class WalkCollision {
 
 		for (const triangles of tile.shopTriangles ?? []) {
 			grid.addTrianglesLater(triangles, 0, triangles.length / 3);
+		}
+
+		// walls against the sea, higher than anybody (mapmoor#119)
+		for (let i = 0; i < (tile.seaWalls?.length ?? 0); i += 6) {
+			const [ax, az, bx, bz, bottom, top] = tile.seaWalls.subarray(i, i + 6);
+
+			grid.addWall({ax, az, bx, bz, bottom, top});
 		}
 
 		this.addInstancesLater(grid, tile);

@@ -184,6 +184,14 @@ describe('walking in the town', () => {
 		expect(foot.height).toBeLessThan(5);
 	});
 
+	it('finds the planks again after a step off them, also along the cliffs', () => {
+		for (const [x, z, y] of [[159.29, -1061.03, 500.31], [179.89, -892.56, 505.92], [208, -928.5, 458.25], [176.67, -689.34, 187.27]]) {
+			for (const aside of [[3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]]) {
+				expect(Math.abs(walk([x, z], [x + aside[0], z + aside[1]], [x, z]).height - y)).toBeLessThan(0.6);
+			}
+		}
+	});
+
 	it('goes in to the monastery by its gate and up both flights of stairs', () => {
 		// along its front and into the slope, from the middle of its gate
 		const at = (along: number, up: number): [number, number] => [-273.5 + along * 0.4085 + up * 0.9128, -937 + along * 0.9128 - up * 0.4085];

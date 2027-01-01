@@ -136,7 +136,7 @@ export default class PhoneHudSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const ride = this.isOn ? controls.ride : null;
 		const isWalking = this.isOn && !Menu.open && controls.walkState === 'walking';
-		const mode = !isWalking ? 'off' : ride ? 'drive' : controls.isStickUsed ? 'moving' : 'walk';
+		const mode = !isWalking ? 'off' : ride ? ride.seat ? 'seat' : 'drive' : controls.isStickUsed ? 'moving' : 'walk';
 
 		if (this.root.dataset.mode !== mode) {
 			this.root.dataset.mode = mode;
@@ -146,7 +146,8 @@ export default class PhoneHudSystem extends System {
 			this.pad?.release();
 		}
 
-		if (ride) {
+		// carried along there is nothing to drive with (#1283)
+		if (ride && !ride.seat) {
 			this.speed = ride.state.speed;
 			const seconds = deltaTime || 0;
 			// state.speed is metres per second
@@ -154,6 +155,7 @@ export default class PhoneHudSystem extends System {
 			controls.setPads(this.pad.step(this.speed, padStyles.pressed));
 			this.showBar(!!ride.isStalled);
 		} else {
+			this.speed = ride?.state.speed ?? 0;
 			this.driven = 0;
 			this.pad?.release();
 			controls.setPads(null);
@@ -178,10 +180,10 @@ export default class PhoneHudSystem extends System {
 
 		for (const key of dock.shown) {
 			const own = (ride && key === 'X' ? null : getOwnPlace(key, isDead, isSearching)) ?? (isSearching && key === 'J' ? 'search' : null);
-			const place = own ?? (key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more');
+			const place = own ?? (ride?.seat && key === 'V' ? 'near' : key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more');
 			hasMore ||= place === 'more';
 			dock.place(key, place,
-				button => PhoneHudSystem.place(button, own ?? (ride ? 'leave' : 'near')));
+				button => PhoneHudSystem.place(button, own ?? (ride && place !== 'near' ? 'leave' : 'near')));
 		}
 
 		if (this.more.hidden === hasMore) {

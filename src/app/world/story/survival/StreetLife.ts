@@ -6,7 +6,7 @@ import {getFootprint, Lane, Placed, place as placeVehicle, RoadLine, Shown, Vehi
 import {share} from "../../../../lib/game/ledger";
 import {getDue, movePass, Pass, PassKind, placePass, planPass} from "../../../../lib/game/story/passes";
 import {planRoadblock, Roadblock} from "../../../../lib/game/story/roadblock";
-import {getHeapSize, getHeapSpots, getNewPiles, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
+import {getHeapSize, getHeapSpots, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
 import type {LinePerson} from "../../../../lib/game/story/shopLine";
 import {findStreets} from "../../../../lib/game/story/streetPath";
 import {getTheft, planTheft, Theft, TheftTimes} from "../../../../lib/game/story/theft";
@@ -115,8 +115,7 @@ export default class StreetLife {
 	private wait: number = 0;
 	private readonly spots: Map<string, {spots: HeapSpot[]; isSettled: boolean}> = new Map();
 	private heaps: Pile[] = [];
-	/** Piles that have only just come and wait until nobody looks; not for whoever has just got here */
-	private readonly held: Set<string> = new Set();
+	/** Piles that have been drawn. Any other one waits until nobody looks, but not for whoever has just got here */
 	private readonly shown: Set<string> = new Set();
 	private isFresh: boolean = true;
 	private asked: {question: number; isAway: boolean} = {question: 0, isAway: true};
@@ -171,7 +170,6 @@ export default class StreetLife {
 		this.passes = [];
 		this.due = [];
 		this.heaps = [];
-		this.held.clear();
 		this.shown.clear();
 		this.isFresh = true;
 		this.actors = [];
@@ -291,27 +289,22 @@ export default class StreetLife {
 				!(this.roadblock?.guards ?? []).some(guard => Math.hypot(guard.x - spot.x, guard.z - spot.z) < 3 * scale))
 			.sort((a, b) => away(a) - away(b))
 			.flatMap(spot => getPiles(spot, getHeapSize(this.numbers, begun, day, spot.draw), scale)
-				.filter((_, i) => !this.isHeld(spot, i, getNewPiles(this.numbers, begun, day, spot.draw), away(spot) < HeapSeen * scale)))
+				.filter((_, i) => !this.isHeld(spot, i, away(spot) < HeapSeen * scale)))
 			.slice(0, isPhone ? rubbish.phoneMost : rubbish.most);
 		this.isFresh = false;
 	}
 
-	/** The `i`th pile of a heap has come just now, before the eyes of the player: it waits until they look away */
-	private isHeld(spot: HeapSpot, i: number, newFrom: number, isNear: boolean): boolean {
+	/** The `i`th pile of a heap would come out of nothing before the eyes of the player (W7) */
+	private isHeld(spot: HeapSpot, i: number, isNear: boolean): boolean {
 		const key = `${spot.x},${spot.z},${i}`;
 
-		if (this.isFresh || !isNear || !this.place.isInView(spot.x, spot.z) || i < newFrom && !this.held.has(key)) {
-			this.held.delete(key);
-			this.shown.add(key);
-
-			return false;
+		if (!this.shown.has(key) && !this.isFresh && isNear && this.place.isInView(spot.x, spot.z)) {
+			return true;
 		}
 
-		if (!this.shown.has(key)) {
-			this.held.add(key);
-		}
+		this.shown.add(key);
 
-		return this.held.has(key);
+		return false;
 	}
 
 	/** Put there while nobody looks, and always in the same place */

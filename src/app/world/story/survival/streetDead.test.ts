@@ -133,8 +133,8 @@ const guestOf = (state: Guest['state'], id: string = 'a'): Guest => ({id, state,
 /** Late in the third night: the one of that night has come */
 const Late = 3.95;
 
-test('one comes walking from afar, out of sight, and the seed says from where', () => {
-	const ways = [1, 1, 2].map(seed => {
+test('one comes walking along the road from afar, out of sight, and the seed says from which side', () => {
+	const ways = [1, 1, 2, 3, 4, 5].map(seed => {
 		const world = build(Late, {seed});
 		world.run(2, inside);
 		expect(world.came).toHaveLength(1);
@@ -151,7 +151,22 @@ test('one comes walking from afar, out of sight, and the seed says from where', 
 	});
 
 	expect(Math.abs(Math.sin((ways[0] - ways[1]) / 2))).toBeLessThan(0.3);
-	expect(Math.abs(Math.sin((ways[0] - ways[2]) / 2))).toBeGreaterThan(0.05);
+	// each from one of the directions of the file, and not all from the same
+	const {from} = scenario.outbreak.home;
+	const sides = ways.map(way => from.findIndex(one => Math.abs(Math.sin((way - one * Math.PI / 180) / 2)) < 0.2));
+	expect(sides).not.toContain(-1);
+	expect(new Set(sides).size).toBe(from.length);
+});
+
+test('by day, with no shade anywhere around, it stands in the open away from the house', () => {
+	const world = build(Late, {});
+	world.run(5, inside);
+	const [dead] = world.outbreak.herd;
+	world.setDay(4.1);
+	world.run(90, inside);
+
+	expect(dead.haunt).toMatchObject({isStill: true});
+	expect(metres(dead.haunt, world.home.middle)).toBeGreaterThan(20);
 });
 
 test('nobody appears where the player would see it, and then from another side', () => {

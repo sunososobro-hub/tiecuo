@@ -53,14 +53,6 @@ export function getHeapSize({rubbish}: TownNumbers, begun: Record<string, number
 	return stopped === undefined || day < stopped ? 0 : Math.min(rubbish.piles, rubbish.first * (0.6 + 0.8 * draw) + (day - stopped) * rubbish.perDay * (0.6 + 0.8 * draw));
 }
 
-/** 估：這麼久以內冒出來的算剛出現，天 */
-const New = 0.12;
-
-/** The first of its piles that were not there a moment ago: they may not come into sight all at once (W7) */
-export const getNewPiles = (numbers: TownNumbers, begun: Record<string, number>, day: number, draw: number): number => (
-	Math.ceil(getHeapSize(numbers, begun, day - New, draw))
-);
-
 /** The piles of one heap: one after the other grows, side by side along the road */
 export function getPiles({x, z, heading, draw}: HeapSpot, size: number, scale: number): Pile[] {
 	return Array.from({length: Math.ceil(size)}, (_, i) => {

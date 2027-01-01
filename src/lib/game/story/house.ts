@@ -84,6 +84,19 @@ export const placeTowards = ({x, z, scale}: HouseFrame, way: number, metres: num
 	{x: x + Math.cos(MathUtils.toRad(way)) * metres * scale, z: z + Math.sin(MathUtils.toRad(way)) * metres * scale}
 );
 
+/** 估：車頭朝路這邊偏，弧度 */
+const ParkedTurn = 0.35;
+
+/** Where the car stands when a game begins (W7): clear of the house, so that one drives off without going back and forth. `heading` as atan2(dx, dz) */
+export function getParking(home: Home): {x: number; z: number; heading: number} {
+	const frame = getHouseFrame(home);
+	const {fx, fz} = frame;
+	const side = home.car.right < 0 ? -1 : 1;
+	const [along, out] = [Math.cos(ParkedTurn) * side, Math.sin(ParkedTurn)];
+
+	return {...placeAtHouse(frame, home.car.out, home.car.right), heading: Math.atan2(fz * along + fx * out, -fx * along + fz * out)};
+}
+
 /** The middle of the ground floor: what is `HomeRange` (stash.ts) from here is the house */
 export const getHouseMiddle = (frame: HouseFrame): {x: number; z: number} => placeAtHouse(frame, -(ArcadeDepth + HouseDepth) / 2 + 1);
 

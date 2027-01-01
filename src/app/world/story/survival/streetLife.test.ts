@@ -97,6 +97,47 @@ test('on the fourth day nobody of them comes, the bags lie there, fewer are draw
 	expect(getNow(1).stage).toBe('lawless');
 });
 
+test('bags do not come out of nothing before the player: not while the last truck is there, and then when they look away (W7)', () => {
+	const stopped = ((): number => {
+		const story = createStory(scenario, 7);
+
+		for (let day = 2; ; day += 0.01) {
+			advanceStory(scenario, story, day);
+
+			if (story.areas.suburb.begun.garbageStops !== undefined) {
+				return story.areas.suburb.begun.garbageStops;
+			}
+		}
+	})();
+	let isSeen = true;
+	const {life, run} = build(stopped - 0.01, {view: () => isSeen});
+	// right there: farther down the road nobody sees them come
+	const count = (): number => life.props.filter(({model, x}) => model === 'trash_bags' && Math.abs(x - 230) < 70).length;
+
+	run(30);
+	expect(count()).toBe(0);
+	// the truck has gone long ago, and they still look there
+	run(300);
+	expect(count()).toBe(0);
+	isSeen = false;
+	run(2);
+	const lie = count();
+	expect(lie).toBeGreaterThan(3);
+	isSeen = true;
+	run(5);
+	expect(count()).toBeGreaterThanOrEqual(lie);
+
+	// whoever only gets there then sees them at once, also right in front
+	const later = build(stopped + 0.05);
+	later.run(2);
+	expect(later.life.props.filter(({model, x}) => model === 'trash_bags' && Math.abs(x - 230) < 70).length).toBeGreaterThan(3);
+
+	const truck = build(stopped + 0.05);
+	(truck.life as any).passes = [{kind: 'garbage', ...(truck.life as any).passes[0]}];
+	(truck.life as any).keepHeaps(truck.getNow(1));
+	expect((truck.life as any).heaps).toEqual([]);
+});
+
 describe('the roadblock', () => {
 	test('is put there unseen, asks two things, lets one go and does not ask again on that day', () => {
 		let isSeen = true;

@@ -82,6 +82,7 @@ import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
 import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
 import {isStoryMode} from "../storyMode";
+import {getParking} from "../../lib/game/story/house";
 import SurvivalGame from "../world/story/survival/SurvivalGame";
 import {goRound, pushOutOf} from "../../lib/game/story/jam";
 import {isWayOpen} from "../world/interiors/doors";
@@ -2383,7 +2384,7 @@ export default class PeopleSystem extends System {
 		if (transport !== 'none') {
 			// without a door, beside where one set out
 			const door = room?.door ?? {x, z, inX: 1, inZ: 0};
-			const spot = parkingSpot(door, transport, (px, pz, radius) => (
+			const spot = this.survival ? getParking(this.survival.scenario.outbreak.home) : parkingSpot(door, transport, (px, pz, radius) => (
 				ground(px, pz) !== null && !collision.isDeep(px, pz) && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 

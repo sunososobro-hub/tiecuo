@@ -274,6 +274,7 @@ test.each<[string, string, unknown, string]>([
 	['a mean outside least and most', 'outbreak.incubation.mean', 20, 'least < mean < most'],
 	['shares of the bites not 1', 'outbreak.bites.0.share', 0.5, 'share 加起來要是 1'],
 	['an unknown area', 'outbreak.homeArea', 'moon', '沒有「moon」這一區'],
+	['people who would come through the house', 'outbreak.home.from', [0], '大門那一面'],
 	['a place outside Taiwan', 'outbreak.home.lat', 48, 'home.lat']
 ])('caught: %s', (_, path, value, expected) => {
 	expect(broken(path, value)).toContain(expected);

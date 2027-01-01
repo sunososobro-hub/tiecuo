@@ -52,21 +52,32 @@ const calm = () => new Promise((r) => {
   window.requestAnimationFrame(() => setTimeout(go)); setTimeout(go, 100);
 });
 
-/** One of the two halves of grow.js in a worker of its own. GROW is grow.js with his files in it */
+/** `?wait`: the shaders and the big models are made ready, which takes little memory, and the world itself only once the
+ * game calls growGarden(). A phone with little memory does so near the water (#1281) */
+const wading = new Promise((r) => { window.growGarden = r; });
+if (!new URLSearchParams(location.search).has('wait')) window.growGarden();
+
+/** What a phone keeps of the grown world goes by this; on a computer it is several times as big, and grown on the shore */
+const stockKey = (level) => isPhone ? `${GROWN} ${level}` : null;
+
+/** One job of grow.js in a worker of its own. GROW is grow.js with his files in it */
 const inWorker = (level, job, buffers = []) => new Promise((done, fail) => {
   const url = URL.createObjectURL(new Blob([`const LV = ${level}, THIN = 1 << LV;\n${GROW}`], { type: 'text/javascript' }));
   const worker = new Worker(url);
   const end = () => { worker.terminate(); URL.revokeObjectURL(url); };
   onClose(end);
-  worker.onmessage = (e) => { end(); done(e.data); };
+  // first what was asked for; the worker ends when its copy is written
+  worker.onmessage = (e) => { if (e.data === 'kept') end(); else done(e.data); };
   worker.onerror = (e) => { end(); fail(new Error('The world did not grow: ' + e.message)); };
-  worker.postMessage(job, buffers);
+  worker.postMessage({ ...job, key: stockKey(level) }, buffers);
 });
 /** The big models need nothing of the rock: begun with the page, and there by the time the rest is */
 let modelsGrown = null;
-const growModels = (level) => { modelsGrown = inWorker(level, null); modelsGrown.catch(() => 0); };
-/** The world out of the rock: seconds of work */
-const growWorld = async (level, D, flyPts, POSES) => {
-  const [world, models] = await Promise.all([inWorker(level, { D, flyPts, POSES }, [D.buffer]), modelsGrown]);
+const growModels = (level) => { modelsGrown = inWorker(level, { what: 'models' }); modelsGrown.catch(() => 0); };
+/** The world this phone has grown before, or null */
+const findWorld = (level) => isPhone ? inWorker(level, { what: 'find' }).catch(() => null) : null;
+/** The world out of the rock: seconds of work, unless it was found */
+const growWorld = async (level, D, flyPts, POSES, found) => {
+  const [world, models] = await Promise.all([found || inWorker(level, { what: 'rest', rock: { D, flyPts, POSES } }, [D.buffer]), modelsGrown]);
   return Object.assign(world, models);
 };

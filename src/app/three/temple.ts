@@ -5,9 +5,11 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import SceneSystem from "~/app/systems/SceneSystem";
 import {buildModel, fetchReserved, joinPlain, toTexture} from "~/app/three/sceneryModels";
 import createWorship from "~/app/three/templeWorship";
+import {standing} from "~/app/three/town";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isIslandShown} from "~/lib/scenery/island";
 import {TempleConfig, TemplePose, toTemple} from "~/lib/scenery/temple";
+import {Areas} from "~/lib/scenery/town";
 
 // The four of the temple of the island and what stands before them (#1033). Only the scenery mode asks for any of its files, and
 // only once somebody is near. The building is a part of the town (town.ts, #1194)
@@ -126,7 +128,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 				return;
 			}
 
-			group.visible = near && context.mapShare < 1;
+			group.visible = near && standing.has(Areas[0]) && context.mapShare < 1;
 			worship.update(deltaTime);
 
 			for (const {mesh, x, z} of standees) {

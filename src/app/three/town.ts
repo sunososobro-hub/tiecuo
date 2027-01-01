@@ -49,6 +49,9 @@ async function buildProps(slot: string, places: number[][]): Promise<any> {
 	return group;
 }
 
+/** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
+export const standing: Set<Area> = new Set();
+
 interface Piece {
 	group: any;
 	state: 'gone' | 'loading' | 'there';
@@ -123,7 +126,14 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		const isShown = context.mapShare < 1;
 
 		keep(far, distance, LoadWithin, deltaTime);
-		keep(near, distance, LoadNearWithin, deltaTime);
+
+		if (far.state === 'there') {
+			standing.add(area);
+			keep(near, distance, LoadNearWithin, deltaTime);
+		} else {
+			standing.delete(area);
+		}
+
 		far.group.visible = isShown;
 		near.group.visible = isShown && distance < ShowNearWithin;
 

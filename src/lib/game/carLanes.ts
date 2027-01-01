@@ -135,10 +135,13 @@ function describeLanes({lanes}: LaneGraph, mapped: MappedRoad[], scale: number):
 		const bridges = roads.filter(({isBridge}) => isBridge);
 		const steps = bridges.length > 0 ? Math.max(1, Math.ceil(length / DeckStep)) : 0;
 
+		const isUp = Array.from({length: steps + 1}, (_, i) => find(getAlong(points, i / steps * length), roads)?.isBridge);
+
 		for (let i = 0; i < steps; i++) {
 			const [from, to] = [i / steps * length, (i + 1) / steps * length];
 
-			if (find(getAlong(points, (from + to) / 2), roads)?.isBridge) {
+			// not a step beyond its end, where there is no deck to stand on
+			if (isUp[i] && isUp[i + 1]) {
 				if (decks.length > 0 && decks[decks.length - 1][1] === from) {
 					decks[decks.length - 1][1] = to;
 				} else {

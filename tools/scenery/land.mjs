@@ -20,7 +20,7 @@ const given = new Int16Array(new Uint8Array(fs.readFileSync(new URL('heights.bin
 const UnderPaving = 0.2, PavingReach = 3.2;
 const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json');
 const areas = names.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
-const floors = areas.flatMap(area => area.floors);
+const floors = areas.filter(area => !area.isExact).flatMap(area => area.floors), exactFloors = areas.filter(area => area.isExact).flatMap(area => area.floors);
 const readPaving = ({paved}) => ({...paved, heights: new Int16Array(new Uint8Array(fs.readFileSync(new URL(paved.file, town))).buffer)});
 const pavings = areas.filter(area => area.paved && !area.isExact).map(readPaving);
 /** Of areas with `isExact` only the corners the ground is drawn with are lowered, no more than is needed: a path may run right above another */
@@ -134,6 +134,7 @@ function keepBelow(x, z, most) {
 const Clear = 0.14;
 for (let round = 0; round < 3; round++) {
 	for (const {x0, z0, step, columns, rows, heights} of exactPavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 - Clear));
+	for (const {x0, x1, z0, z1, y, y1 = y} of exactFloors) for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) keepBelow(x, z, y + (y1 - y) * (z - z0) / (z1 - z0) - Clear);
 	for (let z = Out.z0 + 3; z < Out.z0 + Out.rows - 3; z += 0.5) for (let x = 0; x < Out.x0 + Out.columns - 3; x += 0.5) {
 		const river = getRiver(x, z);
 		if (river && river.edge < 0.1 && getDam(x, z) === null && getDam(x - 1.4, z) === null && getDam(x + 1.4, z) === null) {

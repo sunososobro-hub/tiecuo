@@ -3,7 +3,7 @@ import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import getStoreyShells from "~/app/world/interiors/houseShells";
 import type {ViewUniforms} from "~/app/three/materials";
 import type Vec2 from "~/lib/math/Vec2";
-import {isInHouse} from "~/app/world/interiors/houseWalls";
+import {isInHouse, isStoreyNear} from "~/app/world/interiors/houseWalls";
 import {isInRing, getCorners} from "~/app/world/interiors/housePlan";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 
@@ -12,11 +12,13 @@ import type {RoomShell} from "~/app/world/interiors/roomShell";
 
 /** From the front door, in map units */
 const [NearDoor, FarDoor] = [7, 16];
+/** A floor of a block goes when one is this much farther up or down than where it comes, map units */
+const StoreySlack = 1.5;
 
 interface Storeys {
 	tile: Tile;
-	/** The meshes of each floor that is built, from the second one up */
-	floors: any[][];
+	/** The meshes of each floor that is built, by its number: 1 is the one above the ground floor */
+	floors: Map<number, any[]>;
 	isBuilding: boolean;
 }
 
@@ -67,12 +69,20 @@ export default class Upstairs {
 	}
 
 	/** One floor after the other */
-	public update(tiles: Iterable<Tile>, x: number, z: number): void {
+	public update(tiles: Iterable<Tile>, x: number, y: number, z: number): void {
 		for (const [interior, storeys] of this.houses) {
 			// The houses of a tile are opened anew when a shop is cut out of one of them
 			if (!storeys.tile.interiors.includes(interior) ||
 				!this.isNear(interior, x - storeys.tile.position.x, z - storeys.tile.position.z, FarDoor)) {
 				this.leave(interior, storeys);
+				continue;
+			}
+
+			for (const [level, meshes] of storeys.floors) {
+				if (!isStoreyNear(interior.house.storeys[level], y, StoreySlack)) {
+					this.builder.remove(storeys.tile, meshes);
+					storeys.floors.delete(level);
+				}
 			}
 		}
 
@@ -86,14 +96,18 @@ export default class Upstairs {
 					continue;
 				}
 
-				const storeys = this.houses.get(interior) ?? {tile, floors: [], isBuilding: false};
+				const storeys = this.houses.get(interior) ?? {tile, floors: new Map(), isBuilding: false};
 
 				this.houses.set(interior, storeys);
 
-				if (!storeys.isBuilding && storeys.floors.length < house.storeys.length - 1) {
+				const level = storeys.isBuilding ? -1 : house.storeys.findIndex((storey, i) => (
+					i > 0 && !storeys.floors.has(i) && isStoreyNear(storey, y)
+				));
+
+				if (level > 0) {
 					storeys.isBuilding = true;
-					this.builder.build(storeys, tile, getStoreyShells(house, storeys.floors.length + 1), meshes => {
-						storeys.floors.push(meshes);
+					this.builder.build(storeys, tile, getStoreyShells(house, level), meshes => {
+						storeys.floors.set(level, meshes);
 						storeys.isBuilding = false;
 					});
 				}

@@ -40,6 +40,8 @@ export interface Furniture {
 	/** The rectangle it takes on the floor */
 	corners: number[][];
 	height: number;
+	/** Drawn so many times as large as its model, if not just as large */
+	size?: number;
 }
 
 const Gap = 0.05;

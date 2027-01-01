@@ -1750,7 +1750,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		if (this.walkState === 'walking') {
 			this.collision.openNear(
 				this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z),
-				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost)
+				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost),
+				this.cover ? null : this.camera.position.y
 			);
 			const {x, z} = this.camera.position;
 			isCarried = this.carry(deltaTime);

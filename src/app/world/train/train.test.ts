@@ -3,6 +3,8 @@ import * as path from 'path';
 import * as zlib from 'zlib';
 import {buildProfile, getTrainInput, isInside, isOnStation, LineData, ProfileStep, TrainConfig, wantsTrain} from "~/lib/scenery/train";
 import TrainLine from "~/app/world/train/TrainLine";
+import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
+import {getTrainStart, TrainSegment} from "~/lib/scenery/train";
 import {Alignment} from "~/lib/scenery/trainGround";
 import {cutRing, fillFineRing, FineRings, GroundCut, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
@@ -15,6 +17,28 @@ const Root = path.join(__dirname, '../../../..');
 const line: LineData = JSON.parse(fs.readFileSync(path.join(Root, 'src/resources/train/line.json'), 'utf8'));
 const THREE = require('three');
 const flat = (): number => 2;
+
+const readRows = (file: string): Int16Array => {
+	const data = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train', file)));
+
+	return new Int16Array(data.buffer, data.byteOffset, data.length / 2);
+};
+/** Every run of vertices of the line: of which material (-1: the rails), in meters from the origin, and d of each */
+const runs = line.segments.flatMap(segment => {
+	const rows = readRows(segment.file);
+
+	return segment.chunks.flatMap(chunk => [...chunk.groups, ...(chunk.lines ? [[-1, ...chunk.lines]] : [])].map(([key, first, count]) => {
+		const {shape, along} = unpackShape(rows, first, count, segment.base);
+
+		for (let i = 0; i < count; i++) {
+			shape[i * 3] += chunk.x;
+			shape[i * 3 + 2] += chunk.z;
+		}
+
+		return {segment, chunk, key, shape, along};
+	}));
+});
+const station = (name: string): {name: string; distance: number} => line.stations.find(s => s.name === name);
 
 // the car `rail` takes over from the reference paints its own sign; nothing of it is drawn
 const pen = new Proxy({}, {
@@ -49,32 +73,211 @@ describe('the scenery train (#1163)', () => {
 		expect(rules.commit).toBe(line.source.commit);
 		expect(pin).toContain(line.source.commit);
 		expect(line.objects).toEqual({
-			'山_關渡.txt': 110, '淡水站.txt': 171, '竹圍站.txt': 504, '竹圍站天橋.txt': 185, '紅樹林站.txt': 495,
-			'路基_北投至淡水.txt': 1351, '軌旁_北投至淡水.txt': 673, '近軌_民權西路至淡水_校正.txt': 2169, '道岔橋面.txt': 116, '關渡站.txt': 251
+			'北投機廠立體交叉.txt': 818, '北投站.txt': 264, '山_關渡.txt': 110, '復興崗站.txt': 232, '忠義站.txt': 247,
+			'淡水站.txt': 171, '竹圍站.txt': 504, '竹圍站天橋.txt': 185, '紅樹林站.txt': 495, '路基_北投至淡水.txt': 1798,
+			'軌旁_北投至淡水.txt': 866, '近軌_民權西路至淡水_校正.txt': 3346, '道岔橋面.txt': 266, '關渡站.txt': 251,
+			'高架橋_民權西路至北投_校正.txt': 287
 		});
-		expect(line.trackLength).toBeCloseTo(6304.8, 0);
-		expect(line.stations.map(s => s.name)).toEqual(['關渡站', '竹圍站', '紅樹林站', '淡水站']);
+		expect(line.trackLength).toBeCloseTo(10304.8, 0);
+		expect(line.stations.map(s => s.name)).toEqual(['北投站', '復興崗站', '忠義站', '關渡站', '竹圍站', '紅樹林站', '淡水站']);
 		expect(line.tunnels).toHaveLength(1);
 		expect(line.mouths).toEqual([[13341.4, 13460.7]]);
 
-		const bytes = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz'))).length;
-		expect(bytes).toBe(line.vertices * 8);
+		for (const segment of line.segments) {
+			expect(readRows(segment.file).length).toBe(segment.vertices * 4);
+		}
+
+		expect(line.segments.reduce((sum, s) => sum + s.vertices, 0)).toBe(line.vertices);
+		expect(fs.readdirSync(path.join(Root, 'src/resources/train')).sort())
+			.toEqual(['line.json', ...line.segments.map(s => s.file)].sort());
+	});
+
+	// 19307 m of line in quarter meters do not fit 16 bits from one start: counted from each segment's own, never cut off
+	test('no distance is cut off, over the whole length to 19307', () => {
+		expect(line.to).toBeGreaterThan(19306);
+		expect((line.to - line.from) * 4).toBeGreaterThan(0x7fff);
+		const beside = new Alignment(line.path, 150);
+		let [most, least, off] = [0, Infinity, 0];
+
+		for (const {segment, shape, along} of runs) {
+			for (let i = 0; i < along.length; i++) {
+				most = Math.max(most, along[i]);
+				least = Math.min(least, along[i]);
+
+				// a vertex whose d had been cut short would lie far from the place of the line it says
+				if (i % 7 === 0) {
+					const at = beside.find(shape[i * 3], shape[i * 3 + 2]);
+					off += at && Math.abs(at.d - along[i]) > 100 ? 1 : 0;
+				}
+
+				// a long shape goes with the segment its middle is in
+				expect(along[i] > segment.from - 250 && along[i] < segment.to + 250).toBe(true);
+			}
+		}
+
+		expect(least).toBeLessThan(line.from + 10);
+		expect(most).toBeGreaterThan(19250);
+		expect(off).toBe(0);
+	});
+
+	test('the segments follow on one another, 1 to 2 km each, and the rails run on over every joint', () => {
+		expect(line.segments[0].from).toBe(line.from);
+		expect(line.segments[line.segments.length - 1].to).toBe(line.to);
+
+		line.segments.forEach((segment, i) => {
+			expect(segment.to - segment.from).toBeGreaterThanOrEqual(700);
+			expect(segment.to - segment.from).toBeLessThanOrEqual(2100);
+
+			if (i) {
+				expect(segment.from).toBe(line.segments[i - 1].to);
+			}
+		});
+
+		const rails = runs.filter(r => r.key === -1);
+		const ends = (segment: TrainSegment, joint: number): number[][] => rails.filter(r => r.segment === segment).flatMap(
+			({shape, along}) => Array.from(along).map((d, i) => [shape[i * 3], shape[i * 3 + 1], shape[i * 3 + 2], d])
+				.filter(([, , , d]) => Math.abs(d - joint) < 25)
+		);
+
+		for (let i = 1; i < line.segments.length; i++) {
+			const joint = line.segments[i].from;
+			const [before, after] = [ends(line.segments[i - 1], joint), ends(line.segments[i], joint)];
+			// the two rails of the track driven, each goes on in the next file from where it ended
+			const shared = before.filter(a => after.some(b => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.05));
+
+			expect(shared.length).toBeGreaterThanOrEqual(2);
+		}
+	});
+
+	test('each station has its platforms and shapes', () => {
+		const near = line.stations.map(({distance}) => runs.filter(r => r.key !== -1)
+			.reduce((sum, {along}) => sum + along.filter(d => Math.abs(d - distance) < 120).length, 0));
+
+		for (const count of near) {
+			expect(count).toBeGreaterThan(5000);
+		}
+
+		expect(line.stations.map(({distance}) => line.platforms.filter(p => Math.abs(p.d - distance) < 120).length))
+			.toEqual([3, 4, 4, 4, 31, 26, 5]);
+	});
+
+	test('?train=<station> begins on that platform, a bare ?train at 關渡', () => {
+		expect(getTrainStart('?train').name).toBe('關渡站');
+		expect(getTrainStart('?train=nowhere').name).toBe('關渡站');
+		expect(getTrainStart('?train=constructor').name).toBe('關渡站');
+		expect(getTrainStart('?train=beitou').name).toBe('北投站');
+		expect(Object.values(TrainConfig.starts).map(s => s.name)).toEqual(line.stations.map(s => s.name));
+
+		const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
+		const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
+
+		for (const {name, lat, lon} of Object.values(TrainConfig.starts)) {
+			const train = new TrainLine(THREE, line, TrainConfig, name);
+			train.refresh(flat);
+			const {x, y} = MathUtils.degrees2meters(lat, lon);
+			const [north, east] = [(x - origin.x) / scale, (y - origin.y) / scale];
+			const top = train.floor(north, east, Infinity);
+
+			expect(train.station).toBe(name);
+			expect(top).not.toBeNull();
+			expect(train.isBeside(north, east, top)).toBe(true);
+			expect(isOnStation(x, y)).toBe(true);
+		}
+	});
+
+	test('only the segments near are fetched, and let go far behind; a file that fails is asked for again', async () => {
+		const asked: string[] = [];
+		const dropped: string[] = [];
+		let isDown = true;
+		const segments = new TrainSegments<string>(line.segments, file => {
+			asked.push(file);
+
+			return isDown ? Promise.reject(new Error('down')) : Promise.resolve(readRows(file));
+		}, segment => segment.file, file => dropped.push(file), 1200, 2000);
+		const where = (name: string): [number, number] => {
+			const row = line.path.find(p => p[0] >= station(name).distance);
+
+			return [row[1], row[2]];
+		};
+		const wait = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
+		const quiet = console.error;
+		console.error = (): void => undefined;
+
+		segments.update(...where('關渡站'), 0);
+		await wait();
+		console.error = quiet;
+		const first = [...asked];
+		expect(segments.all).toHaveLength(0);
+		segments.update(...where('關渡站'), 1);
+		expect(asked).toHaveLength(first.length);
+
+		isDown = false;
+		segments.update(...where('關渡站'), 5);
+		await wait();
+		expect(first.length).toBeLessThanOrEqual(3);
+		expect(segments.all.sort()).toEqual([...first].sort());
+		expect(segments.get(findChunk(line, station('關渡站').distance).segment)).not.toBeNull();
+		expect(segments.get(findChunk(line, station('北投站').distance).segment)).toBeNull();
+
+		segments.update(...where('北投站'), 1);
+		await wait();
+		expect(segments.get(findChunk(line, station('北投站').distance).segment)).not.toBeNull();
+		expect(dropped.length).toBeGreaterThan(0);
+		expect(segments.get(findChunk(line, station('關渡站').distance).segment)).toBeNull();
+
+		// what is downloaded to begin with is no more than the one file of stage 1 was
+		for (const name of line.stations.map(s => s.name)) {
+			const [x, z] = where(name);
+			const bytes = line.segments.filter(s => s.chunks.some(c => Math.hypot(c.x - x, c.z - z) < 1200))
+				.reduce((sum, s) => sum + fs.statSync(path.join(Root, 'src/resources/train', s.file)).size, 0);
+
+			expect(bytes + fs.statSync(path.join(Root, 'src/resources/train/line.json')).size).toBeLessThan(603925 + 46811);
+		}
+	});
+
+	test('no driving onto track that has not come', () => {
+		expect(getSpeedLimit(false, true, 16, 5)).toBe(0);
+		expect(getSpeedLimit(true, false, 16, 5)).toBe(5);
+		expect(getSpeedLimit(true, true, 16, 5)).toBe(16);
+	});
+
+	// two hills over two tunnels: the far one whose land has not come must not leave the near one buried
+	test('each tunnel is cut by its own land', () => {
+		const two: LineData = {...line, tunnels: [[11000, 11200], [15800, 16000]], mouths: [[11030, 11170], [15830, 15970]]};
+		const beside = new Alignment(two.path, 300);
+		const inHill = (d: number): boolean => two.mouths.some(([a, b]) => d > a - 30 && d < b + 30);
+		const place = (d: number): [number, number] => {
+			const row = two.path.find(p => p[0] >= d);
+
+			return [row[1], row[2]];
+		};
+		const near = (x: number, z: number): number | null => {
+			const at = beside.find(x, z);
+
+			return at && at.d > 13000 ? null : at && inHill(at.d) ? 10 : 2;
+		};
+		const train = new TrainLine(THREE, two, TrainConfig);
+		train.refresh(near);
+		const {cut} = train.getGroundCut({x: 0, y: 0}, 1);
+
+		expect(cut.top(...place(11020), 2.4)).toBeLessThan(6);
+		expect(cut.top(...place(15820), 2.4)).toBe(Infinity);
+
+		train.refresh(() => 2);
+		const all = train.getGroundCut({x: 0, y: 0}, 1).cut;
+		expect(all.top(...place(11020), 2.4)).toBeLessThan(6);
+		expect(all.top(...place(15820), 2.4)).toBeLessThan(6);
 	});
 
 	// on the viaduct before 淡水 the ballast and the slab were both there, centimetres apart: dark and light by turns
 	test('where a slab lies, no ballast is drawn with it', () => {
-		const file = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz')));
-		const rows = new Int16Array(file.buffer, file.byteOffset, file.length / 2);
 		const ballast = line.materials.findIndex(m => m.key === 'ballast');
 		let [viaduct, before] = [0, 0];
 
-		for (const chunk of line.chunks) {
-			for (const [key, first, count] of chunk.groups) {
-				for (let i = first; key === ballast && i < first + count; i++) {
-					const d = line.from + (rows[i * 4 + 3] & 0xffff) / 4;
-					viaduct += d > 18800 && d < 19150 ? 1 : 0;
-					before += d > 18300 && d < 18600 ? 1 : 0;
-				}
+		for (const {key, along} of runs) {
+			for (let i = 0; key === ballast && i < along.length; i++) {
+				viaduct += along[i] > 18800 && along[i] < 19150 ? 1 : 0;
+				before += along[i] > 18300 && along[i] < 18600 ? 1 : 0;
 			}
 		}
 
@@ -84,26 +287,20 @@ describe('the scenery train (#1163)', () => {
 
 	// where the ballast track ends and the slab begins: what is left of the ballast there must not lie in the slab's face
 	test('no ballast shows through the slab where it begins', () => {
-		const file = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz')));
-		const rows = new Int16Array(file.buffer, file.byteOffset, file.length / 2);
 		// triangles of one material between two d, in meters
-		const between = (key: string, from: number, to: number): number[][][] => line.chunks.flatMap(chunk =>
-			chunk.groups.flatMap(([material, first, count]) => {
+		const between = (key: string, from: number, to: number): number[][][] => runs
+			.filter(r => r.key !== -1 && line.materials[r.key].key === key)
+			.flatMap(({shape, along}) => {
 				const found: number[][][] = [];
 
-				for (let i = first; line.materials[material].key === key && i < first + count; i += 3) {
-					const d = line.from + (rows[i * 4 + 3] & 0xffff) / 4;
-
-					if (d > from && d < to) {
-						found.push([0, 1, 2].map(k => [
-							chunk.x + rows[(i + k) * 4] / 100, rows[(i + k) * 4 + 1] / 100, chunk.z + rows[(i + k) * 4 + 2] / 100
-						]));
+				for (let i = 0; i < along.length; i += 3) {
+					if (along[i] > from && along[i] < to) {
+						found.push([0, 1, 2].map(k => Array.from(shape.slice((i + k) * 3, (i + k) * 3 + 3))));
 					}
 				}
 
 				return found;
-			})
-		);
+			});
 		const concrete = between('concrete', 18600, 18760);
 		const ballast = between('ballast', 18600, 18760);
 		// how high a material lies at a point of the map, over the triangles that cover it
@@ -146,9 +343,10 @@ describe('the scenery train (#1163)', () => {
 
 		expect(TrainConfig.sites).toHaveLength(line.stations.length);
 		// the platform of 關渡 where ?train begins
-		expect(at(TrainConfig.start.lat, TrainConfig.start.lon)).toBe(true);
+		const {lat, lon} = TrainConfig.starts.guandu;
+		expect(at(lat, lon)).toBe(true);
 		// 60 m west of it, and between two stations
-		expect(at(TrainConfig.start.lat, TrainConfig.start.lon - 0.0006)).toBe(false);
+		expect(at(lat, lon - 0.0006)).toBe(false);
 		expect(at(25.146142, 121.459461)).toBe(false);
 	});
 
@@ -203,7 +401,8 @@ describe('the scenery train (#1163)', () => {
 		expect(train.isBeside(beside[0], beside[1], at.y + 1)).toBe(true);
 		expect(train.isBeside(beside[0] + 30, beside[1] + 30, at.y)).toBe(false);
 
-		const seconds = drive(train, t => t.middle > line.stations[3].distance - 100, 1);
+		const tamsui = station('淡水站').distance;
+		const seconds = drive(train, t => t.middle > tamsui - 100, 1);
 		drive(train, t => t.state.speed < 0.1, -1);
 		expect(train.station).toBe('淡水站');
 		expect(train.state.speed).toBeLessThan(0.5);
@@ -211,7 +410,7 @@ describe('the scenery train (#1163)', () => {
 		expect(seconds).toBeGreaterThan(300);
 		expect(seconds).toBeLessThan(500);
 
-		train.moveTo(line.stations[3].distance + train.length / 2);
+		train.moveTo(tamsui + train.length / 2);
 		const spot = train.exitSpot(() => true);
 		expect(spot).not.toBeNull();
 		expect(line.platforms.some(p => isInside(spot.x, spot.z, p.corners))).toBe(true);
@@ -220,6 +419,18 @@ describe('the scenery train (#1163)', () => {
 		// back the other way
 		drive(train, t => t.middle < 19000, -1);
 		expect(train.state.speed).toBeLessThan(0);
+	});
+
+	test('from 北投 to 關渡 and back', () => {
+		const train = new TrainLine(THREE, line, TrainConfig, '北投站');
+		train.refresh(flat);
+		expect(train.station).toBe('北投站');
+		drive(train, t => t.middle > station('關渡站').distance - 100, 1);
+		drive(train, t => t.state.speed < 0.1, -1);
+		expect(train.station).toBe('關渡站');
+		drive(train, t => t.middle < station('北投站').distance + 100, -1);
+		drive(train, t => t.state.speed > -0.1, 1);
+		expect(train.station).toBe('北投站');
 	});
 
 	test('it stops at the ends of the line', () => {

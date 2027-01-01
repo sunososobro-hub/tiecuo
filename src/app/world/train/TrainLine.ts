@@ -27,12 +27,16 @@ export default class TrainLine {
 	public version: number = 0;
 	private readonly track: Alignment;
 
-	public constructor(private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings) {
+	public constructor(
+		private readonly THREE: object, public readonly line: LineData, public readonly settings: TrainSettings,
+		startName: string = settings.starts[settings.home].name
+	) {
 		this.land = new Array(Math.floor((line.to - line.from) / ProfileStep) + 1).fill(null);
 		this.track = new Alignment(line.path, 20);
 		this.rebuild();
-		// the middle of the train at the first station
-		this.state = createRailState({distance: line.stations[0].distance + this.length / 2});
+		// the middle of the train at the station begun at
+		const start = line.stations.find(s => s.name === startName) ?? line.stations[0];
+		this.state = createRailState({distance: start.distance + this.length / 2});
 	}
 
 	public get spec(): RailSpec {
@@ -120,11 +124,11 @@ export default class TrainLine {
 	 * Before each mouth of a tunnel, as far out as the land covers the track: what is to be cut down. The track stays
 	 * where it is, so the floor goes by it
 	 */
-	public getCuttings(): Cutting[] {
+	public getCuttings(mouths: number[][] = this.line.mouths): Cutting[] {
 		const {cutting, corridor, portal} = this.settings;
 		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
 
-		return this.line.mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
+		return mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
 			let reach = portal;
 
 			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
@@ -154,8 +158,8 @@ export default class TrainLine {
 	 * cuttings do, which land far down the line does not do
 	 */
 	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
-		// only by land that is there: a floor from a guess would take the hill away
-		const cuttings = this.line.mouths.every(([a, b]) => this.isKnown(a - 100, b + 100)) ? this.getCuttings() : [];
+		// only by land that is there: a floor from a guess would take the hill away. Each tunnel by its own land
+		const cuttings = this.getCuttings(this.line.mouths.filter(([a, b]) => this.isKnown(a - 100, b + 100)));
 		const boxes = cuttings.map(({box}) => box);
 		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
 

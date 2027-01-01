@@ -80,6 +80,8 @@ const TileSize = 611.4962158203125;
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
 const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
+/** What of the things that stand about grows */
+const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'rice'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
 const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = new Map();
 const MaxWaterOfTiles = 100;
@@ -207,6 +209,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
 		}
 
+		// Nor any whose walls stand where the game runs something through (#1163)
+		if (hooks.isCrossed) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			extruded = extruded.filter(({descriptor, rings}) => !(
+				(descriptor.type === 'building' || descriptor.type === 'buildingPart') &&
+				hooks.isCrossed(rings[0].nodes.map(node => [node.x + offset.x, node.y + offset.y]))
+			));
+		}
+
 		if (coast) {
 			// Shingle where the map says nothing between a road and the sea (#780)
 			extruded = extruded.concat(judged.getShingle(vectorTile, isShingle(coast, scale)));
@@ -267,6 +279,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
+		}
+
+		if (hooks.isBare) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz}) =>
+				!Plants.includes(instanceType) || !hooks.isBare(px + offset.x, pz + offset.y));
 		}
 
 		collection.forestRoom = isForestDense ?

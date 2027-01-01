@@ -6,7 +6,41 @@ import type {ThreeContext} from "~/app/three/parts";
 // 自己寫 particles：跟 mist.ts 同一個原因，而且這一圈雲的位置是固定的
 
 /** How far the camera is into the clouds, 0 to 1. mist.ts makes the air and the puffs around it as thick as its thickest by that much */
-export const townMist = {share: 0};
+export const townMist = {
+	share: 0,
+	/** What the air in them takes away on each meter. 0 outside */
+	haze: TSL.uniform(0).setGroup(TSL.renderGroup)
+};
+
+/** Of the sky that is gone in the middle of the clouds, and the haze it takes for that */
+const SkyGone = 0.9;
+const SkyHaze = 1 / 60;
+
+/** The colour of the clouds, by day and by night */
+const getCloudColor = (sky: any): any => sky.horizon.mul(1.05).max(TSL.vec3(0.09, 0.105, 0.14));
+
+/**
+ * The air in the clouds, on top of the fog the scene has: partmoor's `outdoor` leaves the first 100 m clear, and here one sees a few
+ * dozen. The same fog node, no extra draws. 自己寫 outdoor 近霧：跟 nightDepth.ts 同一個原因
+ */
+export function withTownMist(sky: any, fog: any, background: any): {fog: any; background: any} {
+	const {cameraPosition, exp, Fn, mix, positionWorld, vec4} = TSL;
+	const {haze} = townMist;
+
+	return {
+		fog: Fn(() => {
+			const base = fog.toVar();
+			const left = exp(positionWorld.distance(cameraPosition).mul(haze).negate());
+
+			return vec4(mix(getCloudColor(sky), base.rgb, left), base.a);
+		})(),
+		background: Fn(() => {
+			const base = background.toVar();
+
+			return vec4(mix(base.rgb, getCloudColor(sky), haze.div(SkyHaze).min(1).mul(SkyGone)), base.a);
+		})()
+	};
+}
 
 /** Meters from the camera: none in one's face, and none at the far end of the island */
 const Near = [8, 45];
@@ -36,7 +70,7 @@ export function buildClouds({sky}: ThreeContext, clouds: number[][], scale: numb
 	const material = new THREE.MeshBasicNodeMaterial();
 
 	material.vertexNode = cameraProjectionMatrix.mul(inView.add(vec4(positionGeometry.xy.mul(vec2(1, Flat)).mul(cloud.w).mul(scale), 0, 0)));
-	material.colorNode = (sky as any).horizon.mul(1.05).max(vec3(0.09, 0.105, 0.14));
+	material.colorNode = getCloudColor(sky);
 	material.opacityNode = soft.mul(lumps).mul(varying(shown));
 	material.transparent = true;
 	material.depthWrite = false;

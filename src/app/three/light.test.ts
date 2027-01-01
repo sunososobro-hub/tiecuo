@@ -1,4 +1,5 @@
 jest.mock('~/app/three/nightDepth', () => ({__esModule: true, default: (): any => ({node: null, night: {value: 0}})}));
+jest.mock('~/app/three/townMist', () => ({withTownMist: (): any => ({})}));
 import '../../../partmoor/outdoor.js';
 import MapLight from './light';
 import {getShadowFar, getShadowSize, setShadowBias} from './shadowTuning';

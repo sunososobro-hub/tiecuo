@@ -22,8 +22,8 @@ export const MistLevels = [
 	{haze: 1 / 380, count: 170, alpha: 0.16},
 	{haze: 1 / 170, count: 260, alpha: 0.22}
 ];
-/** In the clouds of the island one sees so many meters, and the puffs are thicker than in any fog */
-const CloudHaze = 1 / 45;
+/** In the clouds of the island two thirds are gone after so many meters, and the puffs are thicker than in any fog */
+const CloudHaze = 1 / 35;
 const CloudAlpha = 0.36;
 /** The puffs live in a square this wide around the camera, and are found again at its other side. Metres */
 const Box = 90;
@@ -145,9 +145,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 			const thickest = MistLevels[MistLevels.length - 1];
 			const cloud = mode === '0' ? 0 : townMist.share * share;
 
-			if (cloud > 0) {
-				sky.air.value = Math.max(sky.air.value, CloudHaze * cloud);
-			}
+			townMist.haze.value = CloudHaze * cloud;
 
 			weather.state.wind.forEach((speed, i) => carried[i] += speed * deltaTime);
 			// in double precision: Mercator metres are too large for the graphics card

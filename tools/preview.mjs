@@ -12,7 +12,7 @@
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|放鬆, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792); the others with ?zombie, past the choice between 殭屍 and 猜地點 (#1100).
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
@@ -185,6 +185,8 @@ if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('
  await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});if(!process.env.NO_SHOTS){await p.waitForTimeout(2000);await shot('home')}
  // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
  if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
+ // in the group that is closed at first (#1284)
+ if(mode==='浮潛')await button('放鬆模式');
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

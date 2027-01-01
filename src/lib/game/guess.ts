@@ -5,7 +5,7 @@ import {Counties} from './counties';
 import type {Lane, Placed} from './traffic';
 
 export interface GuessRules {
-	/** 猜地點 is asked for on the home page, beside 殭屍 */
+	/** 看點猜點 and its list stand on the home page, under 放鬆模式. `?guess` leads there either way */
 	entry: boolean;
 	rounds: number;
 	/** Standing and looking round, seconds */
@@ -24,7 +24,7 @@ export interface GuessRules {
 }
 
 export const DefaultGuessRules: Readonly<GuessRules> = {
-	entry: true, rounds: 5, lookSeconds: 10, canWalk: false, walkSeconds: 60, fullKm: 0.5, halfKm: 10, spreadKm: 3, apartKm: 2
+	entry: false, rounds: 5, lookSeconds: 10, canWalk: false, walkSeconds: 60, fullKm: 0.5, halfKm: 10, spreadKm: 3, apartKm: 2
 };
 
 export const GuessRules: GuessRules = {...DefaultGuessRules};

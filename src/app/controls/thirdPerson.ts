@@ -10,6 +10,11 @@ const Step = 0.1;
 const Close = 1.2;
 /** Between two walls nearer than this to each other (less the camera's own room) the camera goes right behind (#910) */
 const NarrowSpan = 1.2;
+/** Indoors, with less room than this at the shoulder's side the camera moves over towards the other one: a wall right beside it
+ * fills half the picture (#1189). The camera's own room is not counted */
+const SideRoom = 0.7;
+/** So fast, in meters per second */
+const SideEase = 1.5;
 /** Going up steps, the camera stays this much of their slope lower behind: the next flight hangs over it */
 const ClimbShare = 0.6;
 /** How fast it goes back out after a wall, in meters per second. Coming in is at once, or it would look through */
@@ -55,6 +60,15 @@ export interface Boom {
 	y: number;
 	z: number;
 	distance: number;
+	/** How far over to the right it is */
+	side: number;
+}
+
+/** How far over to the right the camera goes indoors: in the middle of what is narrow, over the other shoulder along a wall on the right */
+export function getIndoorSide(right: number, left: number): number {
+	const [near, far] = [Math.min(right, SideRoom), Math.min(left, SideRoom)];
+
+	return Math.max(Shoulder * (2 * near / SideRoom - 1), (near - far) / 2, -Shoulder);
 }
 
 /** Walls close at both hands, as between two houses: looking along such a slit */
@@ -93,7 +107,9 @@ export function getBoom(
 	/** How steeply the floor goes up ahead: 1 is as far up as forward, 0 is level or down */
 	climb: number = 0,
 	/** Tells whether a point of the line from the eyes to the camera is in something: a thin check, as the eyes may be near a wall */
-	isCut: ((x: number, y: number, z: number) => boolean) | null = null
+	isCut: ((x: number, y: number, z: number) => boolean) | null = null,
+	/** Where it was over to the side in the last frame, indoors. Null: it is there at once */
+	previousSide: number | null = null
 ): Boom {
 	// indoors the rooms have their own thin check of the line to the camera
 	const narrow = !isCut && isNarrow(eye, yaw, isBlocked);
@@ -142,10 +158,41 @@ export function getBoom(
 	// The shoulder offset fades with the reach, or the last frame of the glide
 	// into the eyes would snap sideways by the whole shoulder width
 	let side = !narrow && isFree(at(0, Shoulder)) ? Shoulder * Math.min(1, reach) : 0;
+
+	if (isCut) {
+		const getRoom = (hand: number): number => {
+			let room = 0;
+
+			while (room < SideRoom && isFree(at(0, hand * (room + Step)))) {
+				room += Step;
+			}
+
+			return room;
+		};
+		const [right, left] = [getRoom(1), getRoom(-1)];
+		const most = SideEase * deltaTime;
+		let best = getIndoorSide(right, left) * Math.min(1, reach);
+		let farthest = getDistance(best);
+
+		// a doorway or a piece of furniture behind one shoulder: in the middle or over the other one there may be room
+		for (const other of farthest < Math.min(reach, Close) ? [0, Math.min(Shoulder, right), -Math.min(Shoulder, left)] : []) {
+			const distance = getDistance(other);
+
+			if (distance > farthest + Close / 2) {
+				best = other;
+				farthest = distance;
+			}
+		}
+
+		// it glides over there, but never through what is beside the person
+		side = previousSide === null ? best : Math.max(previousSide - most, Math.min(previousSide + most, best));
+		side = Math.max(-left, Math.min(right, side));
+	}
+
 	let distance = getDistance(side);
 
 	// On narrow stairs the shoulder's side may end at a wall while there is room right behind
-	if (side && distance < Math.min(reach, Close)) {
+	if (!isCut && side && distance < Math.min(reach, Close)) {
 		const middle = getDistance(0);
 
 		if (middle > distance + Close / 2) {
@@ -166,5 +213,5 @@ export function getBoom(
 
 	const [x, y, z] = at(distance, side);
 
-	return {x, y, z, distance};
+	return {x, y, z, distance, side};
 }

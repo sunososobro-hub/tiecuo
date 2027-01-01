@@ -62,7 +62,7 @@ test('the interface alone opens no gate of the 3D game', () => {
 });
 
 test('the interface on the way into the game is also timed on the way in, and nothing more', () => {
-	for (const file of ['src/app/ui/components/screens/Menu/Menu.tsx', 'src/app/ui/components/screens/Menu/Menu.scss', 'partmoor/modelist/modelist.js', 'partmoor/menu.js']) {
+	for (const file of ['src/app/ui/components/screens/Menu/Menu.tsx', 'src/app/ui/components/screens/Menu/Menu.scss', 'partmoor/modelist/modelist.js', 'partmoor/homepage/homepage.js', 'partmoor/menu.js']) {
 		expect([file, namesOf([file, 'src/app/ui/components/TimePanel/TimePanel.tsx'])])
 			.toEqual([file, ['lint, typecheck', ...Tests8, 'build, smoke', 'not-worse enter', 'next', 'live']]);
 	}
@@ -96,7 +96,7 @@ test('panels counted as opened in the game are imported by nothing on the way in
 });
 
 test('only the interface calls the shared parts counted as interface', () => {
-	const calls: Record<string, string> = {modelist: 'createModeList', menu: 'createMenu', titlesign: 'createTitleSign'};
+	const calls: Record<string, string> = {modelist: 'createModeList', homepage: 'createHomePage', menu: 'createMenu', titlesign: 'createTitleSign'};
 
 	expect(Object.keys(calls).sort()).toEqual([...UiParts].sort());
 

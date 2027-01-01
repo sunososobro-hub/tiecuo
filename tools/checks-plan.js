@@ -16,8 +16,8 @@ const SharedUi = [
 /** Only seen once somebody opens them in the game (quickTests.test.ts: nothing on the way in imports them). The rest of the interface is on the way in */
 const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel)\//;
 /** Shared parts that draw the interface alone (quickTests.test.ts: only src/app/ui calls them). All are on the home page or mounted on the way in */
-const UiParts = ['modelist', 'menu', 'titlesign'];
-const UiCopies = /^partmoor\/(modelist\/|(menu|titlesign)\.js$)/;
+const UiParts = ['modelist', 'homepage', 'menu', 'titlesign'];
+const UiCopies = /^partmoor\/((modelist|homepage)\/|(menu|titlesign)\.js$)/;
 const Release = 'src/app/partmoorRelease.ts', Local = 'src/app/partmoorLocal.ts';
 
 /** The first row that fits counts */

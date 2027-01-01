@@ -15,7 +15,7 @@ const read = (name: string): ArrayBuffer => new Uint8Array(fs.readFileSync(path.
 Areas.filter(area => area.paved).forEach(area => setPaving(area, read(area.paved.file)));
 
 test('every file and every thing of an area is there, and no other file is in the folder', () => {
-	const named = ['folk_things.glb', ...LandFiles, ...Areas.flatMap(({files, paved, wood}) => [...Object.values(files), ...paved ? [paved.file] : [], ...wood ? [wood.file] : []])].sort();
+	const named = ['folk_things.glb', 'monk_robe.glb', ...LandFiles, ...Areas.flatMap(({files, paved, wood}) => [...Object.values(files), ...paved ? [paved.file] : [], ...wood ? [wood.file] : []])].sort();
 
 	expect(fs.readdirSync(Folder).filter(name => !/\.(json|md)$/.test(name)).sort()).toEqual(named);
 

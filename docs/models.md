@@ -264,7 +264,6 @@
 | `grandma` | 路人・阿嬤（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/grandma_v3.glb` |
 | `worker` | 路人・工人（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/worker_v3.glb` |
 | `shopkeeper` | 路人・老闆娘（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/shopkeeper_v3.glb` |
-| `monk_robe` | 出家人和誦經的人的長袍，可加一件袈裟、可換色（#1194，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/monk_robe.glb` |
 | `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |

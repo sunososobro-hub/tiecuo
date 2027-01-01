@@ -70,6 +70,8 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 	let mesh: any = null;
 	let isReady = false;
 	let risen = 0;
+	/** Seconds the sea has still to go on */
+	let passed = 0;
 	let sinceLook = Look;
 	/** What the field was last asked for */
 	let asked = {x: Infinity, z: Infinity, tiles: ''};
@@ -176,7 +178,17 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 
 			if (isSeen) {
 				sea.setOrigin(pivot.x, pivot.y);
+				// the sea as it was when the swimmer was lifted by it: it goes on once it is drawn
+				sea.seconds -= deltaTime;
 				sea.update(deltaTime, camera.position.x, camera.position.z);
+				passed = deltaTime;
+			}
+		},
+
+		draw(): void {
+			if (passed > 0) {
+				sea.seconds += passed;
+				passed = 0;
 			}
 		}
 	};

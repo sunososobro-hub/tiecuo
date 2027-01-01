@@ -131,6 +131,8 @@ interface PartmoorSea {
 	readonly tier: 'full' | 'light';
 	/** Significant height, meters */
 	readonly height: number;
+	/** How long it has gone on */
+	seconds: number;
 	set(next: PartmoorSeaState): PartmoorSea;
 	update(seconds: number, x?: number, z?: number): void;
 	setOrigin(x: number, z: number): void;

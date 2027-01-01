@@ -69,11 +69,13 @@ const trainLine=process.env.TRAIN_LINE&&JSON.parse(fs.readFileSync(new URL('../s
  const north=a-(f-d)/l*right,east=b+(e-c)/l*right;return mercatorTile(Math.log(Math.tan((90+origin.lat)*Math.PI/360))*20037508.34/Math.PI+north*k,origin.lon*20037508.34/180+east*k)};
 // East of the line is land; east and south of AT in meters
 const CO=process.env.COAST&&(()=>{const m=40075016.7*Math.cos(lat)/2**16,at=[(AT[1]+180)/360*n,(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n],to=([e,q])=>[at[0]+e/m,at[1]+q/m],line=q=>-20+30*Math.sin(q/130)+6*Math.sin(q/31);
+ // clockwise, as the map has them
+ const ring=ps=>(ps.reduce((a,[e,q],i)=>{const[f,r]=ps.at(i-1);return a+f*q-e*r},0)>0?ps:[...ps].reverse()).map(to);
  const shore=[];for(let q=-3000;q<=3000;q+=12){if(q>-300&&q<-180){if(q<=-288)shore.push([line(-300),-300],[100,-300],[100,-180],[line(-180),-180]);continue}shore.push([line(q),q])}
  const arm=[[line(-330)+10,-322],[-160,-322],[-160,-310],[line(-310)+10,-310]];
  // the breakwater is no water: the sea goes around it
  const i=shore.findIndex(p=>p[1]>-322);shore.splice(i,shore[i][1]<-309?2:1,[line(-322),-322],[-160,-322],[-160,-310],[line(-310),-310]);
- return{m,at,line,sea:[...shore,[-9000,3000],[-9000,-3000]].map(to),basin:[[line(-240),-300],[100,-300],[100,-180],[line(-240),-180]].map(to),arm:arm.map(to),sand:[...Array.from({length:30},(_,k)=>[line(-150+k*12)-2,-150+k*12]),...Array.from({length:30},(_,k)=>[line(198-k*12)+28,198-k*12])].map(to),road:[[190,-900],[190,900]].map(to),street:[[190,-240],[108,-240]].map(to)}})();
+ return{m,at,line,sea:ring([...shore,[-9000,3000],[-9000,-3000]]),basin:ring([[line(-240),-300],[100,-300],[100,-180],[line(-240),-180]]),arm:ring(arm),sand:ring([...Array.from({length:30},(_,k)=>[line(-150+k*12)-2,-150+k*12]),...Array.from({length:30},(_,k)=>[line(198-k*12)+28,198-k*12])]),road:[[190,-900],[190,900]].map(to),street:[[190,-240],[108,-240]].map(to)}})();
 function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height','railwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'||k==='height'||k[0]==='@'?'double_value':'sint_value',v))}

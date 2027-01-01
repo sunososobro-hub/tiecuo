@@ -20,7 +20,7 @@
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
 
-## 地圖上的東西、店面、公共建築（82）
+## 地圖上的東西、店面、公共建築（96）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -44,6 +44,20 @@
 | `templeLionMale` | 廟口公石獅 | `styles/taiwan/realistic/temple/stone_lion_male_mid.glb` |
 | `templeLionFemale` | 廟口母石獅 | `styles/taiwan/realistic/temple/stone_lion_female_mid.glb` |
 | `templeLantern` | 廟口石燈 | `styles/taiwan/realistic/temple/stone_lantern_mid.glb` |
+| `townColumn` | 廟前紅柱 | `styles/taiwan/lowpoly/temple/column_mid.glb` |
+| `townPot` | 廟埕花盆 | `styles/taiwan/lowpoly/nature/flower_pot_large_far.glb` |
+| `townCourtTree` | 廟埕大樹 | `styles/taiwan/lowpoly/nature/court_tree_mid.glb` |
+| `townPine` | 廟旁松樹 | `styles/taiwan/lowpoly/nature/pine_mid.glb` |
+| `townRoundTree` | 廟旁圓樹 | `styles/taiwan/lowpoly/nature/tree_round_mid.glb` |
+| `townCherry` | 廟埕櫻花 | `styles/taiwan/lowpoly/nature/cherry_tree_mid.glb` |
+| `townRail` | 廟埕石欄 | `styles/taiwan/lowpoly/outdoor/railing_mid.glb` |
+| `townBench` | 石椅 | `styles/taiwan/lowpoly/outdoor/bench_stone_mid.glb` |
+| `townLantern` | 廟簷燈籠 | `styles/taiwan/lowpoly/lighting/lantern_temple_far.glb` |
+| `townHexLantern` | 殿內六角燈 | `styles/taiwan/lowpoly/lighting/hex_lantern_post_far.glb` |
+| `townRoundLantern` | 小殿圓燈籠 | `styles/taiwan/lowpoly/lighting/lantern_round_far.glb` |
+| `templeFurnace` | 廟口金爐 | `styles/taiwan/realistic/temple/jinlu_furnace_mid.glb` |
+| `templeSlab` | 廟口御路石 | `styles/taiwan/realistic/temple/carved_dragon_slab_mid.glb` |
+| `templeRidgeDragons` | 廟頂雙龍 | `styles/taiwan/realistic/temple/ridge_dragons_mid.glb` |
 | `greenTurtle` | 綠蠵龜（浮潛，佔位版） | `styles/taiwan/realistic/nature/green_turtle.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
@@ -95,7 +109,6 @@
 | `metroEntrance` | 捷運出入口 | `styles/taiwan/lowpoly/civic/metro_entrance.glb` |
 | `policeStation` | 派出所 | `styles/taiwan/lowpoly/civic/police_station.glb` |
 | `fireStation` | 消防隊 | `styles/taiwan/lowpoly/civic/fire_station.glb` |
-| `doorPart` | 窄木門 | `styles/taiwan/lowpoly/doors/door_wood_narrow.glb` |
 | `doorMap` | 寬木門 | `styles/taiwan/lowpoly/doors/door_wood_wide.glb` |
 | `shoppingBag` | 塑膠提袋 | `styles/taiwan/lowpoly/handheld/shopping_bag.glb` |
 | `shopSign01` | 招牌：麵店 | `styles/taiwan/lowpoly/signs/shop_sign_01.glb` |
@@ -155,7 +168,6 @@
 | `stair_rail` | 樓梯扶手（鐵欄杆、木扶手） | `styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb` |
 | `floor_rail` | 樓梯口欄杆（1 公尺） | `styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb` |
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
-| `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 
 ## 人、動作、手（23）
 

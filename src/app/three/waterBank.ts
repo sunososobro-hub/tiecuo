@@ -30,7 +30,7 @@ export interface WaterBank {
 export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBank {
 	const place = getGroundPlace(at);
 	const isTown = step(0.5, town);
-	// `DitchFlag` of DitchHandler.ts. A ditch has narrow walls and hardly any water (mapmoor#43)
+	// `DitchFlag` of shoreNumbers.ts. A ditch has narrow walls and hardly any water (mapmoor#43)
 	const isDitch = step(1.5, town).toVar();
 	// `TrenchFlag`: the water at the bottom of one with a depth (#1156). It lies in the shade of real walls and reaches them
 	const isTrench = step(2.5, town);

@@ -2,6 +2,7 @@ import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {getPictureMaterial} from "~/app/three/pictureMaterials";
+import type DitchClear from "~/app/three/ditchClear";
 import type {GroundPiece} from "~/app/three/grassLand";
 
 /** What the map says lies on a spot. Where the wood stands is known elsewhere, see `forestRoom.ts` */
@@ -34,6 +35,8 @@ const StampSteps = 6;
 const TrianglesAtOnce = 1500;
 /** The same for the lines of cells that distances are worked out along */
 const LinesAtOnce = 80;
+/** Shrubs and long grass of the banks keep so far from a ditch, meters: they reach farther than a tuft of the meadow */
+const DitchReach = 0.6;
 
 /** By the material of the picture, see `pictureMaterials.ts`. Null: what lies under it counts */
 export function getLand(textureId: number): Land {
@@ -92,8 +95,9 @@ export function fillTriangle(
  * The land of one tile as cells, row by row from the south, west to east. What comes later covers what came before
  * @param mask houses and roads, triangles of x and z from 0 to 1
  * @param ground what the map has on the ground there, see `ThreePart.addTile`
+ * @param ditches nothing grows in or beside them
  */
-export function *drawLand(mask: Float32Array, ground: GroundPiece[]): Generator<void, Uint8Array> {
+export function *drawLand(mask: Float32Array, ground: GroundPiece[], ditches: DitchClear | null = null): Generator<void, Uint8Array> {
 	const cells = new Uint8Array(Cells * Cells);
 
 	for (let i = 0; i < mask.length; i += 6) {
@@ -127,6 +131,12 @@ export function *drawLand(mask: Float32Array, ground: GroundPiece[]): Generator<
 			}
 		}
 	}
+
+	ditches?.forEachNear(CellSize, DitchReach, (row, column) => {
+		if (row >= 0 && column >= 0 && row < Cells && column < Cells && cells[row * Cells + column] === Land.Open) {
+			cells[row * Cells + column] = Land.Taken;
+		}
+	});
 
 	return cells;
 }

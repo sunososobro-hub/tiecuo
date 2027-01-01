@@ -91,6 +91,28 @@ export function getHouseLines({storeys, flights, unit}: House): HouseLine[] {
 	return lines;
 }
 
+/**
+ * In the walls as one sees them, or this near to them. The walls of a map building are walked against at their outside line
+ * (`inset` is how far inside of it they are drawn), so a camera kept off that line alone stood in the plaster (#1189)
+ */
+export function isInSeenWall({storeys}: House, x: number, z: number, y: number, radius: number): boolean {
+	return storeys.some(({rooms, floorHeight, ceilingHeight}) => (
+		y > floorHeight - radius && y < ceilingHeight + radius && rooms.some(sides => sides.some(({ax, az, bx, bz, inset, gaps}) => {
+			const l = Math.hypot(bx - ax, bz - az);
+			const [dx, dz] = [(bx - ax) / l, (bz - az) / l];
+			const reach = inset + radius;
+			const along = (x - ax) * dx + (z - az) * dz;
+
+			if (inset < 0.01 || along < -reach || along > l + reach || Math.abs((x - ax) * dz - (z - az) * dx) >= reach) {
+				return false;
+			}
+
+			// a doorway is open up to its top, less the room to its posts
+			return !gaps.some(({kind, from, to, top}) => kind === 'door' && along > from + radius && along < to - radius && y < top - radius);
+		}))
+	));
+}
+
 const isNear = ({bounds: [x0, x1, z0, z1]}: House, x: number, z: number): boolean => x >= x0 && x <= x1 && z >= z0 && z <= z1;
 
 /** Over or under any of its floors */

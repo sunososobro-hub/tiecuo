@@ -1,6 +1,6 @@
 /** ?debug: what the ground is at a place, worked out on the processor as the shaders do it (#458) */
 import {TerrainKind} from "./groundCatalog";
-import {SeaLevelFlag} from "../../lib/tile-processing/tile3d/seaSurface";
+import {SeaLevelFlag} from "../../lib/tile-processing/tile3d/shoreNumbers";
 
 /** `groundHash` of groundNodes.ts */
 function hash(x: number, y: number): number {

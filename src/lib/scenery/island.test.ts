@@ -9,7 +9,6 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 import * as fs from "fs";
 import {PMTiles} from "pmtiles";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
-import EarthworksMap, {getFirstCell} from "~/lib/earthworks/EarthworksMap";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
@@ -150,7 +149,7 @@ test('the finer heights: the peak, the sea floor, nothing beyond', () => {
 });
 
 describe('the ground of the game', () => {
-	const map = new EarthworksMap();
+	const map = getMapmoor().createEarthworksMap();
 	const heights = new TerrainHeightProvider(12, 13, {
 		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false
 	});
@@ -199,7 +198,7 @@ describe('the ground of the game', () => {
 			const {earthworks} = await load(tileX, tileY);
 
 			loaded.add(`${tileX},${tileY}`);
-			map.add(earthworks, ...getFirstCell(tileX, tileY));
+			map.add(earthworks, ...getMapmoor().getFirstCell(tileX, tileY));
 		}
 	}, 120000);
 

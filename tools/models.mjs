@@ -17,7 +17,7 @@ const models = {
 	hotPotEatery: 'shops/hot_pot_eatery', retailShop: 'shops/retail_shop', supermarket: 'shops/supermarket', hypermarket: 'shops/hypermarket',
 	gasStation: 'shops/gas_station', postOffice: 'civic/post_office', bank: 'civic/bank', trainStation: 'civic/train_station',
 	metroEntrance: 'civic/metro_entrance', policeStation: 'civic/police_station', fireStation: 'civic/fire_station',
-	doorPart: 'doors/door_wood_narrow', doorMap: 'doors/door_wood_wide',
+	doorMap: 'doors/door_wood_wide',
 	shoppingBag: 'handheld/shopping_bag',
 	// the edge of quays (#915)
 	bollard: 'styles/modern/realistic/street/bollard', tyreFender: 'styles/modern/realistic/street/tyre_fender',

@@ -67,14 +67,25 @@ export const getWeeds = (x: number, z: number): number => (
 	groundNoise(x / 5.5 + 11, z / 5.5 + 11) * 0.65 + groundNoise(x / 1.3 + 60, z / 1.3 + 60) * 0.35
 );
 
-/** Meters between the joints of the concrete before houses and on quays (#1016). 3.6 is a whole number of these */
-export const SlabJoint = 1.8;
+/**
+ * The joints of the concrete before houses and on quays, as partmoor `groundYard` is told to draw them (partmoor#153): slabs of
+ * `size` meters, faint (`dark`), broken here and there (`gaps`), a crack across a few slabs, hardly a shade from slab to slab
+ */
+export const YardJoints = {size: 3.6, dark: 0.25, gaps: 0.35, cracks: 0.15, shade: 0.04};
 
 /** Meters to the nearest joint between two slabs of concrete */
 export function getJointDistance(x: number, z: number): number {
-	const across = (v: number): number => Math.abs(v / SlabJoint - Math.floor(v / SlabJoint) - 0.5) * SlabJoint;
+	return YardJoints.size / 2 - Math.max(acrossSlab(x), acrossSlab(z));
+}
 
-	return SlabJoint / 2 - Math.max(across(x), across(z));
+const acrossSlab = (v: number): number => Math.abs(v / YardJoints.size - Math.floor(v / YardJoints.size) - 0.5) * YardJoints.size;
+
+/** How much of the nearest joint is there, 0 where it is broken off to 1: the gaps of `groundYard` */
+export function getJointKeep(x: number, z: number): number {
+	const line = (v: number): number => Math.floor(v / YardJoints.size + 0.5);
+	const noise = acrossSlab(x) > acrossSlab(z) ? groundNoise(z / 1.3, line(x) * 7) : groundNoise(x / 1.3, line(z) * 7 + 3);
+
+	return smooth(YardJoints.gaps - 0.1, YardJoints.gaps + 0.1, noise * 0.8 + 0.1);
 }
 
 /** Weeds of the concrete stand in the joints, and thicker and taller where nobody steps: along walls, poles and the edge of the road */
@@ -86,8 +97,7 @@ function getYardGrowth(x: number, z: number, isAtEdge: () => boolean, lot: numbe
 		return Bare;
 	}
 
-	// half as wide as when the joints were 3.6 m apart, so there are as many blades as then
-	const joint = getJointDistance(x, z) < 0.05 ? smooth(0.5, 0.66, weeds) : 0;
+	const joint = getJointDistance(x, z) < 0.1 ? smooth(0.5, 0.66, weeds) * getJointKeep(x, z) : 0;
 
 	return isAtEdge() ?
 		{density: most, scale: 0.5 + smooth(0.45, 0.8, weeds) * 0.7} :

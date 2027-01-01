@@ -15,6 +15,8 @@ export namespace WorkerMessage {
 		hasEarthworks?: boolean;
 		isForestDense?: boolean;
 		hasTrain?: boolean;
+		/** Address of the line of the scenery train, where it is driven (#1163) */
+		trainLine?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		/** The ground of its town (`readLand`), for the tiles that have it (#1194) */

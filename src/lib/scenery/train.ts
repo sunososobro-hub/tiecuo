@@ -1,14 +1,16 @@
 import MathUtils from "~/lib/math/MathUtils";
 import * as config from "~/resources/config.json";
+import {Alignment, Corridor, CuttingRules, isInCorridor} from "~/lib/scenery/trainGround";
 
-// The scenery train (#1163), 關渡 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
+// The scenery train (#1163), 北投 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
 // tools/train/convert.py (src/resources/train/), the driving is partmoor's `rail`. All numbers are in `train` of
 // src/resources/config.json; here meters are real ones, north and east of the line's origin
 
 export interface TrainSettings {
 	on: boolean;
-	/** Where `?train` begins: the platform of 關渡 */
-	start: {lat: number; lon: number; yaw: number};
+	/** The platforms one may begin on, by the code of `?train=<code>`; `home` is the one of a bare `?train` */
+	home: string;
+	starts: Record<string, TrainStart>;
 	/** m/s, m/s² */
 	maxSpeed: number; acceleration: number; braking: number; drag: number;
 	/** The cars: how many, the model of the library that stands in for them (the real ones are stage 3), and of one car in meters */
@@ -17,16 +19,36 @@ export interface TrainSettings {
 	lift: number;
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */
 	portal: number;
+	corridor: Corridor;
+	/** Before the mouths of the tunnels, where the land lies over the rail */
+	cutting: CuttingRules;
+	/** The dark inside a mouth: meters left and right of the path, up from its rail, and in from the mouth */
+	shade: {left: number; right: number; height: number; inset: number};
+	/** Meters beside the corridor within which rail of the map is taken for this line, and not drawn */
+	rail: number;
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
 }
+
+export interface TrainStart {name: string; lat: number; lon: number; yaw: number}
 
 export const TrainConfig = (config as unknown as {train: TrainSettings}).train;
 
 /** `?train` in the address turns it on, or `train.on` */
 export const wantsTrain = (search: string, settings: TrainSettings = TrainConfig): boolean =>
 	settings.on || new URLSearchParams(search).has('train');
+
+/** The station asked for with `?train=<code>`, or null: a bare `?train` and codes nobody has */
+export function getAskedStart(search: string, settings: TrainSettings = TrainConfig): TrainStart | null {
+	const code = new URLSearchParams(search).get('train');
+
+	return code && Object.prototype.hasOwnProperty.call(settings.starts, code) ? settings.starts[code] : null;
+}
+
+/** Where `?train` begins */
+export const getTrainStart = (search: string, settings: TrainSettings = TrainConfig): TrainStart =>
+	getAskedStart(search, settings) ?? settings.starts[settings.home];
 
 /** Is (x, z), Mercator meters north and east, on the ground of a station of the line */
 export function isOnStation(x: number, z: number, settings: TrainSettings = TrainConfig): boolean {
@@ -44,6 +66,29 @@ export function isOnStation(x: number, z: number, settings: TrainSettings = Trai
 	});
 }
 
+/** cos 30°: what crosses the line at more is another railway */
+const Along = 0.866;
+
+/**
+ * Is a piece of the map's railway, from and to in Mercator meters north and east, this line: beside its path and running
+ * with it (#1163)
+ */
+export function getLineRail(
+	line: Pick<LineData, 'origin' | 'path'>, settings: TrainSettings = TrainConfig
+): (ax: number, az: number, bx: number, bz: number) => boolean {
+	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
+	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
+	const path = new Alignment(line.path, Math.max(...settings.corridor) + settings.rail);
+
+	return (ax, az, bx, bz): boolean => {
+		const beside = path.find(((ax + bx) / 2 - origin.x) / scale, ((az + bz) / 2 - origin.y) / scale);
+		const length = Math.hypot(bx - ax, bz - az) || 1;
+
+		return !!beside && isInCorridor(beside, settings.corridor, settings.rail) &&
+			Math.abs((bx - ax) * beside.north + (bz - az) * beside.east) / length > Along;
+	};
+}
+
 /** src/resources/train/line.json */
 export interface LineData {
 	source: {repo: string; commit: string; licence: string; map: string};
@@ -52,11 +97,27 @@ export interface LineData {
 	objects: Record<string, number>;
 	stations: {name: string; distance: number}[];
 	tunnels: number[][];
+	/** Of each tunnel, where its roof begins and ends; `tunnels` has the walls of the approaches too */
+	mouths: number[][];
 	/** d, north, east, meters above the flat land of the reference */
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];
 	materials: {key: string; texture: string | null; color: string; tile?: number; opacity?: number}[];
-	chunks: {x: number; z: number; from: number; groups: number[][]; lines: number[] | null}[];
+	/** The shapes, one file for some hundreds of meters each (lib/scenery/trainSegments.ts) */
+	segments: TrainSegment[];
+}
+
+export interface TrainChunk {x: number; z: number; from: number; groups: number[][]; lines: number[] | null}
+
+export interface TrainSegment {
+	file: string;
+	/** Meters along the line this file has the shapes of */
+	from: number; to: number;
+	/** The meters its vertices count their place along the line from */
+	base: number;
+	vertices: number;
+	/** `groups` and `lines` count the vertices of this file */
+	chunks: TrainChunk[];
 }
 
 /** Meters between two looks at the land under the line */

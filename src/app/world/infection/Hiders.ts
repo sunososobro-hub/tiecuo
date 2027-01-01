@@ -11,7 +11,7 @@ import {heard} from "../../../lib/game/hunterEars";
 const InTheHouse = 12;
 /** How often the furniture is looked through, seconds */
 const LookEvery = 0.5;
-/** A door that somebody ran in at stands open so long, seconds */
+/** A door or shutter that somebody ran in at stands open so long, seconds */
 const DoorOpen = 2;
 
 /** The living in the furniture (#773): who hides where, the search button, the clues, the screams and how they are drawn */
@@ -24,7 +24,7 @@ export default class Hiders implements InfectionPart {
 	/** Places opened by the fright of breaking glass, not by the player */
 	private readonly flushed: Set<string> = new Set();
 	private time: number = 0;
-	private readonly doors: {state: {isOpen: boolean}; left: number}[] = [];
+	private readonly doors: {leaf: {isOpen: boolean}; left: number}[] = [];
 
 	private readonly controls: InfectionKit['place']['controls'];
 
@@ -38,13 +38,15 @@ export default class Hiders implements InfectionPart {
 		} as Partial<InfectionKit['body']>);
 	}
 
-	/** The door gone in at swings open, and shut again behind. Its lock stays: the player bashes it in (#810) */
+	/** The door or shutter gone in at opens, and shuts again behind. Its lock stays: the player bashes it in (#810) */
 	private open({x, z}: {x: number; z: number}): void {
 		const door = this.controls.collision?.findDoor(x, z);
 
-		if (door && !door.state.isOpen) {
-			door.state.isOpen = true;
-			this.doors.push({state: door.state, left: DoorOpen});
+		const leaf = door && (door.shutter ?? door.state);
+
+		if (leaf && !leaf.isOpen) {
+			leaf.isOpen = true;
+			this.doors.push({leaf, left: DoorOpen});
 		}
 	}
 
@@ -54,7 +56,7 @@ export default class Hiders implements InfectionPart {
 			one.left -= seconds;
 
 			if (one.left <= 0) {
-				one.state.isOpen = false;
+				one.leaf.isOpen = false;
 				this.doors.splice(i, 1);
 			}
 		}

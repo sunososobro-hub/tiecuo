@@ -20,6 +20,11 @@ describe('the rooms of a home', () => {
 		expect(planRooms([50], 1)).toEqual(['臥室']);
 	});
 
+	it('leave the room with the stairs for passing through, where two others can be bedrooms', () => {
+		expect(planRooms([5, 7, 24, 14], 1, -1, 2)).toEqual(['浴室', '臥室', '書房', '臥室']);
+		expect(planRooms([5, 24, 14], 1, -1, 1)).toEqual(['浴室', '臥室', '臥室']);
+	});
+
 	it('are only for houses of two to four floors', () => {
 		expect([1, 2, 4, 5].map(storeys => isHome(storeys, 60))).toEqual([false, true, true, false]);
 		expect(isHome(3, 400)).toBe(false);

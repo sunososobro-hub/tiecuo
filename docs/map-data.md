@@ -54,7 +54,7 @@
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
-  - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（`waterMap.ts` 不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
+  - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（水圖的規則不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
   - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
   - **吊橋**：`bridge:structure=suspension` 的步道橋有兩座橋塔、主纜、吊索和拉到岸上的斜纜；沒有這一欄的舊圖磚照舊畫。`simple-suspension`（沒有塔的繩橋）、`cable-stayed` 不算。圖 `docs/shots/1160-suspension.jpg`
     - 挑哪些在 `footbridges.ts`（`PieceFlags.Hung`），`tile3d/suspension.ts` 把一座橋的各段接回一條線；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
@@ -84,9 +84,16 @@
 - **街區**（#1194）：廟埕、老街一帶照原樣搬過來的建築和細地形在 `src/resources/reserved/town/`，怎麼搬、怎麼改在 `docs/scenery-areas.md`。地圖檔裡那條直的步道還在，會從廟埕底下穿過去；要改道得重切地圖檔
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
+### 全台海域浮潛（#1208）
+
+- **哪裡**：只有風景：雲蓮島（周圍所有的海，含小琉球）和首頁「浮潛」的綠島海邊（`?mode=dive`，網址帶 `#緯度,經度,…` 就到那裡）。別的模式不變。
+- **什麼算海**：切圖時 worker 用 mapmoor `Coast.getSea`（≥ 0.95）記每格圖磚 64×64 的海（`tile.sea`），河和湖不算；海面高度 3 公尺以下的寬河口、瀉湖會算海。
+- **多深**：島的範圍用自己的海底高度；其他地方地圖沒有海底，照離岸距離算（`scenery.snorkel.sea.profile`），岸邊地勢高就深得快（`lib/scenery/sea.ts`）。超過 `reefDepth` 不鋪礁。
+- 海底只鋪在人周圍 90 公尺，走遠重鋪。#1118 的水下世界仍只在島的東岸。
+
 ### 東岸浮潛（#1032）
 
-- **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的深水照舊擋人
+- **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的海照 #1208
 - **身體**：partmoor `swim`（眼睛高度）。可調的數字填在 `scenery.snorkel.swim`，開著 `hold`（#1122）：水下放開就停在原深度，不限時間。看哪裡游哪裡（水面上要低頭超過約 20 度才潛下去）；「上升」「下潛」鈕（鍵盤 E 上、Q 或 Space 下）。到水面回到漂浮，不穿海底
 - **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`

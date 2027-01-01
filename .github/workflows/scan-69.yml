@@ -16,22 +16,21 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # mapmoor.js = dev's copy with the __scan69 notes; mapmoor-buried.js = the same with mapmoor 8358738 (tall houses let into the hill up to the top storey)
-          - {name: before, merge: '', bundle: mapmoor.js}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: mapmoor.js}
-          - {name: after2, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: mapmoor-buried.js}
+          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level. Both with the __scan69 notes
+          - {name: before, merge: '', bundle: mapmoor-b1494fa-scan.js}
+          - {name: after, merge: 'item/120', bundle: mapmoor-120-scan.js}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
       - name: the build (merged here only, never pushed)
         run: |
-          git fetch -q origin dev item/mapmoor-69 item/mapmoor-69-shops
+          git fetch -q origin dev item/120
           git worktree add -q "$RUNNER_TEMP/w" origin/dev
           cd "$RUNNER_TEMP/w"
           for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit origin/$b; done
           head -1 mapmoor/VERSION; git log --oneline -1
-          # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-365ba19.patch)
-          test "$(head -1 mapmoor/VERSION)" = 365ba192e021bc2985bd21602862f17bdc00e322
+          # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-8358738-scan.patch, mapmoor-120-scan.patch)
+          test "$(head -1 mapmoor/VERSION)" = b1494fa8cb9b43f34d50362ddc70964b9f880806
           cp "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.bundle }}" mapmoor/mapmoor.js
           mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE/tools/scan69/scan69.test.ts" tools/scan69/
       - uses: actions/setup-node@v4
@@ -53,10 +52,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {pattern: 'scan-*', merge-multiple: true, path: shots/69/s7/scan}
+        with: {pattern: 'scan-*', merge-multiple: true, path: shots/120/scan}
       - run: |
           git config --global user.name scan; git config --global user.email actions@github.com
-          node tools/scan69/summary.mjs shots/69/s7/scan/before.jsonl shots/69/s7/scan/after.jsonl shots/69/s7/scan/after2.jsonl > shots/69/s7/scan/summary.md || true
-          git add shots/69/s7/scan
+          node tools/scan69/summary.mjs shots/120/scan/before.jsonl shots/120/scan/after.jsonl > shots/120/scan/summary.md || true
+          git add shots/120/scan
           git -c user.name=scan -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] scan of ${GITHUB_SHA::7}"
           git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

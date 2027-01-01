@@ -196,6 +196,8 @@ export default function createGroundMarks(context: ThreeContext): ThreePart {
 		}
 	};
 
+	context.isSoft = (x, z): boolean => isOn && ground.getKind(x, z) !== null;
+
 	return {
 		addTile: (tile, _, pieces): void => ground.add(tile, pieces),
 		removeTile: (tile): void => ground.remove(tile),

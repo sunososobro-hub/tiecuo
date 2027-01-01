@@ -96,6 +96,8 @@ export interface ThreeContext {
 	systemManager: SystemManager;
 	/** Another material for the pages of areas (fields, sand, paving) within reach of a place, Mercator meters; null: all have their own again */
 	wearSurface(material: any, x?: number, z?: number, reach?: number): void;
+	/** Snow or sand that takes the track of a tyre itself (groundMarks.ts): no rubber stays on it. Mercator meters */
+	isSoft?: (x: number, z: number) => boolean;
 	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
 	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }

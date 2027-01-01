@@ -9,6 +9,7 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
+import hasFilledWoods from "~/app/world/filledWoods";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -163,6 +164,7 @@ export default class TileLoadingSystem extends System {
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
+			filledWoods: hasFilledWoods(location.search),
 			fittings: getFittingRules(location.search),
 			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)

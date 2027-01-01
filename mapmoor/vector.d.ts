@@ -84,6 +84,8 @@ export interface VectorAreaDescriptor {
 	surface?: string;
 	pitchType?: 'generic' | 'football' | 'basketball' | 'tennis';
 	treeType?: TreeType;
+	/** A forest that is not in OpenStreetMap but in a map of land cover (`filledWoods` of the reader, docs/woods.md) */
+	isFilled?: boolean;
 	buildingLevels?: number;
 	buildingHeight?: number;
 	buildingMinHeight?: number;
@@ -145,7 +147,11 @@ export type FeatureTags = Record<string, string | number | boolean>;
 export type TilePoint = [number, number];
 
 export declare function createVectorTileSource(options: VectorTileSourceOptions): VectorTileSource;
-export declare function createVectorTileReader(fetchTile: FetchVectorTile): VectorReader & {
+export interface VectorTileReaderOptions {
+	/** Also read the woods OpenStreetMap does not have, as forests with `isFilled` (docs/woods.md). Left out: as if they were not there */
+	filledWoods?: boolean;
+}
+export declare function createVectorTileReader(fetchTile: FetchVectorTile, options?: VectorTileReaderOptions): VectorReader & {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;
 };
 export declare function createOverpassReader(url: string): VectorReader;

@@ -3,7 +3,7 @@
 	"file": "land.bin",
 	"x0": -86,
 	"z0": -106,
-	"step": 2,
-	"columns": 75,
-	"rows": 131
+	"step": 1,
+	"columns": 149,
+	"rows": 261
 }

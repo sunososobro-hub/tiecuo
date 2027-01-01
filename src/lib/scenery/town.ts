@@ -24,15 +24,12 @@ export interface Area {
 	/** Things of the library by their name in `modelSlots.json`, each one x, y, z, turn, scale and, if it is another, the scale of its width */
 	props: Record<string, number[][]>;
 	floors: Floor[];
-	/** What is in the way, upright: x0, z0, x1, z1 and the height of its foot, or for a round one x, z, radius and that height */
+	/** What is in the way, upright: x0, z0, x1, z1, from what height and to what; or for a round one x, z, radius and those two */
 	solids: number[][];
 }
 
 export const Areas: Area[] = [summit as unknown as Area];
 
-/** Solids begin this far below their foot and end this far above it. Meters */
-const SolidBelow = 0.5;
-const SolidAbove = 4;
 const Corners = 8;
 
 /** How far a place is from the box of an area, along the ground. Meters, 0 in it */
@@ -65,10 +62,9 @@ export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 	const positions: number[] = [];
 
 	for (const solid of area.solids) {
-		const foot = solid[solid.length - 1];
-		const [bottom, top] = [(foot - SolidBelow) * IslandScale, (foot + SolidAbove) * IslandScale];
+		const [bottom, top] = solid.slice(-2).map(height => height * IslandScale);
 		const [x0, z0, x1, z1] = solid;
-		const ring = (solid.length === 4 ?
+		const ring = (solid.length === 5 ?
 			Array.from({length: Corners}, (_, i) => [
 				x0 + Math.cos(i / Corners * Math.PI * 2) * x1, z0 + Math.sin(i / Corners * Math.PI * 2) * x1
 			]) :

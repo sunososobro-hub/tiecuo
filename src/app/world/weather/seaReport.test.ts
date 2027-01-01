@@ -84,7 +84,7 @@ test('a place the server has no answer for does not cost the next one its own', 
 
 	const sea = createSeaReport({...medium, most});
 
-	// where the camera is before it is put anywhere, and the coast below Mount Fuji
+	// nowhere, and the coast below Mount Fuji
 	for (const {x, y} of [{x: 0, y: 0}, MathUtils.degrees2meters(35.1, 138.86)]) {
 		sea.look(x, y);
 		await settle();

@@ -24,7 +24,7 @@ export function createSeaReport({most, ...sea}: PartmoorSeaState): SeaReport {
 		look(x: number, z: number): void {
 			const {lat, lon} = MathUtils.meters2degrees(x, z);
 
-			// The server refuses other places, and no place would be asked for in the next minutes. The camera begins at 0, 0
+			// The server refuses other places (the coast below Mount Fuji), and after that nothing is asked for some minutes, here neither
 			if (isInTaiwan(lat, lon)) {
 				void report.look(lat, lon);
 			}

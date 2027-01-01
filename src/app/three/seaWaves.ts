@@ -78,7 +78,13 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 
 	const look = (): void => {
 		const {objects} = systemManager.getSystem(SceneSystem);
+		// of the map: `context.camera` has its place from the pivot
 		const {x, z} = objects.camera.position;
+
+		if (field?.hasSea) {
+			report?.look(x, z);
+		}
+
 		const reach = FieldSide / 2 * Config.TileSize / 64 + Config.TileSize;
 		const near = objects.tiles.filter(({position, extrudedMesh}) =>
 			extrudedMesh && Math.abs(position.x - x) < reach && Math.abs(position.z - z) < reach);
@@ -148,10 +154,6 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			if (sinceLook >= Look) {
 				sinceLook = 0;
 				look();
-
-				if (field?.hasSea) {
-					report?.look(camera.position.x, camera.position.z);
-				}
 			}
 
 			if (field?.hasSea && !sea) {

@@ -33,4 +33,3 @@
 | 檔案 | 單 |
 |---|---|
 | `tile3d/bridges`、`roadBridges`、`footbridges`、`suspension`（橋的幾何和走上去的高度） | sunososobro-hub/mapmoor#67 |
-| `tile3d/forestRoom`（樹林裡哪裡長得下樹） | sunososobro-hub/mapmoor#68 |

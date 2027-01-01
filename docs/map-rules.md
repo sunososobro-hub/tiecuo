@@ -147,7 +147,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
-**溝邊不長草**（mapmoor#82）：溝的混凝土緣不在地表資料裡，所以另外用 `three/ditchClear.ts` 記挖開的溝口和平面溝條；草葉按自己的大小退開，坡面植物退 0.6 公尺；樹林地被在做圖磚時多讓 0.6 公尺（`tile3d/forestRoom.ts`），鎮上的雜草叢整叢不放（`keepWeedsOffDitches`）。溝岸的姑婆芋是刻意種在岸上的，不動。改前改後（草葉染成洋紅）：`docs/shots/mapmoor-82/`。
+**溝邊不長草**（mapmoor#82）：溝的混凝土緣不在地表資料裡，所以另外用 `three/ditchClear.ts` 記挖開的溝口和平面溝條；草葉按自己的大小退開，坡面植物退 0.6 公尺；樹林地被在做圖磚時多讓 0.6 公尺（mapmoor `tile3d/forestRoom.ts`），鎮上的雜草叢整叢不放（`keepWeedsOffDitches`）。溝岸的姑婆芋是刻意種在岸上的，不動。改前改後（草葉染成洋紅）：`docs/shots/mapmoor-82/`。
 
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
@@ -340,9 +340,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 | | 規則 | 程式 |
 |---|---|---|
-| 範圍 | 圖上的 `forest` 扣掉房子、水、田、草地、停車場等別的範圍 | `tile3d/forestRoom.ts`（每塊圖磚一張 256 × 256 的圖：離最近的空地幾公尺） |
+| 範圍 | 圖上的 `forest` 扣掉房子、水、田、草地、停車場等別的範圍 | mapmoor `tile3d/forestRoom.ts`（每塊圖磚一張 256 × 256 的圖：離最近的空地幾公尺） |
 | 路、鐵路 | 路邊 0.2～0.8 公尺外開始有草和灌木，2.2～4 公尺外才有樹；9 公尺內曬得到太陽，長芒草、野花 | `three/forestLand.ts` 的 `getForestShares` |
-| 步道、小溪 | 樹靠得比較近，樹冠在頭上接起來 | `forestRoom.ts` 的 `TrailCloseness` |
+| 步道、小溪 | 樹靠得比較近，樹冠在頭上接起來 | mapmoor `forestRoom.ts` 的 `TrailCloseness` |
 | 電線、電塔 | 電線兩側 5 公尺只長矮的，電塔底下空著 | 同上 |
 | 陡坡 | 每公尺升 1.2～1.8 公尺以上不長；路和房子旁 0.55～0.85 以上是水泥護坡（#283），也不長 | `getForestShares`、`getHold` |
 | 樹種 | 海拔 500～1,200 公尺慢慢換成柳杉，1,100 公尺以下有竹子 | partmoor `forest` |

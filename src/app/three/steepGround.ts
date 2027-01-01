@@ -21,6 +21,13 @@ const HoleSpacing = 2;
 /** The diamonds of a rockfall net. Meters */
 const NetSize = 0.45;
 
+/** Rise per meter: from about here on no paving stays on a slope, and it is a wall of concrete whatever lies above it (#1207) */
+const PavedUpTo = 0.9;
+
+/** What lies on the ground is laid from above too. On a slope like a wall it would be pulled into stripes: there the wall below it shows */
+export const isTooSteepToPave = (at: any, slope: any): any =>
+	slope.length().add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.3)).greaterThan(PavedUpTo);
+
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
  * the two sides instead. at: place in meters, height: meters, slope: rise per meter towards x and z,
@@ -33,7 +40,7 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 	// A wide ragged way from one to the other, so there is no line
 	const steepness = slope.length().add(groundNoise(at.div(13).add(27)).sub(0.5).mul(0.35))
 		.add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.15));
-	const amount = smoothstep(0.45, 1.1, steepness).mul(smoothstep(0.75, 0.95, usage).oneMinus()).toVar();
+	const amount = smoothstep(0.45, 1.1, steepness).mul(smoothstep(0.75, 0.95, usage).oneMinus().max(smoothstep(0.65, 0.85, steepness))).toVar();
 	const color = vec3(0).toVar();
 	const wall = float(0).toVar();
 

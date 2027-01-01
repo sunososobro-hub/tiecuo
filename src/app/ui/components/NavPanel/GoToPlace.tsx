@@ -15,7 +15,9 @@ const GoToPlace: React.FC<{
 	onStart?: () => void;
 	/** Not there after all */
 	onFail?: () => void;
-}> = ({onArrive, onStart, onFail}) => {
+	/** Set to the way there, for the places offered beside this box (partmoor#152) */
+	travelRef?: React.MutableRefObject<((lat: number, lon: number) => Promise<void>) | null>;
+}> = ({onArrive, onStart, onFail, travelRef}) => {
 	const actions = useContext(ActionsContext);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const isShown = useRef(true);
@@ -66,6 +68,14 @@ const GoToPlace: React.FC<{
 			onArrive();
 		}
 	};
+
+	if (travelRef) {
+		travelRef.current = async (lat, lon): Promise<void> => {
+			if (!isGoing && !isSearching) {
+				await travel(lat, lon);
+			}
+		};
+	}
 
 	const go = async (): Promise<void> => {
 		const text = inputRef.current.value.trim();

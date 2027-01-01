@@ -1,7 +1,7 @@
 import HandPose from "./handPose";
-import getHandProjection from "./handProjection";
 import getHandModel from "./handModel";
 import Mat4 from "~/lib/math/Mat4";
+import MathUtils from "~/lib/math/MathUtils";
 import {GLBGeometry} from "~/app/objects/models/parseGLB";
 
 const project = ({values: m}: Mat4, [x, y, z]: number[]): number[] => {
@@ -19,7 +19,8 @@ const run = (pose: HandPose, speed: number, pitch: number, aspect = 1.6): number
 test('standing still, both hands hang alike on their own side, in the lower part of the view', () => {
 	for (const aspect of [16 / 9, 9 / 19]) {
 		const [right, left] = run(new HandPose(), 0, 0, aspect);
-		const [x, y] = project(getHandProjection(aspect, Mat4.identity()), right);
+		// the view of three/hands.ts
+		const [x, y] = project(Mat4.perspective(MathUtils.toRad(aspect < 1 ? 62 : 52), aspect, 0.02, 5), right);
 
 		expect(right[0]).toBeCloseTo(-left[0]);
 		expect(right[1]).toBeCloseTo(left[1]);
@@ -36,16 +37,6 @@ test('walking swings them against each other, looking down brings them up', () =
 
 	expect(Math.sign(right[2] - still[2])).toBe(-Math.sign(left[2] - still[2]));
 	expect(run(new HandPose(), 0, 1)[0][1]).toBeGreaterThan(still[1]);
-});
-
-test('the hands are in front of a wall the body touches, and nearer parts still cover farther ones', () => {
-	const street = Mat4.perspective(1, 1.6, 0.25, 100000);
-	const hands = getHandProjection(1.6, street);
-	const depth = (z: number): number => project(hands, [0, 0, z])[2];
-
-	expect(depth(-0.021)).toBeGreaterThanOrEqual(-1);
-	expect(depth(-0.3)).toBeLessThan(depth(-0.6));
-	expect(depth(-0.9)).toBeLessThan(project(street, [0, 0, -0.27])[2]);
 });
 
 test('the left hand is the mirrored right one and still faces out', () => {

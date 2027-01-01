@@ -9,13 +9,14 @@ import BankGrowth from "~/app/three/bankGrowth";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
+import {getReaches, keepClear} from "~/app/three/OccupiedGround";
 import type {GroundPiece} from "~/app/three/grassLand";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
 import {isSnowy} from "~/app/three/snow";
-import {readForestRoom} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
 const LandReach = 260;
@@ -23,6 +24,8 @@ const LandReach = 260;
 const WidestShadow = 260;
 /** Rock lies on the ground: only what is close by throws a shadow one can see */
 const WidestRockShadow = 60;
+/** How far the wind bends the tips of long grass and shrubs. Meters */
+const Sway = 0.06;
 const RetryAfter = 20000;
 /** What is known of the foot of the rocks is worked out again after so long. Milliseconds */
 const KeepFor = 1500;
@@ -36,7 +39,7 @@ type AroundReady = (x0: number, z0: number, x1: number, z1: number) => number | 
  * too steep for them. Four draw calls
  */
 export default function createBank(context: ThreeContext): ThreePart {
-	const {scene, pivot, sun, quality, warmup, work, heights} = context;
+	const {scene, pivot, sun, quality, warmup, work, heights, occupied} = context;
 	const {TileSize} = Config;
 	const height = (x: number, z: number): number => heights.getHeightAt(x, z);
 	const tiles: Map<Tile, {ground: GroundPiece[]; isDrawn: boolean}> = new Map();
@@ -44,16 +47,18 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const land = new LandCover((x, z) => heights.isKnown(x, z) ? height(x, z) : null, (steps, x, z) => {
 		work.add(steps, {order: Math.hypot(x - pivot.x - context.camera.position.x, z - pivot.y - context.camera.position.z)});
 	});
+	// nothing grows on the track of the scenery train (#1163), not on the banks beside it either
+	const isBare = (x: number, z: number): boolean => heights.isCleared(x, z);
 	const growth = new BankGrowth(land, height, (x, z) => {
 		for (const [{position, forestRoom}] of tiles) {
 			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
-				return !!forestRoom && readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
+				return !!forestRoom && getMapmoor().readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
 			}
 		}
 
 		return false;
 	});
-	const faces = new BankFaces(land, height);
+	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0));
 	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
 	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();
@@ -75,13 +80,13 @@ export default function createBank(context: ThreeContext): ThreePart {
 		tuft: 0.48,
 		height,
 		cover: (x, z) => {
-			const cover = isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
+			const cover = isBare(x, z) || isSnowy(x, z, height(x, z)) ? 0 : growth.getCover(x, z);
 
 			return cover > 0 ? cover * (1 - 0.8 * faces.getRock(x, z)) : 0;
 		},
 		edge: (x, z) => land.getRoadDistance(x, z),
 		dry: (_x, _z, y) => growth.getDryness(y),
-		stony: (x, z) => faces.getStones(x, z)
+		stony: (x, z) => isBare(x, z) ? 0 : faces.getStones(x, z)
 	});
 
 	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>, widestShadow: number = WidestShadow): Promise<void> => {
@@ -96,7 +101,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 			((x0: number, z0: number, x1: number, z1: number): string | false => land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now()));
 		const grove = ForestParts.createForestAround(THREE, TSL, {
 			assets,
-			rules: own,
+			rules: keepClear(own, options.solid ? 'bankStone' : 'bankPlant', getReaches(assets.plants), options.solid ? 0 : Sway, occupied),
 			height,
 			sun,
 			lean: true,
@@ -108,7 +113,12 @@ export default function createBank(context: ThreeContext): ThreePart {
 			origin: [pivot.x, pivot.y],
 			...options,
 			...turn.options,
-			ready: (x0, z0, x1, z1) => !turn.isOver && ready(x0, z0, x1, z1)
+			// a square is planted again when the ground gave way somewhere (`cutVersion`)
+			ready: (x0, z0, x1, z1) => {
+				const state = !turn.isOver && ready(x0, z0, x1, z1);
+
+				return state !== false && `${state}:${heights.cutVersion}`;
+			}
 		});
 
 		grove.uniforms.glow.value = 0.45;
@@ -163,7 +173,10 @@ export default function createBank(context: ThreeContext): ThreePart {
 			if (!entry.isDrawn && distance < LandReach) {
 				entry.isDrawn = true;
 				work.add(function *() {
-					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
+					occupied.prepare(tile);
+					yield;
+
+					const cells = yield *drawLand(tile.builtUpLand, entry.ground);
 
 					if (tiles.get(tile) === entry) {
 						land.setTile(north, east, tile.localId, cells);

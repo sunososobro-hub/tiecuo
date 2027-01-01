@@ -3,7 +3,7 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Terrain from "~/app/objects/Terrain";
-import {fillFineRing, fillRing, fillWalls, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
+import {cutRing, fillFineRing, fillRing, fillWalls, FineRings, GroundCut, RingCells, RingCorners} from "~/app/three/ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
 /** Corners of the finest ring from Mercator 0 to the edge of the world: they are the pixels of the height tiles of zoom 12 */
@@ -24,6 +24,12 @@ export default class GroundHeights {
 	/** South-west corners of the rings in meters, absolute */
 	public readonly origins: {x: number; z: number}[] = [];
 	public readonly cellSizes: number[] = [];
+	/** Goes up with each new lid on the ground: what was planted by the old ground looks again */
+	public cutVersion: number = 0;
+	/** The cuttings of the scenery train (#1163), when there is one */
+	private cut: GroundCut = null;
+	/** What else is built on the ground: the town of the island (#1194) */
+	private readonly clearings: ((x: number, z: number) => boolean)[] = [];
 	private readonly keys: string[] = [];
 	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
@@ -67,6 +73,24 @@ export default class GroundHeights {
 	public setEnabled(value: boolean): void {
 		this.isEnabled = value;
 		this.keys.length = 0;
+	}
+
+	public setCut(cut: GroundCut): void {
+		this.cut = cut;
+		this.cutVersion++;
+		// only the fine rings are cut
+		this.hasNewEarthworks = true;
+	}
+
+	/** Where something is built, nothing grows. It changes neither the land nor its heights */
+	public addClearing(isCleared: (x: number, z: number) => boolean): void {
+		this.clearings.push(isCleared);
+		this.cutVersion++;
+	}
+
+	/** Is this the ground of the track, or otherwise built on, where nothing grows. Mercator meters */
+	public isCleared(x: number, z: number): boolean {
+		return !!this.cut?.isCleared(x, z) || this.clearings.some(isCleared => isCleared(x, z));
 	}
 
 	/** For single places; the tiles behind it may have changed with every frame */
@@ -128,6 +152,11 @@ export default class GroundHeights {
 			const {earthworks} = this.terrainSystem.terrainHeightProvider;
 
 			fillFineRing(data, offset, ring, x, z, landAt, (cellX, cellZ) => earthworks.getBlock(cellX, cellZ));
+
+			if (this.cut && this.isEnabled) {
+				cutRing(data, offset, x, z, this.cellSizes[ring], ring + 1 < FineRings, this.cut);
+			}
+
 			this.fillWalls(ring, x, z);
 		} else {
 			const step = 2 ** (ring - FineRings);
@@ -154,7 +183,7 @@ export default class GroundHeights {
 		this.hasWalls[ring] = hasWalls;
 	}
 
-	/** The ring a tile lies on, as in `Terrain.getTileParams`; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
+	/** The ring a tile lies on; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
 	public getRing(centerX: number, centerZ: number, tileSize: number): number {
 		for (let ring = FineRings; ring < this.origins.length - 1; ring++) {
 			const {x, z} = this.origins[ring];
@@ -187,7 +216,13 @@ export default class GroundHeights {
 
 	/** Of the ground as it is drawn next to the camera, as `GroundShape.getAt`. Mercator meters */
 	public getHeightAt(x: number, z: number): number {
-		return this.isEnabled ? this.getLandHeight(x, z) + this.terrainSystem.terrainHeightProvider.earthworks.getChange(x, z) : 0;
+		if (!this.isEnabled) {
+			return 0;
+		}
+
+		const height = this.getLandHeight(x, z) + this.terrainSystem.terrainHeightProvider.earthworks.getChange(x, z);
+
+		return this.cut ? Math.min(height, this.cut.top(x, z, this.cellSizes[0])) : height;
 	}
 
 	/** On the triangles of the ring with the known heights */

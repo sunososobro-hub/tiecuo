@@ -1,5 +1,6 @@
 import {isIslandShown} from "~/lib/scenery/island";
 import {wantsTrain} from "~/lib/scenery/train";
+import Menu from "~/app/menu/menuState";
 import System from "../System";
 import MapWorkerSystem from "./MapWorkerSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -7,11 +8,11 @@ import Config from "~/app/Config";
 import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
-import {isThreeEngine} from "~/app/three/engineChoice";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
+import {getTownLand} from "~/app/terrain/islandLand";
 
 export interface OverpassEndpoint {
 	url: string;
@@ -150,13 +151,16 @@ export default class TileLoadingSystem extends System {
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
 			isTerrainHeightEnabled: isTerrainHeightEnabled,
-			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
-			isForestDense: isThreeEngine(location.search),
+			hasEarthworks: isTerrainHeightEnabled,
+			isForestDense: true,
 			hasIsland: isIslandShown(),
+			townLand: getTownLand(tile.x, tile.y),
 			hasTrain: wantsTrain(location.search),
+			// where the train is driven, and only there, the rail under it goes
+			...(wantsTrain(location.search) && Menu.mode === 'relax' && !isIslandShown() ?
+				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
-			// only the new engine draws them
-			...(isTerrainHeightEnabled && isThreeEngine(location.search) ? {
+			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)
 			} : {roadBridges: null, footbridges: null})
 		}).then(result => {

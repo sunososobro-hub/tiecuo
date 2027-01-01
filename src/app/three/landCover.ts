@@ -2,9 +2,10 @@ import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {getPictureMaterial} from "~/app/three/pictureMaterials";
+import getMapmoor from "~/lib/mapmoor";
 import type {GroundPiece} from "~/app/three/grassLand";
 
-/** What the map says lies on a spot. Where the wood stands is known elsewhere, see `forestRoom.ts` */
+/** What the map says lies on a spot, the numbers of mapmoor's `Surfaces`. Where the wood stands is known elsewhere, see `forestRoom.ts` */
 export enum Land {
 	/** Nothing drawn, or grass and scrub */
 	Open,
@@ -44,17 +45,8 @@ export function getLand(textureId: number): Land {
 
 	const {material, use} = getPictureMaterial(textureId) ?? {material: null};
 
-	// So does the paint on a road
-	if (use === 'paint') {
-		return null;
-	}
-
-	if (use === 'road') {
-		return Land.Road;
-	}
-
-	// Forest floor is what scrub stands on
-	return material === 'grass' || material === 'forest_floor' ? Land.Open : Land.Taken;
+	// the numbers of `Land` are those of mapmoor
+	return getMapmoor().getSurface(material, use) as Land | null;
 }
 
 /** All cells whose middle lies in a triangle of x (north) and z (east), in cells */

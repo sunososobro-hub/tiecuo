@@ -6,11 +6,14 @@ import Tile from "~/app/objects/Tile";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {CrownsFrom, getForestShares} from "~/app/three/forestLand";
+import {CrownsFrom, getForestShares, guessTrees} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
+import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
-import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {isSnowy} from "~/app/three/snow";
+import {fujiAlpineShare} from "~/app/three/fujiGroundRules";
 import {getLeafClear} from "~/app/three/sightClear";
 
 const Seed = 250;
@@ -19,10 +22,20 @@ const ShadowLength = 60;
 /** Half the width of a trunk that is walked into, at scale 1 */
 const TrunkHalf = 0.28;
 const RetryAfter = 20000;
+/** What grows under the trees in partmoor's `forestRules`, and the largest size it gets there */
+const Undergrowth = ['silvergrass', 'weed_flower', 'shrub_wild', 'fern_clump', 'giant_taro'];
+const LargestUndergrowth = 1.35;
+/** The flat trees on the hills beyond (#1207): how far they go, meters, and how many there may be */
+const Distant = {to: 1600, most: 16000};
+const PhoneDistant = {to: 1000, most: 6000};
+/** From there on the ground of Mount Fuji is drawn as rock and ash in full. Meters */
+const FarAway = 1000;
+/** To both sides of a place, for how steep a hill is. Meters */
+const HillStep = 20;
 
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
-	const {heights, systemManager} = context;
+	const {heights, occupied, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
 	const {TileSize} = Config;
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
@@ -30,13 +43,27 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const getRoom = (x: number, z: number): number => {
 		const tile = getTile(x, z);
 
-		return tile?.forestRoom ?
-			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
+		return tile?.forestRoom && !heights.isCleared(x, z) ?
+			getMapmoor().readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);
 
 		return getForestShares(room > 0 && isSnowy(x, z, heights.getHeightAt(x, z)) ? RoomLowest : room, room > 0 ? heights.getSlopeAt(x, z) : 0);
+	};
+	/** Whether the ground far away is drawn as crowns there, see `getForestLand` */
+	const getFarTrees = (x: number, z: number): number => {
+		const height = heights.getHeightAt(x, z);
+		const slope = Math.hypot(
+			heights.getHeightAt(x + HillStep, z) - heights.getHeightAt(x - HillStep, z),
+			heights.getHeightAt(x, z + HillStep) - heights.getHeightAt(x, z - HillStep)
+		) / (HillStep * 2);
+
+		if (isSnowy(x, z, height) || fujiAlpineShare(x, z, height, slope, FarAway, 0) > 0.4) {
+			return 0;
+		}
+
+		return getTile(x, z) ? getForestShares(getRoom(x, z), slope).trees : guessTrees(slope, height);
 	};
 	let forest: AroundForest = null;
 	const turn = new PlantTurn();
@@ -44,6 +71,9 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const start = async (): Promise<void> => {
 		const assets = await loadPlants();
 		const phone = isPhone();
+		const reaches = getReaches(assets.plants);
+		// Which plant it will be is not known when its place is asked for
+		const reach = Math.max(...Undergrowth.map(kind => reaches[kind] ?? 0)) * LargestUndergrowth;
 
 		const made = ForestParts.createForestAround(THREE, TSL, {
 			assets,
@@ -54,7 +84,11 @@ export default function createForest(context: ThreeContext): ThreePart {
 			origin: [context.pivot.x, context.pivot.y],
 			height: (x, z) => heights.getHeightAt(x, z),
 			trees: (x, z) => getShares(x, z).trees,
-			plants: (x, z) => getShares(x, z).plants,
+			plants: (x, z) => {
+				const share = getShares(x, z).plants;
+
+				return share > 0 && occupied.mayStand('woodPlant', x, z, reach) ? share : 0;
+			},
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
 			ready: (x0, z0, x1, z1) => {
 				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
@@ -64,16 +98,28 @@ export default function createForest(context: ThreeContext): ThreePart {
 				// A square on the seam is planted again when the other tile arrives
 				const corners = [getTile(x0, z0), getTile(x1, z0), getTile(x0, z1), getTile(x1, z1)];
 
-				return corners.some(tile => tile) && corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0);
+				if (corners.some(tile => tile?.forestRoom && !occupied.isPrepared(tile))) {
+					return false;
+				}
+
+				return corners.some(tile => tile) &&
+					corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0) + heights.cutVersion;
 			},
 			levels: phone ? [16, 48, CrownsFrom[1]] : [30, 85, CrownsFrom[1]],
 			underLevels: phone ? [6, 16, 34] : [11, 26, 58],
 			most: phone ? [12000, 16000] : [26000, 26000],
+			distant: {
+				...(phone ? PhoneDistant : Distant),
+				trees: getFarTrees,
+				ready: (x0: number, z0: number, x1: number, z1: number) => (
+					!turn.isOver && heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) && (getTile((x0 + x1) / 2, (z0 + z1) / 2)?.localId ?? -1) + 2
+				)
+			},
 			...turn.options
 		});
 
 		// The shaders are made on the side, and the first picture with the woods does not wait for them
-		for (const mesh of [made.near, made.far]) {
+		for (const mesh of [made.near, made.far, made.distant].filter(Boolean)) {
 			mesh.visible = true;
 			mesh.geometry.instanceCount = 1;
 		}

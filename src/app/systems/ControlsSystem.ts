@@ -11,11 +11,12 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
-import type {DriveInput} from "~/lib/drivepad/drivepad";
+import type {DriveInput} from "../vehicles/drive";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import createSnorkel, {Snorkel} from "../controls/snorkel";
+import type SeaFloor from "../controls/seaFloor";
 import getActionDock from "../world/story/ActionDock";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
@@ -33,7 +34,6 @@ const MinMapStartPitch = MathUtils.toRad(35);
 const ClickSlop = 5;
 // A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
 const MaxStreetLinkDistance = 100;
-import {isThreeEngine} from "~/app/three/engineChoice";
 import GardenWalls from "~/app/controls/gardenWalls";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
@@ -142,10 +142,10 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true);
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
-		this.snorkel = createSnorkel();
+		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));
 		this.freeNavigator.swimmer = this.snorkel;
 		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
@@ -211,7 +211,7 @@ export default class ControlsSystem extends System {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
 			// shooting is done through one's own eyes (#532); V still steps back
-			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie';
+			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie' && Menu.mode !== 'guess';
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;
@@ -521,6 +521,11 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	/** The bottom of the sea (#1208), null where nobody snorkels */
+	public get seaFloor(): SeaFloor | null {
+		return this.snorkel?.bottom ?? null;
+	}
+
 	public get isSwimming(): boolean {
 		return this.snorkel?.isIn ?? false;
 	}
@@ -640,6 +645,17 @@ export default class ControlsSystem extends System {
 		}
 
 		return problem;
+	}
+
+	/** To a place of 「猜地點」 (#1100), looking that way: false when one does not stand there within `seconds` */
+	public async visit(x: number, z: number, yaw: number, seconds: number, isWater: (x: number, z: number) => boolean = null): Promise<boolean> {
+		this.preferFlight = true;
+		this.activateNavigator(NavigationMode.Free);
+		this.freeNavigator.isThirdPerson = false;
+		this.freeNavigator.walkToLink(x, z, yaw);
+		this.walkingFromLink = false;
+
+		return this.freeNavigator.waitForLanding(isWater, seconds);
 	}
 
 	/** On foot somewhere else, map units: like opening a link there (?debug) */
@@ -791,7 +807,8 @@ export default class ControlsSystem extends System {
 
 	private updateHash(): void {
 		// an address written now would skip the home page on the next visit
-		if (this.awaiting) {
+		// 「猜地點」 says nothing of where one is (#1100)
+		if (this.awaiting || Menu.mode === 'guess') {
 			return;
 		}
 

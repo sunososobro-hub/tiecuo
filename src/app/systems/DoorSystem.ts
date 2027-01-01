@@ -6,32 +6,29 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager from "../objects/models/ModelManager";
 import offerInteraction from "../world/story/Interact";
 import {
-	describeDoor, Door, DoorHandle, DoorKind, getDoorRotation, getShutterPose, isDoorThere, isUnderShutter, moveDoor, useDoor
+	describeDoor, Door, DoorHandle, getDoorRotation, getShutterPose, isUnderShutter, moveDoor, useDoor
 } from "../world/interiors/doors";
 import {describeShutter, getShownLift, isMoving, moveShutter, useShutter} from "../world/interiors/shutters";
 import loadShutterModel, {ShutterModel} from "../objects/models/shutterModel";
 import loadDoorFrame, {emptyDoorFrame} from "../objects/models/doorFrameModel";
 import {toLinear} from "../objects/models/HouseModels";
-import OldShutters from "../world/interiors/oldShutters";
-import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
-const Kinds: DoorKind[] = ['part', 'map'];
-const Models: Record<DoorKind, string> = {part: 'doorPart', map: 'doorMap'};
 /** Townhouses farther than this are drawn without a doorway; a bit more, so that no hole shows at the change */
 const DrawDistance = HouseNearDistance + 15;
 
 /** The longest step of a door in one frame, seconds */
 const MaxStep = 0.1;
-/** Numbers for each curtain: x, y, z, scale, turn, how far up, whether the small door in it is up too, linear red, green and blue */
-export const CurtainRow = 10;
+/** Numbers for each curtain: x, y, z, scale, turn, how far up, linear red, green and blue */
+export const CurtainRow = 9;
 /** Their places are counted from a point that moves in such steps, meters: while one walks, nothing changes */
 const OriginStep = 128;
 const RetryAfter = 20000;
 
 /** The curtains of the roll-up shutters, all with the same model */
 export interface CurtainSet {
+	origin: {x: number; z: number};
 	/** Null until it is loaded */
 	model: ShutterModel | null;
 	rows: number[];
@@ -39,46 +36,31 @@ export interface CurtainSet {
 
 /** Draws the front doors, and lets the walking person use the one in front of them */
 export default class DoorSystem extends System {
-	private readonly objects: Map<DoorKind, GenericInstancedObject> = new Map();
+	/** The leaves in the doorways of the buildings of the map. The townhouses have shutters, no doors (#1203) */
+	private readonly leaves: GenericInstancedObject = new GenericInstancedObject(ModelManager.getEmptyModel('doorMap'));
 	/** Around the doors of the buildings of the map; stands still while the leaf swings */
 	private readonly frames: GenericInstancedObject = new GenericInstancedObject(emptyDoorFrame());
-	/** Drawn by `three/shutters.ts` or, with the old engine, `oldShutters.ts`. Those with a small door in them, then the others; places from the origin, map meters */
-	public readonly curtains: {origin: {x: number; z: number}; sets: CurtainSet[]} = {
-		origin: {x: 0, z: 0}, sets: [{model: null, rows: []}, {model: null, rows: []}]
-	};
-
-	private oldShutters: OldShutters = null;
+	/** Drawn by `three/shutters.ts`. Places from the origin, map meters */
+	public readonly curtains: CurtainSet = {origin: {x: 0, z: 0}, model: null, rows: []};
 
 	public postInit(): void {
 		const scene = this.systemManager.getSystem(SceneSystem);
 
-		if (!isThreeEngine(location.search)) {
-			this.oldShutters = new OldShutters(scene);
-		}
-
-		for (const kind of Kinds) {
-			const object = new GenericInstancedObject(ModelManager.getEmptyModel(Models[kind]));
-
-			ModelManager.loadExactColors(Models[kind])
-				.then(model => object.setModel(model))
-				.catch(e => console.error(e));
-
-			scene.addInstancedObject(`door_${kind}`, object);
-			this.objects.set(kind, object);
-		}
+		ModelManager.loadExactColors('doorMap').then(model => this.leaves.setModel(model)).catch(e => console.error(e));
+		scene.addInstancedObject('door_map', this.leaves);
 
 		// Thin and against the wall: it does without a shadow
 		this.frames.castsShadow = false;
 		loadDoorFrame().then(model => this.frames.setModel(model)).catch(e => console.error(e));
 		scene.addInstancedObject('door_frame', this.frames);
 
-		this.curtains.sets.forEach((set, i) => this.loadCurtain(set, i === 0));
+		this.loadCurtain();
 	}
 
-	private loadCurtain(set: CurtainSet, hasDoor: boolean): void {
-		loadShutterModel(hasDoor).then(model => set.model = model).catch(e => {
+	private loadCurtain(): void {
+		loadShutterModel().then(model => this.curtains.model = model).catch(e => {
 			console.error('No shutters, trying again', e);
-			setTimeout(() => this.loadCurtain(set, hasDoor), RetryAfter);
+			setTimeout(() => this.loadCurtain(), RetryAfter);
 		});
 	}
 
@@ -114,10 +96,9 @@ export default class DoorSystem extends System {
 
 		moveShutter(shutter, state, deltaTime, isBlocked);
 
-		const {rows} = this.curtains.sets[shutter.hasDoor ? 0 : 1];
 		const {x, z, turn} = getShutterPose(door);
 
-		rows.push(x + move.x, door.floorHeight, z + move.z, door.scale, turn, getShownLift(shutter), isMoving(shutter) ? 1 : 0, ...toLinear(shutter.color));
+		this.curtains.rows.push(x + move.x, door.floorHeight, z + move.z, door.scale, turn, getShownLift(shutter), ...toLinear(shutter.color));
 	}
 
 	public update(deltaTime: number): void {
@@ -133,12 +114,12 @@ export default class DoorSystem extends System {
 		const originX = Math.round(x);
 		const originZ = Math.round(z);
 		const reach = DrawDistance * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
-		const instances: Record<DoorKind, number[]> = {part: [], map: []};
+		const leaves: number[] = [];
 		const frames: number[] = [];
-		const {origin, sets} = this.curtains;
+		const {origin, rows: curtains} = this.curtains;
 
 		Object.assign(origin, {x: Math.round(x / OriginStep) * OriginStep, z: Math.round(z / OriginStep) * OriginStep});
-		sets.forEach(set => set.rows.length = 0);
+		curtains.length = 0;
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			const [tileX, tileZ] = [tile.position.x, tile.position.z];
@@ -154,30 +135,21 @@ export default class DoorSystem extends System {
 
 				if (door.shutter) {
 					this.updateShutter(door, step, person, {x: tileX - origin.x, z: tileZ - origin.z});
-
-					if (!isDoorThere(door)) {
-						continue;
-					}
+					continue;
 				}
 
-				if (door.kind === 'map') {
-					// In the middle of the doorway, on the face of the wall
-					frames.push(
-						door.x + tileX - originX, door.floorHeight, door.z + tileZ - originZ, door.scale,
-						Math.atan2(-door.inX, -door.inZ)
-					);
-				}
-
-				instances[door.kind].push(
+				// In the middle of the doorway, on the face of the wall
+				frames.push(
+					door.x + tileX - originX, door.floorHeight, door.z + tileZ - originZ, door.scale,
+					Math.atan2(-door.inX, -door.inZ)
+				);
+				leaves.push(
 					door.hingeX + tileX - originX, door.floorHeight, door.hingeZ + tileZ - originZ, door.scale, getDoorRotation(door)
 				);
 			}
 		}
 
-		const placed: [GenericInstancedObject, number[]][] = [
-			...[...this.objects].map(([kind, object]): [GenericInstancedObject, number[]] => [object, instances[kind]]),
-			[this.frames, frames]
-		];
+		const placed: [GenericInstancedObject, number[]][] = [[this.leaves, leaves], [this.frames, frames]];
 
 		for (const [object, rows] of placed) {
 			if (rows.length === 0 && object.instanceCount === 0) {
@@ -189,8 +161,6 @@ export default class DoorSystem extends System {
 			object.updateMatrixWorld();
 			object.placeInstances(rows);
 		}
-
-		this.oldShutters?.update(this.curtains);
 
 		// the dead have no hand for a handle: they throw themselves against it (#810, world/infection/DoorBash.ts)
 		const handle = document.documentElement.classList.contains('is-infect') ? null : this.findHandle();

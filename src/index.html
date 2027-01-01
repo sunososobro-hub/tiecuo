@@ -14,14 +14,14 @@
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <link rel="icon" type="image/png" href="/images/favicon.png?v=2">
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-        <!-- What styles read instead of vw, vh and env() (tools/turn-loader.js). A phone whose page stays upright has others: src/app/sideways/turn.ts -->
+        <!-- What styles read instead of vw, vh and env() (tools/turn-loader.js). A phone whose page stays upright has others, in the --pm- ones: partmoor/sideways -->
         <style>
             :root {
-                --vw: 1vw; --vh: 1vh; --dvh: 1vh; --pan-y: pan-y;
-                --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
-                --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+                --vw: var(--pm-vw, 1vw); --vh: var(--pm-vh, 1vh); --dvh: var(--pm-dvh, 1vh); --pan-y: var(--pm-pan-y, pan-y);
+                --safe-top: var(--pm-safe-top, env(safe-area-inset-top, 0px)); --safe-right: var(--pm-safe-right, env(safe-area-inset-right, 0px));
+                --safe-bottom: var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px)); --safe-left: var(--pm-safe-left, env(safe-area-inset-left, 0px));
             }
-            @supports (height: 1dvh) { :root { --dvh: 1dvh; } }
+            @supports (height: 1dvh) { :root { --dvh: var(--pm-dvh, 1dvh); } }
             html { background: #14161a; overflow: hidden; overscroll-behavior: none; }
         </style>
     </head>

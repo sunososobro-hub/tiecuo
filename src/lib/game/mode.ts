@@ -1,9 +1,9 @@
 // The ways to play, chosen on the home page (#532), and where each begins. The places are picked by hand, not
 // worked out: nothing moves them out of a house or off the stairs of a station.
 
-import {IslandStart} from "../scenery/island";
+import {SceneryStart} from "../scenery/start";
 
-export type GameMode = 'zombie' | 'infect' | 'race' | 'relax';
+export type GameMode = 'zombie' | 'infect' | 'race' | 'relax' | 'guess';
 
 // yaw: which way a new one looks, in degrees as in the address (0 without one)
 export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: number}> = {
@@ -13,10 +13,14 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	get infect() {
 		return StartPlaces.zombie;
 	},
+	// only where the map waits: every question of 「猜地點」 goes somewhere else (#1100)
+	get guess() {
+		return StartPlaces.zombie;
+	},
 	// 台7乙 at 三民, 復興 (owner 2026-12-27); the car is put on the nearest road
 	race: {lat: 24.83440, lon: 121.33000},
-	// the harbor of 雲蓮島 (#1031)
-	relax: IslandStart
+	// 綠島 (#1236); 雲蓮島 is on the map of this mode all the same
+	relax: SceneryStart
 };
 
 const UsualSpawn = {...StartPlaces.zombie};
@@ -63,7 +67,7 @@ export function listenSurvival(listener: (value: Survival) => void): () => void 
 	};
 }
 
-/** What stands under 「風景」 on the home page (#1031): `scenery.tag` of config.json, nothing without one */
+/** What stands under 「放鬆」 on the home page (#1031): `scenery.tag` of config.json, nothing without one */
 let sceneryTag = '';
 const sceneryListeners: Set<(tag: string) => void> = new Set();
 

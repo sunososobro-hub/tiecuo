@@ -25,7 +25,7 @@ const {isIn, engine, stopped, errors} = JSON.parse(line.slice(6));
 const wrong = errors.filter(text => !/model library/i.test(text));
 if (!isIn) wrong.unshift('did not get from the home page into the street');
 if (stopped) wrong.unshift('the game stopped itself (start-stop)');
-if (engine !== 'WebGPU') wrong.unshift('not drawn on WebGPU: the new engine did not start');
+if (engine !== 'WebGPU') wrong.unshift('not drawn on WebGPU');
 if (wrong.length) {
 	console.log(`The build does not start as it should:\n  ${wrong.join('\n  ')}\n\n${(stdout + stderr).slice(-3000)}`);
 	process.exit(1);

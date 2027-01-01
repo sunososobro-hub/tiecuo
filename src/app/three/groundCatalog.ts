@@ -1,11 +1,11 @@
 /**
  * The names and the sharing follow the table of #457.
- * Every material the ground of the new engine is drawn with, for ?debug (#458): its name, the pictures the shaders
+ * Every material the ground is drawn with, for ?debug (#458): its name, the pictures the shaders
  * read for it, and the rules that lay it. No three.js here, so that it can be tested.
  * Change `materials.ts` or a handler that lays ground, and change the line here.
  */
 import {ProjectedTextures as T} from "../../lib/tile-processing/tile3d/textures";
-import {ProjectedLayers} from "../render/textures/createProjectedMeshTexture";
+import {ProjectedLayers} from "../surfaces/pictureLayers";
 
 /** The ground that is drawn under everything, as `createTerrain` tells it apart. The index is that of its highlight */
 export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as const;
@@ -39,7 +39,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
 		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
-		places: ['房子前的水泥地（大水泥板）', '長出來房子的地坪', '路緣石', '港口的碼頭、防波堤（圖磚的 harbour 層，quays.ts）', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
+		places: ['房子前的水泥地', '長出來房子的地坪', '路緣石', '港口的碼頭、防波堤（圖磚的 harbour 層，quays.ts）', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
 	},
 	{
 		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],

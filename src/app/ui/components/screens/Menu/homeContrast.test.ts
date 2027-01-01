@@ -1,13 +1,10 @@
-// The words of the home page over the brightest thing the picture could be (#804): plain white. Read from
-// Menu.scss itself, so that a lighter shade there is caught.
-import * as fs from 'fs';
-import * as path from 'path';
+// The words of the home page over the brightest thing the picture could be (#804): plain white. Read from "home" of
+// config.json itself, so that a lighter shade there is caught.
+import * as config from '~/resources/config.json';
 
-const sheet = fs.readFileSync(path.join(__dirname, 'Menu.scss'), 'utf8');
-
-/** `$name: #rrggbb;` or `$name: rgba(r, g, b, a);` */
-const colorOf = (name: string): number[] => {
-	const value = new RegExp(`^\\$${name}: (.+);$`, 'm').exec(sheet)[1];
+/** `#rrggbb` or `rgba(r, g, b, a)` */
+const colorOf = (name: keyof typeof config.home.colors): number[] => {
+	const value = config.home.colors[name];
 
 	return value.startsWith('#')
 		? [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)).concat(1)
@@ -32,11 +29,10 @@ describe('the home page over a bright picture', () => {
 	const white = [255, 255, 255];
 
 	test.each([
-		['the words under the main button, the loading line, the credit', 'word', 'shade'],
-		['當殭屍', 'word', 'solid'],
-		['打殭屍', 'word', 'plate'],
-		['開發中', 'tag', 'plate']
-	])('%s: at least 4.5:1', (_, text, back) => {
+		['the modes, the loading line, the credit', 'text', 'shade'],
+		['the chosen mode, on its block', 'accentText', 'accent'],
+		['開發中, 測試中', 'tag', 'shade']
+	] as const)('%s: at least 4.5:1', (_, text, back) => {
 		expect(contrast(colorOf(text), over(colorOf(back), white))).toBeGreaterThanOrEqual(4.5);
 	});
 });

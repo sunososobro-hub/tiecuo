@@ -1,19 +1,23 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
-	/** Roads are cut into the land, which only the new engine draws */
+	/** Roads are cut into the land */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
+	/** The ground of its town, for the tiles that have it (#1194) */
+	townLand?: ArrayBuffer;
 	/** The scenery train is asked for: its stations take the place of the map's buildings there (#1163) */
 	hasTrain?: boolean;
+	/** Address of the line of the scenery train, where it is driven: the map's rail along it is left out (#1163) */
+	trainLine?: string;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */

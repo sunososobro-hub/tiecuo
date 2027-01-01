@@ -112,6 +112,7 @@ function fits(corners: number[][], interior: OpenedBuilding, scale: number): boo
 /**
  * @param scale map units in one meter
  * @param rooms what the room may be
+ * @param extra put in after everything else, which therefore stands where it stood without them
  */
 export default function furnish(interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms): Furniture[] {
 	return finish(furnishInSteps(interior, seed, scale, rooms));
@@ -119,7 +120,11 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 
 /** The same, a place at a time */
 export function *furnishInSteps(
-	interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms
+	interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms, extra: string[] = [],
+	// map units in one real meter, only for telling a big room
+	meter: number = scale,
+	// nothing but the extra: the room is furnished already, and what stands in it is in `taken`
+	isOnlyExtra: boolean = false
 ): Generator<void, Furniture[]> {
 	const random = createRandom(seed);
 	const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
@@ -127,9 +132,10 @@ export function *furnishInSteps(
 	const [must, may] = Rooms[room];
 	const area = interior.floor.reduce((sum, [a, b, c]) => (
 		sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
-	), 0) / scale ** 2;
+	), 0) / meter ** 2;
 	const optional = area > BigRoom ? [...may, ...may] : may;
-	const wanted = [...must, ...optional.filter(() => random() < MayChance)];
+	const wanted = isOnlyExtra ? extra : [...must, ...optional.filter(() => random() < MayChance), ...extra];
+	const firstExtra = wanted.length - extra.length;
 	const {door} = interior;
 	const entrance = door && rectangle(door.x, door.z, door.inX, door.inZ, EntranceHalfWidth * scale, EntranceDepth * scale);
 	const items: Furniture[] = [];
@@ -138,7 +144,7 @@ export function *furnishInSteps(
 	const total = interior.walls.reduce((sum, wall) => sum + wallLength(wall), 0);
 	const headroom = interior.ceilingHeight - interior.floorHeight;
 
-	for (const model of wanted) {
+	for (const [n, model] of wanted.entries()) {
 		const [width, depth, height] = Sizes[model].map(v => v * scale);
 
 		if (height > headroom) {
@@ -189,7 +195,7 @@ export function *furnishInSteps(
 
 		let isPlaced = false;
 
-		for (let attempt = 0; attempt < Tries && !isPlaced; attempt++) {
+		for (let attempt = isOnlyExtra ? Tries : 0; attempt < Tries && !isPlaced; attempt++) {
 			let at = random() * total;
 			const wall = interior.walls.find(w => (at -= wallLength(w)) < 0) ?? interior.walls[0];
 			const length = wallLength(wall);
@@ -214,8 +220,9 @@ export function *furnishInSteps(
 		}
 
 		// What a room must have is looked for along every wall when chance did not find the place, in the end also where it is in the way
-		for (let i = 0; i < interior.walls.length * 2 && !isPlaced && must.includes(model); i++) {
-			const isLastResort = i >= interior.walls.length;
+		for (let i = 0; i < interior.walls.length * 2 && !isPlaced && (must.includes(model) || n >= firstExtra); i++) {
+			// what is extra is never put in the way
+			const isLastResort = i >= interior.walls.length && n < firstExtra;
 			const wall = interior.walls[i % interior.walls.length];
 			const length = wallLength(wall);
 			const off = (WallThickness + Gap) * scale;

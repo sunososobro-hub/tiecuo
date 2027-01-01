@@ -9,7 +9,7 @@ import {MaterialScale} from "~/app/three/materialScale";
 import {ownPicture} from "~/app/three/ownPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
-/** The view of the hands is their own, as in the old engine (handProjection.ts). Degrees */
+/** The view of the hands is their own. Degrees */
 const Fov = 52;
 const UprightFov = 62;
 

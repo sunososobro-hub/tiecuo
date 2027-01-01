@@ -9,28 +9,45 @@ import type {TrainHandle} from "~/app/world/train/TrainHandle";
 import type {Mover, Ride} from "~/app/controls/FreeControlsNavigator";
 import type {VehicleSpec} from "~/app/vehicles/drive";
 import MathUtils from "~/lib/math/MathUtils";
-import {LineData, TrainConfig} from "~/lib/scenery/train";
+import {getAskedStart, LineData, TrainConfig, TrainSegment} from "~/lib/scenery/train";
+import createTracks from "~/app/three/train/tracks";
+import createSurface from "~/app/three/train/surfaces";
+import {Alignment} from "~/lib/scenery/trainGround";
+import {layWall} from "~/lib/scenery/trainTracks";
+import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
 
 // The scenery train on the map (#1163): the track, stations and viaducts of src/resources/train/ set on this game's land,
 // the stand-in cars, and the ride. Where things are is world/train/TrainLine
 
 /** Meters round the camera whose pieces of the line are drawn */
 const Within = 900;
+/** Meters round the camera within which a segment is fetched, and beyond which it is let go */
+const Load = 1200;
+const Drop = 2000;
+/** Seconds of the train's speed its nose may not go onto track that has not come, and the meters at least */
+const Margin = {seconds: 4, meters: 30};
 /** Seconds between two looks at the land that is still unknown */
 const Every = 1;
 /** Meters ahead of the train whose map has to be there, or it goes slowly */
 const Ahead = 250;
 const SlowSpeed = 5;
 
-interface Piece {
+export interface Piece {
 	mesh: any;
+	/** Meters from the camera within which it is drawn, when not as far as its chunk */
+	within?: number;
 	/** Meters from the chunk's origin, y above the rail; and d of each vertex */
 	shape: Float32Array;
 	along: Float32Array;
 }
 
+/** Of a piece that has no heights yet */
+const NoSphere = {center: {x: 0, z: 0}, radius: 0};
+
 interface Chunk {
+	from: number;
 	group: any;
 	x: number;
 	z: number;
@@ -38,23 +55,25 @@ interface Chunk {
 	version: number;
 }
 
-async function load(): Promise<{line: LineData; rows: Int16Array}> {
-	const [json, packed] = await Promise.all(['./train/line.json', './train/line.bin.gz'].map(async url => {
-		const response = await fetch(url);
+async function fetchBytes(url: string): Promise<ArrayBuffer> {
+	const response = await fetch(url);
 
-		if (!response.ok) {
-			throw new Error(`${url}: ${response.status}`);
-		}
+	if (!response.ok) {
+		throw new Error(`${url}: ${response.status}`);
+	}
 
-		return response.arrayBuffer();
-	}));
+	return response.arrayBuffer();
+}
+
+async function fetchRows(file: string): Promise<Int16Array> {
+	const packed = await fetchBytes(`./train/${file}`);
 	// some servers unpack on the way
 	const bytes = new Uint8Array(packed);
 	const data = bytes[0] === 0x1f && bytes[1] === 0x8b ?
 		await new Response(new Blob([bytes]).stream().pipeThrough(new (window as any).DecompressionStream('gzip'))).arrayBuffer() :
 		packed;
 
-	return {line: JSON.parse(new TextDecoder().decode(json)), rows: new Int16Array(data)};
+	return new Int16Array(data);
 }
 
 function createMaterial({texture, color, opacity}: LineData['materials'][number]): any {
@@ -105,19 +124,6 @@ function layPictures(shape: Float32Array, tile: number): Float32Array {
 	return uv;
 }
 
-function unpack(rows: Int16Array, first: number, count: number, from: number): {shape: Float32Array; along: Float32Array} {
-	const shape = new Float32Array(count * 3);
-	const along = new Float32Array(count);
-
-	for (let i = 0; i < count; i++) {
-		const at = (first + i) * 4;
-		shape.set([rows[at] / 100, rows[at + 1] / 100, rows[at + 2] / 100], i * 3);
-		along[i] = from + (rows[at + 3] & 0xffff) / 4;
-	}
-
-	return {shape, along};
-}
-
 async function loadCar(name: string, length: number): Promise<any> {
 	// the far copy comes with the game, for when the library cannot be reached
 	const glb = await loadCarModel(name, CarLevel.Near).catch(() => loadCarModel(name, CarLevel.Far));
@@ -148,43 +154,94 @@ async function loadCar(name: string, length: number): Promise<any> {
 
 export default async function createLine(context: ThreeContext): Promise<ThreePart> {
 	const {systemManager} = context;
-	const {line, rows} = await load();
+	// only the path, the stations and what there is: the shapes come by segments
+	const line: LineData = JSON.parse(new TextDecoder().decode(await fetchBytes('./train/line.json')));
 	const settings = TrainConfig;
-	const train = new TrainLine(THREE, line, settings);
+	const asked = getAskedStart(location.search);
+	const train = new TrainLine(THREE, line, settings, asked?.name);
 	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
 	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
 	const toMap = (x: number, z: number): {x: number; z: number} => ({x: origin.x + x * scale, z: origin.y + z * scale});
 	const toLine = (x: number, z: number): {x: number; z: number} => ({x: (x - origin.x) / scale, z: (z - origin.y) / scale});
 
-	const materials = line.materials.map(createMaterial);
-	const railMaterial = new THREE.LineBasicNodeMaterial({color: '#c8ccd0'});
-	const chunks: Chunk[] = line.chunks.map(chunk => {
+	const looks = line.materials.map(look => look.surface ?
+		createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined});
+	const tracks = createTracks();
+	const alignment = new Alignment(line.path, 30);
+
+	const makeChunks = (segment: TrainSegment, rows: Int16Array): Chunk[] => segment.chunks.map(chunk => {
 		const group = new THREE.Group();
 		const at = toMap(chunk.x, chunk.z);
 		group.position.set(at.x, 0, at.z);
 		group.scale.setScalar(scale);
 		group.visible = false;
 		const pieces: Piece[] = chunk.groups.map(([key, first, count]) => {
-			const {shape, along} = unpack(rows, first, count, line.from);
+			const {shape, along} = unpackShape(rows, first, count, segment.base);
 			const geometry = new THREE.BufferGeometry();
 			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			geometry.setAttribute('uv', new THREE.BufferAttribute(layPictures(shape, line.materials[key].tile ?? 1), 2));
+			geometry.setAttribute('uv', new THREE.BufferAttribute(line.materials[key].key === 'parapet' ?
+				layWall(shape, (x, z) => alignment.find(chunk.x + x, chunk.z + z)?.d ?? 0) :
+				layPictures(shape, line.materials[key].tile ?? 1), 2));
+			looks[key].request();
 
-			return {mesh: new THREE.Mesh(geometry, materials[key]), shape, along};
+			return {mesh: new THREE.Mesh(geometry, looks[key].material), shape, along};
 		});
 
-		if (chunk.lines) {
-			const {shape, along} = unpack(rows, chunk.lines[0], chunk.lines[1], line.from);
-			const geometry = new THREE.BufferGeometry();
-			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			pieces.push({mesh: new THREE.LineSegments(geometry, railMaterial), shape, along});
-		}
-
+		pieces.push(...tracks(chunk.tracks.map(run => ({run, ...unpackShape(rows, run[1], run[2], segment.base)}))));
 		pieces.forEach(piece => group.add(piece.mesh));
 		context.world.add(group);
 
-		return {group, x: at.x, z: at.z, pieces, version: 0};
+		return {from: chunk.from, group, x: at.x, z: at.z, pieces, version: 0};
 	});
+
+	const dropChunks = (chunks: Chunk[]): void => {
+		for (const {group, pieces} of chunks) {
+			context.world.remove(group);
+			pieces.forEach(({mesh}) => mesh.geometry.dispose());
+		}
+	};
+
+	const segments = new TrainSegments(line.segments, fetchRows, makeChunks, dropChunks, Load, Drop);
+
+	// the dark inside the mouths of the tunnels; not lit, and from inside one looks straight through it
+	const shadeMaterial = new THREE.MeshBasicNodeMaterial({color: '#060606'});
+	const shades = train.getShades().map(({mouth}) => {
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+		const mesh = new THREE.Mesh(geometry, shadeMaterial);
+		mesh.position.set(origin.x, 0, origin.y);
+		mesh.scale.setScalar(scale);
+		mesh.visible = false;
+		context.world.add(mesh);
+
+		return {mesh, mouth};
+	});
+	let shaded = 0;
+
+	const placeShades = (): void => {
+		if (shaded !== train.version) {
+			train.getShades().forEach(({corners}, i) => {
+				const {geometry} = shades[i].mesh;
+				geometry.attributes.position.array.set(corners);
+				geometry.attributes.position.needsUpdate = true;
+				geometry.computeBoundingSphere();
+			});
+			shaded = train.version;
+		}
+
+		// only where the frame they stand in is drawn
+		for (const {mesh, mouth} of shades) {
+			mesh.visible = isTrackThere(mouth);
+		}
+	};
+
+	/** Is the track at d meters along the line drawn, or is there nothing to draw there */
+	const isTrackThere = (d: number): boolean => {
+		const {segment, chunk} = findChunk(line, d);
+		const made = segments.get(segment);
+
+		return !!made && (!chunk || made.some(c => c.from === chunk.from && c.version > 0));
+	};
 
 	const settle = (chunk: Chunk): void => {
 		for (const {mesh, shape, along} of chunk.pieces) {
@@ -237,7 +294,9 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 	const inTunnel: VehicleSpec['chase'] = {back: train.length / 2 + 3, up: 3};
 	const state = {x: 0, z: 0, heading: 0, speed: 0, steer: 0, lean: 0, run: 0};
 	let isAboard = false;
-	let limit = settings.maxSpeed;
+	let isHeldBack = false;
+	// `?train=<station>`: its platform may stand high over the street one arrives in
+	let arrival = asked && line.stations.find(s => s.name === asked.name);
 
 	const follow = (): void => {
 		const pose = train.pose;
@@ -253,12 +312,60 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 		return top === null ? null : top * scale;
 	};
-	const mover: Mover = {move: (): null => null, floor, blocks: (): boolean => false};
+	const mover: Mover = {
+		move: ({x, z}): {x: number; z: number; feet: number} | null => {
+			// once, as soon as the land there is known: up onto the platform begun at
+			if (!arrival || !train.isKnown(arrival.distance - 20, arrival.distance + 20)) {
+				return null;
+			}
+
+			arrival = null;
+			const top = floor(x, z, Infinity);
+
+			return top === null ? null : {x, z, feet: top};
+		},
+		floor,
+		// a station under the ground: the feet go below the land, and no farther than the platform does
+		isSunk: (x, z): boolean => {
+			const at = toLine(x, z);
+
+			return train.isUnderground(at.x, at.z);
+		},
+		blocks: (x, z, feet): boolean => {
+			const {x: nowX, z: nowZ} = systemManager.getSystem(ControlsSystem).personPosition;
+
+			return mover.isSunk(nowX, nowZ) && floor(x, z, feet) === null;
+		}
+	};
+
+	/** How fast the train may go the way it goes, or would go */
+	const getLimit = (throttle: number): number => {
+		const {speed, distance} = train.state;
+		const way = Math.abs(speed) > 0.1 ? Math.sign(speed) : Math.sign(throttle) || 1;
+		const front = way > 0 ? distance : distance - train.length;
+		const next = front + way * Math.max(Margin.meters, Math.abs(speed) * Margin.seconds);
+		const ahead = train.line.path.find(p => p[0] >= front + way * Ahead) ?? train.line.path[way > 0 ? train.line.path.length - 1 : 0];
+		const map = toMap(ahead[1], ahead[2]);
+		const isAheadThere = isTrackThere(front + way * Ahead) &&
+			systemManager.getSystem(ControlsSystem).collision.isLoaded(map.x, map.z);
+
+		return getSpeedLimit(isTrackThere(next), isAheadThere, settings.maxSpeed, SlowSpeed);
+	};
 
 	const ride: Ride = {
 		state, spec: rules, scale, depth: (): number => 0,
 		move: (input, seconds): void => {
-			// no faster than the map comes: braked down to a walk while what lies ahead is not there
+			// no faster than the map and the track come: braked down to a walk while what lies ahead is not there, and
+			// stopped before track that is not drawn
+			const limit = getLimit(input.throttle);
+			isHeldBack = limit === 0;
+
+			if (isHeldBack) {
+				train.stop();
+				follow();
+				return;
+			}
+
 			const tooFast = Math.abs(train.state.speed) > limit;
 			train.step(tooFast ? 0 : input.throttle, tooFast || input.handbrake, seconds);
 			follow();
@@ -281,7 +388,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			return ride;
 		},
 		get canLeave(): boolean {
-			return Math.abs(train.state.speed) < 0.5 && !train.isInTunnel;
+			return Math.abs(train.state.speed) < 0.5 && train.canGetOut;
 		},
 		exit: (): {x: number; z: number} | null => {
 			const {collision} = systemManager.getSystem(ControlsSystem);
@@ -306,12 +413,41 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			const hint = window.matchMedia('(pointer: coarse)').matches ? '油門＝開，煞車＝停、再按倒車' : 'W 開・S 煞車、倒車・空白煞車';
 			const station = train.station;
 
-			return `${station ? station + '　' : ''}${Math.round(Math.abs(train.state.speed) * 3.6)} km/h　${hint}`;
+			return `${isHeldBack ? '軌道載入中　' : ''}${station ? station + '　' : ''}${Math.round(Math.abs(train.state.speed) * 3.6)} km/h　${hint}`;
 		}
+	};
+
+	let dug = 0;
+	let shape: string = null;
+
+	// the ground gives way (cuttings before the tunnel, nothing growing on the track); anew only where that changed
+	const dig = (): void => {
+		const made = train.getGroundCut(origin, scale);
+		dug = train.version;
+
+		if (made.shape === shape) {
+			return;
+		}
+
+		const {heights} = context;
+
+		shape = made.shape;
+		heights.setCut(made.cut);
+		// the feet go by the finest squares
+		systemManager.getSystem(TerrainSystem).terrainHeightProvider.lid = (x, z): number => made.cut.top(x, z, heights.cellSizes[0]);
 	};
 
 	let wait = 0;
 	let drawn = 0;
+
+	const {steepest, steepestFoot} = settings.over;
+
+	// bridges of the map across the line go over it (three/bridges.ts); their sizes are said there
+	context.underpass = {
+		version: (): number => train.version,
+		road: train.getUnderpass(origin, scale, RoadThickness, steepest),
+		foot: train.getUnderpass(origin, scale, FootThickness, steepestFoot)
+	};
 
 	systemManager.getSystem(RideSystem).train = handle;
 	follow();
@@ -331,6 +467,10 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 					return height === null ? null : height / scale;
 				});
+
+				if (dug !== train.version) {
+					dig();
+				}
 			}
 
 			if (controls.walkState === 'walking') {
@@ -339,21 +479,15 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 			isAboard = isAboard && controls.ride === ride;
 
-			if (isAboard) {
-				const way = train.state.speed < 0 ? -1 : 1;
-				const front = way > 0 ? train.state.distance : train.state.distance - train.length;
-				const ahead = train.line.path.find(p => p[0] >= front + way * Ahead) ?? train.line.path[way > 0 ? train.line.path.length - 1 : 0];
-				const map = toMap(ahead[1], ahead[2]);
-				limit = controls.collision.isLoaded(map.x, map.z) ? settings.maxSpeed : SlowSpeed;
-			}
-
 			const camera = controls.personPosition;
+			const here = toLine(camera.x, camera.z);
+			segments.update(here.x, here.z, deltaTime);
 			let isSettled = false;
 
-			for (const chunk of chunks) {
+			for (const chunk of segments.all.flat()) {
 				const isNear = Math.hypot(chunk.x - camera.x, chunk.z - camera.z) < Within * scale;
 
-				// one piece a frame: there are some thirty
+				// one piece a frame
 				if (isNear && chunk.version !== train.version && !isSettled) {
 					settle(chunk);
 					isSettled = true;
@@ -361,8 +495,18 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 				}
 
 				chunk.group.visible = isNear && chunk.version > 0;
+
+				for (const {mesh, within} of chunk.pieces) {
+					if (within) {
+						const {center, radius} = mesh.geometry.boundingSphere ?? NoSphere;
+						mesh.visible = Math.hypot(
+							chunk.x + center.x * scale - camera.x, chunk.z + center.z * scale - camera.z
+						) < (within + radius) * scale;
+					}
+				}
 			}
 
+			placeShades();
 			placeCars();
 			cars.forEach(car => car.visible = drawn > 0);
 		}

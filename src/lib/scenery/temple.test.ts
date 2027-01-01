@@ -1,27 +1,32 @@
-import {getTempleCenter, getTempleStep, getTempleWalls, levelForTemple, TempleConfig} from "./temple";
+import {fromTemple, TempleConfig, TemplePose, toTemple} from "./temple";
 
 describe('the temple of the island', () => {
-	it('lies on level ground, and leaves the land far from it', () => {
-		const center = getTempleCenter();
+	it('lies as the island does, its front to the south', () => {
+		const front = fromTemple(0, 10);
+		const right = fromTemple(10, 0);
 
-		expect(levelForTemple(center.x, center.z, 9)).toBeCloseTo(TempleConfig.site.level);
-		expect(levelForTemple(center.x + 500, center.z, 9)).toBe(9);
-	});
-
-	it('has a platform with steps in front', () => {
-		const {y, z1, stepDepth, steps} = TempleConfig.floor;
-
-		expect(getTempleStep(0, 0)).toBe(y);
-		expect(getTempleStep(0, z1 + stepDepth / 2)).toBeCloseTo(y * 2 / 3);
-		expect(getTempleStep(0, z1 + stepDepth * (steps - 0.5))).toBeNull();
-		expect(getTempleStep(30, 0)).toBeNull();
+		// of the map x is the north, z the east
+		expect(front.x).toBeLessThan(TemplePose.x - 9);
+		expect(front.z).toBeCloseTo(TemplePose.z);
+		expect(right.z).toBeGreaterThan(TemplePose.z + 9);
+		expect(toTemple(front.x, front.z).z).toBeCloseTo(10);
 	});
 
 	it('places only what it has', () => {
 		for (const {item} of TempleConfig.place) {
 			expect(TempleConfig.files[item]).toBeDefined();
 		}
-
-		expect(getTempleWalls(0, 1).length % 18).toBe(0);
 	});
+});
+
+test('the two raised on tables stand on them, not above them', () => {
+	// the top of the altar table in its file
+	const Top = 1.07;
+
+	for (const item of ['dizang', 'wenshu']) {
+		const statue = TempleConfig.place.find(place => place.item === item);
+		const table = TempleConfig.place.find(({item: other, at}) => other === 'altarTable' && at[0] === statue.at[0] && at[2] === statue.at[2]);
+
+		expect(table.at[1] + Top * table.scale * table.stretch).toBeCloseTo(statue.at[1], 1);
+	}
 });

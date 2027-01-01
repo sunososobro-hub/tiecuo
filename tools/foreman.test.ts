@@ -1,4 +1,4 @@
-// The foreman's check for issues nobody picked up (#1108): .agent/foreman.sh runs read-only against a made-up `gh`.
+// The foreman's check for issues nobody picked up (#1108) and for its own free places (#1294): .agent/foreman.sh runs read-only against a made-up `gh`.
 import {execFileSync} from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -12,7 +12,7 @@ const issue = (number: number, {title = `單 ${number}`, labels = ['P1'], hours 
 	({number, title, body, updated_at: ago(hours), draft: false, user: {login: user}, labels: labels.map(name => ({name})),
 		comments: comments.length, texts: comments, ...(pr ? {pull_request: {}} : {})});
 
-const run = (issues: any[], queue: string, pulls: any[] = []): string => {
+const run = (issues: any[], queue: string, pulls: any[] = [], claims: any[] = []): string => {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-'));
 	const open = [
 		issue(495, {body: 'level: 2', labels: ['needs-owner']}),
@@ -22,6 +22,7 @@ const run = (issues: any[], queue: string, pulls: any[] = []): string => {
 	const write = (name: string, value: unknown): void => fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
 	write('open.json', open);
 	write('pulls.json', pulls);
+	write('claims.json', claims);
 	for (const one of open) write(`c${one.number}.json`, one.texts.map((body: string) => ({body, user: {login: 'sunososobro-hub'}})));
 	// Answers what the script asks for; any write fails the run
 	fs.writeFileSync(path.join(dir, 'gh'), `#!/usr/bin/env bash
@@ -35,7 +36,7 @@ for ((i=0; i<\${#args[@]}; i++)); do
   esac
 done
 case "$url" in
-  */comments?since=*) out='[]';;
+  */comments?since=*) out=$(cat claims.json);;
   */issues/*/comments*) n="\${url#*/issues/}"; out=$(cat "c\${n%%/*}.json");;
   *'issues?state=open'*'&page=1') out=$(cat open.json);;
   *'pulls?state=open'*) out=$(cat pulls.json);;
@@ -72,7 +73,7 @@ test('lists what nobody picked up, and nothing that is left out on purpose', () 
 		issue(16, {labels: ['P1', 'needs-owner']}),
 		issue(17, {labels: ['P1', 'needs-opus']}),
 		issue(18, {labels: ['P1', '外包']}),
-		issue(19, {title: '【GPT 專用】美術'}),
+		issue(19, {title: '【GPT 專用】美術'}), // no model family is left out any more (#1294)
 		issue(20),
 		issue(21),
 		issue(22),
@@ -85,8 +86,8 @@ test('lists what nobody picked up, and nothing that is left out on purpose', () 
 		{title: '河面（#21）', body: '', head: {ref: 'other'}},
 		{title: '修一下', body: 'Closes #22', head: {ref: 'other2'}}
 	]);
-	expect(listed(out, '漏撿').sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5]);
-	expect(out).toContain('漏撿 5 張');
+	expect(listed(out, '漏撿').sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 19]);
+	expect(out).toContain('漏撿 6 張');
 	expect(out).toContain('結論 GO');
 });
 
@@ -109,4 +110,38 @@ test('nothing lost and no other yellow lamp stays STOP', () => {
 	const out = run([issue(40, {labels: ['P1', 'claimed'], hours: 0}), issue(41, {hours: 1})], '無');
 	expect(out).toContain('5 補單 🟢');
 	expect(out).toContain('結論 STOP');
+});
+
+const many = (from: number, count: number, labels: string[], hours = 0): any[] =>
+	Array.from({length: count}, (_, i) => issue(from + i, {labels: ['P1', 'claimed', ...labels], hours}));
+const room = (out: string): number => +out.match(/這輪可接 (\d+)/)[1];
+
+test('only the issues the foreman took itself use up its places', () => {
+	const waiting = issue(60);
+	const sentOnly = run([...many(100, 9, []), waiting], '#60');
+	expect(sentOnly).toContain('在跑 9（總工頭 0/4、指名派工 9）');
+	expect(room(sentOnly)).toBe(1);
+	expect(sentOnly).toContain('結論 GO');
+
+	expect(room(run([...many(100, 9, []), ...many(200, 3, ['總工頭']), waiting], '#60'))).toBe(1);
+
+	const full = run([...many(100, 9, []), ...many(200, 4, ['總工頭']), waiting], '#60、#61');
+	expect(full).toContain('在跑 13（總工頭 4/4、指名派工 9）');
+	expect(room(full)).toBe(0);
+	expect(full).toContain('結論 STOP（名額滿，總工頭 4 張在做');
+});
+
+test('the day limit counts every claim and leaves no place', () => {
+	// The same full page comes back for every page asked for, so this is far over the limit
+	const claims = Array.from({length: 100}, () => ({body: '認領（指名派工）', created_at: ago(1), user: {login: 'sunososobro-hub'}}));
+	const out = run([issue(60)], '#60', [], claims);
+	expect(out).toContain('1 煞車 🛑');
+	expect(room(out)).toBe(0);
+});
+
+test('a sent worker that went quiet is still listed as stuck', () => {
+	const out = run([...many(100, 1, [], 1), ...many(200, 1, ['總工頭'], 1)], '無');
+	expect(out).toContain('3 卡住 🟡 2 張');
+	expect(out).toContain('   單 #100 ');
+	expect(out).toContain('   單 #200 ');
 });

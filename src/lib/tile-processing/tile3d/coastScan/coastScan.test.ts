@@ -2,7 +2,6 @@
 // heights of the survey at the corners of its grid. Tiles: our own map of 2026-12-28, © OpenStreetMap contributors (ODbL),
 // buildings also from Overture (CC BY 4.0). Heights: 內政部 20 m DTM, 21 x 21 corners from two cells south-west of the tile
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {
@@ -21,13 +20,13 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 
 import * as fs from "fs";
 import {QuayTop} from "~/lib/earthworks/coast";
-import EarthworksMap, {getFirstCell} from "~/lib/earthworks/EarthworksMap";
-import {CellSize, getCornerWeights, TileCells} from "~/lib/earthworks/grid";
+import {CellSize, TileCells} from "~/lib/earthworks/grid";
 import MathUtils from "~/lib/math/MathUtils";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
+import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/shoreNumbers";
+import getMapmoor from "~/lib/mapmoor";
 
 type Height = (x: number, z: number) => number;
 
@@ -46,7 +45,7 @@ function getLand(x: number): Height {
 		const [a, b] = [px, pz].map(v => Math.max(-2, Math.min(Side - 3 - 1e-6, v / CellSize)));
 		const [i, j] = [Math.floor(a), Math.floor(b)];
 		const at = (i + 2) * Side + j + 2;
-		const weights = getCornerWeights(i, j, a - i, b - j);
+		const weights = getMapmoor().getCornerWeights(i, j, a - i, b - j);
 
 		return weights[0] * heights[at] + weights[1] * heights[at + Side] + weights[2] * heights[at + 1] + weights[3] * heights[at + Side + 1];
 	};
@@ -70,8 +69,8 @@ async function load(x: number, hasEarthworks: boolean): Promise<{tile: Tile3DFea
 
 /** Above the sea, meters */
 function getGround(x: number, {earthworks}: Tile3DFeatureCollection): Height {
-	const works = new EarthworksMap();
-	const [cellX, cellZ] = getFirstCell(x, Y);
+	const works = getMapmoor().createEarthworksMap();
+	const [cellX, cellZ] = getMapmoor().getFirstCell(x, Y);
 	const land = getLand(x);
 
 	works.add(earthworks, cellX, cellZ);

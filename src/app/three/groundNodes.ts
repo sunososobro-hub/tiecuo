@@ -31,12 +31,13 @@ export const getGroundPlace = (meters: any): GroundPlace => kit().groundPlace(me
 export const groundTexture = (map: any, layer: any, place: GroundPlace, size: number): any => kit().groundTexture(map, layer, place, size);
 
 /** Built-up land nobody looks after. x: concrete, y: weeds, z: brightness of the concrete */
-export const groundYard = (at: any, concreteShare: any, pixel: any): any => kit().groundYard(at, concreteShare, pixel);
+export const groundYard = (at: any, concreteShare: any, pixel: any, joints?: object): any =>
+	kit().groundYard(at, concreteShare, pixel, joints);
 
 /** Distance in metres to a painted line, turned into its share of the pixel */
 export const paintLine = (distance: any, halfWidth: number, pixelSize: any): any => kit().paintLine(distance, halfWidth, pixelSize);
 
-/** The pictures and all the mixing are in sRGB, as in the old engine; light is not */
+/** The pictures and all the mixing are in sRGB; light is not */
 export const toLinear = (color: any): any => sRGBTransferEOTF(color);
 
 export {Discard, If, vec4};

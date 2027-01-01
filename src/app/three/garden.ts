@@ -8,14 +8,14 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {getIslandFloor} from "~/app/terrain/islandLand";
 import gameHud from "~/app/gameHud";
-import {isIslandShown} from "~/lib/scenery/island";
-import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
+import {isSeaOpen} from "~/lib/scenery/sea";
+import {hasGarden, SnorkelConfig} from "~/lib/scenery/snorkel";
 
-// With WebGPU one who goes under water off the reef is in the garden of abyssal-garden/ (#1118). It is made
-// ready near the water, which is where the island is entered, and let go of again far from it (gardenDoor.ts). Whoever goes
+// With WebGPU one who goes under water in the sea is in the garden of abyssal-garden/ (#1118). It is made
+// ready near the water, which is where 雲蓮島 and the beach of 綠島 are entered, and let go of again far from it (gardenDoor.ts). Whoever goes
 // under before it is ready waits behind the colour of water. Where there is no garden, and once it has failed, there is the
-// water of reef/reef.ts, and a line that says so (gardenStatus.ts). A phone with little memory only gets it ready once one
-// wades in, and lets go of it on the way out of the water; one on which it took the page down does not get it again
+// water of reef/reef.ts, and a line that says so (gardenStatus.ts). A phone with little memory gets
+// only its shaders and big models ready there, the world once one wades in, and lets go of that on the way out of the water (#1281); one on which it took the page down does not get it again
 
 /** Seconds between two looks at how far the water is */
 const Look = 0.5;
@@ -97,7 +97,7 @@ function getObstacle(context: ThreeContext, record: GardenRecord | null, memory:
 }
 
 export default function createGarden(context: ThreeContext): ThreePart {
-	if (!isIslandShown()) {
+	if (!isSeaOpen()) {
 		return {};
 	}
 
@@ -120,7 +120,12 @@ export default function createGarden(context: ThreeContext): ThreePart {
 	const isRoomy = device !== 'weak';
 
 	const controls = context.systemManager.getSystem(ControlsSystem);
-	const isDeep = (x: number, z: number): boolean => isSnorkelPlace(x, z) && getIslandFloor(x, z) < -Deep;
+	/** Sea with the garden that one can go under in. Off the map of 雲蓮島 the depth is only known around one who swims, so any sea counts */
+	const isDeep = (x: number, z: number): boolean => {
+		const floor = getIslandFloor(x, z);
+
+		return hasGarden(x, z, floor) && (floor === null ? controls.seaFloor.get(x, z) !== null : floor < -Deep);
+	};
 	const door = obstacle ? null : createDoor({
 		pause: isPaused => gameHud.isPaused = isPaused,
 		comeUp: () => controls.comeUp(),
@@ -146,14 +151,14 @@ export default function createGarden(context: ThreeContext): ThreePart {
 		distance = getWaterDistance(x, z, garden.far, isDeep);
 
 		// a phone has its hands full until the street stands
-		if (!door || !isRoomy || (record && Menu.isEntering)) {
+		if (!door || (record && Menu.isEntering)) {
 			return;
 		}
 
 		const todo = getShoreTask(distance, garden);
 
 		if (todo === 'prepare') {
-			door.prepare();
+			door.prepare(!isRoomy);
 		} else if (todo === 'release') {
 			door.release();
 		}
@@ -163,7 +168,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 		// not with the pictures of the game: it stands still while one waits or is in
 		setInterval(() => panel(describeStatus(door?.status ?? idle, {
 			離水: Number.isFinite(distance) ? `${Math.round(distance)} 公尺` : `${garden.far} 公尺以上`,
-			裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才開始載）'}`,
+			裝置: `${DeviceNames[device]}${isRoomy ? '' : '（下水才長出世界）'}`,
 			記憶體: memory && `${memory} GB`,
 			核心: navigator.hardwareConcurrency,
 			繪圖: context.renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2'
@@ -172,16 +177,19 @@ export default function createGarden(context: ThreeContext): ThreePart {
 
 	return {
 		update: (deltaTime: number): void => {
-			const isUnder = controls.isSwimming && context.camera.position.y < 0 && context.mapShare < 1;
+			// one only swims in the sea (#1208)
+			const {x, z} = controls.personPosition;
+			const isOver = controls.isSwimming && hasGarden(x, z, getIslandFloor(x, z));
+			const isUnder = isOver && context.camera.position.y < 0 && context.mapShare < 1;
 
 			sinceLook += deltaTime;
 
 			if (door) {
-				if (controls.isSwimming && context.mapShare < 1) {
+				if (isOver && context.mapShare < 1) {
 					// wading in: a few seconds before the eyes are under
 					dryFor = 0;
 					door.prepare();
-				} else if (!isRoomy && (dryFor += deltaTime) > Ashore) {
+				} else if (!isRoomy && !door.isLight && (dryFor += deltaTime) > Ashore) {
 					door.release();
 				}
 			}

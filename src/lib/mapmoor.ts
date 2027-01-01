@@ -5,18 +5,15 @@ import type {Loaded, MapmoorName} from "../../mapmoor/loader.js";
 
 /** Every function of it the game calls. A release that lacks one is not used */
 export const MapmoorNeeds = [
-	'classifyGround', 'parseGroundChoices', 'getPathParams', 'getPathParamsFromTags',
-	// reading map tiles and OSM tags (lib/tile-processing/vector)
-	'createVectorTileSource', 'createVectorTileReader', 'createOverpassReader', 'createMapboxReader', 'createKeptSource',
-	'readVectorTileLayers', 'decodeVectorTileLayers', 'convertCommandsToPoints', 'convertCommandsToLineString',
-	'convertCommandsToPolygon', 'getBuildingParams', 'getAreaQualifiers',
-	// what lines are by their neighbours (tile3d/judgedLines.ts)
-	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines',
+	'classifyGround', 'parseGroundChoices', // reading map tiles and OSM tags (lib/tile-processing/vector)
+	'createVectorTileSource', 'createVectorTileReader', 'readVectorTileLayers', 'convertCommandsToPolygon', 'decodeVectorTile', 'getBuildingParams',
+	// what lines and bare ground are by their neighbours (tile3d/judgedLines.ts)
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// what is built into the land (lib/earthworks)
-	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createCoast', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights',
 	// the heights of the land (app/terrain)
-	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand', 'decodeTerrarium',
+	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',
@@ -24,8 +21,17 @@ export const MapmoorNeeds = [
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
+	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
+	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks',
 	// buildings and the areas of the map, and the houses made of the game's parts
-	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder'
+	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// where the dense wood has room to stand (tile3d/forestRoom.ts)
+	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
+	// the one rule for doors, shutters and windows (#1203)
+	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
+	// what may be put on a surface (three/landCover.ts), and beside or on what takes up room there (three/OccupiedGround.ts)
+	'getSurface', 'mayStand', 'createOccupied', 'getOccupant', 'createDitchLines', 'clearWeedClumps'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

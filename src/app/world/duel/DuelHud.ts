@@ -13,7 +13,7 @@ box-sizing:border-box;padding:6px 14px;border-radius:12px;background:rgba(16,14,
 .duel-end h2{margin:0;font-size:clamp(28px, 8vh, 48px);color:#ffd23a}
 .duel-end p{margin:0}
 .duel-end div{display:flex;gap:12px;margin-top:8px}
-.duel-end button{min-height:52px;padding:0 22px;border-radius:12px;border:2px solid #fff;background:#a3301f;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.duel-end button{min-height:52px;padding:0 22px;border-radius:var(--ui-radius,10px);border:1px solid var(--ui-line,#fff5);background:var(--ui-accent,#b3261e);color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 .duel-end button + button{background:transparent}
 html.is-duel .infect-top,html.is-duel .infect-say{display:none}
 .duel-bar[hidden],.duel-say[hidden],.duel-end[hidden],.duel-bar i[hidden]{display:none}

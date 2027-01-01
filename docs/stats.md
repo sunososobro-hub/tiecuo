@@ -102,6 +102,16 @@ FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='btn' AND day>='2026-12-31'
   AND (label LIKE 'in-%' OR label LIKE 'minute-%' OR label='bite-infect') GROUP BY 1;
 ```
 
+## 第一口之前走到哪一步（#1295）
+
+當殭屍（不含放鬆、浮潛、打殭屍、雙人），這次造訪第一口之前走到的步，借用 `btn` 事件，一次造訪各一次：`first-coach` 引導第一步出現、`first-nocoach` 引導沒出現（不是新玩家或以前略過）、`first-walk` 走了 2 公尺、`first-near` 有人在咬得到的地方（「咬」有用了）、`first-miss` 按了咬但沒中、`first-refill` 一直沒咬到（`Tuning.firstBite` 的時限）、補了一個人。這次略過引導看 `coach-skip`。分母是 `in-infect`，合併上線的隔天起改日期：
+
+```sql
+WITH e AS (SELECT label, sum(n) n FROM pm_event WHERE game='tiecuo' AND dev=0 AND name='btn' AND day>='2027-01-03' GROUP BY label)
+SELECT label 步, n 造訪, round(100.0*n/(SELECT n FROM e WHERE label='in-infect'),1) 佔當殭屍進場
+FROM e WHERE label LIKE 'first-%' OR label IN ('coach-skip','bite-infect','in-infect') ORDER BY n DESC;
+```
+
 ## 按鈕：每顆有多少造訪按過（#909）
 
 按鈕和它的快捷鍵送 `btn` 事件，只有名稱（名單在 `src/app/playStats.ts` 的 `Buttons`，`ev.js` 不收名單外的），不記座標、輸入的字、存檔或店名地名。**同一次造訪同一顆只送一次**，所以 `n` 就是「按過的造訪數」，不是按了幾下。加按鈕：寫 `data-stat='名稱'`（按住型或快捷鍵呼叫 `pressed('名稱')`），名稱加進名單。

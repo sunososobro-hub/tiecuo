@@ -12,7 +12,7 @@ const Source = path.join(__dirname, '../..');
 const Resources = path.join(Source, 'resources');
 const Media = /\.(glb|gltf|bin|obj|fbx|webp|png|jpe?g|gif|svg|ktx2?|hdr|wav|mp3|ogg|m4a|flac)$/i;
 /** Fonts and icons are not part of the rule */
-const Exempt = ['/textures/data/Inter-Regular.webp', '/images/favicon.png', '/images/icon-192.png'];
+const Exempt = ['/images/favicon.png', '/images/icon-192.png'];
 /** Files that still put a shape together out of boxes, and the issue that ends it. Do not add to it: make the model in meshmoor */
 const BuiltInCode: Record<string, string> = {
 	'app/objects/models/HouseModels.ts': 'the builder itself: houses grow by rules out of parts of the library'
@@ -82,13 +82,14 @@ it('has a place in the library for every flat texture', () => {
 // all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
 const Reserved = ['/reserved/home-bg.jpg'];
 // temporary stand-ins decided in #1033, until meshmoor#440 has the models; templeAssets.test.ts holds the folder to temple.json
-const Temporary = '/reserved/temple/';
+// and the town around the temple as it was (#1194), held to its settings by town.test.ts
+const Temporary = ['/reserved/temple/', '/reserved/town/'];
 
 it('has no model, picture or sound in this repo that is not from the library', () => {
 	const known = new Set([...all.map(file => file.local), ...Exempt]);
 
 	expect(walk(Source).filter(file => Media.test(file)).map(file => `/${path.relative(Resources, file)}`)
-		.filter(file => !known.has(file) && !Reserved.includes(file) && !file.startsWith(Temporary))).toEqual([]);
+		.filter(file => !known.has(file) && !Reserved.includes(file) && !Temporary.some(folder => file.startsWith(folder)))).toEqual([]);
 });
 
 it('knows every place in the library that is written in the code', () => {
@@ -173,7 +174,9 @@ it('builds no new shapes in code', () => {
 it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
-		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are'
+		'app/three/train/surfaces.ts': 'one plain color until the file has come (#1282)',
+		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are',
+		'app/world/guess/GuessMap.ts': 'not a picture: the map of the quiz, drawn from the town borders'
 	};
 	const painters = code.filter(file => /\bfillStyle\b|\bstrokeStyle\b|CanvasTexture/.test(fs.readFileSync(file, 'utf8')))
 		.map(file => path.relative(Source, file)).filter(file => file.startsWith('app') && !file.startsWith('app/ui'));

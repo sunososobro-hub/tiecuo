@@ -1,5 +1,6 @@
-import {getForestShares} from "~/app/three/forestLand";
-import getForestRoom, {readForestRoom, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
+import {getForestShares, guessTrees} from "~/app/three/forestLand";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 
 jest.mock('three/webgpu', () => ({}), {virtual: true});
@@ -18,7 +19,8 @@ const area = (type: string, ...rings: [number, number][][]): any => ({
 const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const line = (descriptor: any, ...points: [number, number][]): any => ({descriptor, nodes: points.map(([x, y]) => node(x, y))});
 const everywhere = area('forest', square(-12, -12, Size + 12, Size + 12));
-const at = (room: Uint8Array, x: number, y: number): number => readForestRoom(room, x / Size, y / Size);
+const at = (room: Uint8Array, x: number, y: number): number => getMapmoor().readForestRoom(room, x / Size, y / Size);
+const getForestRoom = (map: any, scale: number): Uint8Array => getMapmoor().getForestRoom({map, scale});
 
 describe('What grows in the room the map leaves', () => {
 	it('should keep the road free, let shrubs up to it and trees a few meters away', () => {
@@ -66,3 +68,14 @@ describe('What grows in the room the map leaves', () => {
 		expect(getForestShares(3, 0.4).plants).toBe(1);
 		expect(getForestShares(3, 0.9).plants).toBe(0);
 	});});
+
+describe('Trees on hills whose map has not come (#1207)', () => {
+	it('should stand where the ground is drawn as wood: on slopes, not on plains, by the sea, on the highest ridges or on cliffs', () => {
+		expect(guessTrees(0.5, 300)).toBe(1);
+		expect(guessTrees(0.05, 300)).toBe(0);
+		expect(guessTrees(0.05, 1500)).toBe(1);
+		expect(guessTrees(0.5, 40)).toBe(0);
+		expect(guessTrees(0.5, 4000)).toBe(0);
+		expect(guessTrees(2, 300)).toBe(0);
+	});
+});

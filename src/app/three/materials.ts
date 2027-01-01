@@ -12,10 +12,9 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {StripeMark} from "~/lib/tile-processing/tile3d/quayWalls";
+import {SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
-import {SeaLevelFlag} from "~/lib/tile-processing/tile3d/seaSurface";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
 	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
@@ -27,8 +26,8 @@ import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
 import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
-import {getSteepGround} from './steepGround';
-import {getWaterSurface} from "~/app/three/waterSurface";
+import {getSteepGround, isTooSteepToPave} from './steepGround';
+import {getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -40,8 +39,7 @@ import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
 import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
-import {PavedBlock} from "~/app/three/pavedBlocks";
-import {getFinerJoints} from "~/app/three/slabJoints";
+import {YardJoints} from "~/app/three/grassLand";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
 import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
@@ -333,6 +331,23 @@ export default class MapMaterials {
 		this.wire = this.createWire();
 	}
 
+	/** The ripples all water reads */
+	public get waterPicture(): any {
+		return this.pictures.water;
+	}
+
+	/** Water of a shape of its own (`getStream`), which has the attributes `shore` and `flow` */
+	public createStream(): any {
+		const material = new THREE.MeshStandardNodeMaterial();
+
+		setSurface(material, () => getStream(
+			this.pictures.water, positionWorld.xz.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(),
+			varying(attribute('shore', 'float')), varying(attribute('flow', 'vec2'))
+		), MaterialScale.water, true);
+
+		return material;
+	}
+
 	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
 	public get landPosition(): any {
 		return Fn(() => {
@@ -380,15 +395,12 @@ export default class MapMaterials {
 				.depth(int(slot)).level(0).xy;
 			const inPicture = vec2(inTile.x, inTile.y.oneMinus()).toVar();
 			const landUse = readLandUse(inPicture).toVar();
-			// The same, some meters away: a paving block is laid by its middle
-			const usageAt = (offset: any): any =>
-				select(isLoaded, readLandUse(inPicture.add(vec2(offset.y, offset.x).div(Config.TileSize)).clamp(0, 1)).x, 0);
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
-				ground, land: land.texture, grass: grass.texture, usage, usageAt, groundGrime
+				ground, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, {
 				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
 				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
@@ -396,7 +408,7 @@ export default class MapMaterials {
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
-				block: PavedBlock, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+				joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
 			}, {groundHash, groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
@@ -642,7 +654,7 @@ export default class MapMaterials {
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
 
-				// The curb of a quay beside a road (quayWalls.ts): yellow and black, slanted, a metre from one yellow to the next
+				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
 				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
 					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
@@ -663,6 +675,7 @@ export default class MapMaterials {
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
 			Discard(this.isMadeGround(at, vNormal.x));
+			Discard(isTooSteepToPave(at, vSlope));
 
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
@@ -671,11 +684,11 @@ export default class MapMaterials {
 
 			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
 
-			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
+			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain)
 			If(id.equal(ProjectedTextures.Concrete), () => {
-				const yard = groundYard(at, float(0.5), place.pixel);
+				const yard = groundYard(at, float(0.5), place.pixel, YardJoints);
 
-				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)).mul(getFinerJoints(at, place.pixel)));
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
 			});
 
 			return light({
@@ -688,7 +701,7 @@ export default class MapMaterials {
 		return material;
 	}
 
-	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see earthworksCutter */
+	/** Where a road is cut into the land nothing grows, up to a ragged edge on the bank. share: see mapmoor's `cutInCell` */
 	private isMadeGround(at: any, share: any): any {
 		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
 
@@ -711,7 +724,7 @@ export default class MapMaterials {
 		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};
 	}
 
-	/** `wearRoad` of projected.frag: asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
+	/** Asphalt of small stones, crisp lines, dust at the very edge. How it ages: roadWear.ts */
 	private getRoad(at: any, id: any, up: any): Surface {
 		const {ground: pictures} = this.pictures;
 		const {wetness} = this.view;
@@ -746,7 +759,7 @@ export default class MapMaterials {
 		const bump = float(1).toVar();
 
 		If(isArea.not(), () => {
-			// The whole number in front of the U says how many lanes there are, see getRoadUV
+			// The whole number in front of the U says how many lanes there are, see mapmoor's getRoadUV
 			const code = floor(place.x.div(3)).toVar();
 			const lanes = mod(code, 81);
 			const forward = mod(lanes, 9).toVar();
@@ -806,7 +819,7 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
 	}
 
-	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
+	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: mapmoor's `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
 	public createDeck(): any {
 		const material = new THREE.MeshStandardNodeMaterial();
 		const id = varying(attribute('road', 'float')).round();
@@ -922,14 +935,14 @@ export default class MapMaterials {
 	}
 
 	/**
-	 * Leaves, petals and pots of the models in objects/models/plantList.ts, drawn as `instanceGeneric.frag` of the old
-	 * engine draws them. `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
+	 * Leaves, petals and pots of the models in objects/models/plantList.ts.
+	 * `isFar` is the last level of detail, pictures crossing each other. Each mesh brings its own picture (`ownPicture.ts`)
 	 */
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const isCard = uv().x.greaterThan(1.5);
 		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
-		const color = ownPicture('picture', place);
+		const color = ownPicture('picture', place, true);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
 		const texel = fwidth(place.mul(ownPictureSize('picture')));
 		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(isFar ? varying(select(isCard, float(0), float(0.25))) : 0.25).add(1));
@@ -938,7 +951,7 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
 		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
 		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
-		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+		material.colorNode = vec4(color.rgb.mul(varying(toLinear(attribute('color', 'vec3')))), 1);
 
 		if (isFar) {
 			this.turnCards(material, isCard);
@@ -1025,7 +1038,7 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.tree.roughness).min(1);
 		// A mask and not Discard: the shadow has to know the shape of the leaves
 		material.maskNode = color.a.greaterThan(0.5);
-		// Toward the green of the models that stand nearer (plantList.ts), as in tree.frag of the old engine
+		// Toward the green of the models that stand nearer (plantList.ts)
 		material.colorNode = vec4(toLinear(color.rgb.mul(vec3(1.3, 1.42, 1.15)).min(1)), 1);
 
 		return material;

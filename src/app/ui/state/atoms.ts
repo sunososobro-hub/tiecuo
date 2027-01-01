@@ -3,7 +3,6 @@ import {bidirectionalSyncEffect, StateStorage} from "~/app/ui/state/utils";
 import {SettingsObjectEntry} from "~/app/settings/SettingsObject";
 import {SettingsSchema} from "~/app/settings/SettingsSchema";
 import {OverpassEndpoint} from "~/app/systems/TileLoadingSystem";
-import RenderGraphSnapshot from "~/app/ui/RenderGraphSnapshot";
 
 export interface AtomsCollection {
 	activeFeature: RecoilState<{type: number; id: number}>;
@@ -14,7 +13,6 @@ export interface AtomsCollection {
 	mapTimeMode: RecoilState<number>;
 	resourcesLoadingProgress: RecoilState<number>;
 	resourceInProgressPath: RecoilState<string>;
-	renderGraph: RecoilState<RenderGraphSnapshot>;
 	isFlying: RecoilState<boolean>;
 	flightSpeed: RecoilState<number>;
 	walkState: RecoilState<string>;
@@ -60,10 +58,6 @@ export const getAtoms = (
 		resourceInProgressPath: atom({
 			key: 'resourceInProgressPath',
 			effects: [bidirectionalSyncEffect('resourceInProgressPath', commonStorage)]
-		}),
-		renderGraph: atom({
-			key: 'renderGraph',
-			effects: [bidirectionalSyncEffect('renderGraph', commonStorage)]
 		}),
 		isFlying: atom({
 			key: 'isFlying',

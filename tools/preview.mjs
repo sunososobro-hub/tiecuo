@@ -8,11 +8,11 @@
 // REAL=1 uses the real map (needs curl and the network; what came once is kept in /tmp/tiecuo-map-cache), CHROME=path picks the browser
 // MAP_POINTER=v/map-test.json with REAL=1: the cut that file names in the place of the live one (v/map.json), to see it before anybody plays on it (mapmoor#8). Asked for anew each time
 // SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
-// ENGINE=three draws with the new engine on WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
+// ENGINE=three lets the browser have WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|風景, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
@@ -30,6 +30,8 @@
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
 // GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
+// TRAIN_LINE=1: open land with the map's two railway ways along the line of the scenery train (#1163) and a road over its tunnel. With QUERY=train
+// HILL=lat,lon,lat,lon,metres: the ground is so much higher within 30 m of the stretch between the two places, as before 90 m from it: a hill over that tunnel
 // STORES=1 adds ?stores: one building of each kind around the start of the game
 // FUJI=1 raises a made-up cone as high and as wide as Mount Fuji where it really is (#694): the real heights come from a server many places cannot reach. With REAL=1 for the roads and houses around it
 // LOW_WALLS=1 puts walls of 1.0, 1.5 and 2.0 m side by side into the meadow of the river country (#950): 24.72303,121.29140 to 121.29240, seen from the south.
@@ -60,13 +62,21 @@ const RV={x:54848,y:28120},rv=(e,s)=>[RV.x+.5+e/LZm,RV.y+.5+s/LZm];
  RV.roads=[['secondary',[rv(0,-700),rv(0,700)]],['residential',[rv(-600,-140),rv(700,-140)]],['residential',[rv(330,-500),rv(350,500)]]]}
 // Sutherland-Hodgman against the tile with its buffer
 function clipArea(p){for(const[k,lim,sign]of[[0,-.03,1],[0,1.03,-1],[1,-.03,1],[1,1.03,-1]]){const o=[];p.forEach((b,i)=>{const a=p.at(i-1),da=(a[k]-lim)*sign,db=(b[k]-lim)*sign;if(da*db<0){const t=da/(da-db);o.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}if(db>=0)o.push(b)});p=o;if(!p.length)break}return p}
-function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
+const mercatorTile=(x,z)=>[(z/20037508.34+1)/2*n,(1-x/20037508.34)/2*n];
+// The path of the line of the scenery train, in tiles; `right` metres beside it
+const trainLine=process.env.TRAIN_LINE&&JSON.parse(fs.readFileSync(new URL('../src/resources/train/line.json',import.meta.url),'utf8')),beside=(i,right)=>{const{origin,path}=trainLine,[,a,b]=path[i],[,c,d]=path[Math.max(0,i-1)],[,e,f]=path[Math.min(path.length-1,i+1)],l=Math.hypot(e-c,f-d),k=1/Math.cos(origin.lat*Math.PI/180);
+ const north=a-(f-d)/l*right,east=b+(e-c)/l*right;return mercatorTile(Math.log(Math.tan((90+origin.lat)*Math.PI/360))*20037508.34/Math.PI+north*k,origin.lon*20037508.34/180+east*k)};
+function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height','railwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'||k==='height'||k[0]==='@'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
  const area=(type,poly)=>{const c=clipArea(poly.map(([a,b])=>[a-x,b-y]));if(c.length>2)add(3,{type,osmId:7000000+(x%100)*100+y%100,osmType:1},c)};
  const far=Math.max(Math.abs(x-cx),Math.abs(y-cy));let id=(x%1000)*100000+(y%1000)*100+1;const road=(c,p)=>add(2,{type:'path',osmId:id++,osmType:1,pathType:c},p);
- if(Math.abs(x-54882)<=2&&Math.abs(y-28049)<=2){
+ if(trainLine){const lay=(tags,a,b)=>{const s=clipLine(a,b,x,y);if(s)add(2,{osmId:id++,osmType:1,...tags},s)};
+  for(const right of[0,-5.6])for(let i=3;i<trainLine.path.length;i+=3)lay({type:'railway',railwayType:'subway'},beside(i-3,right),beside(i,right));
+  // over the middle of the tunnel
+  const middle=trainLine.path.findIndex(p=>p[0]>(trainLine.tunnels[0][0]+trainLine.tunnels[0][1])/2);lay({type:'path',pathType:'residential'},beside(middle,-120),beside(middle,120))
+ }else if(Math.abs(x-54882)<=2&&Math.abs(y-28049)<=2){
   const main=clipLine(lz(-600,0),lz(600,0),x,y);if(main)road('secondary',main);
   for(const q of luzhou.sides){const c=clipLine(lz(q,-120),lz(q,120),x,y);if(c)road('residential',c)}for(const d of[-38,38]){const c=clipLine(lz(-450,d),lz(450,d),x,y);if(c)road('residential',c)}
   luzhou.houses.forEach((h,i)=>{const xs=h.map(p=>p[0]-x),ys=h.map(p=>p[1]-y);if(Math.max(...xs)>0&&Math.min(...xs)<1&&Math.max(...ys)>0&&Math.min(...ys)<1)add(3,{type:'building',osmId:4000000+i,osmType:1},h.map(p=>[p[0]-x,p[1]-y]))})
@@ -106,12 +116,14 @@ const posts=[[24.91338,121.14587,{amenity:'police'}],[24.91338,121.14700,{landus
 // RIDGE=lat,lon is a steep hillside there, rising to the north, bent: with REAL=1 it fills in what our own heights lack for 9 km around (Guanwu and other restricted mountains, really from Terrain Tiles)
 const ridge=process.env.RIDGE?.split(',').map(Number),ridgeAt=ridge&&[(ridge[1]-121.1457)*111320*Math.cos(lat),(ridge[0]-24.9137)*111320];
 const range=(e,n)=>[[2100,300,500],[3600,620,900],[6200,950,1500],[9500,1250,2300]].reduce((h,[at,top,wide],i)=>Math.max(h,top*Math.exp(-(((e-at-260*Math.sin(n/(700+i*330)+i))/wide)**2))*(.72+.2*Math.sin(n/(410+i*170)+i*2)+.08*Math.sin(n/(97+i*31))+.04*Math.sin((n+e)/43))),0);
+const hill=process.env.HILL?.split(',').map(Number),eastNorth=(la,lo)=>{const r=la*Math.PI/180,m=40075016.7*Math.cos(lat)/2**16;return[((lo+180)/360*n-cx-.5)*m,(cy+.5-(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)*m]};
+const mound=(e,k)=>{if(!hill)return 0;const a=eastNorth(hill[0],hill[1]),b=eastNorth(hill[2],hill[3]),dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((e-a[0])*dx+(k-a[1])*dy)/(dx*dx+dy*dy)));return hill[4]*Math.min(1,Math.max(0,(90-Math.hypot(e-a[0]-dx*t,k-a[1]-dy*t))/60))};
 const height=(e,n)=>ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.SEA_LEVEL?0:process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 // Height by the meters from the summit, read off the contour lines, with gullies
 const FujiSides=[[0,3560],[250,3600],[380,3740],[600,3520],[1000,3180],[2000,2560],[3000,2130],[5000,1540],[8000,1110],[12000,880],[20000,700],[40000,500]];
 const fuji=(la,lo)=>{const e=(lo-138.7274)*111320*Math.cos(35.3606*Math.PI/180),k=(la-35.3606)*111320,r=Math.hypot(e,k),a=Math.atan2(k,e),i=Math.max(1,FujiSides.findIndex(s=>s[0]>r)),[r0,h0]=FujiSides[i-1],[r1,h1]=FujiSides[i]??[1e9,500];return h0+(h1-h0)*Math.min(1,(r-r0)/(r1-r0))+Math.min(1,r/1500)*Math.exp(-r/6000)*(26*Math.sin(a*23+r/900)+14*Math.sin(a*61-r/500))};
-function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=(process.env.FUJI?fuji(Math.atan(Math.sinh(Math.PI*(1-2*(y+j/256)/nz)))*180/Math.PI,(x+i/256)/nz*360-180):height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m))+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
+function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=(process.env.FUJI?fuji(Math.atan(Math.sinh(Math.PI*(1-2*(y+j/256)/nz)))*180/Math.PI,(x+i/256)/nz*360-180):height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+mound(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m))+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
  const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
 // Shops, banks, stations ... for the made-up town, as tools/map/profile.py writes them: layer `supply`, and `shops` for the kinds without supplies (#243). In tiles of level 16
 const SITES=[[.18,.47,{railway:'station'}],[.24,.47,{amenity:'fire_station'}],[.43,.47,{shop:'convenience'}],[.43,.55,{shop:'convenience'}],[.49,.47,{amenity:'post_office'}],[.49,.55,{amenity:'bank'}],[.68,.47,{amenity:'police'}],[.74,.47,{shop:'supermarket'}],[.68,.55,{amenity:'cafe'}],[.74,.55,{amenity:'fast_food',cuisine:'burger'}],[.18,.55,{amenity:'fast_food',cuisine:'breakfast'}],[.24,.55,{amenity:'cafe',cuisine:'bubble_tea'}],[.41,.52,{amenity:'restaurant'}],[.53,.52,{amenity:'fuel'}],[.3,.46,{railway:'subway_entrance'}],[.28,.52,{shop:'wholesale'}],
@@ -146,7 +158,7 @@ if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;wind
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
-await c.route(/^https:/,r=>{const u=r.request().url();
+await c.route(/^https:/,async r=>{const u=r.request().url();
  // PARTMOOR=<checkout> answers for partmoor as released: PARTMOOR_SHA is what its versions.json names, the parts come from dist/ of the checkout (issue #744)
  if(process.env.PARTMOOR){if(u.startsWith('https://raw.githubusercontent.com/sunososobro-hub/partmoor/'))return r.fulfill({json:{tiecuo:process.env.PARTMOOR_SHA},headers:h});if(u.startsWith('https://cdn.jsdelivr.net/combine/')){const files=u.slice(33).split(',').map(f=>path.join(process.env.PARTMOOR,f.slice(f.indexOf('/dist/')+1)));return files.every(f=>fs.existsSync(f))?r.fulfill({body:files.map(f=>fs.readFileSync(f,'utf8')).join('\n'),contentType:'text/javascript',headers:h}):r.fulfill({status:404,headers:h})}}
  // MAPMOOR=<checkout> answers for mapmoor as released: its versions.json, and dist/mapmoor.js of the commit asked for (docs/mapmoor-release.md)
@@ -158,7 +170,10 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // LIBRARY=1 reads the model library as it is online (issue #883: the memory the models of the live site take). Fetched here, so CORS is no matter
- if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/'))return r.fetch({timeout:60000}).then(a=>r.fulfill({response:a,headers:{...a.headers(),...h}}),()=>r.abort());
+ if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/')){
+  // One of four hundred files lost on the way turned whole runs red (#1268). A file that is not there is no accident and still fails
+  for(let i=0;;i++){const a=await r.fetch({timeout:60000}).catch(()=>null);if(a&&a.status()<500||i===2)return a?r.fulfill({response:a,headers:{...a.headers(),...h}}):r.abort();await new Promise(f=>setTimeout(f,2000))}
+ }
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
  if(u.startsWith('https://tile.openstreetmap.org/'))return r.fulfill({body:flatTile(),headers:h});
  if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});
@@ -166,10 +181,12 @@ await c.route(/^https:/,r=>{const u=r.request().url();
 const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=${process.env.ENGINE}`,process.env.GPU&&`gpu=${process.env.GPU}`,process.env.STORES&&'stores',process.env.QUERY].filter(Boolean).join('&');
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
- const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
+ const home=query.replace(/fly&?/,''),hidden=/[?&](guess|room|duel)\b/.test(home)?'':(/[?&]$/.test(home)?'':'&')+(mode==='打殭屍'?'survival':'zombie');
  await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});if(!process.env.NO_SHOTS){await p.waitForTimeout(2000);await shot('home')}
  // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
  if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
+ // in the group that is closed at first (#1284)
+ if(mode==='浮潛')await button('放鬆模式');
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

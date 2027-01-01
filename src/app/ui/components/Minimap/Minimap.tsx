@@ -1,10 +1,8 @@
 // 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
 import React, {useContext, useEffect, useRef, useState} from "react";
-import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
+import getMapmoor from "~/lib/mapmoor";
 import {ActionsContext} from "~/app/ui/UI";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import PBFTileDecoder from "~/lib/tile-processing/vector/providers/pbf/PBFTileDecoder";
-import {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 import {getPlaces, Place} from "~/lib/game/survival";
 import {getRadar, onRadar, Point} from "~/lib/game/radar";
@@ -88,7 +86,7 @@ function toTile(lat: number, lon: number): {x: number; y: number; metres: number
 const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	// #380: the map is away until asked for (N); at home nobody needs it
+	// #380: the map is away until asked for (.); at home nobody needs it
 	const [asked, setShown] = useState<boolean>(false);
 	// #807: while playing the first of the dead it is always there, with everybody near on it
 	const [isHunt, setHunt] = useState<boolean>(false);
@@ -99,7 +97,7 @@ const Minimap: React.FC = () => {
 	useEffect(() => {
 		const toggle = (e: KeyboardEvent): void => {
 			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
-			if (e.code === 'KeyN' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
+			if (e.code === 'Period' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
 				setShown(value => !value);
 				pressed('minimap');
 			}
@@ -125,7 +123,7 @@ const Minimap: React.FC = () => {
 
 				if (data) {
 					// coordinates in parts of a tile, so the tile size is 1
-					tiles.set(key, toShapes(PBFTileDecoder.decode(readLayers(data), PBFTagTypesMap, 1)));
+					tiles.set(key, toShapes(getMapmoor().decodeVectorTile(data, 1)));
 				}
 			} catch (e) {
 				console.warn('No small map for tile', key, e);
@@ -241,10 +239,14 @@ const Minimap: React.FC = () => {
 			}
 
 			if (radar) {
-				const dot = ({x, z}: Point, color: string, isDead: boolean): void => {
+				const place = ({x, z}: Point): [number, number] => {
 					const {lat, lon} = MathUtils.meters2degrees(x, z);
 					const at = toTile(lat, lon);
-					const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
+
+					return offset(at.x - centre.x, at.y - centre.y);
+				};
+				const dot = (one: Point, color: string, isDead: boolean): void => {
+					const [dx, dy] = place(one);
 
 					if (Math.hypot(dx, dy) > GroundRadius - 8) {
 						return;
@@ -259,8 +261,41 @@ const Minimap: React.FC = () => {
 					context.fill();
 				};
 
+				// a ring that grows where one of them has just cried (#811)
+				for (const cry of radar.cries ?? []) {
+					const [dx, dy] = place(cry);
+
+					if (Math.hypot(dx, dy) <= GroundRadius) {
+						context.strokeStyle = `rgba(255, 176, 42, ${cry.fresh})`;
+						context.lineWidth = 7;
+						context.beginPath();
+						context.arc(Size / 2 + dx, Size / 2 + dy, 12 + 26 * (1 - cry.fresh), 0, Math.PI * 2);
+						context.stroke();
+					}
+				}
+
 				radar.living.forEach(one => dot(one, '#5ee07a', false));
 				radar.dead.forEach(one => dot(one, '#ff4b3a', true));
+
+				const [dx, dy] = radar.lead ? place(radar.lead) : [0, 0];
+
+				// the way to the nearest of the last few, off this map
+				if (Math.hypot(dx, dy) > GroundRadius - 8) {
+					context.save();
+					context.translate(Size / 2, Size / 2);
+					context.rotate(Math.atan2(dx, -dy));
+					context.fillStyle = '#5ee07a';
+					context.strokeStyle = '#10240f';
+					context.lineWidth = 4;
+					context.beginPath();
+					context.moveTo(0, 4 - GroundRadius);
+					context.lineTo(18, 32 - GroundRadius);
+					context.lineTo(-18, 32 - GroundRadius);
+					context.closePath();
+					context.stroke();
+					context.fill();
+					context.restore();
+				}
 			}
 
 			// The directions turn with the view, on their own ring; north stands out

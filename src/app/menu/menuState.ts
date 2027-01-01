@@ -7,8 +7,8 @@ import {defaultPlayer} from "../../lib/game/who";
 import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
-import {TrainConfig} from "../../lib/scenery/train";
-import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
+import {getTrainStart} from "../../lib/scenery/train";
+import {islandSearch, isIslandShown, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -46,13 +46,13 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
  */
 export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
 	if (!open && mode === 'relax' && isIslandShown()) {
-		// straight to the island by its address (#1031)
-		return IslandStart;
+		// straight to the scenery by its address (#1031)
+		return StartPlaces.relax;
 	}
 
 	if (!open && mode === 'relax' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
-		// straight to the platform of 關渡 (#1163): waited for as the island is, so that the game does not begin elsewhere
-		return TrainConfig.start;
+		// straight to a platform of the line (#1163): waited for as the island is, so that the game does not begin elsewhere
+		return getTrainStart(location.search);
 	}
 
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
@@ -86,7 +86,7 @@ export function goToIsland(): void {
 	location.assign(location.pathname + islandSearch(location.search));
 }
 
-/** `location.reload()`, and without the island if this page has it */
+/** `location.reload()`, and without the scenery if this page has it */
 export function reloadOffIsland(): void {
 	if (wantsIsland(location.search)) {
 		location.assign(location.pathname + offIslandSearch(location.search));
@@ -163,18 +163,25 @@ class Menu {
 			}
 		}
 
-		if (again?.home) {
+		if (!again && typeof location !== 'undefined' && new URLSearchParams(location.search).has('guess')) {
+			// 「猜地點」 (#1100) starts at its own page; a place in the address would give nothing but a clue
+			this.open = true;
+
+			if (location.hash) {
+				history.replaceState(null, '', location.pathname + location.search);
+			}
+		} else if (again?.home) {
 			this.open = true;
 		} else if (again) {
 			const mode = again.mode ?? 'zombie';
 			this.close({who: again.who ?? defaultPlayer(), place: getStartPlace(mode), mode});
 		} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
-			// the scenery train (#1163), not yet on the home page: straight to the platform of 關渡, on the map of Taiwan
+			// the scenery train (#1163), not yet on the home page: straight to a platform of the line, on the map of Taiwan
 			if (location.hash) {
 				this.open = false;
 				this.mode = 'relax';
 			} else {
-				this.close({who: defaultPlayer(), place: TrainConfig.start, mode: 'relax'});
+				this.close({who: defaultPlayer(), place: getTrainStart(location.search), mode: 'relax'});
 			}
 		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {
 			// a link to the scenery (#1031): before the first tile is asked for, as the island is on the map or is not
@@ -184,7 +191,7 @@ class Menu {
 				this.open = false;
 				this.mode = 'relax';
 			} else {
-				this.close({who: defaultPlayer(), place: IslandStart, mode: 'relax'});
+				this.close({who: defaultPlayer(), place: StartPlaces.relax, mode: 'relax'});
 			}
 		}
 

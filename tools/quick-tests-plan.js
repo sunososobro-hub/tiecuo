@@ -6,7 +6,7 @@ const {needsOf} = require('./checks-plan.js');
 const isCode = file => /^src\/.*\.tsx?$/.test(file) && !/\.d\.ts$/.test(file);
 /** These read the code as text, which no import shows: they run with any change of the code */
 const ReadsCode = [
-	'src/app/buttonStats.test.ts', 'src/app/partmoorOnline.test.ts', 'src/app/partmoorRelease.test.ts', 'src/app/title.test.ts', 'src/app/world/library.test.ts',
+	'src/app/buttonStats.test.ts', 'src/app/checkLayers.test.ts', 'src/app/partmoorOnline.test.ts', 'src/app/partmoorRelease.test.ts', 'src/app/sideways.test.ts', 'src/app/title.test.ts', 'src/app/world/library.test.ts',
 	'src/lib/tile-processing/vector/providers/harbourTags.test.ts', 'src/lib/tile-processing/vector/providers/seaBarriers.test.ts'
 ];
 

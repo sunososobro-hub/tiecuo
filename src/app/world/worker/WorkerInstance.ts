@@ -5,15 +5,37 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 import {hasIslandMap, showIsland} from "~/lib/scenery/island";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import {readLand} from "~/lib/scenery/town";
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
+import type {LineData} from "~/lib/scenery/train";
 
 const ctx: Worker = self as any;
 // Before any listener of ours: the page speaks of the map code first (mapmoorLoad.ts)
 const mapCode: Promise<void> = receiveMapmoor({needs: MapmoorNeeds}).then(({api}) => setMapmoor(api));
+
+/** The line of the scenery train (#1163), asked for once; null while it cannot be had, then the map's rail stays */
+let trainLine: Promise<LineData> = null;
+
+function getTrainLine(url: string): Promise<LineData> {
+	trainLine ??= fetch(url).then(response => {
+		if (!response.ok) {
+			throw new Error(`${url}: ${response.status}`);
+		}
+
+		return response.json();
+	}).catch(error => {
+		console.error('train line:', error);
+		trainLine = null;
+
+		return null;
+	});
+
+	return trainLine;
+}
 
 class WorkerInstance {
 	private static TileZoom: number = 16;
@@ -32,6 +54,8 @@ class WorkerInstance {
 			const y = data.tile[1];
 
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
+				const line = data.trainLine ? await getTrainLine(data.trainLine) : null;
+
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
 				showIsland(data.hasIsland);
@@ -44,7 +68,9 @@ class WorkerInstance {
 					data.isForestDense,
 					data.roadBridges,
 					data.footbridges,
-					data.hasTrain
+					data.hasTrain,
+					line,
+					data.townLand
 				);
 			}
 		});
@@ -58,10 +84,12 @@ class WorkerInstance {
 		isForestDense: boolean,
 		roadBridges: BridgeRules,
 		footbridges: FootbridgeRules,
-		hasTrain?: boolean
+		hasTrain?: boolean,
+		line?: LineData,
+		townLand?: ArrayBuffer
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense, hasTrain),
+			...getGameParams(isForestDense, hasTrain, line),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,
@@ -69,7 +97,8 @@ class WorkerInstance {
 			footbridges,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
-				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null
+				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,
+			ownLand: townLand ? readLand(townLand) : null
 		});
 		const collectionPromise = provider.getCollection({x, y, zoom: WorkerInstance.TileZoom});
 

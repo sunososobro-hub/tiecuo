@@ -7,9 +7,10 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import MathUtils from "~/lib/math/MathUtils";
-import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
-import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
+import {Bare, getBladeReach, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {isSnowy} from "~/app/three/snow";
@@ -53,11 +54,13 @@ async function loadTuft(): Promise<any> {
 
 /** Blades of grass around the camera (#223), in one draw call: meadows, lawns and the weeds in the joints of the concrete. Where: grassLand.ts */
 export default function createGrass(context: ThreeContext): ThreePart {
-	const {heights, builtUp, systemManager} = context;
+	const {heights, builtUp, occupied, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
 	const pieces: Map<Tile, GroundPiece[]> = new Map();
 	/** Null while it is being worked out */
 	const grounds: Map<Tile, GroundIndex | null> = new Map();
+	/** Map units in a meter there. By the place, not by the pivot, which may not be in place yet when the grass starts */
+	const toScale = (x: number, z: number): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
 	const getTile = (x: number, z: number): Tile => tiles.get(toKey(x, z));
 	const controls = systemManager.getSystem(ControlsSystem);
@@ -72,6 +75,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
 				if (pieces.has(tile)) {
+					occupied.prepare(tile);
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});
@@ -102,13 +106,6 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			isRoad(x + RoadReach, z) || isRoad(x - RoadReach, z) || isRoad(x, z + RoadReach) || isRoad(x, z - RoadReach);
 	};
 
-	/** A house stands there, or a shop with its pavement */
-	const isCovered = (x: number, z: number): boolean => {
-		const {collision} = controls;
-
-		return collision.getFloorHeight(x, z, heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
-	};
-
 	/** How tall is asked right after how much, for the same place */
 	let lastScale = 0;
 
@@ -116,18 +113,18 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	const findGrowth = (x: number, z: number, lot: number): Growth => {
 		const tile = getTile(x, z);
 
-		if (!tile) {
+		// nothing on the track of the scenery train (#1163)
+		if (!tile || heights.isCleared(x, z)) {
 			return Bare;
 		}
 
 		const [north, east] = [(x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize];
-		const room = tile.forestRoom ? readForestRoom(tile.forestRoom, north, east) : RoomLowest;
+		const room = tile.forestRoom ? getMapmoor().readForestRoom(tile.forestRoom, north, east) : RoomLowest;
 		// Dead leaves lie in the wood, and beside a road through it the shrubs come up to the asphalt: as the ground is drawn
 		const open = 1 - smooth(-0.2, 2.5, room);
 		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));
 		const {density, scale} = open > lot ?
-			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot,
-				(dx, dz) => builtUp.getUsage(tile, north + dx / TileSize, east + dz / TileSize)) : Bare;
+			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
 
 		if (density * open <= lot || isSnowy(x, z, heights.getHeightAt(x, z))) {
 			return Bare;
@@ -135,15 +132,13 @@ export default function createGrass(context: ThreeContext): ThreePart {
 
 		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)));
 
-		// There is no house where nothing is built up
-		return share <= lot || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
+		return share > lot && occupied.mayStand('grass', x, z, getBladeReach(scale) * toScale(x, z)) ? {density: share, scale} : Bare;
 	};
 
 	const start = async (): Promise<void> => {
 		const geometry = await loadTuft();
 		const phone = isPhone();
 		const {pivot} = context;
-		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(pivot.x, pivot.y).lat);
 
 		const made = Parts.createGrass(THREE, {
 			TSL,
@@ -166,11 +161,11 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			density: (x: number, z: number, lot: number): number => {
 				const growth = findGrowth(x, z, lot);
 
-				lastScale = growth.scale;
+				lastScale = growth.scale * toScale(x, z);
 
 				return growth.density;
 			},
-			scale: () => lastScale * scale,
+			scale: () => lastScale,
 			// The lawns of the map are green, open land is yellowish everywhere
 			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
@@ -186,7 +181,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				}
 
 				// A square on the seam is sown again when the other tile arrives, and all of them when a shop is put up
-				return corners.reduce((sum, tile) => (sum * 31 + (tile ? tile.localId * 64 + tile.shopFloors.length + 1 : 0)) % 2 ** 40, 0);
+				return corners.reduce((sum, tile) => (sum * 31 + (tile ? tile.localId * 64 + tile.shopFloors.length + 1 : 0)) % 2 ** 40, 0) + heights.cutVersion;
 			}
 		});
 

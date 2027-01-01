@@ -48,7 +48,7 @@ export interface Human extends Point {
 	heading: number;
 	look: number;
 	walking: boolean;
-	/** Fraction of the current motion, for the still pictures of the old engine */
+	/** Fraction of the current motion */
 	phase: number;
 	mood: Mood;
 	/** Seconds until the legs follow the fright; 0 when there is none */
@@ -223,6 +223,8 @@ const RoundFor = 1.6;
 const DodgeFor = 0.8;
 /** Metres of the step a way out is tried with */
 const DodgeReach = 0.8;
+/** Where the first step of that way is tried, metres */
+const FirstSteps = [0.05, 0.15];
 
 /** Farther apart than this in height is another storey, metres */
 const Storey = 1.8;
@@ -265,6 +267,36 @@ function roomAhead(one: Point, heading: number, world: InfectionWorld): number {
 	return FaceWall * 2;
 }
 
+/**
+ * A way that is open to the body and to the eye. In a tight spot nothing may pass the whole look: then a shorter one, and at
+ * last the far end alone, past the corner of whatever is beside one (#1198)
+ */
+const OpenLooks: [reach: number, shares: number[]][] = [[0.7, [0.45, 0.75, 1]], [0.6, [0.45, 0.75, 1]], [0.6, [1]]];
+
+function isOpenTo(one: Point, way: number, world: InfectionWorld, [reach, shares]: typeof OpenLooks[number]): boolean {
+	const at = (far: number): Point => (
+		{x: one.x + Math.sin(way) * far * world.scale, z: one.z + Math.cos(way) * far * world.scale, stands: one.stands}
+	);
+
+	// on the way there too: what is low is seen over, and the far end may be clear behind it (#1189)
+	return shares.every(share => isClearAt(at(reach * share), world)) && world.canSee(one, at(reach));
+}
+
+/** The nearest such way round from where one looks */
+function openWay(one: Point & {heading: number}, world: InfectionWorld): number | undefined {
+	const ways = Array.from({length: Ways}, (_, i) => one.heading + i / Ways * Math.PI * 2);
+
+	for (const look of OpenLooks) {
+		const way = ways.find(way => isOpenTo(one, way, world, look));
+
+		if (way !== undefined) {
+			return way;
+		}
+	}
+
+	return undefined;
+}
+
 /** Standing about indoors with a wall before one's nose: the way with the most room */
 function lookAway(one: Point & {heading: number; open?: number}, world: InfectionWorld): void {
 	if (one.stands === undefined || roomAhead(one, one.open ?? one.heading, world) >= FaceWall) {
@@ -273,8 +305,10 @@ function lookAway(one: Point & {heading: number; open?: number}, world: Infectio
 
 	const ways = Array.from({length: Ways}, (_, i) => one.heading + i / Ways * Math.PI * 2);
 	const rooms = ways.map(way => roomAhead(one, way, world));
+	const most = Math.max(...rooms);
 
-	one.open = ways[rooms.indexOf(Math.max(...rooms))];
+	// hemmed in on every side: where one can at least see out
+	one.open = (most < FaceWall / 2 ? openWay(one, world) : undefined) ?? ways[rooms.indexOf(most)];
 }
 const toward = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.z - from.z);
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
@@ -419,9 +453,14 @@ function wayOut(from: Point, world: InfectionWorld, random: () => number): numbe
 		const heading = turn + i / Ways * Math.PI * 2;
 		const reach = DodgeReach * scale;
 		const to = world.push(from, from.x + Math.sin(heading) * reach, from.z + Math.cos(heading) * reach, Body * scale);
-		const first = world.push(from, from.x + Math.sin(heading) * reach / 16, from.z + Math.cos(heading) * reach / 16, Body * scale);
-		// not along a wall it was only shoved aside by, nor over a sliver of roof one cannot take the first step on to
-		const got = (world.allows(to.x, to.z, from.stands) && world.allows(first.x, first.z, from.stands)) || !world.allows(from.x, from.z, from.stands) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
+		// not along a wall it was only shoved aside by, nor over a sliver of roof one cannot take the first step on to: as short
+		// as a creeping one and as long as one on the run (#1198)
+		const takesOff = (): boolean => FirstSteps.every(far => {
+			const first = world.push(from, from.x + Math.sin(heading) * far * scale, from.z + Math.cos(heading) * far * scale, Body * scale);
+
+			return world.allows(first.x, first.z, from.stands);
+		});
+		const got = (world.allows(to.x, to.z, from.stands) && takesOff()) || !world.allows(from.x, from.z, from.stands) ? (to.x - from.x) * Math.sin(heading) + (to.z - from.z) * Math.cos(heading) : -Infinity;
 
 		if (got > bestGot + 0.05 * scale) {
 			[best, bestGot] = [heading, got];
@@ -455,18 +494,10 @@ function stop(human: Human, threats: Threat[], world: InfectionWorld, hasHomes: 
 	human.mind = Rules.lookout;
 }
 
-/** Indoors one does not bend over with the head in a wall or a cupboard (#821): a way that is open to the eye too */
+/** Indoors one does not bend over with the head in a wall or a cupboard (#821) */
 function turnToRoom(one: Human, world: InfectionWorld): void {
-	const reach = 0.7 * world.scale;
-	const isOpenTo = (way: number): boolean => {
-		const at = (far: number): Point => ({x: one.x + Math.sin(way) * far, z: one.z + Math.cos(way) * far, stands: one.stands});
-
-		// on the way there too: what is low is seen over, and the far end may be clear behind it (#1189)
-		return [0.45, 0.75, 1].every(share => isClearAt(at(reach * share), world)) && world.canSee(one, at(reach));
-	};
-
-	if (one.stands !== undefined && !isOpenTo(one.open ?? one.heading)) {
-		one.open = Array.from({length: Ways}, (_, i) => one.heading + i / Ways * Math.PI * 2).find(isOpenTo) ?? one.open;
+	if (one.stands !== undefined && !isOpenTo(one, one.open ?? one.heading, world, OpenLooks[0])) {
+		one.open = openWay(one, world) ?? one.open;
 	}
 }
 

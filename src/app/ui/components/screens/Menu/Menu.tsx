@@ -11,16 +11,20 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import ZombieBoard from "./ZombieBoard";
 import DuelPanel from "./DuelPanel";
-import TitleSign from './TitleSign';
+import HomePage, {HomeKeys} from './HomePage';
 import useArt from './useArt';
+import {GuessBoard, GuessStart} from './GuessPages';
+import {listenGuessEntry} from "../../../../../lib/game/guess";
+import {HomeAction} from "../../../../../lib/game/homeActions";
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSceneryTag, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
-import {isIslandShown, offIslandSearch} from "../../../../../lib/scenery/island";
+import {offIslandSearch} from "../../../../../lib/scenery/island";
+import {isSeaOpen} from "../../../../../lib/scenery/sea";
 import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -31,8 +35,6 @@ const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * li
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
-/** Driving is hidden for now, not gone (#562). True brings its entry back */
-const HasRace: boolean = false;
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
@@ -226,14 +228,13 @@ const MenuScreen: React.FC = () => {
 	const [asking, setAsking] = useState(false);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
-	const [board, setBoard] = useState(false);
+	const [board, setBoard] = useState<'zombie' | 'guess' | null>(null);
 	const [hasDuel, setHasDuel] = useState(false);
 	// an invitation, or 「再玩一場」 after a round
 	const [duel, setDuel] = useState(() => /[?&](room|duel)\b/.test(location.search));
 
 	useEffect(() => listenDuel(setHasDuel), []);
 
-	const scene = useArt('home-bg.jpg');
 	// asked for with the home page, so that they are there when the page is opened (#427)
 	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
 	const choosePlate = useArt(FullPeople ? 'choose-panel.webp' : null, null);
@@ -253,7 +254,7 @@ const MenuScreen: React.FC = () => {
 		if (Menu.paused) {
 			setPage('home');
 			setSettings(false);
-			setBoard(false);
+			setBoard(null);
 			setReplacing(null);
 			setWarning(false);
 			setAsking(false);
@@ -261,6 +262,17 @@ const MenuScreen: React.FC = () => {
 
 		setOpen(Menu.open);
 	}), []);
+
+	/** The start page of 「看點猜點」 (#1100) is up. `?guess` leads there whether its entry is shown or not */
+	const [isGuessing, setGuessing] = useState(() => !Menu.started && new URLSearchParams(location.search).has('guess'));
+	const [hasGuess, setHasGuess] = useState(false);
+
+	useEffect(() => listenGuessEntry(setHasGuess), []);
+
+	const keys = useRef<HomeKeys>(null);
+	/** Something lies over the home page: its list takes no keys */
+	const isCovered = useRef(false);
+	isCovered.current = isGuessing || warning || asking || !!replacing || !!board || settings || (duel && hasDuel && !Menu.started);
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -271,10 +283,12 @@ const MenuScreen: React.FC = () => {
 		const hold = (e: KeyboardEvent): void => {
 			if (e.code === 'Escape') {
 				setSettings(false);
-				setBoard(false);
+				setBoard(null);
 				setReplacing(null);
 				setWarning(false);
 				setAsking(false);
+			} else if (!isCovered.current) {
+				keys.current?.key(e);
 			}
 
 			e.stopImmediatePropagation();
@@ -285,7 +299,7 @@ const MenuScreen: React.FC = () => {
 	}, [open]);
 
 	// the home page is seen as the phone is held, everything after it sideways (#973)
-	useLayoutEffect(() => sideways.holdUpright(open && page === 'home'), [open, page]);
+	useLayoutEffect(() => sideways.hold(open && page === 'home' ? 'portrait' : 'landscape'), [open, page]);
 
 	useEffect(() => {
 		if (open && page === 'home') {
@@ -334,8 +348,8 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island does not go away without a fresh load
-		if (isIslandShown()) {
+		// the scenery does not go away without a fresh load
+		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
 			return;
@@ -391,59 +405,52 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
-	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
-		<div className={classes.backdrop}/>
-		{/* the key visual is reserved, not MIT: src/resources/reserved (#328, #424) */}
-		{page !== 'choose' && <>
-			<div className={classes.art}>
-				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
-			</div>
-			{page === 'home' && <div className={classes.shade}/>}
-			<TitleSign className={classes.sign}/>
-		</>}
-		{page === 'home' && <div className={classes.column}>
-			<div className={classes.entries}>
-				<p className={classes.tagline}>當第一個殭屍，把附近的人都咬成同伴</p>
-				<button data-stat='home-infect' className={classes.main} onClick={(): void => {
-					sideways.start();
-					play('infect');
-				}}>當殭屍<small>▶&#xFE0E; 點這裡開始</small></button>
-				<div className={classes.words}>
-					{Menu.started && <button data-stat='home-resume' className={classes.word} onClick={(): void => {
-						sideways.start();
-						Menu.back();
-					}}>繼續</button>}
-					{HasRace && <button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>}
-					<button data-stat='home-relax' className={classes.word} onClick={goToIsland}>風景{sceneryTag && <small>{sceneryTag}</small>}</button>
-					{hasDuel && <button className={classes.word} onClick={(): void => {
-						// a game is going on in this page: a room starts from a fresh load
-						if (Menu.started) {
-							location.assign(`${location.pathname}?duel`);
-						} else {
-							setDuel(true);
-						}
-					}}>雙人連線<small>測試中</small></button>}
-					<button data-stat='home-board' className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
-					<button data-stat='home-settings' className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
-				</div>
-			</div>
-			<Progress/>
-			<CreditLine/>
-		</div>}
-		{/* the age rating and the notice (#817): over nothing that is pressed */}
-		{page === 'home' && <>
-			<span className={classes.rating} role={'img'} aria-label={'輔15 級'}>輔<b>15</b></span>
-			<span className={classes.notice}>純屬虛構</span>
-		</>}
-		{/* small, in the far corner: still being made (#804) */}
-		{page === 'home' && survival !== 'hidden' && <button data-stat='home-survival' className={classes.survival} onClick={(): void => {
+	/** What the code names in "home" of config.json do, and what only the running game knows of them (`homePage.test.ts`) */
+	const actions: Record<HomeAction, PartmoorHomeAction> = {
+		resume: {hidden: !Menu.started, onPick: (): void => {
+			sideways.start();
+			Menu.back();
+		}},
+		infect: (): void => {
+			sideways.start();
+			play('infect');
+		},
+		race: (): void => play('race'),
+		// still being made (#804): the whole row can be hidden by the settings
+		survival: {hidden: survival === 'hidden', sub: survival === 'full' ? '' : undefined, onPick: (): void => {
 			if (!hasKept) {
 				startSurvival(false);
 			} else {
 				setAsking(true);
 			}
-		}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>}
-		{page === 'home' && <a data-stat='home-market' className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
+		}},
+		relax: {sub: sceneryTag, onPick: goToIsland},
+		guess: {hidden: !hasGuess, onPick: (): void => {
+			// a game is going on in this page: it starts from a fresh load
+			if (Menu.started) {
+				location.assign(`${location.pathname}?guess`);
+			} else {
+				setGuessing(true);
+			}
+		}},
+		duel: {hidden: !hasDuel, onPick: (): void => {
+			// a game is going on in this page: a room starts from a fresh load
+			if (Menu.started) {
+				location.assign(`${location.pathname}?duel`);
+			} else {
+				setDuel(true);
+			}
+		}},
+		board: (): void => setBoard('zombie'),
+		'guess-board': {hidden: !hasGuess, onPick: (): void => setBoard('guess')},
+		settings: (): void => setSettings(true)
+	};
+
+	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
+		<div className={classes.backdrop}/>
+		{page !== 'choose' && <HomePage
+			ref={keys} actions={page === 'home' ? actions : null} boxes={{progress: <Progress/>, credit: <CreditLine/>}}
+		/>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>
@@ -461,6 +468,15 @@ const MenuScreen: React.FC = () => {
 		{page === 'choose' && <Choose
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
 			onChoose={choose}
+		/>}
+		{page === 'home' && isGuessing && <GuessStart
+			onStart={(): void => {
+				setGuessing(false);
+				sideways.start();
+				Menu.close({who: roll(), place: StartPlaces.guess, mode: 'guess'});
+				close();
+			}}
+			onBack={(): void => setGuessing(false)}
 		/>}
 		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
@@ -502,13 +518,14 @@ const MenuScreen: React.FC = () => {
 				<button data-stat='replace-cancel' onClick={(): void => setReplacing(null)}>取消</button>
 			</div>
 		</div>}
-		{board && page === 'home' && <ZombieBoard onClose={(): void => setBoard(false)}/>}
+		{board === 'zombie' && page === 'home' && <ZombieBoard onClose={(): void => setBoard(null)}/>}
+		{board === 'guess' && page === 'home' && <GuessBoard onClose={(): void => setBoard(null)}/>}
 		{duel && hasDuel && page === 'home' && !Menu.started && <DuelPanel onClose={(): void => setDuel(false)} onAlone={(): void => {
 			setDuel(false);
 			sideways.start();
 			play('infect');
 		}}/>}
-		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
+		{settings && <SettingsModalPanel isHome onClose={(): void => setSettings(false)}/>}
 	</div>;
 };
 

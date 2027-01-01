@@ -108,7 +108,7 @@ if (!ONLY || ONLY === 'game') {
 	const turns = fs.mkdtempSync(path.join(os.tmpdir(), 'promotegate-'));
 	const live = play('live', turns);
 	live.catch(() => {});
-	// Both starting at once is so slow that the game takes itself for broken and falls back to the old engine
+	// Both starting at once is so slow that the game takes itself for broken and falls back to the light picture on WebGL
 	while (!fs.readdirSync(turns).some(name => /^live-(ready|gone)$/.test(name))) await new Promise(done => setTimeout(done, 500));
 	const both = {live: null, next: null};
 	[both.live, both.next] = await Promise.all([live, play('next', turns)]);

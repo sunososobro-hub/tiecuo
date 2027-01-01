@@ -3,7 +3,7 @@ import {
 	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
-	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
+	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace
 } from "~/app/world/interiors/doors";
 import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
 import {furnishInSteps} from "~/app/world/interiors/furnish";
@@ -12,16 +12,17 @@ import {
 } from "~/app/world/interiors/partHouse";
 import {House, isInRing} from "~/app/world/interiors/housePlan";
 import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
-import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSlab} from "~/app/world/interiors/houseWalls";
+import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSeenWall, isInSlab} from "~/app/world/interiors/houseWalls";
 import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
-import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
-import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
+import {readSeaCells} from "~/lib/scenery/sea";
+import type {DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
+import getMapmoor from "~/lib/mapmoor";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -97,8 +98,9 @@ export interface CollisionTile {
 	shopTriangles?: Float32Array[];
 	shopFloors?: {floor: number[][][]; floorHeight: number}[];
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
-	/** Where water is seen, see `waterMap.ts` */
+	/** Where water is seen, see mapmoor's `getWaterMap` */
 	water?: Uint8Array;
+	sea?: Uint8Array;
 }
 
 interface MapBuilding {
@@ -301,7 +303,8 @@ function addInteriorLater(grid: CollisionGrid, interior: OpenedBuilding): void {
 function addDoor(grid: CollisionGrid, door: Door): void {
 	const {state, shutter, hingeX: ax, hingeZ: az, alongX, alongZ, inX, inZ, floorHeight, scale} = door;
 
-	if (shutter && !shutter.hasDoor) {
+	// a shutter is all there is in its front (#1203): addShutter
+	if (shutter) {
 		return;
 	}
 
@@ -311,14 +314,14 @@ function addDoor(grid: CollisionGrid, door: Door): void {
 		// From the feet of somebody who still stands on the lower ground outside
 		grid.addWall({
 			ax, az, bx, bz, bottom: -Infinity, top: floorHeight + 2 * scale,
-			isThere: () => state.isOpen === whenOpen && isDoorThere(door)
+			isThere: () => state.isOpen === whenOpen
 		});
 	}
 }
 
 /** Whatever goes up with it has to be walked around until there is room below it */
 function addShutter(grid: CollisionGrid, shutter: ShutterState, [x, y, z, scale, rotation]: number[]): void {
-	for (const [ax, az, bx, bz] of getShutterWalls(x, z, scale, rotation, shutter.hasDoor)) {
+	for (const [ax, az, bx, bz] of getShutterWalls(x, z, scale, rotation)) {
 		grid.addWall({
 			ax, az, bx, bz, bottom: -Infinity, top: y + ShutterBox * scale, isThere: () => !isRaised(shutter)
 		});
@@ -449,7 +452,7 @@ export default class WalkCollision {
 	public readonly solids: CollisionTile[] = [];
 
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
-	public readonly floors: ((x: number, z: number) => number | null)[] = [];
+	public readonly floors: (((x: number, z: number) => number | null) & {reach?: number})[] = [];
 	/** The same for what lies below the ground, where that is open: the beds of ditches (#1156) */
 	public readonly beds: ((x: number, z: number) => number | null)[] = [];
 
@@ -901,7 +904,8 @@ export default class WalkCollision {
 			tile.extrudedMesh.data, start, size, worldGround,
 			getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
 			getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
-			building.id, this.hasUpstairs
+			building.id, this.hasUpstairs,
+			MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(building.x + tile.position.x, building.z + tile.position.z).lat)
 		);
 
 		if (!interior) {
@@ -1063,7 +1067,7 @@ export default class WalkCollision {
 		for (const floor of [...this.floors, ...this.beds]) {
 			const height = floor(x, z);
 
-			if (height !== null && Math.abs(height - feet) < FloorReach) {
+			if (height !== null && Math.abs(height - feet) < ((floor as WalkCollision['floors'][0]).reach ?? FloorReach)) {
 				heights.push(height);
 			}
 		}
@@ -1223,7 +1227,8 @@ export default class WalkCollision {
 		const {house, tile: {position}} = found;
 
 		return (px, py, pz) => (
-			isInSlab(house, px - position.x, pz - position.z, py, radius) || this.isInWall(px, py, pz, radius)
+			isInSlab(house, px - position.x, pz - position.z, py, radius) ||
+			isInSeenWall(house, px - position.x, pz - position.z, py, radius - 0.01) || this.isInWall(px, py, pz, radius)
 		);
 	}
 
@@ -1552,7 +1557,18 @@ export default class WalkCollision {
 
 		const {water, position} = this.waterTile ?? {};
 
-		return Boolean(water) && readWaterMap(water, x - position.x, z - position.z);
+		return Boolean(water) && getMapmoor().readWaterMap(water, x - position.x, z - position.z);
+	}
+
+	/** Whether the water there is the sea (#1208), null where nothing is loaded yet */
+	public isSea(x: number, z: number): boolean | null {
+		if (!this.isWet(x, z)) {
+			return this.waterTile ? false : null;
+		}
+
+		const {sea, position} = this.waterTile;
+
+		return Boolean(sea) && readSeaCells(sea, x - position.x, z - position.z, this.tileSize);
 	}
 
 	private readonly asksWet = (x: number, z: number): boolean => this.isWet(x, z);
@@ -1561,7 +1577,7 @@ export default class WalkCollision {
 	public isDeep(x: number, z: number): boolean {
 		// `isWet` finds the tile
 		return this.isWet(x, z) && (
-			readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
+			getMapmoor().readWallWater(this.waterTile.water, x - this.waterTile.position.x, z - this.waterTile.position.z) ||
 			isDeepWater(this.asksWet, x, z, MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat))
 		);
 	}

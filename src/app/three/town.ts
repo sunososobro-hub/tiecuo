@@ -5,7 +5,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
-import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
+import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
@@ -45,16 +45,18 @@ function layPictures(glb: GLBGeometry): GLBGeometry {
 	return {...glb, uv};
 }
 
-/** All things of one kind, drawn at once. `leftOut`: a pattern for the names of the nodes which are not drawn */
-async function buildProps(slot: string, places: number[][], leftOut?: string): Promise<any> {
+/** The model of a thing without the nodes which are not drawn (`leftOut`, a pattern for their names), its pictures laid */
+async function loadThing(slot: string, leftOut?: string): Promise<GLBGeometry> {
 	const whole = await ModelLibrary.loadModel(slot);
 	const pattern = leftOut && new RegExp(leftOut);
-	const glb = joinPlain(layPictures({...whole, parts: whole.parts.filter(({node}) => !pattern || !pattern.test(node ?? ''))}));
-	const model = await buildModel(glb);
-	const group = new THREE.Group();
-	const place = new THREE.Object3D();
 
-	model.children.forEach(({geometry, material}: any, part: number) => {
+	return layPictures({...whole, parts: whole.parts.filter(({node}) => !pattern || !pattern.test(node ?? ''))});
+}
+
+/** How the files want some of their pictures. `model.children` is in the order of `glb.parts` */
+function dress(model: any, glb: GLBGeometry): any {
+	model.children.forEach((mesh: any, part: number) => {
+		const {material} = mesh;
 		const {isNearest, material: look} = glb.parts[part];
 
 		// a picture of a few plain colors side by side: smoothed and shrunk they would run into each other
@@ -70,6 +72,20 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 			material.opacity = look.color[3];
 		}
 
+		mesh.castShadow = false;
+	});
+
+	return model;
+}
+
+/** All things of one kind, drawn at once */
+async function buildProps(slot: string, places: number[][], leftOut?: string): Promise<any> {
+	const glb = joinPlain(await loadThing(slot, leftOut));
+	const model = dress(await buildModel(glb), glb);
+	const group = new THREE.Group();
+	const place = new THREE.Object3D();
+
+	for (const {geometry, material} of model.children) {
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
 
 		places.forEach(([x, y, z, turn, scale, wide = scale, deep = wide], i) => {
@@ -82,9 +98,24 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 		mesh.computeBoundingSphere();
 		mesh.receiveShadow = true;
 		group.add(mesh);
-	});
+	}
 
 	return group;
+}
+
+/** The things of an area which are as big as a house, as one model */
+async function buildBig(area: Area): Promise<any> {
+	const things = await Promise.all((area.big ?? []).map(async slot => ({
+		glb: await loadThing(slot, area.leaveOut?.[slot]), places: area.props[slot]
+	})));
+
+	if (!things.length) {
+		return new THREE.Group();
+	}
+
+	const glb = joinPlain(mergePlaced(things));
+
+	return dress(await buildModel(glb), glb);
 }
 
 /** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
@@ -109,18 +140,16 @@ function dispose(group: any): void {
 
 function createArea(context: ThreeContext, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
-	const isBig = (slot: string): boolean => !!area.big?.includes(slot);
-	const propsOf = (big: boolean): Promise<any>[] => Object.entries(area.props).filter(([slot]) => isBig(slot) === big)
-		.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot]));
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
-		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), ...propsOf(true)])
+		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area)])
 	};
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
 			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
-			const props = await Promise.all(propsOf(false));
+			const props = await Promise.all(Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot))
+				.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
 
 			// their shadows are too small for what they cost
 			small.children.forEach((mesh: any) => mesh.castShadow = false);

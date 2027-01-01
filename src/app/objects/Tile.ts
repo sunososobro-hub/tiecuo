@@ -1,4 +1,5 @@
 import type {EarthworksBuffers} from "../../../mapmoor/earthworks";
+import type {TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import Object3D from "~/lib/core/Object3D";
 import MathUtils from "~/lib/math/MathUtils";
 import Camera from "~/lib/core/Camera";
@@ -145,6 +146,8 @@ export default class Tile extends Object3D {
 	public sea: Uint8Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
+	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does */
+	public fittings: TileFittings = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
@@ -204,6 +207,7 @@ export default class Tile extends Object3D {
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
 		this.bridges = buffers.bridges;
+		this.fittings = buffers.fittings ?? null;
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);
@@ -290,10 +294,7 @@ export default class Tile extends Object3D {
 		const vertexCount = extrudedBuffers.positionBuffer.length / 3;
 
 		for (let i = 0; i < ids.length; i += 2) {
-			const id = MathUtils.shiftLeft(ids[i + 1] & 0x7FFFF, 32) + ids[i];
-			const type = ids[i + 1] >> 19;
-
-			const packedId = Tile.packFeatureId(id, type);
+			const packedId = Tile.getPackedId(ids[i], ids[i + 1]);
 
 			const offset = offsets[i / 2];
 			const nextOffset = offsets[i / 2 + 1] || vertexCount;
@@ -480,6 +481,11 @@ export default class Tile extends Object3D {
 		}
 
 		this.emitter.emit('delete');
+	}
+
+	/** From the two numbers a building has in `idBuffer` */
+	public static getPackedId(low: number, high: number): number {
+		return Tile.packFeatureId(MathUtils.shiftLeft(high & 0x7FFFF, 32) + low, high >> 19);
 	}
 
 	public static packFeatureId(id: number, type: number): number {

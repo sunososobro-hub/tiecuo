@@ -1,3 +1,4 @@
+import type {TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {EarthworksBuffers} from "../../../../../mapmoor/earthworks";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
@@ -32,4 +33,6 @@ export default interface Tile3DFeatureCollection {
 	sea?: Uint8Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
+	/** What hangs on the plain blocks, see `fittings.ts`. Null where nothing does */
+	fittings?: TileFittings;
 }

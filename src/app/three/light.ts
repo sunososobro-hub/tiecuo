@@ -17,6 +17,7 @@ import {createFilm} from "~/app/three/film";
 import {LightKeys, Tuning} from "~/lib/game/tuning";
 
 import withNightDepth from "~/app/three/nightDepth";
+import weather from "~/app/world/weather/Weather";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
@@ -26,6 +27,8 @@ const SunDistance = 1000;
  * shadows that does not come from the sky, exposure of the picture
  */
 const Overcast = {clouds: 0.85, sky: 1.8, grey: 0.7, fill: 1, exposure: 1};
+/** In the heaviest rain the sky of `Overcast` is only this bright: wet roads mirror it, and under the usual one they would be white (#1298) */
+const RainySky = 0.75;
 /** Height of the sun in degrees where the grey day starts to come and where it is all there */
 const DayFrom = -6;
 const DayFull = 4;
@@ -40,7 +43,7 @@ export default class MapLight {
 	public readonly sun: any = new THREE.DirectionalLight();
 	/** Not in the scene, `fill` lights that. Sky and ground in two colors, for what is drawn apart from the town (hands) */
 	public readonly skyLight: any = new THREE.HemisphereLight();
-	/** 0 clear sky, 1 overcast, null the usual day. There is no weather yet: `?cloud=1` in the address, `?cloud=0` is the blue sky */
+	/** 0 clear sky, 1 overcast, null the usual day. `?cloud=1` in the address, `?cloud=0` is the blue sky. Rain brings clouds of its own on top (#1298) */
 	public clouds: number = null;
 	private readonly renderer: any;
 	private readonly outdoor: any;
@@ -152,13 +155,14 @@ export default class MapLight {
 
 		const sunHeight = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(this.toSun.y, -1, 1)));
 		const day = THREE.MathUtils.smoothstep(sunHeight, DayFrom, DayFull);
-		const clouds = this.clouds ?? Overcast.clouds * THREE.MathUtils.smoothstep(sunHeight, GreyFrom, GreyFull);
+		const usual = this.clouds ?? Overcast.clouds * THREE.MathUtils.smoothstep(sunHeight, GreyFrom, GreyFull);
+		const clouds = Math.max(usual, weather.state.clouds);
 		const moment = this.outdoor.apply({
 			toSun: this.toSun,
 			toMoon: this.toMoon.set(-moonDirection.x, -moonDirection.y, -moonDirection.z),
 			ground: this.groundHeight,
 			clouds,
-			mist: Tuning.light.mist,
+			mist: Tuning.light.mist * weather.state.mist,
 			fillPower: Tuning.light.fill
 		});
 
@@ -186,7 +190,7 @@ export default class MapLight {
 	private whiten(moment: any, share: number): void {
 		const {lerp} = THREE.MathUtils;
 		const {uniforms} = this.outdoor;
-		const sky = lerp(1, Overcast.sky, share);
+		const sky = lerp(1, lerp(Overcast.sky, RainySky, weather.state.rain), share);
 		const grey = Overcast.grey * share;
 
 		for (const part of ['zenith', 'horizon']) {

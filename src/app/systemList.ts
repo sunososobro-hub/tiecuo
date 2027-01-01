@@ -11,6 +11,7 @@ import DoorSystem from "./systems/DoorSystem";
 import RideSystem from "./systems/RideSystem";
 import PhoneHudSystem from "./systems/PhoneHudSystem";
 import FurnitureSystem from "./systems/FurnitureSystem";
+import FittingsSystem from "./systems/FittingsSystem";
 import HandsSystem from "./systems/HandsSystem";
 import TileLoadingSystem from "./systems/TileLoadingSystem";
 import MapWorkerSystem from "./systems/MapWorkerSystem";
@@ -41,6 +42,7 @@ export const getSystems = (engine: SystemType): SystemType[] => [
 	StoreSystem,
 	StreetSystem,
 	FurnitureSystem,
+	FittingsSystem,
 	DoorSystem,
 	RideSystem,
 	PhoneHudSystem,
@@ -62,6 +64,7 @@ export const SystemNames: ReadonlyMap<SystemType, string> = new Map<SystemType, 
 	[StreetSystem, '街上物件'],
 	[StoreSystem, '店'],
 	[FurnitureSystem, '家具'],
+	[FittingsSystem, '外牆掛件'],
 	[DoorSystem, '門'],
 	[RideSystem, '車'],
 	[TerrainSystem, '地形'],

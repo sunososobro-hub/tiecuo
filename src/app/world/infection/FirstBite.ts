@@ -3,6 +3,7 @@ import type InfectHud from "./InfectHud";
 import type Near from "./near";
 import type ControlsSystem from "~/app/systems/ControlsSystem";
 import {EyeLine} from "./createWorld";
+import {beginFirstSteps, firstStep, firstWalk} from "./firstSteps";
 import {Human, Hunter, Infection, InfectionWorld, isInBite, isPanting, isStaggering} from "../../../lib/game/infection";
 import {
 	Bitten, coachStep, coachText, createLure, createPuffs, endLure, hasBitten, Lure, Skipped, stepLure, TaughtKey
@@ -43,6 +44,7 @@ export default class FirstBite {
 			console.warn('Not known if it is the first', e);
 		}
 
+		beginFirstSteps(isRival);
 		this.lure = createLure(isFirst, !isRival && (isFirst || !saved));
 		hud.onSkip = (): void => this.learned(Skipped);
 	}
@@ -65,12 +67,17 @@ export default class FirstBite {
 
 	/** Somebody easy to catch ahead of the player, and another when that one comes to nothing: call it in every step */
 	public settle(near: Near, game: Infection, me: Hunter, world: InfectionWorld, looks: number, seconds: number): void {
+		const before = this.lure.easy;
 		stepLure(this.lure, game, near, me, world, looks, at => {
 			const ground = this.place.getHeight(at.x, at.z);
 			const seen = ground === null ? null : this.place.project(at.x, ground + EyeLine * world.scale, at.z);
 
 			return Boolean(seen) && seen.x > 0 && seen.x < window.innerWidth && world.canSee(me, at);
 		}, seconds);
+
+		if (before && this.lure.easy !== before) {
+			firstStep('refill');
+		}
 	}
 
 	/** The first one caught: the words and the sound */
@@ -84,8 +91,25 @@ export default class FirstBite {
 	}
 
 	public update(game: Infection, me: Hunter, world: InfectionWorld, seconds: number, isStarted: boolean): void {
+		if (isStarted && !game.isOver) {
+			this.track(game, me, world);
+		}
+
 		this.coach(game, me, world, isStarted);
 		this.pant(game, me, world.scale, seconds);
+	}
+
+	/** What is counted before the first bite (#1295), with the lessons or without */
+	private track(game: Infection, me: Hunter, world: InfectionWorld): void {
+		firstWalk(me.x, me.z, world.scale);
+
+		if (!this.isCoaching) {
+			firstStep('nocoach');
+		}
+
+		if (game.humans.some(one => one.held !== 'hidden' && isInBite(game, me, one, world))) {
+			firstStep('near');
+		}
 	}
 
 	private coach(game: Infection, me: Hunter, world: InfectionWorld, isStarted: boolean): void {
@@ -102,6 +126,7 @@ export default class FirstBite {
 			return;
 		}
 
+		firstStep('coach');
 		const step = coachStep(far(target) / world.scale, isInBite(game, me, target, world));
 		this.hud.coach(step, coachText(step, this.isTouch),
 			step === 'bite' ? null : Math.atan2(target.z - me.z, target.x - me.x) - me.yaw);

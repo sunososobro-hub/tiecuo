@@ -106,7 +106,7 @@ export interface GroundRule {
     squares?: number;
     /** Smaller pieces are left out. Square meters, 6 when left out */
     minSize?: number;
-    /** The edge wanders by up to so many meters, as that of natural ground does. Where a street or water ends it, it stays there. Left out: 0 */
+    /** The edge wanders by up to so many meters, as that of natural ground does, and breaks up over half of that. Where a street or water ends it, it stays there. Left out: 0 */
     rough?: number;
 }
 /** What is said of a block: by what lies along its edge, or how much of it is land of a port. 0 to 1, from `full` on 1, times `weight` */

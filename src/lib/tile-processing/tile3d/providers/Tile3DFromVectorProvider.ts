@@ -220,6 +220,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const groundSettings = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
 		const drawn = {...vectorTile, areas: extruded};
+		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
+		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
 		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
@@ -228,7 +230,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
-					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding
+					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels
 				}
 			})),
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
@@ -241,7 +243,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors
 				})),
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore

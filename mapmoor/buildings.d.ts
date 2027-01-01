@@ -73,6 +73,8 @@ export interface BuildingSettings {
 	materialNumbers: BuildingMaterialNumbers;
 	/** For Taiwan, and the shutters of houses everywhere; other buildings elsewhere have the colors of the map */
 	colors: BuildingColors;
+	/** In Taiwan: how many levels a house-sized building gets that the map says nothing about, least and most. 2 to 4 when left out */
+	houseLevels?: readonly [number, number];
 	/** Of a house made of parts: a front has one shop sign for each */
 	houseWidth: number;
 	signShape: ShopSignShape;
@@ -194,6 +196,8 @@ export declare function createHouses(options: {
 	size: PartHouseSize;
 	/** How many upper floors each of the game's houses has. There has to be one with one, one with two and one with three */
 	floors: readonly number[];
+	/** No house along a street gets more upper floors than this, 1 to 3. 3 when left out */
+	mostUpperFloors?: number;
 	/** How many different shop signs there are */
 	signs: number;
 	lots?: HouseLot[];
@@ -202,3 +206,50 @@ export declare function createHouses(options: {
 	/** The floor is level with the highest ground along the front, and no more than 3 m below the highest under the house; left out, the highest corner (#69) */
 	floorToRoad?: boolean;
 }): TilePart<GroundPiece | GroundMask | Thing>;
+
+/** What can be in a front. The rule for them: docs/d3.md, tile3d/openings.ts */
+export type OpeningKind = 'door' | 'shutter' | 'window';
+
+/** On one wall: `from` and `to` along it, `bottom` and `top` in height, in the units of the wall */
+export interface OpeningRect {
+	from: number;
+	to: number;
+	bottom: number;
+	top: number;
+}
+
+export interface Opening extends OpeningRect {
+	kind: OpeningKind;
+	/** One can really go in and out by it */
+	isWayIn?: boolean;
+	/** For the one shutter a home may have */
+	home?: number | string;
+}
+
+/** Heights are the second number of `position`; whatever else a vertex carries is copied along */
+export interface WallVertex {
+	position: number[];
+	uv: number[];
+	textureId: number;
+	normal?: number[];
+}
+
+/** The two ends of a wall seen from above */
+export type WallLine = readonly [x0: number, z0: number, x1: number, z1: number];
+
+/** Which of the openings wanted on a wall stay: none on another, a way in before a painted one, then shutter, door, window */
+export function fitOpenings<T extends Opening>(openings: readonly T[]): {kept: T[]; dropped: T[]};
+/** What breaks the rule among the openings of one wall, one line for each */
+export function findOpeningFaults(openings: readonly Opening[]): string[];
+/** Whole frames of the windows painted on a wall; `vertices` three per triangle */
+export function findPaintedWindows(
+	vertices: readonly WallVertex[], line: WallLine, isWindow: (textureId: number) => boolean
+): OpeningRect[];
+/** Convex pieces of one wall, drawn without these windows; `plainOf` gives the plain wall of a picture with windows */
+export function paintOverWindows<V extends WallVertex>(
+	pieces: V[][], windows: readonly OpeningRect[], line: WallLine, plainOf: (textureId: number) => number | undefined
+): V[][];
+/** A wall without the painted windows that reach into a place taken by a door or shutter; three vertices per triangle */
+export function clearWindows<V extends WallVertex>(
+	vertices: readonly V[], line: WallLine, taken: readonly OpeningRect[], plainOf: (textureId: number) => number | undefined
+): V[];

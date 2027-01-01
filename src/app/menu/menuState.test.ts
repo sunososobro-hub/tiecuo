@@ -80,7 +80,7 @@ test('the home page is asked for after a reload, also with a place in the addres
 	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
 });
 
-test('"scenery.tag" of config.json: the words under 「風景」, nothing without (#1031)', () => {
+test('"scenery.tag" of config.json: the words under 「放鬆」, nothing without (#1031)', () => {
 	const heard: string[] = [];
 	const stop = listenSceneryTag(tag => heard.push(tag));
 

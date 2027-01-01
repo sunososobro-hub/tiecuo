@@ -42,7 +42,7 @@
 
 - 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`bridge:structure`（照 OSM 的值，沒標就沒有；2027-01-01 以後切的圖磚才有，#1160）、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
-- 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/roadBridges.ts`（圖磚 Worker 裡）挑哪些路上橋，`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
+- 解析在 Mapmoor（`collection.bridges`）。挑哪些路上橋（`getRoadBridges`，在圖磚 Worker 裡）、橋面高度、走上去的高度也在 Mapmoor（那邊的 `docs/bridges.md`，mapmoor#67），要改規則改那邊再換版。遊戲端：`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
   - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬；圖上畫進車道裡的那種（這裡的路比實際寬）推到車道外緣，兩端回到原位
   - **橋頭**：接得到別條路的一端留 6 公尺貼地的路，引道蓋住它，路口才不會變成死路。兩座橋在地上的路口相接，兩邊都落地
   - 蓋房子、挪電線桿、路邊擺設仍照「有橋」的路網算，橋下不會長出房子；橋面底下又是水的長椅、雕像拿掉
@@ -51,13 +51,13 @@
   - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
   - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
   - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、車走的吊橋沒有塔和纜繩、倒地飛出去的身體、雙人對戰的對手
-- **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
+- **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些是 Mapmoor 的 `getFootbridges`（在圖磚 Worker 裡），高度和車道橋同一個 `buildBridgeDecksInSteps`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
   - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（水圖的規則不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
   - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
   - **吊橋**：`bridge:structure=suspension` 的步道橋有兩座橋塔、主纜、吊索和拉到岸上的斜纜；沒有這一欄的舊圖磚照舊畫。`simple-suspension`（沒有塔的繩橋）、`cable-stayed` 不算。圖 `docs/shots/1160-suspension.jpg`
-    - 挑哪些在 `footbridges.ts`（`PieceFlags.Hung`），`tile3d/suspension.ts` 把一座橋的各段接回一條線；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
+    - 哪些是吊橋、把一座橋的各段接回一條線是 Mapmoor 的 `getHungDecks`；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
     - 塔和鋼纜是 meshmoor 的 `suspension_tower`、`steel_cable`，纜繩怎麼垂、斜纜落在哪是 partmoor 的 `cables`。塔照橋寬和高度拉：塔腳和塔頂不變形，只拉中間
     - 數值在 `config.json` 的 `bridges.foot.hung`：`inset` 塔離橋頭多遠（佔全長）、`sag` 主纜垂多深（佔兩塔距離，至少 `leastSag` 公尺）、`low` 最低點離橋面、`fall` 斜纜一公尺降多少、`every` 吊索間隔、`main`／`hanger` 粗細（半徑）
     - 吊橋不立橋墩。塔柱擋人，橋面走得過去
@@ -67,9 +67,9 @@
 
 `tools/map/japan.json` 是範圍，`map-japan` 流程用 Geofabrik 的日本中部檔切，只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
 
-## 雲蓮島（風景模式，#1031）
+## 雲蓮島（放鬆模式，#1031）
 
-小琉球東邊約 7 公里一座虛構的島（主峰北緯 22.36、東經 120.44），只有風景模式看得到。網址 `?mode=relax` 直接進去；別的模式完全不讀這些檔。
+小琉球東邊約 7 公里一座虛構的島（主峰北緯 22.36、東經 120.44），只有放鬆模式看得到。網址 `?mode=relax` 直接進去；別的模式完全不讀這些檔。
 
 - **檔案**：`tools/map/island/`。`heights.pmtiles` 是高度（第 13 級約 9.6 公尺一格，含海底；第 12、9 級給遠看的地面），`map.pmtiles` 是路、沙灘、礁岸、樹林、水（第 13～16 級）。`map-island` 流程核對後只存進 R2，不換 `v/map.json`、不動全台的高度檔。檔名填在 `Config.IslandMapFile`、`Config.IslandHeightFile`
 - **改路、沙灘、樹林**：改 `shape.json` 或 `build.mjs` → `node tools/map/island/build.mjs` → `check.mjs` → 新檔名（`sha256sum` 前 40 碼）填進 Config。**改島形、高度**：`export.mjs`，來源檔不在這個庫
@@ -77,28 +77,29 @@
 - **座標**：`src/lib/scenery/island.ts` 的 `toMap`、`toIsland`（島的本地公尺，x 東、z 南）；`tools/map/island/project.mjs` 有同一組數字，兩邊一起改
 - **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）；東岸礁岸外 150 公尺內是水深 2～6 公尺的平台
 - **網頁開著時不能切換有沒有島**：第一塊圖磚之前就要決定（`showIsland`），所以換模式要重新載入
-- **進出**：首頁「風景」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「雲蓮島」（`IslandName`），不寫遊戲名字
+- **進出**：首頁「放鬆」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「綠島」（`IslandName`），不寫遊戲名字
+- **出生點和天空**（#1236）：進放鬆模式站在綠島石朗的海邊，不在雲蓮島；雲蓮島照舊在地圖上（`?mode=relax#緯度,經度,…`）。`config.json` 的 `scenery.start`（含進場時鏡頭往下看幾度）和 `scenery.sky`（停住的時刻、雲量）；只在放鬆模式用
 - **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
-- **霧**：`config.json` 的 `looks.scenery`，只有風景模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
-- **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
+- **霧**：`config.json` 的 `looks.scenery`，只有放鬆模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
+- **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；放鬆模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
 - **街區**（#1194）：廟埕、老街一帶照原樣搬過來的建築和細地形在 `src/resources/reserved/town/`，怎麼搬、怎麼改在 `docs/scenery-areas.md`。地圖檔裡那條直的步道還在，會從廟埕底下穿過去；要改道得重切地圖檔
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
 ### 全台海域浮潛（#1208）
 
-- **哪裡**：只有風景：雲蓮島（周圍所有的海，含小琉球）和首頁「浮潛」的綠島海邊（`?mode=dive`，網址帶 `#緯度,經度,…` 就到那裡）。別的模式不變。
+- **哪裡**：只有放鬆模式：雲蓮島（周圍所有的海，含小琉球）、出生點的綠島海邊和其他海岸。舊網址 `?mode=dive` 等同 `?mode=relax`（首頁原本的「浮潛」併進「放鬆」，#1248）。別的模式不變。
 - **什麼算海**：切圖時 worker 用 mapmoor `Coast.getSea`（≥ 0.95）記每格圖磚 64×64 的海（`tile.sea`），河和湖不算；海面高度 3 公尺以下的寬河口、瀉湖會算海。
 - **多深**：島的範圍用自己的海底高度；其他地方地圖沒有海底，照離岸距離算（`scenery.snorkel.sea.profile`），岸邊地勢高就深得快（`lib/scenery/sea.ts`）。超過 `reefDepth` 不鋪礁。
-- 海底只鋪在人周圍 90 公尺，走遠重鋪。#1118 的水下世界仍只在島的東岸。
+- 海底只鋪在人周圍 90 公尺，走遠重鋪。#1118 的水下世界：每個海域都有，雲蓮島的地圖範圍內只有東岸（#1226）。
 
 ### 東岸浮潛（#1032）
 
 - **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的海照 #1208
 - **身體**：partmoor `swim`（眼睛高度）。可調的數字填在 `scenery.snorkel.swim`，開著 `hold`（#1122）：水下放開就停在原深度，不限時間。看哪裡游哪裡（水面上要低頭超過約 20 度才潛下去）；「上升」「下潛」鈕（鍵盤 E 上、Q 或 Space 下）。到水面回到漂浮，不穿海底
-- **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
+- **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有放鬆模式會建
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`
-- **水下世界**（#1118）：有 WebGPU 的電腦和手機，站在水邊（上島的碼頭就是）就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游（畫面上寫進度），備好再換；浮到水面回原地，離水遠了才放掉；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
-- **水下畫面和生物**（`three/reef/`，風景模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
+- **水下世界**（#1118）：有 WebGPU 的電腦和手機，站在水邊（上島的碼頭、綠島的沙灘就是）就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游（畫面上寫進度），備好再換；浮到水面回原地，離水遠了才放掉；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
+- **水下畫面和生物**（`three/reef/`，放鬆模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
 - **夜裡的手電筒**：光隨距離變強，貼著石頭會照成死白。在水下（`lib/game/flashlightBeam.ts`）燈源退到眼睛後方 1.5 公尺、亮度剩三成
 - **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜）：現在是佔位模型 `greenTurtle`（meshmoor#466，CC0；手機用 `_far`），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。進到 #1118 的水下世界時看不到它（WebGL2、退回時才看得到）
 

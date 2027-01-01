@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     outputs:
       moved: ${{ steps.move.outputs.moved }}
     steps:
@@ -24,10 +25,13 @@ jobs:
         id: move
         env:
           PASSED: ${{ inputs.passed }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch -q origin main
           { echo "Commits on dev and not on main (newest first), up to $GITHUB_SHA:"; echo; git log --format='- %h %s' origin/main..HEAD; } >> "$GITHUB_STEP_SUMMARY"
           stop() { echo "::error::$1" >&2; echo; echo "**Held on dev:** $1"; exit 1; }
+          # which job is red, since which commit, and what was merged since it was green (#1228)
+          if [ "$PASSED" != true ]; then node tools/held.mjs >> "$GITHUB_STEP_SUMMARY" || echo "(the report of red jobs failed)" >> "$GITHUB_STEP_SUMMARY"; fi
           if [ "$PASSED" != true ]; then stop "checks, the comparison with the live version (not-worse) or the test deploy failed for $GITHUB_SHA; main is unchanged" >> "$GITHUB_STEP_SUMMARY"; fi
           if git merge-base --is-ancestor HEAD origin/main; then echo "main already has this commit"; exit 0; fi
           git merge-base --is-ancestor origin/main HEAD || stop "main has commits that dev does not: merge main into dev" >> "$GITHUB_STEP_SUMMARY"

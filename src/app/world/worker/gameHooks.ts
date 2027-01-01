@@ -7,9 +7,18 @@ import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import {getHomeLots} from "~/lib/game/story/house";
 import type {Outbreak} from "~/lib/game/story/scenario";
-import {getLineRail, isOnStation, LineData} from "~/lib/scenery/train";
+import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import type {Tile3DProviderParams} from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
+
+const Towns: WeakMap<LineData, ReturnType<typeof getLineTown>> = new WeakMap();
+const getTown = (line: LineData): ReturnType<typeof getLineTown> => {
+	if (!Towns.has(line)) {
+		Towns.set(line, getLineTown(line));
+	}
+
+	return Towns.get(line);
+};
 
 /** The roads cars drive on (#24) */
 /** One lookup for all tiles of a worker */
@@ -51,7 +60,7 @@ export function getGameParams(
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
 			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y)} : {}),
-			...(line ? {isReplacedRail: getRail(line)} : {})
+			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
 		}
 	};
 }

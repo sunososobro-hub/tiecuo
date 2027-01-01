@@ -422,7 +422,8 @@ describe('the pages of the ground', () => {
 
 test('a phone leaves less room in the pages of the ground', () => {
 	// a computer: as it always was
-	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 262144, 300000]);
+	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(131072, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 65536, 131072, 300000]);
+	expect(getPageSize(1e6, 300, false)).toBe(262144);
 	expect([getPageSize(0, 300, true), getPageSize(4096, 300, true), getPageSize(12288, 300, true)]).toEqual([4096, 4096, 12288]);
 	expect(getPageSize(1e6, 300, true)).toBe(65536);
 	expect(getPageSize(0, 90000, true)).toBe(90000);

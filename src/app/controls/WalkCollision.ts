@@ -19,7 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
-import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
+import type {DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import getMapmoor from "~/lib/mapmoor";
@@ -916,7 +916,8 @@ export default class WalkCollision {
 			tile.extrudedMesh.data, start, size, worldGround,
 			getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
 			getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
-			building.id, this.hasUpstairs
+			building.id, this.hasUpstairs,
+			MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(building.x + tile.position.x, building.z + tile.position.z).lat)
 		);
 
 		if (!interior) {

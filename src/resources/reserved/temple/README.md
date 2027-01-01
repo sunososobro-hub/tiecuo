@@ -8,13 +8,13 @@
 - `files`：代號 → 檔名（本資料夾）或 `library`（meshmoor 路徑，現成的廟零件），加尺寸（公尺）。
 - `place`：每一件擺哪。座標公尺，原點在大殿平台正中的地面，+x 東、+y 上、+z 是正面（朝南）；`at` 是底部中心。模型庫的件照 `height` 等比縮放。
 - `floor`：大殿地面的高度和拜拜算數的範圍。建築、地面、擋人的範圍在 [`../town`](../town/README.md)（#1194），這裡只剩拜拜用的東西。
-- `type: standee` 是去背圖立牌，`size` 是寬、高，`tilt` 是往後仰的弧度。
+- `type: standee` 是去背圖立牌，`size` 是寬、高，`tilt` 是往後仰的弧度。`stretch` 只拉高（寬不變）：地藏、文殊的底桌靠它讓桌面頂住立牌底下。
 
 換成外框大小或原點不同的模型時，`size`、`at` 一起改。
 
 ## 現況
 
-- 遊戲裡：`src/app/three/temple.ts` 只在風景模式、走近 150 公尺內才載；位置換算在 `src/lib/scenery/temple.ts`。
+- 遊戲裡：`src/app/three/temple.ts` 只在放鬆模式、走近 150 公尺內才載；位置換算在 `src/lib/scenery/temple.ts`。
 - 落點是 `site`：島上座標（公尺，x 東、y 海拔、z 南），在山頂廟埕（0, -49.5），正面朝南。
 - 模型庫的件寫 `slot`（`modelSlots.json` 的代號），換模型改 `config.json` 的路徑。
 - 四尊立牌的大小照人物（下巴到盤腿底）對齊，不是照圖框；會跟著鏡頭轉（最多 75 度），側面不會看成一片紙。

@@ -18,7 +18,7 @@ export type Part = typeof Parts[number];
  * Only the name goes out. docs/stats.md says what each one is
  */
 export const Buttons = [
-	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-dive', 'home-board', 'home-settings', 'home-survival', 'home-market',
+	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
 	'choose-ok', 'choose-reroll', 'choose-back', 'continue-game', 'continue-back', 'trial-yes', 'trial-cancel',
 	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
 	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
@@ -28,6 +28,7 @@ export const Buttons = [
 	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
+	'entry-zombie', 'entry-guess', 'guess-start', 'guess-back',
 	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',
 	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
 	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',

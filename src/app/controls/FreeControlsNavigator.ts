@@ -97,6 +97,8 @@ export interface Mover {
 	/** A floor of its own under the feet, or null */
 	floor(x: number, z: number, feet: number): number | null;
 	blocks(x: number, z: number, feet: number): boolean;
+	/** Is the floor at (x, z) one below the ground: a platform of a station under it (#1163) */
+	isSunk?(x: number, z: number): boolean;
 }
 
 /** Water one may go into (#1032, controls/snorkel.ts): slower, the eyes against its surface instead of above the feet */
@@ -477,7 +479,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.position.x = x;
 		const land = this.getGroundHeight(x, z) ?? this.camera.position.y - StandingEyeHeight;
 		// out of a car on a bridge: onto the deck, not down to what is under it (#686)
-		this.floorLift = deck === null ? 0 : Math.max(0, deck - land);
+		this.floorLift = deck === null ? 0 : this.mover?.isSunk?.(x, z) ? deck - land : Math.max(0, deck - land);
 		this.camera.position.y = land + this.floorLift + StandingEyeHeight;
 		this.camera.position.z = z;
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
@@ -1482,7 +1484,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, this.collision.isBed(x, z, floor));
+			const isBelow = this.collision.isBed(x, z, floor) || floor !== null && !!this.mover?.isSunk?.(x, z);
+			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, isBelow);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?

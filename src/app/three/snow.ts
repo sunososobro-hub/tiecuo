@@ -13,7 +13,9 @@ import {getMonth} from "~/lib/game/highGround";
 
 /** The colors are in sRGB, as all the ground is mixed. A bit darker than snow is, and with less light round the edges than partmoor's own: a white mountain would lose its shape */
 const Look = {
-	fresh: [0.81, 0.825, 0.85], packed: [0.62, 0.67, 0.75], soft: 0.3, relief: 1.5, windFrom: 270, north: [1, 0],
+	fresh: [0.825, 0.845, 0.875], packed: [0.64, 0.68, 0.745], tone: 0.35, soft: 0.3, relief: 1.5, windFrom: 270, north: [1, 0],
+	// Not quite as blue as the shadows of partmoor: the north side of a mountain would look like ice
+	shade: [0.87, 0.95, 1.06], deep: [0.62, 0.78, 1],
 	// The edges of the patches, near by
 	ragged: 1, raggedSize: 2.6
 };

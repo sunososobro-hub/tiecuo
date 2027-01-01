@@ -16,7 +16,7 @@ box-sizing:border-box;padding:max(10px,env(safe-area-inset-top,0px)) 10px max(10
 .infect-island canvas{max-width:min(92vw,620px);max-height:92vh;max-height:92dvh;object-fit:contain;cursor:crosshair;-webkit-tap-highlight-color:transparent}
 .infect-island div{display:flex;flex-direction:column;align-items:center;gap:10px}
 .infect-island i{display:inline-block;box-sizing:border-box;width:13px;height:13px;margin-right:6px;border-radius:50%}
-.infect-island button{min-height:48px;min-width:150px;border-radius:12px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 16px system-ui,sans-serif}
+.infect-island button{min-height:48px;min-width:150px;border-radius:var(--ui-radius,10px);border:1px solid var(--ui-line,#fff5);background:var(--ui-panel,#1e2024);color:#fff;font:700 16px system-ui,sans-serif}
 .infect-island[hidden]{display:none}
 `;
 

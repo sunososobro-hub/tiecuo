@@ -14,8 +14,8 @@ const isTyping = (): boolean =>
 	document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
 
 /**
- * How fast it draws, in small print (#603): not shown until P or the gear's menu asks for it (#903), a tap puts it away.
- * O, or the gear's menu, copies the whole record, which counts all the time
+ * How fast it draws, in small print (#603): not shown until ` or the gear's menu asks for it (#903), a tap puts it away.
+ * \\, or the gear's menu, copies the whole record, which counts all the time
  */
 class FrameMeter {
 	private readonly element: HTMLButtonElement;
@@ -31,7 +31,7 @@ class FrameMeter {
 		this.element.id = 'frame-meter';
 		this.element.dataset.stat = 'frame-meter';
 		this.element.className = styles.meter;
-		this.element.title = '每秒幾幀和畫質。點一下或按 P 收起來，按 O 複製效能紀錄';
+		this.element.title = '每秒幾幀和畫質。點一下或按 ` 收起來，按 \\ 複製效能紀錄';
 		// the game keeps the keys: Enter and space would press it again
 		this.element.tabIndex = -1;
 		this.element.addEventListener('click', () => this.toggle());
@@ -43,10 +43,10 @@ class FrameMeter {
 				return;
 			}
 
-			if (e.code === 'KeyP') {
+			if (e.code === 'Backquote') {
 				pressed('frame-meter');
 				this.toggle();
-			} else if (e.code === 'KeyO') {
+			} else if (e.code === 'Backslash') {
 				pressed('copy-perf');
 				this.copy();
 			}

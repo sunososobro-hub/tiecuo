@@ -99,7 +99,6 @@ interface Body {
 	side: number;
 	detour: number;
 	stuck: number;
-	isShaded: boolean;
 }
 
 const between = ([from, to]: number[]): number => from + Math.random() * (to - from);
@@ -354,7 +353,7 @@ export default class StreetDead {
 			...(guest ? {tint: 0} : {tint: Math.floor(draw('tint') * 8)}), pace: 0.78 + draw('pace') * 0.44,
 			runner: Boolean(guest) || draw('runs') < this.numbers.rush.share
 		});
-		const body: Body = {dead, rest: 0, x, z, time: 0, side: draw('side') < 0.5 ? -1 : 1, detour: 0, stuck: 0, isShaded: false};
+		const body: Body = {dead, rest: 0, x, z, time: 0, side: draw('side') < 0.5 ? -1 : 1, detour: 0, stuck: 0};
 
 		this.bodies.set(id, body);
 		this.byDead.set(dead, body);
@@ -366,7 +365,6 @@ export default class StreetDead {
 		body.rest -= now.seconds;
 
 		if (this.isNight) {
-			body.isShaded = false;
 
 			if (body.rest <= 0 || dead.haunt?.isStill) {
 				body.rest = between(RoamFor);
@@ -404,7 +402,6 @@ export default class StreetDead {
 		if (this.place.isShaded(at.x, at.z) && this.isFarFromHome(at, scale)) {
 			dead.haunt = {x: at.x, z: at.z, isStill: true};
 			body.rest = ShadeAgain;
-			body.isShaded = true;
 			return;
 		}
 
@@ -416,7 +413,6 @@ export default class StreetDead {
 			if (this.isOpen(spot) && this.isFarFromHome(spot, scale) && this.place.isShaded(spot.x, spot.z)) {
 				dead.haunt = {...spot, isStill: true};
 				body.rest = ShadeAgain;
-				body.isShaded = true;
 				return;
 			}
 		}

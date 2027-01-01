@@ -43,7 +43,7 @@ describe('walking at the temple', () => {
 		expect(inside.z).toBeCloseTo(0.5, 0);
 		expect(inside.feet).toBeCloseTo(0.39);
 
-		for (const x of [-2.4, -0.77, 0.74, 2.22]) {
+		for (const x of [-2.05, -0.58, 0.77, 2.12]) {
 			const before = walk(...toTheDoor, [x, 0.3], [x, -0.8]);
 
 			expect(before.x).toBeCloseTo(x, 0);

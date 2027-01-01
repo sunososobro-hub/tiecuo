@@ -52,8 +52,8 @@ describe('the temple of the island', () => {
 		expect(row[0].left).toBeGreaterThan(TempleConfig.hall.x0);
 		expect(row[3].right).toBeLessThan(TempleConfig.hall.x1);
 		expect(Math.max(...row.map(one => one.z)) - Math.min(...row.map(one => one.z))).toBeLessThan(0.1);
-		// #1033: within 0.5 m at the old size, which is 0.21 at this one
-		expect(Math.max(...row.map(one => one.eye)) - Math.min(...row.map(one => one.eye))).toBeLessThan(0.23);
+		// #1033: within 0.5 m at the old size, which is 0.19 at this one
+		expect(Math.max(...row.map(one => one.eye)) - Math.min(...row.map(one => one.eye))).toBeLessThan(0.2);
 	});
 
 	it('has a bundled glb for every model it puts down', () => {

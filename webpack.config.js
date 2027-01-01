@@ -1,4 +1,5 @@
 const path = require('path');
+const zlib = require('zlib');
 const CopyPlugin = require('copy-webpack-plugin');
 const {CleanWebpackPlugin} = require('clean-webpack-plugin');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
@@ -21,6 +22,9 @@ const BUILD_DATE = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).
 const Title = readTitle();
 const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
+
+// the same file, a smaller download: the repository keeps it as the library has it
+const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
@@ -82,8 +86,9 @@ module.exports = (env, argv) => ([{
 		new CopyPlugin({
 			patterns: [
 				{from: './src/resources/textures', to: path.resolve(__dirname, 'build/textures')},
-				{from: './src/resources/models', to: path.resolve(__dirname, 'build/models')},
-				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library')},
+				// the bundled copies of models, asked for only when R2 cannot be reached: gzipped (world/unzip.ts)
+				{from: './src/resources/models', to: path.resolve(__dirname, 'build/models'), transform: gzipModels},
+				{from: './src/resources/library', to: path.resolve(__dirname, 'build/library'), transform: gzipModels},
 				{from: './src/resources/images', to: path.resolve(__dirname, 'build/images')},
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				// the line of the scenery train (#1163): only asked for when there is a train

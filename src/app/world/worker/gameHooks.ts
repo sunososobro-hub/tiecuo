@@ -5,7 +5,7 @@ import {getRoadRank} from "~/lib/game/cars";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
-import {getHomeLots} from "~/lib/game/story/house";
+import {createYard, getHomeLots} from "~/lib/game/story/house";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -59,7 +59,7 @@ export function getGameParams(
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y)} : {}),
+			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: createYard(storyHome)} : {}),
 			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
 		}
 	};

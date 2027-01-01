@@ -71,6 +71,9 @@ import TilePages, {Ground, Lot} from "~/app/three/TilePages";
 import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
+import {isStoryMode} from "~/app/storyMode";
+import {createYard} from "~/lib/game/story/house";
+import {getSurvival} from "~/lib/game/story/survival";
 import {device, DeviceNames} from "~/app/device";
 import {covers, gamePace, isPaced} from "~/app/framePace";
 import startRecord from "~/app/startRecord";
@@ -521,6 +524,12 @@ export default class ThreeRenderSystem extends System {
 
 		this.pictures = [houses, nearHouses, ground, land, grass, trees];
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
+
+		if (isStoryMode) {
+			// the yard of the player's house in the wood (#1148): what grows there by itself keeps off as the trees do
+			this.heights.addClearing(createYard(getSurvival().outbreak.home));
+		}
+
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
 			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette, () => this.sky

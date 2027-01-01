@@ -10,7 +10,7 @@ import {getDoorstep, getHomeLots, getHouseFrame, getHouseMiddle, placeAtHouse} f
 import {getSurvival} from "./survival";
 
 const {outbreak: {home}} = getSurvival();
-const [TileX, TileY] = [54773, 28127];
+const [TileX, TileY] = [54771, 28131];
 
 /** The thing the map code makes of the lot */
 function build(): {instanceType: string; x: number; z: number; rotation: number} {

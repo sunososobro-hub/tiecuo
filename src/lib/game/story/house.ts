@@ -90,6 +90,18 @@ export function getDoorstep(home: Home): {lat: number; lon: number; yaw: number}
 	return {...MathUtils.meters2degrees(x, z), yaw: MathUtils.toDeg(Math.atan2(-frame.fz, -frame.fx))};
 }
 
+/** The ground that belongs to the house: no tree of the map stands there (W7). Mercator metres north and east */
+export function createYard(home: Home): (x: number, z: number) => boolean {
+	const frame = getHouseFrame(home);
+	const side = HouseWidth / 2 + home.yard;
+
+	return (x, z): boolean => {
+		const {out, right} = findAtHouse(frame, {x, z});
+
+		return Math.abs(right) < side && out > -HouseDepth - home.yard && out < home.drive;
+	};
+}
+
 /** The house as a lot of the tile it stands in; none in all others */
 export function getHomeLots(home: Home, tileX: number, tileY: number): OwnLot[] {
 	const {x, z, fx, fz} = getHouseFrame(home);

@@ -60,10 +60,16 @@ export interface StoryEvent {
 	perDay?: number;
 }
 
+/** Metres around the house, and out of its front towards the road, in which no tree of the map stands (W7) */
+export interface Yard {
+	yard: number;
+	drive: number;
+}
+
 export interface Outbreak {
 	start: Spot;
 	/** The player's house: the middle of its front, the way that looks (degrees from north, clockwise), and which house it is */
-	home: Spot & {facing: number; lot: number};
+	home: Spot & {facing: number; lot: number} & Yard;
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
 	/** Hours */
@@ -114,7 +120,7 @@ const Spots = {lat: [21, 27] as Range, lon: [118, 123] as Range};
 
 const OutbreakRanges: Record<string, Record<string, Range>> = {
 	start: Spots,
-	home: {...Spots, facing: [0, 360], lot: [1, 1e6]},
+	home: {...Spots, facing: [0, 360], lot: [1, 1e6], yard: [4, 40], drive: [4, 60]},
 	time: {lightSeconds: [60, 7200], darkSeconds: [30, 7200]},
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
 	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share},

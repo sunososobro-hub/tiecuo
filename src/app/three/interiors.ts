@@ -1,8 +1,6 @@
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
 import ModelLibrary from "~/app/world/ModelLibrary";
-import openPicture from "~/app/world/openPicture";
-import {device, Limits} from "~/app/device";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type Tile from "~/app/objects/Tile";
@@ -70,7 +68,7 @@ interface Library {
 }
 
 async function loadTexture(path: string): Promise<any> {
-	const bitmap = await openPicture(new Blob([await ModelLibrary.loadNewest(path)]), {}, Limits[device].modelPicture);
+	const bitmap = await createImageBitmap(new Blob([await ModelLibrary.loadNewest(path)]));
 	const texture = new THREE.Texture(bitmap);
 
 	texture.colorSpace = THREE.SRGBColorSpace;

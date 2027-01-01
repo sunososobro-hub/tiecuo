@@ -8,17 +8,14 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
 import Config from "~/app/Config";
-import {device, Limits} from "~/app/device";
-import openLibraryPicture from "~/app/world/libraryPicture";
 import {
 	getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantGroup, PlantSource
 } from "~/app/objects/models/plantPlacing";
 
 const Suffixes = ['', '_mid', '_far'];
 
-/** Phones show less of every level of detail and half the picture of the pots */
+/** Phones show less of every level of detail and half the picture */
 const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
-const PhonePotPicture = 512;
 
 interface Kind {
 	group: PlantGroup;
@@ -48,6 +45,31 @@ export default class Plants {
 
 	public static async load(): Promise<Plants> {
 		const result = new Plants();
+		const pictures: Map<string, Promise<ImageBitmap>> = new Map();
+
+		const getPicture = (path: string): Promise<ImageBitmap> => {
+			if (!pictures.has(path)) {
+				pictures.set(path, ModelLibrary.loadRemote(path).then(async bytes => {
+					const blob = new Blob([bytes], {type: 'image/webp'});
+					const image = await createImageBitmap(blob, {premultiplyAlpha: 'none'});
+					// a closed picture has no size any more
+					const size = {width: image.width / 2, height: image.height / 2};
+
+					if (!isPhone()) {
+						return image;
+					}
+
+					image.close();
+
+					return createImageBitmap(blob, {
+						premultiplyAlpha: 'none', resizeWidth: size.width, resizeHeight: size.height, resizeQuality: 'high'
+					});
+				}));
+			}
+
+			return pictures.get(path);
+		};
+
 		await Promise.all(getPlantKinds().map(async name => {
 			const group = getPlantGroup(name);
 			const kind: Kind = {group, width: 1, height: 1, levels: []};
@@ -71,10 +93,8 @@ export default class Plants {
 					position, normal, uv, indices, color: color.map(linearToSRGB), boundingBox: box
 				});
 
-				// the woods draw with the same leaves (three/plantAssets.ts): asked for in the same size they are one picture
-				object.picture = await openLibraryPicture(
-					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1),
-					group === 'pot' && isPhone() ? PhonePotPicture : Limits[device].leafPicture
+				object.picture = await getPicture(
+					new URL(parts[0].imageURI, `file:///${path}`).pathname.slice(1)
 				);
 				object.foliage = level === 2 ? 2 : 1;
 				object.castsShadow = group === 'tree';

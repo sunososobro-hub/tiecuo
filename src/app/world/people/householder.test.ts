@@ -1,6 +1,5 @@
 import {describe, expect, it, jest} from "@jest/globals";
 
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import MathUtils from "~/lib/math/MathUtils";
 import {buildTown, Town} from "../interiors/madeUpTown";
 import {isMoving, isRaised} from "../interiors/shutters";

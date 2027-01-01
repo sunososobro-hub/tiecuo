@@ -24,9 +24,7 @@ import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
-import {ProjectedLayers} from "~/app/render/textures/createProjectedMeshTexture";
-import {TreePictures} from "~/app/render/textures/createTreeTexture";
+import {ExtrudedLayers, ProjectedLayers, TreePictures} from "~/app/surfaces/pictureLayers";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -104,7 +102,7 @@ const ViewMargin = 120;
 /** Seconds to change to the lens of a person on foot, and back */
 const LongLensSeconds = 0.5;
 
-/** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
+/** An engine that has not started by then, or fails before then, hands over to the light picture (`giveUp`). Milliseconds */
 const StartTime = 30000;
 /** A phone builds shaders more slowly, and slow is not broken */
 const PhoneStartTime = 90000;
@@ -205,7 +203,7 @@ interface InstanceMesh {
 	standSorted: SortedInstances;
 }
 
-/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
+/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. See docs/engine-three.md */
 export default class ThreeRenderSystem extends System {
 	public renderer: any;
 	private isReady: boolean = false;
@@ -711,7 +709,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private resize(): void {
-		// The old engine draws one pixel for each pixel of the page; a phone has three, half of them is a fair middle
+		// A phone has three, half of them is a fair middle
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);

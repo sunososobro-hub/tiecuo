@@ -12,8 +12,6 @@ import {describeShutter, getShownLift, isMoving, moveShutter, useShutter} from "
 import loadShutterModel, {ShutterModel} from "../objects/models/shutterModel";
 import loadDoorFrame, {emptyDoorFrame} from "../objects/models/doorFrameModel";
 import {toLinear} from "../objects/models/HouseModels";
-import OldShutters from "../world/interiors/oldShutters";
-import {isThreeEngine} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -42,17 +40,11 @@ export default class DoorSystem extends System {
 	private readonly leaves: GenericInstancedObject = new GenericInstancedObject(ModelManager.getEmptyModel('doorMap'));
 	/** Around the doors of the buildings of the map; stands still while the leaf swings */
 	private readonly frames: GenericInstancedObject = new GenericInstancedObject(emptyDoorFrame());
-	/** Drawn by `three/shutters.ts` or, with the old engine, `oldShutters.ts`. Places from the origin, map meters */
+	/** Drawn by `three/shutters.ts`. Places from the origin, map meters */
 	public readonly curtains: CurtainSet = {origin: {x: 0, z: 0}, model: null, rows: []};
-
-	private oldShutters: OldShutters = null;
 
 	public postInit(): void {
 		const scene = this.systemManager.getSystem(SceneSystem);
-
-		if (!isThreeEngine(location.search)) {
-			this.oldShutters = new OldShutters(scene);
-		}
 
 		ModelManager.loadExactColors('doorMap').then(model => this.leaves.setModel(model)).catch(e => console.error(e));
 		scene.addInstancedObject('door_map', this.leaves);
@@ -169,8 +161,6 @@ export default class DoorSystem extends System {
 			object.updateMatrixWorld();
 			object.placeInstances(rows);
 		}
-
-		this.oldShutters?.update(this.curtains);
 
 		// the dead have no hand for a handle: they throw themselves against it (#810, world/infection/DoorBash.ts)
 		const handle = document.documentElement.classList.contains('is-infect') ? null : this.findHandle();

@@ -9,11 +9,11 @@
 | 檔案 | 來源 | 授權 | 商用 |
 |---|---|---|---|
 | `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
-| `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
+| `textures/data/Inter-Regular.webp` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
-| `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
+| `colors.json`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
 | `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118），打包時改它的載入方式（`abyssal-garden/README.md`）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
@@ -58,9 +58,9 @@
 
 | 授權 | 套件 |
 |---|---|
-| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs、@proc-geo/core（算屋頂骨架，#1115）、loglevel（它用到的）等 |
-| ISC | d3 系列、earcut、polylabel 等 |
-| BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
+| MIT | react、react-dom、recoil、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs、@proc-geo/core（算屋頂骨架，#1115）、loglevel（它用到的）等 |
+| ISC | earcut、polylabel 等 |
+| BSD | pbf、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
 | Boost 1.0 | clipper-lib（算路面形狀，#197） |
 

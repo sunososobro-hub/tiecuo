@@ -4,10 +4,10 @@
 
 ## 怎麼開
 
-預設就是新引擎。網址加 `?engine=old` 回舊引擎（先不拆）。新引擎下載不到、啟動 30 秒沒好、或開頭出錯，會自己換成 `?engine=old` 重開（`engineChoice.ts`）。
+只有這一個引擎。舊的手寫 WebGL2 引擎 2027-01-01 拆掉（#1065），網址的 `?engine=old` 沒有作用。下載不到、啟動 30 秒沒好、或開頭出錯，會自己換成 `?light=1`（省電模式，同一個引擎走 WebGL2）重開，電腦和手機一樣（`engineChoice.ts`）。
 
 - `&gpu=webgl`：假裝沒有 WebGPU，看退回 WebGL2 的樣子（平常會自己退）
-- `&fps`：畫面下方顯示引擎、畫質、畫了幾次、每秒幾格、最慢一格。**點一下就複製整份紀錄**（最慢的 20 格各在忙什麼、中途編了幾個著色器）。舊引擎也能用，兩邊比就看這個
+- `&fps`：畫面下方顯示引擎、畫質、畫了幾次、每秒幾格、最慢一格。**點一下就複製整份紀錄**（最慢的 20 格各在忙什麼、中途編了幾個著色器）
 - 拍圖：`ENGINE=three node tools/preview.mjs <資料夾> …`（WebGPU）；加 `GPU=webgl` 快很多，看樣子用這個就好
 
 ## 怎麼加一種東西
@@ -16,7 +16,7 @@
 2. 跟著圖磚走的：`addTile(tile, group)` 把 mesh 加進 `group`，座標是圖磚裡的（x 北、z 東，公尺）；`removeTile` 釋放 geometry。不屬於圖磚的：加進 `context.world`，用 Mercator 公尺，跟 `Tile.position` 一樣。
 3. 貼地的東西：高度在頂點著色器算，用 `materials.shape.getAt(xz, ring)`；一般物件用資料層給的 y 就好。
 4. 材質用 `MeshStandardNodeMaterial`；貼圖顏色先過 `toLinear`。地面雜訊和混色在 `groundNodes.ts`。鏤空用 `maskNode`，不要用 `Discard`，不然影子是一整塊方的。`If` 裡取貼圖一定要給 `.grad()`，WebGPU 不准不給。
-5. 只是同一個模型放很多份：不用寫新引擎的程式，照舊 `SceneSystem.addInstancedObject`，兩個引擎都會畫。
+5. 只是同一個模型放很多份：不用寫畫法，照舊 `SceneSystem.addInstancedObject`。
 
 `mesh.receiveShadow`、`castShadow` 要自己開。three.js 的型別都是 `any`（它的型別要新版 TypeScript）。
 
@@ -65,7 +65,7 @@
 
 ## 上線時還少的（2026-12-26）
 
-- 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標），舊引擎也沒有；要做路名得先有資料來源
+- 地名文字不用搬：#187 起資料層不產生任何文字標籤（建築名會露商標）；要做路名得先有資料來源
 - TAA、景深
 - 溪的河道高低、落差、水花（#248 第 3、4 塊；流向已做，`waterSurface.ts`）
 - 設定裡上面這幾項的開關在新引擎沒作用
@@ -103,11 +103,11 @@
 | 地形高度 | `app/terrain` 的載入器 | 留。高度在 CPU 上本來就有一份 |
 | 帳本、遊戲規則 | `lib/game` | 留 |
 | 走路、碰撞、鏡頭、時間 | `app/controls`、`MapTimeSystem` | 留。相機是自己的，每格抄進 three 的相機 |
-| 場景 | `SceneSystem`、`app/objects` | 留資料，不用它建 GPU 緩衝（`updateMesh`、`draw`） |
+| 場景 | `SceneSystem`、`app/objects` | 留資料，GPU 緩衝由新引擎自己建 |
 | 介面 | `app/ui` | 留 |
-| 畫面 | `app/render`（14 個 pass）、`lib/renderer`、`lib/render-graph`、`resources/shaders`（88 個檔） | 換，見下表 |
+| 畫面 | 原本的 `app/render`、`lib/renderer`、`lib/render-graph`、`resources/shaders` | 換成 `app/three`，舊的已拆（#1065） |
 
-接縫只有一個：`App.ts` 選 `RenderSystem` 或 `ThreeRenderSystem`。
+接縫只有一個：`App.ts` 載入 `ThreeRenderSystem`。
 
 ## 畫面一項一項搬
 
@@ -126,7 +126,7 @@
 | 手、室內、門 | 手要自己的投影；室內跟房子同材質 | 2 |
 | 2D 地圖模式、飛機、星空、月光（地圖文字見下面，不用搬） | 重寫 | 3 |
 | 效能：遮擋剔除、GPU 實例剔除、貼圖壓縮（KTX2） | WebGPU 才做得到的 | 3 |
-| 拿掉舊引擎（預設已是 three） | 全部不輸現在、so 哥看過之後 | 4 |
+| 拿掉舊引擎 | #1065 | 4 ☑ |
 
 ## 檔案
 
@@ -170,7 +170,7 @@
 5. 貼在地上的東西照細格切開（`useEarthworks`、`cutInCell`）。草、樹林地、水到路邊就停（交給陡坡的護坡畫法），鋪面和標線照樣畫。
 6. 車和機車跟著路的坡度傾斜（`createInstance` 的 `isOnWheels`）。
 
-舊引擎不整平（`hasEarthworks`）。離鏡頭約 300 公尺外慢慢變回原地形。樹林、護欄這類新引擎自己擺的東西，高度用 `materials.shape.getAt` 或上面那兩個函式，不要自己讀地形。
+離鏡頭約 300 公尺外慢慢變回原地形。樹林、護欄這類新引擎自己擺的東西，高度用 `materials.shape.getAt` 或上面那兩個函式，不要自己讀地形。
 
 **量到的**（真高度，沿路每 2 公尺一點）：髮夾彎那區的路橫向傾斜中位數 61% → 0.2%；沿路最陡的一成從 37% 降到 23%。繪製次數不變（同一處 550 次），那裡的面數 240 萬 → 420 萬（路和樹林地切細）。
 
@@ -178,7 +178,7 @@
 
 ## 人怎麼動（#234）
 
-- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。舊引擎還是輪播靜態模型。
+- 遊戲規則說誰在哪、面向哪（`PeopleSystem`）→ `world/people/Cast.ts` 算每個人這一格的骨架 → `three/people.ts` 畫。
 - 算骨架的是 partmoor 的 `motion`：照真的速度混合站、走、跑，腳踩住不滑，肩膀和手比屁股晚一點。要改走法去改 partmoor，不要改 `partmoor/` 裡的複製品。
 - 動作檔在 meshmoor：`people_moves.glb`（走、慢跑、跑、三種站姿）、`people_clips.glb`（殭屍走、咬、倒地）。新動作做進那裡。
 - **近景人數**：`Cast.ts` 的 `PeopleDetail.near`，跟著畫質從 8 降到 2（`PictureQuality.ts` 的 `people`）。其他人每 2、3 格算一次、錯開。
@@ -192,7 +192,6 @@
 - 衣服顏色照編號從檔案裡的 `dyes` 挑（`dye`），同一個編號永遠同一身。
 - **皮膚、布、頭髮各自受光**（#234）：`readPerson.ts` 照檔案的 `parts` 記每個點是什麼（`Stuff`），跟頂點色放同一個緩衝區；`personMaterial.ts` 交給 partmoor 的 `bodylight`，還是一個材質、一次畫完。手機不做。整個調強弱或關掉：`config.json` 的 `materials.person.light`（0 是關）。新衣服的名字要加進 `StuffOf`，沒加就是一般的光。
 - **同一個身體不同的臉**（#1019，先只有阿伯）：`faces.ts` 接 partmoor `people` 的 `faceOf`／`reface`，載入時把頭彎一彎、膚色和髮色乘一乘，不多下載。同一種的第一個是原本的臉，第二個起各有自己的（電腦 2 張、手機 4 張，看同一種分到幾個 look）。驚嚇臉先貼在原本的頭上再一起彎。別的身體要用，`characters.ts` 那行加 `hasFaces`。
-- 舊引擎不用這些，照舊畫以前的人。
 
 ## 跟舊引擎不一樣的地方
 
@@ -208,7 +207,7 @@
 
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。
-- 起不來：電腦試一次舊引擎，手機試一次省電模式，之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。
+- 起不來：試一次省電模式（電腦和手機一樣，#1065），之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。
 - **畫面斷掉的紀錄**（#786，`src/app/lossRecord.ts`）：斷掉時記下瀏覽器給的原因、第幾秒、模式、在做什麼、畫質、貼圖和幾何用量（每 5 秒一列，留一分鐘，還有最高那次）、最後編的 6 個著色器、之前的繪圖錯誤，後面接整份效能紀錄。斷掉的畫面按「複製紀錄」就複製；重開以後加 `?debug` 左下角也有。只留在那個瀏覽器，不會自己送出去。自己試：在電腦上把 Chrome 的 GPU 程序關掉（`chrome://gpucrash`）。
 - **能不能不重新載入就接回畫面**（#786，讀程式的結論，沒有做）：現在不行，不值得做。裝置沒了，上面的貼圖、頂點、著色器全沒了；為了省手機記憶體，圖磚的頂點和一部分圖片送上去後主程式那份就放掉，要接回等於重抓重建整個城鎮，每個零件還要能換 renderer。如果是記憶體不夠，接回去也會再斷。「當殭屍」每 3 秒存一次，按「重新開始」接著玩就好。
 - 量用量：`MEMORY=1` 跑 `tools/preview.mjs`（算程式要了多少，不是手機實際上限）。

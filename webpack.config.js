@@ -150,16 +150,6 @@ module.exports = (env, argv) => ([{
 				test: path.resolve(__dirname, 'mapmoor/mapmoor.js'),
 				type: 'asset/source'
 			}, {
-				test: /\.vert|.frag|.glsl$/i,
-				use: [
-					{
-						loader: 'raw-loader',
-						options: {
-							esModule: false,
-						},
-					},
-				]
-			}, {
 				test: /\.css$/i,
 				use: [MiniCssExtractPlugin.loader, 'css-loader']
 			}, {

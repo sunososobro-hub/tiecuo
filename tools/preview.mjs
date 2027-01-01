@@ -8,7 +8,7 @@
 // REAL=1 uses the real map (needs curl and the network; what came once is kept in /tmp/tiecuo-map-cache), CHROME=path picks the browser
 // MAP_POINTER=v/map-test.json with REAL=1: the cut that file names in the place of the live one (v/map.json), to see it before anybody plays on it (mapmoor#8). Asked for anew each time
 // SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
-// ENGINE=three draws with the new engine on WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
+// ENGINE=three lets the browser have WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture

@@ -45,21 +45,23 @@ test('?debug tells how far the last start got', () => {
 });
 
 test('a page that cannot draw tries one other way and then stops', () => {
-	const follow = (href: string, phone: boolean): string[] => {
+	const follow = (href: string): string[] => {
 		const seen: string[] = [];
 
 		for (let next = href; next && seen.length < 10;) {
-			next = getNextTry(next, phone, new URL(next).searchParams.get('light') === '1');
+			next = getNextTry(next, new URL(next).searchParams.get('light') === '1');
 			seen.push(next);
 		}
 
 		return seen;
 	};
 
-	expect(follow('https://a.b/?fly#1,2', false)).toEqual(['https://a.b/?fly=&engine=old#1,2', null]);
-	expect(follow('https://a.b/#1,2', true)).toEqual(['https://a.b/?light=1#1,2', null]);
-	expect(follow('https://a.b/?engine=old', true)).toEqual([null]);
-	expect(getNextTry('https://a.b/', true, true)).toBeNull();
+	// a computer and a phone alike (#1065), at the same place
+	expect(follow('https://a.b/?fly#1,2')).toEqual(['https://a.b/?fly=&light=1#1,2', null]);
+	expect(follow('https://a.b/#1,2')).toEqual(['https://a.b/?light=1#1,2', null]);
+	// an old address counts for nothing
+	expect(follow('https://a.b/?engine=old')).toEqual(['https://a.b/?engine=old&light=1', null]);
+	expect(getNextTry('https://a.b/', true)).toBeNull();
 });
 
 test('a phone whose picture was taken away early comes back in the light one (#982)', () => {

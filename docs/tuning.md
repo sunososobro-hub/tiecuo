@@ -167,7 +167,7 @@
 | `mountainSpacing` | 山路每條車道幾公尺一輛 | 300 | 15～5000 |
 | `scooterShare` | 車子裡機車佔幾成 | 0.55 | 0～1 |
 
-## 光影 `tuning.light`（只影響新引擎，`?engine=old` 不吃）
+## 光影 `tuning.light`
 
 設定檔比畫面晚到也會生效，不用重新整理。
 
@@ -198,7 +198,7 @@
 
 ### 色調 `film`
 
-寫在 `tuning.light` 裡的 `film`。只改想改的，其他用預設；`?engine=old` 不吃。例：`"film": {"saturation": 0.8}`。
+寫在 `tuning.light` 裡的 `film`。只改想改的，其他用預設。例：`"film": {"saturation": 0.8}`。
 
 | 名字 | 做什麼 | 預設 | 範圍 |
 |---|---|---|---|
@@ -240,7 +240,7 @@
 | `snowLine` | 雪線，海拔幾公尺以上是白的；山頂 3,776，設 5000 就沒有雪 | 2700 | 0～5000 |
 | `snowEdge` | 雪線上下多少公尺是參差的邊；越大，雪沿著山溝往下拖得越長 | 350 | 10～1500 |
 
-## 材質倍率 `materials`（只影響新引擎，`?engine=old` 不吃）
+## 材質倍率 `materials`
 
 和 `tuning` 同一份 `config.json`，但是最外層的另一塊。每個數字是**乘在材質原本的值上**的倍率：預設 1（畫面不變），範圍 0～3。
 `roughness` 粗糙度（小=亮滑）、`metalness` 金屬度、`normal` 法線強度（0=平）、`grime` 髒污濃度（0=乾淨，#503；地形只作用在水泥地、路邊只作用在鋪面、房子只作用在牆）。乘完的粗糙度和金屬度最多到 1。缺漏、不是數字、超出範圍或 R2 連不到時用 1。
@@ -330,7 +330,7 @@
 
 - 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
 - 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
-- 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`，`relax` 的副字是 `scenery.tag`。
+- 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。
 - 改前改後：`docs/shots/1284-home.jpg`。
 
 ## 打殭屍的入口 `survival`（#792）

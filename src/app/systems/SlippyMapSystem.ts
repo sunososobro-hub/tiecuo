@@ -3,7 +3,6 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import TileTree from "~/app/slippy-map/tree/TileTree";
 import TileTreeImage from "~/app/slippy-map/tree/TileTreeImage";
 import CameraViewport from "~/app/slippy-map/CameraViewport";
-import RenderSystem from "~/app/systems/RenderSystem";
 import Vec2 from "~/lib/math/Vec2";
 import Config from "~/app/Config";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
@@ -149,7 +148,6 @@ export default class SlippyMapSystem extends System {
 			if (!visibleTilesSet.has(key)) {
 				this.tiles.delete(key);
 				tile.parent.onTileRemoved();
-				tile.texture.delete();
 				break;
 			}
 		}
@@ -187,13 +185,11 @@ export default class SlippyMapSystem extends System {
 
 		return new Promise((resolve) => {
 			image.onload = (): void => {
-				const texture = this.systemManager.getSystem(RenderSystem)?.createTileTexture(image);
 				const tile = {
 					x,
 					y,
 					zoom: z,
-					image: image,
-					texture: texture
+					image
 				};
 				const key = SlippyMapSystem.packVec3(item);
 

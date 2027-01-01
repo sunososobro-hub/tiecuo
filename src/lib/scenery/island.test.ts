@@ -1,6 +1,5 @@
 // The files of tools/map/island through the same code as in the game (#1031)
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: (x: number, y: number, zoom: number): Promise<ArrayBuffer> => mockGetTile('map', zoom, x, y)

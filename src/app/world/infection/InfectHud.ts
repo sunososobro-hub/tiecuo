@@ -1,5 +1,6 @@
 import '../../../../partmoor/buttons.js';
 import {formatSeconds, Infection} from "../../../lib/game/infection";
+import {farWords, Heat, sureness, Sureness} from "../../../lib/game/heat";
 import {covers} from "../../framePace";
 import {pressed} from '~/app/playStats';
 
@@ -42,8 +43,11 @@ html.phone-hud.is-infect [data-dock] button[data-place='fire']{font-size:24px;fo
 html.phone-hud.is-infect [data-dock] button[data-place='fire']::after{display:none}
 `;
 
-/** From this many of the living left, the arrow to the nearest is back (估) */
-const LastFew = 50;
+/** What is said when the signs get surer */
+const Surer: Record<Sureness, string> = {
+	0: '', 1: `最後 ${Heat.few} 人：跟著箭頭走，大地圖圈出他們在哪`, 2: '越來越近了：箭頭旁邊寫了大約多遠',
+	3: `最後 ${Heat.last} 人：躲著的也會出現在小地圖上`
+};
 
 const element = (tag: string, className: string, parent: HTMLElement = document.body): HTMLElement => {
 	const made = document.createElement(tag);
@@ -72,6 +76,9 @@ export default class InfectHud {
 	private readonly clock = element('span', '', this.top);
 	private readonly nose = element('span', 'infect-nose', this.top);
 	private readonly arrow = element('i', '', this.nose);
+	private readonly far = element('span', '', this.nose);
+	/** How sure the signs were at the last look: each time they get surer it is said once (#811) */
+	private sure: Sureness = null;
 	/** The edge of the screen lights toward what was heard, for those who play with the sound off too */
 	private readonly ear = element('div', 'infect-heard');
 	private taughtEye: boolean = false;
@@ -185,10 +192,11 @@ export default class InfectHud {
 
 	/**
 	 * @param count the living and the other dead of the whole island
-	 * @param smell which way the nearest of them is, radians to the right of straight ahead: only shown for the last few (#811); null for nobody
+	 * @param smell which way the nearest of them is, radians to the right of straight ahead, and how far: only shown for the last few, the
+	 * surer the fewer are left (#811); null for nobody
 	 */
 	public show(
-		game: Infection, count: {live: number; dead: number}, smell: {turn: number} | null, result: {best: number; isNew: boolean} | null,
+		game: Infection, count: {live: number; dead: number}, smell: {turn: number; metres: number; isPerson: boolean} | null, result: {best: number; isNew: boolean} | null,
 		seconds: number, isOffList: boolean = false
 	): void {
 		document.documentElement.classList.add('is-infect');
@@ -208,12 +216,19 @@ export default class InfectHud {
 		this.had = count.dead;
 		write(this.clock, formatSeconds(game.time));
 		// no arrow to follow till there are so few that one might never find them
-		const isFew = count.live <= LastFew;
-		this.nose.hidden = smell === null || !isFew;
+		const sure = sureness(count.live);
+		this.nose.hidden = smell === null || sure === 0;
 
 		if (!this.nose.hidden) {
 			this.arrow.style.transform = `rotate(${smell.turn}rad)`;
+			write(this.far, farWords(smell.metres, sure, smell.isPerson));
 		}
+
+		if (this.sure !== null && sure > this.sure && !game.isOver) {
+			this.say(Surer[sure], 6);
+		}
+
+		this.sure = sure;
 
 		// once, when nothing else is being said
 		if (!this.taughtEye && this.lesson.hidden && this.line.hidden && !game.isOver && game.time > 1) {

@@ -78,3 +78,5 @@ async function start(): Promise<void> {
 }
 
 void start();
+
+void import('./heavyTrial').then(({Heavy}) => console.log(Heavy.length));

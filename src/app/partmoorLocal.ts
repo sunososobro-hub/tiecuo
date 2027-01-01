@@ -23,6 +23,7 @@ import '../../partmoor/drive/drive.js';
 import '../../partmoor/motion.js';
 import '../../partmoor/actions/actors.js';
 import '../../partmoor/drive/ragdoll.js';
+import '../../partmoor/drivepad/drivepad.js';
 import '../../partmoor/people.js';
 import '../../partmoor/actions/stills.js';
 import '../../partmoor/wear.js';

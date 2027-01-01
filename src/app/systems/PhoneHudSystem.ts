@@ -1,13 +1,12 @@
 import '../../../partmoor/screen.js';
 import '../../../partmoor/buttons.js';
+import '../../../partmoor/drivepad/drivepad.js';
 import System from "../System";
 import ControlsSystem from "./ControlsSystem";
 import Menu from "../menu/menuState";
 import {isHudHidden} from "../firstVersion";
 import getActionDock from "../world/story/ActionDock";
 import {getOwnPlace, NearWidth, PhoneButton, PhoneLayout, pickNear} from "../../lib/game/phoneControls";
-import {DrivePad} from "../../lib/drivepad/drivepad";
-import padStyles from '../../lib/drivepad/drivepad.scss';
 import styles from '../world/story/PhoneHud.scss';
 import {pressed} from '~/app/playStats';
 
@@ -30,7 +29,7 @@ const Icons = {
  */
 export default class PhoneHudSystem extends System {
 	private readonly root = document.createElement('div');
-	private pad: DrivePad = null;
+	private pad: PartmoorDrivePad = null;
 	private more: HTMLButtonElement = null;
 	private readonly bar = document.createElement('div');
 	/** Metres driven since getting in */
@@ -51,7 +50,7 @@ export default class PhoneHudSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		this.more = this.create('more', '更多', {up: () => this.openMore(!this.isMoreOpen)});
 
-		// the pad names its parts after it has wired them: the name is read at the press
+		// the pad gives its parts their names
 		const press: typeof Partmoor.press = (element, on) => Partmoor.press(element, {...on, down: at => {
 			if (element.dataset.phone !== 'wheel') {
 				pressed('phone-' + element.dataset.phone);
@@ -59,9 +58,11 @@ export default class PhoneHudSystem extends System {
 
 			on.down?.(at);
 		}});
-		this.pad = new DrivePad({root: this.root, press, speed: () => this.speed, styles: padStyles});
+		const spot = `${styles.spot} ${styles.pad}`;
+		this.pad = Partmoor.createDrivePad({
+			parent: this.root, press, speed: () => this.speed, classes: {wheel: spot, gas: spot, brake: spot}
+		});
 		for (const name of ['wheel', 'gas', 'brake'] as const) {
-			this.pad[name].classList.add(styles.spot, styles.pad);
 			PhoneHudSystem.place(this.pad[name], name);
 		}
 
@@ -69,11 +70,6 @@ export default class PhoneHudSystem extends System {
 		this.bar.className = styles.bar;
 		this.bar.dataset.phone = 'bar';
 		this.root.append(this.bar);
-
-		// nobody hears a finger lifted from a page that is not in front: the car would go on by itself
-		const release = (): void => this.pad.release();
-		window.addEventListener('blur', release);
-		document.addEventListener('visibilitychange', release);
 
 		const stick = document.createElement('div');
 		stick.className = `${styles.spot} ${styles.stick}`;
@@ -142,8 +138,9 @@ export default class PhoneHudSystem extends System {
 			this.root.dataset.mode = mode;
 		}
 
-		if (!isWalking) {
-			this.pad?.release();
+		// put away it lets go of everything, once
+		if (this.pad) {
+			this.pad.hidden = mode !== 'drive';
 		}
 
 		if (ride) {
@@ -151,11 +148,10 @@ export default class PhoneHudSystem extends System {
 			const seconds = deltaTime || 0;
 			// state.speed is metres per second
 			this.driven += Math.abs(this.speed) * seconds;
-			controls.setPads(this.pad.step(this.speed, padStyles.pressed));
+			controls.setPads(this.pad.step(this.speed));
 			this.showBar(!!ride.isStalled);
 		} else {
 			this.driven = 0;
-			this.pad?.release();
 			controls.setPads(null);
 		}
 

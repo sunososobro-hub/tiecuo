@@ -381,7 +381,38 @@ interface PartmoorMenu {
 	destroy(): void;
 }
 
+/** partmoor's `drivepad`: a slider that steers and two pedals, for a phone (#840) */
+type PartmoorPedal = 'gas' | 'brake';
+interface PartmoorPedals {
+	isHeld(pedal: PartmoorPedal): boolean;
+	/** `finger` is the pedal it came down on; speed in metres per second, negative backwards */
+	press(finger: PartmoorPedal, speed: number): void;
+	lift(finger: PartmoorPedal): void;
+	/** -1 all the way left, 1 all the way right */
+	turn(steer: number): void;
+	release(): void;
+	step(speed: number): PartmoorDriveInput;
+}
+interface PartmoorDrivePad {
+	readonly wheel: HTMLElement;
+	readonly gas: HTMLButtonElement;
+	readonly brake: HTMLButtonElement;
+	/** Put away it lets go of everything */
+	hidden: boolean;
+	step(speed?: number): PartmoorDriveInput;
+	/** Wires its parts anew: not for every frame */
+	release(): void;
+	destroy(): void;
+}
+
 declare const Partmoor: {
+	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
+	createDrivePad(options: {
+		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
+		labels?: {wheel?: string; gas?: string; brake?: string};
+		classes?: {wheel?: string; knob?: string; gas?: string; brake?: string; pedal?: string; pressed?: string};
+		deadZone?: number; standing?: number; slideSteer?: number; css?: boolean;
+	}): PartmoorDrivePad;
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
 	/** The list of modes of the home page (partmoor#158) */
 	createModeList(options: PartmoorModeListOptions): PartmoorModeList;

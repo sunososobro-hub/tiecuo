@@ -141,6 +141,12 @@ describe('walking in the town', () => {
 		expect(walk([66, 118], [66, 133], [65.3, 147]).z).toBeCloseTo(147, 0);
 	});
 
+	it('comes up again after a step off the edge of the paving, and does not walk on under it', () => {
+		// off the plaza at the end of the street, and off the terrace of the pavilion by the river
+		expect(walk([10, 8], [6, 12], [5.5, 14.8], [6, 12], [10, 8]).height).toBeCloseTo(13.06, 1);
+		expect(walk([41.6, 46], [38, 36], [38, 34.4], [38, 36], [41.6, 46]).height).toBeCloseTo(11.66, 1);
+	});
+
 	it('does not get into the river, nor off the quay', () => {
 		expect(walk([25.6, 93.5], [30, 93.5]).x).toBeLessThan(27.2);
 		expect(walk([40, 70], [30, 70]).x).toBeGreaterThan(34);

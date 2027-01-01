@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {positionView} from 'three/tsl';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
@@ -22,6 +23,9 @@ const ShowNearWithin = 90;
 const LetGo = 1.3;
 /** Seconds before a file that did not come is asked for again */
 const RetryAfter = 30;
+
+/** Meters from the eye: what hangs closer over the street is left out. The camera behind somebody under a lantern saw nothing else */
+const LanternClear = 1.1;
 
 /** The map: x to the north, z to the east; the island: x to the east, z to the south */
 const Turn = -Math.PI / 2;
@@ -87,6 +91,10 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 	const place = new THREE.Object3D();
 
 	for (const {geometry, material} of model.children) {
+		if (/Lantern$/.test(slot)) {
+			material.maskNode = positionView.length().greaterThan(LanternClear);
+		}
+
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
 
 		places.forEach(([x, y, z, turn, scale, wide = scale, deep = wide], i) => {

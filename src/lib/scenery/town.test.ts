@@ -66,25 +66,11 @@ test('nothing grows on what is built, and it does beyond', () => {
 	expect(isBuilt(river, 22.6, 75)).toBe(false);
 });
 
-test('the land stays below every floor, and ends with its file', () => {
+test('the land ends with its file', () => {
 	const getLand = readLand(new Uint8Array(fs.readFileSync(path.join(Folder, LandFile))).buffer);
 
-	// the others are looked at as they are drawn, in island.test.ts
-	for (const area of Areas.filter(({isExact}) => !isExact)) {
-		const [x0, z0, x1, z1] = area.box;
-
-		for (let x = x0; x <= x1; x++) {
-			for (let z = z0; z <= z1; z++) {
-				const at = toMap(x, z);
-				const floor = getFloor(area, x, z);
-
-				if (floor !== null && getLand(at.x, at.z) >= floor) {
-					throw new Error(`${x}, ${z}: the land is as high as ${floor}`);
-				}
-			}
-		}
-	}
-
+	// how it lies under the paving is looked at as it is drawn, in island.test.ts
+	expect(getLand(toMap(0, 100).x, toMap(0, 100).z)).toBeGreaterThan(1);
 	expect(getLand(toMap(200, 0).x, toMap(200, 0).z)).toBeNull();
 });
 

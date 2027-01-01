@@ -4,6 +4,5 @@
 	"lift": 4, "small": 1.6, "pixels": 110,
 	"error": {"far": 0.03, "near": 0.015},
 	"inside": [[86.9, -2.5, 109.9, 90.6, 0.35, 114.1]],
-	"big": ["townLighthouse"],
-	"isExact": true
+	"big": ["townLighthouse"]
 }

@@ -8,7 +8,6 @@
 	"wood": ["townCherry", "townBamboo", "townPineFar", "townRoundTreeFar"],
 	"rooted": ["townBamboo", "townPineFar", "townRoundTreeFar"],
 	"leaveOut": {"townPavilion": "^lantern$"},
-	"isExact": true,
 	"water": {
 		"line": [
 			[29.54, -7.3, 4.5, 2.4], [30, 0, 4.5, 2.4], [30.61, 10, 4.5, 2.4], [31.1, 20, 4.5, 2.4], [31.36, 30, 4.5, 2.4], [31.36, 40, 4.5, 2.4],

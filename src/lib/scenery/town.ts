@@ -44,8 +44,6 @@ export interface Area {
 	/** Trees: a file of their places (`readWood`), so many of each kind */
 	wood?: {file: string; kinds: Record<string, number>};
 	water?: TownWater;
-	/** The land keeps below its paving only as it is drawn, not in each number of its file: a path may run right above another */
-	isExact?: boolean;
 	/** Parts of a model which are not drawn: by its name, a pattern for the names of its nodes */
 	leaveOut?: Record<string, string>;
 	floors: Floor[];

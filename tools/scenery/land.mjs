@@ -2,7 +2,7 @@
 //   heights.bin (meters of the scene it came from, x -80 to 70, z -110 to 170, one each meter, centimeters as int16) and the floors of
 //   src/resources/reserved/town/*.json, and their files of paving -> land.bin and land.json there. Runs into the heights of the island (tools/map/island) at its edges.
 //   The rivers of an area (`water`) are dug, and what is rooted in the ground (`wood.rooted`) is set down on it: its heights in the area's file of trees are written anew.
-// The ground is drawn in squares of 2.2 m near the camera, coarser farther away, so it stays well below whatever has a floor of its own.
+// The ground is drawn in squares of 2.2 m: their corners are lowered until none of it covers a floor, and no more than that.
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 
@@ -12,32 +12,12 @@ const town = new URL('src/resources/reserved/town/', root);
 const Lift = 4;
 const Given = {x0: -80, z0: -110, columns: 151, rows: 281};
 const Out = {x0: -86, z0: -106, columns: 191, rows: 277};
-/** Below a floor, below one beside it, and how far around. Meters */
-const Under = 0.66, Beside = 0.3, BesideReach = 3.6, Around = 3;
-
 const given = new Int16Array(new Uint8Array(fs.readFileSync(new URL('heights.bin', import.meta.url))).buffer);
-/** Below paving (it follows the slope, so less room is needed than under a floor), and how far around that reaches. Meters */
-const UnderPaving = 0.2, PavingReach = 3.2;
 const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json');
 const areas = names.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
-const floors = areas.filter(area => !area.isExact).flatMap(area => area.floors), exactFloors = areas.filter(area => area.isExact).flatMap(area => area.floors);
-const readPaving = ({paved}) => ({...paved, heights: new Int16Array(new Uint8Array(fs.readFileSync(new URL(paved.file, town))).buffer)});
-const pavings = areas.filter(area => area.paved && !area.isExact).map(readPaving);
-/** Of areas with `isExact` only the corners the ground is drawn with are lowered, no more than is needed: a path may run right above another */
-const exactPavings = areas.filter(area => area.paved && area.isExact).map(readPaving);
+const floors = areas.flatMap(area => area.floors);
+const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, heights: new Int16Array(new Uint8Array(fs.readFileSync(new URL(paved.file, town))).buffer)}));
 const waters = areas.filter(area => area.water).map(area => area.water);
-/** The lowest paving within PavingReach of a place, or Infinity */
-const getPaving = (x, z) => pavings.reduce((lowest, {x0, z0, step, columns, rows, heights}) => {
-	const reach = Math.ceil(PavingReach / step), i = Math.round((x - x0) / step), j = Math.round((z - z0) / step);
-	for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
-		const h = i + a < 0 || j + b < 0 || i + a >= columns || j + b >= rows || Math.hypot(a, b) > reach ? -32768 : heights[(j + b) * columns + i + a];
-		if (h !== -32768) lowest = Math.min(lowest, h / 100);
-	}
-	return lowest;
-}, Infinity);
-const getFloor = (x, z) => floors.reduce((found, {x0, x1, z0, z1, y, y1 = y, along}) => (
-	x < x0 || x > x1 || z < z0 || z > z1 ? found : Math.max(found, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)))
-), -Infinity);
 
 const mapmoor = new Function(`${fs.readFileSync(new URL('mapmoor/mapmoor.js', root), 'utf8')};return Mapmoor`)();
 const file = fs.readFileSync(new URL('tools/map/island/heights.pmtiles', root));
@@ -74,17 +54,10 @@ function getRiver(x, z) {
 const getDam = (x, z) => waters.flatMap(({dams = []}) => dams).reduce((found, {x0, x1, z0, z1, y0, y1}) => (
 	x < x0 || x > x1 || z < z0 || z > z1 ? found : y0 + (y1 - y0) * (z - z0) / (z1 - z0)), null);
 
-const land = new Float64Array(Out.columns * Out.rows), covered = new Uint8Array(land.length);
+const land = new Float64Array(Out.columns * Out.rows);
 for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++, at++) {
-	const [x, z] = [Out.x0 + i, Out.z0 + j], on = island.toMap(x, z), now = island.getLand(on.x, on.z) ?? 0, floor = getFloor(x, z);
+	const [x, z] = [Out.x0 + i, Out.z0 + j], on = island.toMap(x, z), now = island.getLand(on.x, on.z) ?? 0;
 	land[at] = now + (getGiven(x, z) - now) * getShare(x, z);
-	if (floor > -Infinity) { land[at] = floor - Under; covered[at] = 1; continue; }
-	for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) {
-		const beside = Math.hypot(a, b) < BesideReach ? getFloor(x + a, z + b) : -Infinity;
-		if (beside > -Infinity) land[at] = Math.min(land[at], beside - Beside);
-	}
-	land[at] = Math.min(land[at], getPaving(x, z) - UnderPaving);
-
 	const river = getRiver(x, z), dam = getDam(x, z);
 	// where the map has the sea its ground stays at 0
 	if (river && (now > 0.05 || x < 60)) {
@@ -94,13 +67,7 @@ for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++,
 	}
 	if (dam !== null) land[at] = dam;
 }
-const dug = Int16Array.from(land, (height, at) => {
-	if (covered[at]) for (let b = -Around; b <= Around; b++) for (let a = -Around; a <= Around; a++) {
-		const i = at % Out.columns + a, j = Math.floor(at / Out.columns) + b;
-		if (i >= 0 && j >= 0 && i < Out.columns && j < Out.rows) height = Math.min(height, land[j * Out.columns + i]);
-	}
-	return Math.round(height * 100);
-});
+const out = Int16Array.from(land, height => Math.round(height * 100));
 
 // The ground as it is drawn: corners every 256th of a tile of zoom 16, two triangles between four of them. Here in meters of the island
 const first = island.toMap(0, 0), scale = island.toMap(1, 0).z - first.z;
@@ -109,7 +76,6 @@ const readDug = (x, z) => {
 	const [i, j] = [clamp(Math.floor(x - Out.x0), 0, Out.columns - 2), clamp(Math.floor(z - Out.z0), 0, Out.rows - 2)], [u, v] = [x - Out.x0 - i, z - Out.z0 - j], at = j * Out.columns + i;
 	return ((out[at] * (1 - u) + out[at + 1] * u) * (1 - v) + (out[at + Out.columns] * (1 - u) + out[at + Out.columns + 1] * u) * v) / 100;
 };
-const out = dug;
 const corners = new Map();
 const getCorner = (i, j) => {
 	const key = `${i},${j}`;
@@ -133,8 +99,8 @@ function keepBelow(x, z, most) {
 /** Below paving and below water, for the corners of the drawn ground. Meters */
 const Clear = 0.14;
 for (let round = 0; round < 3; round++) {
-	for (const {x0, z0, step, columns, rows, heights} of exactPavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 - Clear));
-	for (const {x0, x1, z0, z1, y, y1 = y} of exactFloors) for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) keepBelow(x, z, y + (y1 - y) * (z - z0) / (z1 - z0) - Clear);
+	for (const {x0, z0, step, columns, rows, heights} of pavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 - Clear));
+	for (const {x0, x1, z0, z1, y, y1 = y, along} of floors) for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) keepBelow(x, z, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)) - Clear);
 	for (let z = Out.z0 + 3; z < Out.z0 + Out.rows - 3; z += 0.5) for (let x = 0; x < Out.x0 + Out.columns - 3; x += 0.5) {
 		const river = getRiver(x, z);
 		if (river && river.edge < 0.1 && getDam(x, z) === null && getDam(x - 1.4, z) === null && getDam(x + 1.4, z) === null) {

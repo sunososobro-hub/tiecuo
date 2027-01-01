@@ -21,8 +21,9 @@ export interface Board {
 // one for every list of the page: a full or silent server is remembered, and the game goes on without a list
 const online = createOnline();
 
-export const createZombieBoard = (): Board =>
-	createBoard({game: BoardGame, online}) as Board;
+export const createGameBoard = (game: string): Board =>
+	createBoard({game, online}) as Board;
+export const createZombieBoard = (): Board => createGameBoard(BoardGame);
 
 /** Test games, games of two and driven browsers stay off the list */
 export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;

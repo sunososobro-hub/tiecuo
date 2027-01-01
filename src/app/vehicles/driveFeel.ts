@@ -17,17 +17,36 @@ export function getSlideInput(input: DriveInput, state: DriveState): DriveInput 
 	return isSlide ? {throttle: 0, steer: input.steer, handbrake: true} : input;
 }
 
+/** 估：share of a scooter's lean that the rider's head, and so the picture, takes */
+const HeadTilt = 0.3;
+
 // 估：how much harder it pulls from standing, and up to which share of its top speed
 const LaunchPull = 0.9;
 const LaunchUntil = 0.4;
 
+/** Turns by leaning: braking in a bend is braking, not a slide, and only the space bar locks the wheel (#1335) */
+export const isMotorcycle = (spec: VehicleSpec): boolean => spec.feel?.tilt !== undefined;
+
 /** The first second has a push to it, and the tail sits down */
 export function getLaunchSpec(spec: VehicleSpec, state: DriveState, input: DriveInput): VehicleSpec {
-	const left = 1 - state.speed / (spec.maxSpeed * LaunchUntil);
+	const left = Math.max(0, 1 - state.speed / (spec.maxSpeed * LaunchUntil));
 
-	return spec.feel && input.throttle > 0.2 && state.speed >= 0 && left > 0 ?
-		{...spec, acceleration: spec.acceleration * (1 + LaunchPull * left)} : spec;
+	if (!spec.feel || input.throttle <= 0.2 || state.speed < 0 || left === 0 && !spec.fade) {
+		return spec;
+	}
+
+	const share = clamp(state.speed / spec.maxSpeed, 0, 1);
+
+	return {...spec, acceleration: spec.acceleration * (1 + (spec.launch ?? LaunchPull) * left) * (1 - (spec.fade ?? 0) * share * share)};
 }
+
+/** Beside the road the tyres hold less */
+export const getGroundSpec = (spec: VehicleSpec, isOffRoad: boolean): VehicleSpec =>
+	isOffRoad && spec.offRoad !== undefined ? {...spec, grip: spec.grip * spec.offRoad} : spec;
+
+/** The horizon is askew for whoever rides a motorcycle: radians the picture leans to the right */
+export const getHorizon = (spec: VehicleSpec, lean: number, isBehind: boolean): number =>
+	spec.lean > 0 ? lean * (isBehind ? spec.horizon?.behind ?? 0 : spec.horizon?.eyes ?? HeadTilt) : 0;
 
 export interface Framing {
 	/** 0 standing to 1 at full speed, a little behind */

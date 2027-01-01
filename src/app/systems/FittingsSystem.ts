@@ -7,7 +7,7 @@ import isInDoorway from "../world/fittings/isInDoorway";
 import getFittingRules, {FittingSettings} from "../world/fittings/fittingRules";
 import loadFitting, {createShadowBox, getShadowPlace, hasShadow, isFine} from "../world/fittings/fittingModels";
 import {device} from "../device";
-import {FittingKind, FittingKinds, FittingNumbers} from "~/lib/tile-processing/tile3d/fittings";
+import {FittingKind, FittingKinds, FittingNumbers, isOnRoof} from "~/lib/tile-processing/tile3d/fittings";
 import MathUtils from "~/lib/math/MathUtils";
 
 /** Meters the camera moves before the nearest ones are looked for again */
@@ -20,7 +20,7 @@ const ShadowName = 'fitting_shadow';
 /** Of each in the instances: x, y, z, scale, turn, wider, higher, deeper */
 const PlaceNumbers = 8;
 
-/** Hangs windows, cages, air conditioners and water tanks on the plain blocks near the camera (#1330). What goes where comes with the tile */
+/** Hangs windows, cages and air conditioners on the plain blocks near the camera, and puts tanks and rooms on their roofs (#1330). What goes where comes with the tile */
 export default class FittingsSystem extends System {
 	private readonly rules: FittingSettings | null = getFittingRules(location.search);
 	/** Empty while loading, or when it could not be loaded: then the painted window is all there is */
@@ -94,7 +94,7 @@ export default class FittingsSystem extends System {
 			const wider = all[i + 5];
 
 			// Another tile draws it, it was taken away, or its ground floor is a shop now with a front of its own
-			if (!tile.isDrawnHere(building) || tile.cutBuildings.has(building) && !kind.startsWith('tank')) {
+			if (!tile.isDrawnHere(building) || tile.cutBuildings.has(building) && !isOnRoof(kind)) {
 				continue;
 			}
 

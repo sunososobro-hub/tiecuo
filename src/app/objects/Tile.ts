@@ -131,6 +131,8 @@ export default class Tile extends Object3D {
 	public readonly nonHomes: Set<number> = new Set();
 	/** Where cars drive, see `unpackRoads` */
 	public roads: Float32Array = null;
+	/** The lanes on them, see `carLanes.ts`; null without any */
+	public lanes: Float32Array = null;
 	/** How roads change the land here, null where they do not */
 	public earthworks: EarthworksBuffers = null;
 	/** Where the wood stands, see `forestRoom.ts`; null without one */
@@ -195,6 +197,7 @@ export default class Tile extends Object3D {
 	public load(buffers: Tile3DBuffers, instancedObjects: Map<string, InstancedObject>): void {
 		this.updateExtrudedGeometryOffsets(buffers.extruded);
 		this.roads = buffers.roads;
+		this.lanes = buffers.lanes ?? null;
 		this.earthworks = buffers.earthworks;
 		this.forestRoom = buffers.forestRoom;
 		this.trenches = buffers.trenches;

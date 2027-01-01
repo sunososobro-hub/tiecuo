@@ -70,7 +70,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 
 			return kept.get(name);
 		};
-		const made = await Promise.all(TempleConfig.place.map(async ({item, at, tilt, scale}) => {
+		const made = await Promise.all(TempleConfig.place.map(async ({item, at, tilt, scale, stretch}) => {
 			const object = (await getModel(item)).clone();
 			const {height, type} = TempleConfig.files[item];
 
@@ -88,6 +88,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 				object.position.y -= box.min.y * object.scale.y;
 			} else {
 				object.scale.setScalar(scale ?? 1);
+				object.scale.y *= stretch ?? 1;
 			}
 
 			if (type === 'standee') {

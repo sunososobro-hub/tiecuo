@@ -18,3 +18,15 @@ describe('the temple of the island', () => {
 		}
 	});
 });
+
+test('the two raised on tables stand on them, not above them', () => {
+	// the top of the altar table in its file
+	const Top = 1.07;
+
+	for (const item of ['dizang', 'wenshu']) {
+		const statue = TempleConfig.place.find(place => place.item === item);
+		const table = TempleConfig.place.find(({item: other, at}) => other === 'altarTable' && at[0] === statue.at[0] && at[2] === statue.at[2]);
+
+		expect(table.at[1] + Top * table.scale * table.stretch).toBeCloseTo(statue.at[1], 1);
+	}
+});

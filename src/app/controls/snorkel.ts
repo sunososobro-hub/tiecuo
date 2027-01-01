@@ -31,7 +31,7 @@ export class Snorkel implements Swimmer {
 		private readonly getFloor: (x: number, z: number) => number | null,
 		private readonly isOpen: (x: number, z: number) => boolean,
 		/** Dry land, where walking has its say */
-		private readonly isLand: (x: number, z: number) => boolean = (x, z) => getFloor(x, z) >= 0,
+		private readonly isLand: (x: number, z: number) => boolean = (x, z): boolean => getFloor(x, z) >= 0,
 		/** The bottom, where it is the game's to work out */
 		public readonly bottom: SeaFloor = null
 	) {}

@@ -15,7 +15,7 @@ export default class SeaFloor {
 	private readonly depth: SeaDepth;
 
 	public constructor(private readonly tiles: SeaTiles, getLand: SeaMap['getLand']) {
-		this.depth = new SeaDepth({isSea: (x, z) => tiles.isSea(x, z), getLand}, SnorkelConfig.sea.profile);
+		this.depth = new SeaDepth({isSea: (x, z): boolean | null => tiles.isSea(x, z), getLand}, SnorkelConfig.sea.profile);
 	}
 
 	/** Before the bottom is asked for, with where the person is */

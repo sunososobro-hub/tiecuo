@@ -5,14 +5,70 @@
 			"path": "styles/taiwan/realistic/nature/green_turtle.glb",
 			"local": "/models/green_turtle.glb",
 			"min": [
-				-0.6840969920158386,
-				-0.1956707239151001,
-				-0.6599323153495789
+				-0.6757239699363708,
+				-0.18199999630451202,
+				-0.6637327671051025
 			],
 			"max": [
-				0.6877086758613586,
-				0.19580799341201782,
-				0.6600610017776489
+				0.6757239699363708,
+				0.21149826049804688,
+				0.6604999899864197
+			]
+		},
+		"fishButterfly": {
+			"path": "styles/taiwan/realistic/nature/fish_butterfly.glb",
+			"local": "/models/fish_butterfly.glb",
+			"min": [
+				-0.02827528491616249,
+				-0.06210000067949295,
+				-0.09000000357627869
+			],
+			"max": [
+				0.02827528491616249,
+				0.06515999883413315,
+				0.09000000357627869
+			]
+		},
+		"fishSergeant": {
+			"path": "styles/taiwan/realistic/nature/fish_sergeant.glb",
+			"local": "/models/fish_sergeant.glb",
+			"min": [
+				-0.027274884283542633,
+				-0.04800000041723251,
+				-0.07919999957084656
+			],
+			"max": [
+				0.027274884283542633,
+				0.04800000041723251,
+				0.07999999821186066
+			]
+		},
+		"fishParrot": {
+			"path": "styles/taiwan/realistic/nature/fish_parrot.glb",
+			"local": "/models/fish_parrot.glb",
+			"min": [
+				-0.05206194147467613,
+				-0.07519999891519547,
+				-0.1599999964237213
+			],
+			"max": [
+				0.05206194147467613,
+				0.07103999704122543,
+				0.1599999964237213
+			]
+		},
+		"fishIdol": {
+			"path": "styles/taiwan/realistic/nature/fish_idol.glb",
+			"local": "/models/fish_idol.glb",
+			"min": [
+				-0.027895433828234673,
+				-0.07699999958276749,
+				-0.12999999523162842
+			],
+			"max": [
+				0.027895433828234673,
+				0.13500000536441803,
+				0.10000000149011612
 			]
 		},
 		"templeCenser": {

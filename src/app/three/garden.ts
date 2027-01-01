@@ -2,6 +2,7 @@ import {device, DeviceNames} from "~/app/device";
 import Menu from "~/app/menu/menuState";
 import {isPhone} from "~/app/three/engineChoice";
 import createDoor from "~/app/three/gardenDoor";
+import loadGardenLife from "~/app/three/gardenLife";
 import createGardenRecord, {GardenRecord} from "~/app/three/gardenRecord";
 import {createNotice, createPanel, createStatus, describeStatus, getWish} from "~/app/three/gardenStatus";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -129,6 +130,7 @@ export default function createGarden(context: ThreeContext): ThreePart {
 	const door = obstacle ? null : createDoor({
 		pause: isPaused => gameHud.isPaused = isPaused,
 		comeUp: () => controls.comeUp(),
+		loadLife: loadGardenLife,
 		record
 	});
 	const dive = createDive(() => door.enter());

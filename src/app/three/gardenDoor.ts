@@ -1,5 +1,6 @@
 import createCover, {Cover, BackStyle, BackText} from "~/app/three/gardenCover";
 import type {GardenRecord} from "~/app/three/gardenRecord";
+import type {GardenLife} from "~/app/three/gardenLife";
 import {createStatus, GardenState, GardenStatus, put} from "~/app/three/gardenStatus";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
@@ -13,6 +14,8 @@ interface Game {
 	comeUp(): void;
 	/** Only on a phone: what is remembered of the garden there. It also has no Esc, so the way back is a button */
 	record?: GardenRecord;
+	/** The fish and turtles of the library for it (gardenLife.ts). Nothing waits for them */
+	loadLife?(): Promise<GardenLife>;
 }
 
 export interface Door {
@@ -32,7 +35,7 @@ export interface Door {
 }
 
 /** abyssal-garden/bridge */
-type Garden = Window & {enterGarden?: () => void; parkGarden?: () => void; closeGarden?: () => void; hurryGarden?: () => void; growGarden?: () => void};
+type Garden = Window & {enterGarden?: () => void; parkGarden?: () => void; closeGarden?: () => void; hurryGarden?: () => void; growGarden?: () => void; giveLife?: (life: GardenLife) => void};
 
 /** Milliseconds */
 const Fade = 400;
@@ -56,8 +59,28 @@ export default function createDoor(game: Game): Door {
 	let leave: () => void = null;
 	/** Tells the one who waits that it is ready */
 	let arrive: () => void = null;
+	let life: GardenLife = null;
+	let isLifeWanted = false;
 
 	const garden = (): Garden => frame.contentWindow as Garden;
+
+	/** As often as one likes: each page takes the first it gets, and one that loads anew has none */
+	const giveLife = (): void => {
+		if (life && frame) {
+			garden()?.giveLife?.(life);
+		}
+	};
+	const fetchLife = (): void => {
+		if (isLifeWanted || !game.loadLife) {
+			return;
+		}
+
+		isLifeWanted = true;
+		game.loadLife().then(got => {
+			life = got;
+			giveLife();
+		}).catch(error => console.error('garden life:', error));
+	};
 
 	const drop = (next: GardenState): void => {
 		const old = frame;
@@ -131,6 +154,7 @@ export default function createDoor(game: Game): Door {
 		} else if (what === 'step') {
 			status.step = String(e.data.what);
 			status.share = Number(e.data.share) || 0;
+			giveLife();
 
 			// the page may have come after one waded in, or went under
 			if (isToldToGrow && !isLight) {
@@ -241,6 +265,7 @@ export default function createDoor(game: Game): Door {
 			state = 'loading';
 			began = performance.now();
 			isHurried = false;
+			fetchLife();
 			isLight = isToldToGrow = asLight;
 			Object.assign(status, createStatus());
 

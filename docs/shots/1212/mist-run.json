@@ -1,0 +1,520 @@
+{
+  "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.65&gpu=webgl#22.65948,121.47520,11,0,133.97",
+  "requested_camera_hash": "22.65948,121.47520,11,0,133.97",
+  "baseline_pose": {
+    "x": 2590758.6093158806,
+    "y": 31.894931912577338,
+    "z": 13522557.406128712
+  },
+  "sky_time": "11:00",
+  "tin_commit": "40448f38db0d3ad63d3087a01f16c568495ef44b",
+  "browser": "156.0.8078.79",
+  "readiness_seconds": 154,
+  "conditions": {
+    "default": {
+      "hash": "#22.65976,121.47520,11.00,0.00,168.00",
+      "pose": {
+        "x": 2590758.6093158806,
+        "y": 31.894931912577338,
+        "z": 13522557.406128712
+      },
+      "cameraState": {
+        "x": 2590923.52713769,
+        "z": 13522557.406128712,
+        "pitch": 0.19198621771937624,
+        "yaw": 0,
+        "distance": 168.00453837332185
+      },
+      "mistMode": "3",
+      "puffsVisible": true,
+      "airMistBeams": [
+        0.0058823529411764705,
+        0.00010833333333333333,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "nearby": 12,
+        "ready": 12,
+        "waiting": 0,
+        "port": [
+          [
+            "54881,28530",
+            true,
+            45666
+          ],
+          [
+            "54881,28531",
+            true,
+            23823
+          ],
+          [
+            "54882,28530",
+            true,
+            13221
+          ],
+          [
+            "54882,28531",
+            true,
+            16290
+          ]
+        ],
+        "geometry": [
+          [
+            "54880,28528",
+            65536,
+            36756,
+            0
+          ],
+          [
+            "54880,28529",
+            65536,
+            42984,
+            0
+          ],
+          [
+            "54881,28528",
+            32768,
+            39609,
+            0
+          ],
+          [
+            "54881,28529",
+            65536,
+            29529,
+            0
+          ],
+          [
+            "54881,28530",
+            65536,
+            45666,
+            0
+          ],
+          [
+            "54881,28531",
+            65536,
+            23823,
+            0
+          ],
+          [
+            "54882,28528",
+            65536,
+            20358,
+            0
+          ],
+          [
+            "54882,28529",
+            32768,
+            0,
+            0
+          ],
+          [
+            "54882,28530",
+            65536,
+            13221,
+            0
+          ],
+          [
+            "54882,28531",
+            65536,
+            16290,
+            0
+          ],
+          [
+            "54883,28528",
+            65536,
+            1458,
+            0
+          ],
+          [
+            "54883,28529",
+            32768,
+            0,
+            0
+          ]
+        ],
+        "sceneMeshes": 153
+      }
+    },
+    "mist4": {
+      "hash": "#22.65976,121.47520,11.00,0.00,168.00",
+      "pose": {
+        "x": 2590758.6093158806,
+        "y": 31.894931912577338,
+        "z": 13522557.406128712
+      },
+      "cameraState": {
+        "x": 2590923.52713769,
+        "z": 13522557.406128712,
+        "pitch": 0.19198621771937624,
+        "yaw": 0,
+        "distance": 168.00453837332185
+      },
+      "mistMode": "4",
+      "puffsVisible": false,
+      "airMistBeams": [
+        5.5e-05,
+        0,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "nearby": 12,
+        "ready": 12,
+        "waiting": 0,
+        "port": [
+          [
+            "54881,28530",
+            true,
+            45666
+          ],
+          [
+            "54881,28531",
+            true,
+            23823
+          ],
+          [
+            "54882,28530",
+            true,
+            13221
+          ],
+          [
+            "54882,28531",
+            true,
+            16290
+          ]
+        ],
+        "geometry": [
+          [
+            "54880,28528",
+            65536,
+            36756,
+            0
+          ],
+          [
+            "54880,28529",
+            65536,
+            42984,
+            0
+          ],
+          [
+            "54881,28528",
+            32768,
+            39609,
+            0
+          ],
+          [
+            "54881,28529",
+            65536,
+            29529,
+            0
+          ],
+          [
+            "54881,28530",
+            65536,
+            45666,
+            0
+          ],
+          [
+            "54881,28531",
+            65536,
+            23823,
+            0
+          ],
+          [
+            "54882,28528",
+            65536,
+            20358,
+            0
+          ],
+          [
+            "54882,28529",
+            32768,
+            0,
+            0
+          ],
+          [
+            "54882,28530",
+            65536,
+            13221,
+            0
+          ],
+          [
+            "54882,28531",
+            65536,
+            16290,
+            0
+          ],
+          [
+            "54883,28528",
+            65536,
+            1458,
+            0
+          ],
+          [
+            "54883,28529",
+            32768,
+            0,
+            0
+          ]
+        ],
+        "sceneMeshes": 153
+      }
+    },
+    "mist0": {
+      "hash": "#22.65976,121.47520,11.00,0.00,168.00",
+      "pose": {
+        "x": 2590758.6093158806,
+        "y": 31.894931912577338,
+        "z": 13522557.406128712
+      },
+      "cameraState": {
+        "x": 2590923.52713769,
+        "z": 13522557.406128712,
+        "pitch": 0.19198621771937624,
+        "yaw": 0,
+        "distance": 168.00453837332185
+      },
+      "mistMode": "0",
+      "puffsVisible": false,
+      "airMistBeams": [
+        0,
+        0,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "nearby": 12,
+        "ready": 12,
+        "waiting": 0,
+        "port": [
+          [
+            "54881,28530",
+            true,
+            45666
+          ],
+          [
+            "54881,28531",
+            true,
+            23823
+          ],
+          [
+            "54882,28530",
+            true,
+            13221
+          ],
+          [
+            "54882,28531",
+            true,
+            16290
+          ]
+        ],
+        "geometry": [
+          [
+            "54880,28528",
+            65536,
+            36756,
+            0
+          ],
+          [
+            "54880,28529",
+            65536,
+            42984,
+            0
+          ],
+          [
+            "54881,28528",
+            32768,
+            39609,
+            0
+          ],
+          [
+            "54881,28529",
+            65536,
+            29529,
+            0
+          ],
+          [
+            "54881,28530",
+            65536,
+            45666,
+            0
+          ],
+          [
+            "54881,28531",
+            65536,
+            23823,
+            0
+          ],
+          [
+            "54882,28528",
+            65536,
+            20358,
+            0
+          ],
+          [
+            "54882,28529",
+            32768,
+            0,
+            0
+          ],
+          [
+            "54882,28530",
+            65536,
+            13221,
+            0
+          ],
+          [
+            "54882,28531",
+            65536,
+            16290,
+            0
+          ],
+          [
+            "54883,28528",
+            65536,
+            1458,
+            0
+          ],
+          [
+            "54883,28529",
+            32768,
+            0,
+            0
+          ]
+        ],
+        "sceneMeshes": 153
+      }
+    }
+  },
+  "map_archives": [
+    "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+    "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+  ],
+  "image_regions": {
+    "ridge_and_sky": {
+      "box_xyxy": [
+        460,
+        12,
+        770,
+        62
+      ],
+      "default": {
+        "mean_luma": 225.2,
+        "luma_stddev": 0.9,
+        "mean_absolute_rgb_delta_vs_mist0": 97.48
+      },
+      "mist4": {
+        "mean_luma": 151.86,
+        "luma_stddev": 24.44,
+        "mean_absolute_rgb_delta_vs_mist0": 7.33
+      },
+      "mist0": {
+        "mean_luma": 146.78,
+        "luma_stddev": 26.59,
+        "mean_absolute_rgb_delta_vs_mist0": 0.0
+      }
+    },
+    "harbor": {
+      "box_xyxy": [
+        350,
+        275,
+        620,
+        410
+      ],
+      "default": {
+        "mean_luma": 172.16,
+        "luma_stddev": 18.21,
+        "mean_absolute_rgb_delta_vs_mist0": 12.86
+      },
+      "mist4": {
+        "mean_luma": 162.25,
+        "luma_stddev": 15.66,
+        "mean_absolute_rgb_delta_vs_mist0": 2.41
+      },
+      "mist0": {
+        "mean_luma": 162.33,
+        "luma_stddev": 15.6,
+        "mean_absolute_rgb_delta_vs_mist0": 0.0
+      }
+    },
+    "foreground": {
+      "box_xyxy": [
+        325,
+        430,
+        655,
+        495
+      ],
+      "default": {
+        "mean_luma": 127.4,
+        "luma_stddev": 7.73,
+        "mean_absolute_rgb_delta_vs_mist0": 5.48
+      },
+      "mist4": {
+        "mean_luma": 127.5,
+        "luma_stddev": 7.75,
+        "mean_absolute_rgb_delta_vs_mist0": 5.19
+      },
+      "mist0": {
+        "mean_luma": 127.63,
+        "luma_stddev": 8.04,
+        "mean_absolute_rgb_delta_vs_mist0": 0.0
+      }
+    },
+    "town_and_hill": {
+      "box_xyxy": [
+        680,
+        131,
+        944,
+        265
+      ],
+      "default": {
+        "mean_luma": 196.06,
+        "luma_stddev": 13.74,
+        "mean_absolute_rgb_delta_vs_mist0": 68.35
+      },
+      "mist4": {
+        "mean_luma": 135.67,
+        "luma_stddev": 35.55,
+        "mean_absolute_rgb_delta_vs_mist0": 1.64
+      },
+      "mist0": {
+        "mean_luma": 134.33,
+        "luma_stddev": 36.29,
+        "mean_absolute_rgb_delta_vs_mist0": 0.0
+      }
+    }
+  },
+  "mist4_recapture": {
+    "reason": "Harbor building visibility differed in the first screenshot despite matching loaded geometry.",
+    "readiness_seconds": 131,
+    "option": "--only-mist4"
+  }
+}

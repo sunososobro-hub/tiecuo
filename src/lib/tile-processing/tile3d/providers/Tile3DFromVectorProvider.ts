@@ -65,6 +65,7 @@ import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
+import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
@@ -423,8 +424,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const {boardBottom, boardTop} = SignShape;
+		const buildings = extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged}));
 		const places = await getMapmoor().findWallPlaces({
-			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest,
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, ...getAddonRoom(buildings, rules),
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
@@ -439,10 +441,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
 		};
 
-		return packFittings(chooseFittings(
-			rules.where ? {windows: places.windows.filter(isNear), roofs: places.roofs.filter(isNear)} : places,
-			extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged})), rules, scale
-		));
+		return packFittings(chooseFittings(places, buildings, rules, scale).filter(fitting => !rules.where || isNear(fitting)));
 	}
 
 	/** Height of the untouched land, in Mercator meters */

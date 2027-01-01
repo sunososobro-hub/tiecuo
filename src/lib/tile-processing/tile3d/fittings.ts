@@ -1,4 +1,5 @@
-import type {WindowPlace, RoofPlace} from "../../../../mapmoor/buildings";
+import type {BalconyPlace, WallStrip, WindowPlace, RoofPlace} from "../../../../mapmoor/buildings";
+import {AddonRules, chooseAddons, WallRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import SeededRandom from "~/lib/math/SeededRandom";
 
@@ -6,7 +7,7 @@ import SeededRandom from "~/lib/math/SeededRandom";
 // (`findWallPlaces`); here is which of the parts goes there and how often. Runs in the worker, and the same house always gets the same
 
 /** `fittings` of config.json */
-export interface FittingRules {
+export interface FittingRules extends AddonRules {
 	/** Degrees; outside of these the blocks stay plain. Null for everywhere */
 	where: {south: number; north: number; west: number; east: number}[] | null;
 	/** Share of the houses with cages on their windows, and of the windows on such a house */
@@ -24,7 +25,8 @@ export interface FittingRules {
 
 /** The order is the number a fitting has in its tile: only ever added to */
 export const FittingKinds = [
-	'windowWide', 'windowHalf', 'windowBath', 'windowWideCaged', 'windowHalfCaged', 'coolerSplit', 'coolerBox', 'tank', 'tankFlat'
+	'windowWide', 'windowHalf', 'windowBath', 'windowWideCaged', 'windowHalfCaged', 'coolerSplit', 'coolerBox', 'tank', 'tankFlat',
+	'balcony', 'pipe'
 ] as const;
 export type FittingKind = typeof FittingKinds[number];
 
@@ -66,6 +68,8 @@ const CageOut = 0.85;
 const CoolerOut = 0.6;
 const CoolerWidth = 1.04;
 const CageBeside = 0.24;
+/** The raised frame around a window: so far beside it, meters */
+const TrimBeside = 0.12;
 /** From the foot of the window up to the middle of the cooler */
 const CoolerUp = 0.45;
 
@@ -77,7 +81,7 @@ export interface Building {
 	isHome: boolean;
 }
 
-interface Fitting {
+export interface Fitting {
 	kind: FittingKind;
 	x: number;
 	y: number;
@@ -108,12 +112,21 @@ function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windo
  * @param buildings the same order as the pieces that were given to `findWallPlaces`
  */
 export function chooseFittings(
-	{windows, roofs}: {windows: WindowPlace[]; roofs: RoofPlace[]}, buildings: Building[], rules: FittingRules, scale: number
+	{windows, roofs, balconies = [], strips = []}: {windows: WindowPlace[]; roofs: RoofPlace[]; balconies?: BalconyPlace[]; strips?: WallStrip[]}, buildings: Building[], rules: FittingRules, scale: number
 ): Fitting[] {
 	const fittings: Fitting[] = [];
+	const room = new WallRoom(scale);
+	const addons = chooseAddons({windows, balconies, strips}, buildings, rules, room, ({width, textureId}) => (
+		Painted[textureId] ? width / (Given.to - Given.from) * (Painted[textureId].to - Painted[textureId].from) : Infinity
+	));
 	const ofHouse = (piece: number): SeededRandom => new SeededRandom(buildings[piece].id[0]);
 
-	for (const {piece, x, y, z, rotation, width, height, right, left, out, lift, textureId} of windows) {
+	for (const [i, {piece, x, y, z, rotation, width, height, right, left, out, lift, textureId}] of windows.entries()) {
+		// A balcony has its own door there
+		if (addons.covered.has(i)) {
+			continue;
+		}
+
 		const {id, isHome} = buildings[piece];
 		const frame = Painted[textureId];
 		const [across, up] = [width / (Given.to - Given.from), height / (Given.top - Given.bottom)];
@@ -128,24 +141,29 @@ export function chooseFittings(
 		const foot = y + up * (frame.bottom - Given.bottom) * scale;
 		const margin = across * (frame.from - Given.from);
 		const isHigh = isHome && lift > AboveHeads;
+		const half = window.wider * WindowSizes[window.kind][0] / 2;
 		const isCaged = isHigh && out >= CageOut && window.kind !== 'windowBath' && Math.min(left, right) + margin >= CageBeside &&
-			ofHouse(piece).generate() < rules.cagedHouses && cage < rules.cages;
+			ofHouse(piece).generate() < rules.cagedHouses && cage < rules.cages &&
+			room.isFree({piece, x, y: foot, z, rotation}, [half + CageBeside, half + CageBeside, 0.2, height]);
 
 		fittings.push({
 			kind: isCaged ? `${window.kind}Caged` as FittingKind : window.kind, x, y: foot, z, rotation,
 			wider: window.wider, higher: window.higher, building: id
 		});
 
-		const beside = isCaged ? CageBeside : 0.1;
+		const beside = isCaged ? CageBeside : TrimBeside + 0.03;
 
 		// Only to the right of a window: what is to its left belongs to the next one, which may have a cage
 		if (isHigh && cooler < rules.coolers && out >= CoolerOut && right + margin >= beside + CoolerWidth + CageBeside) {
 			const far = (width / 2 - margin + beside + CoolerWidth / 2) * scale;
 
-			fittings.push({
-				kind: box < rules.boxed ? 'coolerBox' : 'coolerSplit', x: x + Math.cos(rotation) * far, y: foot + CoolerUp * scale,
-				z: z - Math.sin(rotation) * far, rotation, wider: 1, higher: 1, building: id
-			});
+			const at = {piece, x: x + Math.cos(rotation) * far, y: foot + CoolerUp * scale, z: z - Math.sin(rotation) * far, rotation};
+
+			if (room.isFree(at, [CoolerWidth / 2, CoolerWidth / 2, 0.4, 0.7])) {
+				fittings.push({
+					kind: box < rules.boxed ? 'coolerBox' : 'coolerSplit', x: at.x, y: at.y, z: at.z, rotation, wider: 1, higher: 1, building: id
+				});
+			}
 		}
 
 	}
@@ -166,7 +184,7 @@ export function chooseFittings(
 		}
 	}
 
-	return fittings;
+	return fittings.concat(addons.fittings);
 }
 
 export function packFittings(fittings: Fitting[]): TileFittings {

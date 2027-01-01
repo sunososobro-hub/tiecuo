@@ -192,7 +192,7 @@
 | `mailboxPair` | 郵筒（一對） | `styles/taiwan/lowpoly/street/mailbox_pair.glb` |
 | `trafficCone` | 交通錐 | `styles/taiwan/lowpoly/street/traffic_cone.glb` |
 
-## 透天厝零件（33）
+## 透天厝零件（37）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -228,6 +228,10 @@
 | `stair_rail` | 樓梯扶手（鐵欄杆、木扶手） | `styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb` |
 | `floor_rail` | 樓梯口欄杆（1 公尺） | `styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb` |
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
+| `balcony` | 陽台（單獨掛，方塊房子用） | `styles/taiwan/lowpoly/house_parts/walls/balcony.glb` |
+| `window_trim_wide` | 窗框凸邊（大窗） | `styles/taiwan/lowpoly/house_parts/windows/window_trim_wide.glb` |
+| `window_trim_half` | 窗框凸邊（小窗） | `styles/taiwan/lowpoly/house_parts/windows/window_trim_half.glb` |
+| `drain_pipe` | 外牆水管（一層樓） | `styles/taiwan/lowpoly/house_parts/utilities/drain_pipe.glb` |
 
 ## 人、動作、手（23）
 

@@ -433,5 +433,9 @@
 	"base/sfx/vehicle/rail_brake_loop.wav": "/library/rail_brake_loop.wav",
 	"base/sfx/vehicle/rail_clack.wav": "/library/rail_clack.wav",
 	"base/sfx/vehicle/rail_door_open.wav": "/library/rail_door_open.wav",
-	"base/sfx/vehicle/rail_door_close.wav": "/library/rail_door_close.wav"
+	"base/sfx/vehicle/rail_door_close.wav": "/library/rail_door_close.wav",
+	"styles/taiwan/lowpoly/house_parts/walls/balcony_mid.glb": "/library/balcony_mid.glb",
+	"styles/taiwan/lowpoly/house_parts/windows/window_trim_wide_mid.glb": "/library/window_trim_wide_mid.glb",
+	"styles/taiwan/lowpoly/house_parts/windows/window_trim_half_mid.glb": "/library/window_trim_half_mid.glb",
+	"styles/taiwan/lowpoly/house_parts/utilities/drain_pipe_mid.glb": "/library/drain_pipe_mid.glb"
 }

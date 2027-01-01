@@ -478,6 +478,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 遠級、平面圖的亮度要跟前一級接得起來：水稻在 `plantPlacing.ts` 的 `FarTints`，平面圖在 `flatPlants.ts` 的 `tint`。數字是同機位量像素定的，換模型或改光要重量。
 - 平面圖重烤後先看檔案大小：`not-worse files` 跟線上那張比，多一成就紅，而這一關進了 `dev` 才跑（#1352 因此退回）。開 PR 前本機跑 `LIVE=<main 的 checkout> MESHMOOR=<checkout> ONLY=files node tools/promotegate.mjs <資料夾>`。大的多半是透明度（無損存），不是顏色：減階、補葉縫針孔的數字在素材庫 `tools/billboards/bake.mjs` 的 `LIGHT`。
 - 改前改後：`docs/shots/1301-farm.jpg`（左改前、右改後；假地圖，`GROVES=1`）。三角形（含影子，WebGL2）：檳榔林 1290 萬 → 247 萬、相思樹林 1259 萬 → 235 萬、水稻田 649 萬 → 142 萬、香蕉園 732 萬 → 189 萬；繪製次數多 1～6 次。
+- 遠景（關霧 `?mist=0`，左起：低模版、第一版平面圖、減重後）：`docs/shots/1301-far-light.jpg`。關霧俯看還看得到一條換級線：遠級模型的樹冠從上面看是平的，平面圖不是；低模版也有。
 
 ### 行道樹（#1301）
 

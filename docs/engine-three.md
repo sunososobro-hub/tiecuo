@@ -234,4 +234,4 @@
 - 拍假海岸：`AT=22.65498,121.47393 COAST=1 node tools/preview.mjs …`（沙灘、港池、堤防、外海）。
 - 沒做：港池裡只照離岸距離收，沒有防波堤擋浪的效果；浪湧上沙灘。
 
-圖：`shots/1293/before-after.jpg`（左改前，中平靜，右大浪）、`shots/1293/phone.jpg`（中等）。
+圖：`shots/1293/ludao.jpg`（真的綠島：沙灘、消波塊、碼頭、外海；左到右 `off`、`calm`、`big`）、`shots/1293/before-after.jpg`（左改前，中平靜，右大浪）、`shots/1293/phone.jpg`（中等）。

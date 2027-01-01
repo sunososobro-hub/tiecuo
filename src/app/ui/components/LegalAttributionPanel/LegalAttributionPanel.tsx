@@ -20,7 +20,7 @@ export const Credits: React.FC = () => <>
 		{' '}
 		<a href={'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'} target={'_blank'}>Terrain Tiles</a>
 		{' '}
-		<a href={'https://open-meteo.com/'} target={'_blank'}>Weather data by Open-Meteo.com</a>
+		© <a href={'https://open-meteo.com/'} target={'_blank'}>Open-Meteo</a>
 		{' '}
 		<a href={'/licenses.html'} target={'_blank'}>授權聲明</a>
 </>;

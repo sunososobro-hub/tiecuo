@@ -1,6 +1,8 @@
 import {VehicleSpec} from "~/app/vehicles/drive";
 import {CarKinds} from "~/lib/game/cars";
 import {EngineKind} from "~/lib/game/engineSound";
+import {Tuning} from "~/lib/game/tuning";
+import type {Vehicle} from "~/lib/game/traffic";
 
 // How this game's vehicles drive, how heavy they feel (#529) and where one sits in them (#309). Every number is 估, a guess
 
@@ -29,6 +31,26 @@ const Scooter: VehicleSpec = {
 	lean: 0.35, eye: {left: 0, up: 1.45, forward: -0.15}, chase: {back: 3.6, up: 1.5}, feel: Feels.scooter, camera: Camera
 };
 
+/** The motorcycle (#1335): `tuning.moto` of config.json, read when somebody gets on. It turns by leaning */
+function getMotorcycle(): VehicleSpec {
+	const moto = Tuning.moto;
+	const tilt = moto.leanMost * Math.PI / 180;
+
+	return {
+		length: 2.1, width: 0.7, maxSpeed: moto.topSpeed, reverseSpeed: 1.5, acceleration: moto.pull, braking: moto.brake, drag: moto.coast,
+		turnRadius: moto.bars, grip: moto.grip, lean: tilt, steerRate: moto.steerIn,
+		eye: {left: 0, up: 1.4, forward: -0.1}, chase: {back: 3.9, up: 1.5},
+		launch: moto.kick, fade: moto.topFade, offRoad: moto.offRoad,
+		horizon: {eyes: moto.horizonEyes, behind: moto.horizonBehind}, lookBehind: moto.lookBehind,
+		feel: {
+			...Common, response: 45, slip: 0.06, handbrakeGrip: 0.5, align: 3, stiffness: 8, damping: 0.6, bounce: 0.3, twist: 0.25, jolt: 0.1,
+			tilt, tiltRate: moto.leanRate, tiltHeavy: moto.leanHeavy, rise: moto.standUp, circle: moto.brakeShare, steerBack: moto.steerBack,
+			dive: moto.noseDown, lift: moto.noseUp
+		},
+		camera: {...Camera, wide: moto.wide, lag: 0.16, look: moto.lookIn, buzz: 0.003, rush: moto.tremble}
+	};
+}
+
 /** Where the steering wheel of each body in the library is: up from the road and before the middle, meters. The eyes go by it,
  * so the inside and the body around it fit (#569). The pickup's body has none: 估 */
 export const SteeringWheels: Record<string, [up: number, forward: number]> = {
@@ -48,8 +70,9 @@ function getCarEye(body: string): VehicleSpec['eye'] {
 const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambulance'];
 
 /** Same vehicle classes as the driving specs; large trucks and buses use the heavy engine. */
-export function getVehicleEngineKind(type: 'car' | 'scooter', kind: number): EngineKind {
-	if (type === 'scooter') {
+export function getVehicleEngineKind(type: Vehicle['type'], kind: number): EngineKind {
+	// 估：the motorcycle has the scooter's sound until it gets its own (the second part of #1335)
+	if (type !== 'car') {
 		return 'scooter';
 	}
 
@@ -59,7 +82,11 @@ export function getVehicleEngineKind(type: 'car' | 'scooter', kind: number): Eng
 }
 
 /** @param kind of a car: index in `CarKinds` */
-export default function getVehicleSpec(type: 'car' | 'scooter', kind: number): VehicleSpec {
+export default function getVehicleSpec(type: Vehicle['type'], kind: number): VehicleSpec {
+	if (type === 'moto') {
+		return getMotorcycle();
+	}
+
 	if (type === 'scooter') {
 		return Scooter;
 	}

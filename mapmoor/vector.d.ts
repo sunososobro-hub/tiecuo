@@ -31,6 +31,10 @@ export interface VectorPolylineDescriptor {
 	/** What it is by its neighbours (`typeLines`) */
 	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string; partOf?: 'quay'; isAsMapped?: boolean};
 	wallType?: 'stone' | 'concrete' | 'hedge';
+	/** A wall against the sea (`wall=seawall`), see `createSeaWalls` */
+	isSeaWall?: boolean;
+	/** `height` of a wall against the sea is the map's, not the usual one */
+	hasMappedHeight?: boolean;
 	/** OSM highway value of a roadway */
 	roadClass?: string;
 	/** The surface tag as the map has it, see `groundMaterials.ts` */
@@ -71,6 +75,8 @@ export interface VectorAreaDescriptor {
 	harbourKind?: 'basin' | 'land';
 	/** Which land of a harbour it is. Tiles cut before #1018 do not say */
 	harbourType?: 'port' | 'quay' | 'breakwater';
+	/** Of a `quay`: the top of a breakwater, where `layQuays` keeps those apart */
+	isBreakwater?: boolean;
 	/** Ground that is not concrete but has the edge of a quay: a breakwater keeps its wall */
 	quayEdge?: boolean;
 	intersectionMaterial?: 'asphalt' | 'concrete' | 'cobblestone';

@@ -175,6 +175,7 @@ it('paints no new pictures in code', () => {
 	const exceptions: Record<string, string> = {
 		'app/world/interiors/loadFurniture.ts': 'one plain color, the middle of the picture in the file',
 		'app/three/train/surfaces.ts': 'one plain color until the file has come (#1282)',
+		'app/three/train/fittings.ts': 'words only: the names of the stations on a board (#1328)',
 		'app/three/BuiltUpLand.ts': 'not a picture: where the houses and roads are',
 		'app/world/guess/GuessMap.ts': 'not a picture: the map of the quiz, drawn from the town borders'
 	};

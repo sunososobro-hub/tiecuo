@@ -6,11 +6,12 @@ import type {Lane, Placed} from "./traffic";
 /** Farther than this the place itself is taken, metres */
 const Reach = 150;
 
-export function startOnRoad(lanes: readonly Lane[], x: number, z: number, scale: number): Placed | null {
+/** @param facing heading one would rather go: on a road with both ways the side that goes there is taken */
+export function startOnRoad(lanes: readonly Lane[], x: number, z: number, scale: number, facing: number = null): Placed | null {
 	let best: Placed = null;
 	let bestDistance = Reach * scale;
 
-	for (const {road: {points, half, isBridge}} of lanes) {
+	for (const {road: {points, half, isBridge, oneway}} of lanes) {
 		// what is put on a road begins on the ground
 		if (isBridge) {
 			continue;
@@ -30,7 +31,9 @@ export function startOnRoad(lanes: readonly Lane[], x: number, z: number, scale:
 			const distance = Math.hypot(px - x, pz - z);
 
 			if (distance < bestDistance) {
-				const heading = Math.atan2(dx, dz);
+				const along = Math.atan2(dx, dz);
+				const isBack = facing !== null && !oneway && Math.cos(along - facing) < 0;
+				const heading = isBack ? Math.atan2(-dx, -dz) : along;
 
 				bestDistance = distance;
 				// with x east and z south, the right of somebody heading h is (-cos h, sin h)

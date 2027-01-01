@@ -39,7 +39,7 @@
   - 效能紀錄的「鎖幀」寫這個螢幕實際的上限和有沒有退回過。
 - **顯卡慢、程式快的手機**（#843）：自動降級時只有近景人數留在上一級，三角形照降；以前樹、房子細節都留著，「低」等於沒省到顯卡。
 - **地面和檳榔樹少送**（#843）：地面網格切成 16×16 格的塊，WebGPU 只畫鏡頭前面的（`landBlocks.ts`）；手機上，檳榔樹 100 公尺外漸漸抽疏（`SparseFrom`）；平面樹（下一條）畫得出來時就不抽。
-- **遠處的檳榔樹、相思樹是一片轉向鏡頭的圖**（#994，`src/app/objects/models/flatPlants.ts`、`materials.ts` 的 `turnCards`）：畫面上約 48 個像素高以下才換，4 面取代 788（檳榔樹）、227（相思樹）。試過兩片交叉的：斜看冠變窄、中間一條線，不用。跟遠景灌木共用一支著色器（`uv.x` 多 2 的就是），不多編；光照用頂點法線，不用法線圖。影子另外朝太陽轉，並往樹後挪 3 公尺，不然會打在自己身上。換的距離照實際畫的像素和鏡頭算；鏡頭來回 5 公尺內、畫質小變動都不會換來換去。圖沒來、開不了，就一直用模型；圖送進顯卡之後模型才讓位，中間不會有洞。圖只留 128 像素（再大也看不到）；`tint` 讓它跟模型一樣亮。`?flatplants=0` 關掉，同一個位置比前後用；拍圖用 `GROVES=1`（`tools/preview.mjs`）；對照圖 `shots/flat-994.jpg`（上改前、下改後）。要再加一種樹：meshmoor 做好 `billboards/` 的圖，在 `FlatPlants` 加一段。
+- **遠處的檳榔樹、相思樹是一片轉向鏡頭的圖**（#994，`src/app/objects/models/flatPlants.ts`、`materials.ts` 的 `turnCards`）：畫面上約 48 個像素高以下才換，4 面取代遠級模型的 48 面；近一點的三級模型在 `Plants.ts`（#1301），換圖後由 `place` 的 `end` 讓位。試過兩片交叉的：斜看冠變窄、中間一條線，不用。跟遠景灌木共用一支著色器（`uv.x` 多 2 的就是），不多編；光照用頂點法線，不用法線圖。影子另外朝太陽轉，並往樹後挪 3 公尺，不然會打在自己身上。換的距離照實際畫的像素和鏡頭算；鏡頭來回 5 公尺內、畫質小變動都不會換來換去。圖沒來、開不了，就一直用模型；圖送進顯卡之後模型才讓位，中間不會有洞。圖只留 128 像素（再大也看不到）；`tint` 讓它跟模型一樣亮。`?flatplants=0` 關掉，同一個位置比前後用；拍圖用 `GROVES=1`（`tools/preview.mjs`）；對照圖 `shots/flat-994.jpg`（上改前、下改後；當時還是低模樹）。圖是從寫實模型烤的 `farm_acacia`、`farm_betel_palm`，換模型要一起重烤。要再加一種樹：meshmoor 做好 `billboards/` 的圖，在 `FlatPlants` 加一段。
 - **自動調**（#598）：手機一開始就在「中」（好一點的）或「低」，順了再自己升；每換一個版本重新量。降級時看最近三秒是程式慢還是顯卡慢（`findSpared`），另一邊少降一級：顯卡管 `OfTheCard` 那幾欄（畫素、陰影圖大小、草、遠處貼地的東西），其他算程式的；瀏覽器不說顯卡時間就兩邊都降。`nearReach`、`mapReach`、`coarse`、`furnitureReach` 只有手機會用，電腦不變。
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
@@ -209,6 +209,8 @@
 `nearFacades.ts`：玻璃帷幕、花崗石、磁磚牆在 60 公尺內換上 1024 px（手機 512）的色、法線、粗糙度，35 公尺內完全換好。圖在 meshmoor `base/textures/facade/*_1024_*`。10 層以上、圖上沒標外牆的高樓用玻璃帷幕、石材或磁磚（`buildingStyle.ts`）。對照圖 `shots/facades-407.jpg`：改前、改後、把高樓規則套到矮房上看玻璃（假地圖，只為看樣子）。
 
 列車軌道（#1282）：`three/train/tracks.ts` 沿軌道中線鋪道床（一張 3.6 公尺）、放兩條鋼軌，形狀在 `lib/scenery/trainTracks.ts`；250 公尺外只畫軌頭。貼圖在 `three/train/surfaces.ts`，用到那段才抓，記憶體少的手機只抓顏色圖。中線由 `tools/train/tracks.py` 從轉換結果算出，不用手改。
+
+列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
 
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。

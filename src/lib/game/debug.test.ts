@@ -93,10 +93,12 @@ test('nobody dies while told not to, and everybody gets well', () => {
 });
 
 test('the address says when, with what and with how many of the dead', () => {
-	expect(readDebugStart('?debug')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null});
-	expect(readDebugStart('?debug&day=3&night&arm=pistol&dead=5')).toEqual({day: 3, night: true, arm: 'pistol', dead: 5, clock: null});
-	expect(readDebugStart('?debug&day=9&night=0&arm=tank&dead=-1')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null});
+	expect(readDebugStart('?debug')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null, ride: null});
+	expect(readDebugStart('?debug&day=3&night&arm=pistol&dead=5')).toEqual({day: 3, night: true, arm: 'pistol', dead: 5, clock: null, ride: null});
+	expect(readDebugStart('?debug&day=9&night=0&arm=tank&dead=-1')).toEqual({day: 2, night: false, arm: null, dead: 0, clock: null, ride: null});
 	expect(readDebugStart('?debug&dead=9999').dead).toBe(20);
+	expect(readDebugStart('?debug&day=1&ride=moto').ride).toBe('moto');
+	expect(readDebugStart('?debug&ride=tank').ride).toBeNull();
 });
 
 test('the sky follows the clock, and stands still in the test game', () => {

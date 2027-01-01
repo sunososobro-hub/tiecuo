@@ -20,8 +20,8 @@ const MostArea = 1500;
 const CorridorWidth = 1.6;
 /** And of one along the front, where the front door stands open into it */
 const WideCorridor = 2.5;
-/** Across the stairs and the way beside them, and across the shaft of the lift */
-const [StairsWidth, ShaftWidth] = [StairWidth + Landing + SideRoom + 2 * PartitionThickness, 1.6];
+/** Across the stairs and the way beside them, a little wider than it has to be, and across the shaft of the lift */
+const [StairsWidth, ShaftWidth] = [StairWidth + Landing + 0.35 + 2 * PartitionThickness, 1.6];
 /** From the corridor to the far wall, with the landing that one turns on and that wall */
 const StairsDepth = StairRun + Landing + 0.25;
 /** What is left behind the stairs is a store room from this depth on */

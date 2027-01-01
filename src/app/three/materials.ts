@@ -418,12 +418,17 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
+			const {firm, wild, meadow} = getIslandGround(vPlace, at, vSlope.length());
+
+			if (meadow) {
+				color.assign(mix(color, meadow.color, meadow.amount.mul(smoothstep(0.7, 1, usage).oneMinus())));
+			}
+
 			const alpine = getFujiGround(vPlace, vHeight, vSlope.length(), vPlace.distance(view.camera), usage, coarse);
 			color.assign(mix(color, alpine.color, alpine.amount));
 			bump.assign(mix(bump, soilBump, alpine.amount));
 
-			const {firm, wild} = getIslandGround(vPlace);
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
+						const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
 			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));

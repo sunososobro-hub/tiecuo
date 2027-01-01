@@ -13,6 +13,7 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
+import vectorReader from "~/lib/tile-processing/vector/providers/vectorReader";
 import {Area, AreaNames, getFloor, LandFiles, readLands, setPaving} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
@@ -149,6 +150,17 @@ test('the finer heights: the peak, the sea floor, nothing beyond', () => {
 	expect(MathUtils.degrees2meters(IslandStart.lat, IslandStart.lon).y).toBeCloseTo(toMap(72.5, 108).z, 1);
 });
 
+test('its map gives the road around it, and neither the quay nor the path: the town has its own (#1194)', async () => {
+	showIsland(true);
+
+	const [x, y] = getTileAt(0, 20, 16);
+	const {polylines, areas} = await vectorReader.getCollection({x, y, zoom: 16});
+
+	expect(polylines.some(({descriptor}) => descriptor.pathType === 'roadway')).toBe(true);
+	expect(polylines.some(({descriptor}) => descriptor.pathType === 'footway')).toBe(false);
+	expect(areas.some(({descriptor}) => descriptor.type.startsWith('harbour'))).toBe(false);
+});
+
 describe('the ground of the game', () => {
 	Areas.filter(area => area.paved).forEach(area => setPaving(area, new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${area.paved.file}`)).buffer));
 
@@ -190,8 +202,10 @@ describe('the ground of the game', () => {
 		await Promise.all(asked);
 		clearInterval(timer);
 
-		// the harbor, the west coast, the top and the town
-		for (const [x, z] of [...[-60, 60].flatMap(x => [-80, 20, 140].map(z => [x, z])), [72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {
+		const trail = Areas.flatMap(({ways = []}) => ways.flatMap(({line}) => line.map(([x, z]) => [x, z])));
+
+		// the harbor, the west coast, the top, the town and the trail up the mountain
+		for (const [x, z] of [...trail, ...[-60, 60].flatMap(x => [-80, 20, 140].map(z => [x, z])), [72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {
 			const [tileX, tileY] = getTileAt(x, z, 16);
 
 			if (loaded.has(`${tileX},${tileY}`)) {
@@ -208,11 +222,21 @@ describe('the ground of the game', () => {
 	const isLoaded = (x: number, z: number): boolean => loaded.has(getTileAt(x, z, 16).join());
 
 	it('is as high as the island where nothing is built', () => {
-		expect(Math.abs(groundAt(60, -950) - landAt(60, -950))).toBeLessThan(0.05);
-		expect(Math.abs(groundAt(20, -1010) - landAt(20, -1010))).toBeLessThan(0.1);
+		// west of the land of the trail
+		const places = [[-400, -1000], [-420, -900], [-380, -760]];
+
+		places.forEach(([x, z]) => {
+			expect(isLoaded(x, z)).toBe(true);
+			expect(Math.abs(groundAt(x, z) - landAt(x, z))).toBeLessThan(0.1);
+		});
+
 		// the grid of 38 m alone is far off up here
-		const top = toMap(60, -950);
-		expect(Math.abs(getCoarse(top.x, top.z) - landAt(60, -950))).toBeGreaterThan(0.5);
+		expect(Math.max(...places.map(([x, z]) => Math.abs(getCoarse(toMap(x, z).x, toMap(x, z).z) - landAt(x, z))))).toBeGreaterThan(0.5);
+	});
+
+	it('is levelled for the terrace on the top, whose edge has no drop but the one of the mountain (#1194)', () => {
+		expect(groundAt(60, -950)).toBeGreaterThan(676.5);
+		expect(groundAt(60, -950)).toBeLessThan(677.9);
 	});
 
 	it('has the ground of the town, below all that is paved there (#1194)', () => {
@@ -220,8 +244,11 @@ describe('the ground of the game', () => {
 			const [x0, z0, x1, z1] = area.box;
 			const over: string[] = [];
 
-			for (let x = x0; x <= x1; x += 0.5) {
-				for (let z = z0; z <= z1; z += 0.5) {
+			// the trail is narrow in a wide area
+			const step = area.ways ? 0.8 : 0.5;
+
+			for (let x = x0; x <= x1; x += step) {
+				for (let z = z0; z <= z1; z += step) {
 					const floor = getFloor(area, x, z);
 
 					if (floor !== null && groundAt(x, z) > floor) {

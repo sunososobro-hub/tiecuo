@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
-import {float, renderGroup, step, uniform} from 'three/tsl';
+import {float, mix, renderGroup, smoothstep, step, uniform, vec3} from 'three/tsl';
+import {groundNoise} from './groundNodes';
 import {Island, isIslandShown, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 
 // The slopes of the island of the scenery mode (#1194): green where the land is as steep as a stair, up to where rock begins for
@@ -24,15 +25,24 @@ export function placeIslandGround(pivot: {x: number; y: number}): void {
 	middle.value.set(x - pivot.x, z - pivot.y);
 }
 
-/** For the shader of the ground: what a slope counts for, and how much of it the road beside it has changed. `place`: meters from the pivot */
-export function getIslandGround(place: any): {firm: any; wild: any} {
+/**
+ * For the shader of the ground: what a slope counts for, how much of it the road beside it has changed, and the grass on it, in the
+ * place of the dark earth of Taiwan's banks. `place`: meters from the pivot, `at`: of the pattern; `slope`: rise per meter. Color in sRGB
+ */
+export function getIslandGround(place: any, at: any, slope: any): {firm: any; wild: any; meadow: {color: any; amount: any}} {
 	if (!isIslandShown()) {
-		return {firm: float(1), wild: float(1)};
+		return {firm: float(1), wild: float(1), meadow: null};
 	}
 
 	const isOn = step(place.distance(middle), Reach * IslandScale).toVar();
 
-	return {firm: isOn.mul(1 - Firm).oneMinus(), wild: isOn.oneMinus()};
+	const light = groundNoise(at.div(23).add(7)).mul(0.5).add(groundNoise(at.div(3.1).add(21)).mul(0.3)).add(groundNoise(at.div(0.7).add(13)).mul(0.2));
+
+	return {
+		firm: isOn.mul(1 - Firm).oneMinus(),
+		wild: isOn.oneMinus(),
+		meadow: {color: mix(vec3(0.27, 0.36, 0.14), vec3(0.47, 0.53, 0.25), light), amount: isOn.mul(smoothstep(0.05, 0.22, slope)).mul(0.85)}
+	};
 }
 
 /** From which slope on rocks stand out of the ground, and from which there is nothing else. Undefined: as everywhere. Mercator meters */

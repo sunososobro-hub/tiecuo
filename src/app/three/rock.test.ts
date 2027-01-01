@@ -1,5 +1,5 @@
 jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
-jest.mock('three/tsl', () => ({uniform: (value: unknown) => ({value, setGroup(): unknown { return this; }})}), {virtual: true});
+jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value, setGroup(): unknown { return this; }})}), {virtual: true});
 
 import MathUtils from "~/lib/math/MathUtils";
 import {Regions} from "~/lib/game/highGround";

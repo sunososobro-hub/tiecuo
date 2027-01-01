@@ -1,6 +1,6 @@
 jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
 jest.mock('three/tsl', () => ({
-	uniform: (value: unknown) => ({value, setGroup(): unknown { return this; }}), texture: (value: unknown) => ({value})
+	uniform: (value: unknown): unknown => ({value, setGroup(): unknown { return this; }}), texture: (value: unknown): unknown => ({value})
 }), {virtual: true});
 
 import SnowCover, {getStretch} from "./SnowCover";

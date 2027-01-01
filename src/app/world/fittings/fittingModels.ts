@@ -7,8 +7,6 @@ import houseParts from "~/resources/houseParts.json";
 
 // The parts of the townhouses (meshmoor `house_parts`) as they hang on a plain wall: its front is z = 0
 
-type Level = 'near' | 'far';
-
 /** Names in `houseParts.json` */
 export const PartsOf: Record<FittingKind, string[]> = {
 	windowWide: ['window_wide'],
@@ -25,8 +23,13 @@ export const PartsOf: Record<FittingKind, string[]> = {
 const WindowOut = 0.205;
 /** As on the townhouses */
 const CageColor = 0xDCDEDB;
-/** The library has these for the distance; of `window_wide` there is only the middle one */
-const FarFiles: Record<string, string> = {window_wide: '_mid'};
+/** The simpler ones of the library: nobody gets closer than a storey to them. Of `window_wide` there is only the middle one */
+const Simple: Record<string, string> = {window_wide: '_mid'};
+
+/** Cages and air conditioners: bars and fins that only flicker from further off */
+export const isFine = (kind: FittingKind): boolean => /Caged$|^cooler/.test(kind);
+/** Windows lie flat on the wall, and of the bars of a cage the shadow is too thin to see */
+export const hasShadow = (kind: FittingKind): boolean => !kind.startsWith('window');
 
 /** Without what faces the wall: nobody sees it from outside, and from a room it would stand before the window of the room */
 function dropBack(part: GLBGeometry): GLBGeometry {
@@ -43,18 +46,15 @@ function dropBack(part: GLBGeometry): GLBGeometry {
 	return {...part, indices: new Uint32Array(kept)};
 }
 
-async function loadPart(name: string, level: Level): Promise<GLBGeometry> {
-	if (level === 'far') {
-		const {path} = (houseParts as unknown as Record<string, {path: string}>)[name];
+async function loadPart(name: string): Promise<GLBGeometry> {
+	const {path} = (houseParts as unknown as Record<string, {path: string}>)[name];
 
-		try {
-			return parseGLB(await ModelLibrary.loadRemote(path.replace(/\.glb$/, `${FarFiles[name] ?? '_far'}.glb`), true));
-		} catch (e) {
-			// The library cannot be reached: only the finer one has a copy
-		}
+	try {
+		return parseGLB(await ModelLibrary.loadRemote(path.replace(/\.glb$/, `${Simple[name] ?? '_far'}.glb`), true));
+	} catch (e) {
+		// The library cannot be reached: only the finer one has a copy
+		return ModelLibrary.loadHousePart(name);
 	}
-
-	return ModelLibrary.loadHousePart(name);
 }
 
 export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSourceBuffers {
@@ -63,6 +63,6 @@ export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSource
 	)), CageColor);
 }
 
-export default async function loadFitting(kind: FittingKind, level: Level): Promise<ModelSourceBuffers> {
-	return buildFitting(PartsOf[kind], await Promise.all(PartsOf[kind].map(name => loadPart(name, level))));
+export default async function loadFitting(kind: FittingKind): Promise<ModelSourceBuffers> {
+	return buildFitting(PartsOf[kind], await Promise.all(PartsOf[kind].map(loadPart)));
 }

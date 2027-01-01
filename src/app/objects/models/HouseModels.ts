@@ -206,6 +206,13 @@ export default class HouseModels {
 		);
 	}
 
+	/** What throws the shadow of one that is too far off to see more than a block */
+	public static getFarBox(house: HouseRecipe): AABB3D {
+		return new AABB3D(
+			new Vec3(-Half, -FoundationDepth, -HouseDepth), new Vec3(Half, getHouseHeight(house) + (house.top === 'tin' ? 2.9 : 1), 0)
+		);
+	}
+
 	/** All levels of detail. The nearest one starts as a copy of the middle one, until the parts are loaded */
 	public static getSimpleModels(): NamedModel[] {
 		return HouseRecipes.flatMap((house, i) => {

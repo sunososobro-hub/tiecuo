@@ -96,9 +96,24 @@ export function getChunkBoxes(positions: ArrayLike<number> & object, start: numb
 
 export const toCell = (at: number): number => Math.floor(at / CellSize);
 
+function getCells({ax, az, bx, bz}: Wall): number[] {
+	const keys: number[] = [];
+	const lastI = toCell(Math.max(ax, bx));
+	const lastJ = toCell(Math.max(az, bz));
+
+	for (let i = toCell(Math.min(ax, bx)); i <= lastI; i++) {
+		for (let j = toCell(Math.min(az, bz)); j <= lastJ; j++) {
+			keys.push(getKey(i, j));
+		}
+	}
+
+	return keys;
+}
+
 export default class CollisionGrid {
 	private readonly walls: Map<number, Wall[]> = new Map();
 	private readonly roofs: Map<number, Roof[]> = new Map();
+	private readonly groups: Map<object, Wall[]> = new Map();
 	/** By block */
 	private readonly waiting: Map<number, Waiting[]> = new Map();
 
@@ -148,15 +163,29 @@ export default class CollisionGrid {
 	}
 
 	public addWall(wall: Wall): void {
-		const {ax, az, bx, bz} = wall;
-		const lastI = toCell(Math.max(ax, bx));
-		const lastJ = toCell(Math.max(az, bz));
+		getCells(wall).forEach(key => push(this.walls, key, wall));
+	}
 
-		for (let i = toCell(Math.min(ax, bx)); i <= lastI; i++) {
-			for (let j = toCell(Math.min(az, bz)); j <= lastJ; j++) {
-				push(this.walls, getKey(i, j), wall);
+	/** Walls that come and go together: everything added under this key goes with `removeWalls` */
+	public addWalls(key: object, walls: Wall[]): void {
+		this.groups.set(key, [...this.groups.get(key) ?? [], ...walls]);
+		walls.forEach(wall => this.addWall(wall));
+	}
+
+	public removeWalls(key: object): void {
+		const gone = new Set(this.groups.get(key));
+
+		for (const cell of new Set(Array.from(gone).flatMap(wall => getCells(wall)))) {
+			const left = this.walls.get(cell)?.filter(wall => !gone.has(wall)) ?? [];
+
+			if (left.length) {
+				this.walls.set(cell, left);
+			} else {
+				this.walls.delete(cell);
 			}
 		}
+
+		this.groups.delete(key);
 	}
 
 	public addRoof(roof: Roof): void {

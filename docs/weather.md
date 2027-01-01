@@ -11,4 +11,14 @@
 - **來源標示**：資料是 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0），用到的畫面要放 `source` 的連結。免費版只限非商用：遊戲有廣告或收費之前，要先換付費版或關掉這支。
 - `freezingHeight` 和 `temperature` 會對不上（玉山實例：零度高度 4780 m，3479 m 卻是 −3.4 °C），算雪線要兩個一起看。
 
-測：`npx jest weatherApi`（用真的回應當資料）。
+## 海浪怎麼用（#1293）
+
+- 接線在 `src/app/world/weather/seaReport.ts`，畫浪的 `seaWaves.ts` 每格拿它的數字。**附近有海才問**（鏡頭約 1.2 公里內），同一格（0.1 度）一小時一次；內陸的玩家一次都不問。
+- 還沒有答案、或 `live: false`（測試站一定是）：就是 `config.json` `sea.state` 那組。有答案後約一分鐘內慢慢變過去；看不到浪的時候（剛載入、飛很高）直接換。走遠換了一格又問不到，慢慢變回預設。
+- 浪高上限是 `sea.most`（示性波高 4.5 公尺），颱風也不會超過。
+- **固定的海**：網址有 `?sea=calm`、`?sea=big`、`?sea=off` 就不問即時。程式開的瀏覽器（`navigator.webdriver`：效能關卡、拍圖、巡邏）也不問，每天量到的才一樣；要看即時的加 `?sea=live`。
+- 本機看即時：`WEATHER=<存成檔的回應> QUERY='mode=relax&sea=live' node tools/preview.mjs …`。
+- **整個關掉**：`sea.live` 改 `false`。
+- 額度用完時排行榜不受影響：天氣有自己的 `createOnline`，不共用那個「今天不再問」。
+
+測：`npx jest seaReport seaState`、`npx jest weatherApi`（用真的回應當資料）。

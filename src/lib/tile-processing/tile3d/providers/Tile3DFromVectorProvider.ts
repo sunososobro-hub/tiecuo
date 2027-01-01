@@ -13,7 +13,7 @@ import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
-import digTrenches, {keepWeedsOffDitches} from "~/lib/tile-processing/tile3d/trenches";
+import digTrenches from "~/lib/tile-processing/tile3d/trenches";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -328,7 +328,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
-		collection.instances = keepWeedsOffDitches(
+		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md)
+		collection.instances = getMapmoor().keepWeedsOffDitches(
 			collection.instances, vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
 

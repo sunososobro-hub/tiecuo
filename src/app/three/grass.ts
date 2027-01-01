@@ -10,7 +10,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
 import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
-import DitchClear from "~/app/three/ditchClear";
+import getDitches, {DitchClear} from "~/app/three/ditchClear";
 import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -81,7 +81,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
 				if (pieces.has(tile)) {
-					ditches.set(tile, DitchClear.from(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
+					ditches.set(tile, getDitches(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});

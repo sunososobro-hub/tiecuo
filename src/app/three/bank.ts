@@ -7,7 +7,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import plants from "~/app/objects/models/plantList";
 import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
-import DitchClear from "~/app/three/ditchClear";
+import getDitches from "~/app/three/ditchClear";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
@@ -174,7 +174,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 				work.add(function *() {
 					const {position} = tile;
 					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
-					const ditches = DitchClear.from(tile.trenches, entry.ground, scale);
+					const ditches = getDitches(tile.trenches, entry.ground, scale);
 					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground, ditches);
 
 					if (tiles.get(tile) === entry) {

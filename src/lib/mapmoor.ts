@@ -26,7 +26,9 @@ export const MapmoorNeeds = [
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// the one rule for doors, shutters and windows (#1203)
-	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows'
+	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
+	// what may be put on a surface and beside a ditch (three/landCover.ts, three/ditchClear.ts)
+	'getSurface', 'mayStand', 'getPlacementRules', 'createDitchClear', 'keepWeedsOffDitches'
 ] as const satisfies readonly MapmoorName[];
 
 export type MapmoorApi = Loaded<typeof MapmoorNeeds[number]>['api'];

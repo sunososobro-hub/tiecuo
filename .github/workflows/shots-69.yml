@@ -16,12 +16,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # before = dev; after = dev + #1195 + #1197; r1195 / r1197 = dev with one of them: which one takes away the house at the end of f4
-          - {name: before, merge: '', off: '', views: 'f4 f4u f4s', walks: ''}
-          - {name: r1195, merge: 'item/mapmoor-69', off: '', views: 'f4 f4u f4s', walks: ''}
-          - {name: r1197, merge: 'item/mapmoor-69-shops', off: '', views: 'f4 f4u f4s', walks: ''}
-          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', off: '', views: 'f4 f4u f4s', walks: ''}
+          # before = dev; after = dev + #1195 + #1197; after2 = that with mapmoor 8358738 (tall houses let into the hill up to the top storey)
+          - {name: before, merge: '', bundle: '', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: '', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
+          - {name: after2, merge: 'item/mapmoor-69 item/mapmoor-69-shops', bundle: 'tools/shots69/mapmoor-8358738.js', off: '', views: 'a1 a1u b0 b90 b180 b270', walks: ''}
     env:
+      # section 7 from the scan: way 948616020, the shop most buried on dev (1.9 m), from the street and from above;
+      # way 948616032, the one highest over its road after #1195 (16 m), from four sides
+      a1: 22.66645,121.47018,10,57,40
+      a1u: 22.66645,121.47018,35,57,70
+      b0: 22.66506,121.47204,20,0,60
+      b90: 22.66506,121.47204,20,90,60
+      b180: 22.66506,121.47204,20,180,60
+      b270: 22.66506,121.47204,20,270,60
       # name=lat,lon,pitch,yaw,distance; yaw 0 looks north, 90 east. The shops of Nanliao stand on the hill side of the
       # street, which runs north-north-west: their fronts are seen looking east-north-east (57), low and 25 m off
       w: 22.66650,121.47050,14,270,45
@@ -73,6 +80,8 @@ jobs:
           grep -c 'floorToRoad: true' $f || true
           git log --oneline -1; git diff --stat origin/dev HEAD | tail -1
           cp "$GITHUB_WORKSPACE/tools/preview.mjs" tools/preview.mjs
+          if [ -n "${{ matrix.bundle }}" ]; then cp "$GITHUB_WORKSPACE/${{ matrix.bundle }}" mapmoor/mapmoor.js; fi
+          sha256sum mapmoor/mapmoor.js
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: cd "$RUNNER_TEMP/w" && npm ci --no-audit --no-fund && npm run build

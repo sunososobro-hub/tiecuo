@@ -25,5 +25,8 @@ export function liftSwimmer(x: number, z: number, eye: number | null, depth: num
 /** Meters, as it was last set */
 export const getSeaLift = (): number => lift;
 
+/** Adding a wave and taking it off again is not exact */
+const Exact = 1e-6;
+
 /** Whether eyes at this height of the map are under water, whatever wave they are on */
-export const isUnderSea = (y: number): boolean => y - lift < 0;
+export const isUnderSea = (y: number): boolean => y - lift < -Exact;

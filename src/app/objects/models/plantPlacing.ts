@@ -31,10 +31,13 @@ export const PlantDistances: Record<PlantGroup, number[]> = {
 	pot: [18, 100],
 	// a grove has five hundred to the hectare, a paddy a patch every two metres
 	betelPalm: [25, 70, 1500],
-	rice: [10, 30, 90],
+	rice: [10, 50, 180],
 	acacia: [25, 90, 900],
 	banana: [20, 60, 700]
 };
+
+/** Makes the far pictures as bright as the models they take the place of, which have dark feet and blades in each other's shade */
+export const FarTints: Partial<Record<PlantGroup, number>> = {rice: 0.68};
 
 /** Below this the shrubbery instances are the weeds between houses, above it the plants of a mapped shrubbery */
 const WeedScale = 0.5;

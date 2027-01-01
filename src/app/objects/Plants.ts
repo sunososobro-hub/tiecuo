@@ -11,7 +11,7 @@ import Config from "~/app/Config";
 import {device, Limits} from "~/app/device";
 import openLibraryPicture from "~/app/world/libraryPicture";
 import {
-	getPlantGroup, getPlantKinds, getPlantLevel, isFarmSource, placePlant, PlantDistances, PlantGroup, PlantSource
+	FarTints, getPlantGroup, getPlantKinds, getPlantLevel, isFarmSource, placePlant, PlantDistances, PlantGroup, PlantSource
 } from "~/app/objects/models/plantPlacing";
 
 const Suffixes = ['', '_mid', '_far'];
@@ -82,8 +82,9 @@ export default class Plants {
 					kind.height = box.max.y;
 				}
 
+				const tint = across ? FarTints[group] ?? 1 : 1;
 				const object = new GenericInstancedObject({
-					position, normal, uv, indices, color: color.map(linearToSRGB), boundingBox: box
+					position, normal, uv, indices, color: color.map(value => linearToSRGB(value * tint)), boundingBox: box
 				});
 
 				// the woods draw with the same leaves (three/plantAssets.ts): asked for in the same size they are one picture
@@ -219,11 +220,11 @@ export default class Plants {
 		return source === 'tree' ? merge(beyond) : new Float32Array(0);
 	}
 
-	/** On a phone each level of detail ends sooner. Groves and paddies reach as far as anywhere: there would be bare land */
+	/** On a phone each level of detail ends sooner. Groves reach as far as anywhere, or there would be bare land where trees stood */
 	private getLimits(group: PlantGroup): number[] {
 		const distances = PlantDistances[group];
 
-		return distances.map((distance, i) => isFarmSource(group) && i === distances.length - 1 ? distance : distance * this.reach);
+		return distances.map((distance, i) => isFarmSource(group) && group !== 'rice' && i === distances.length - 1 ? distance : distance * this.reach);
 	}
 
 	private sort(

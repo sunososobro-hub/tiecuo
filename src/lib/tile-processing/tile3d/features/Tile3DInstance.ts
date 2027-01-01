@@ -11,7 +11,7 @@ import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
 /** Metres from the camera to the last ones, as in objects/models/plantPlacing.ts */
 const BananaDistance = 700;
-const RiceDistance = 90;
+const RiceDistance = 180;
 /** Groves reach far. From where on they are flat depends on the picture (objects/models/flatPlants.ts), here they are nowhere */
 const BetelPalmDistance = 1500;
 const AcaciaDistance = 900;

@@ -31,7 +31,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		color: 'styles/modern/realistic/billboards/farm_acacia_c.webp',
 		side: 7.33,
 		largest: 1.1,
-		tint: [1.22, 1.24, 1.2],
+		tint: [0.71, 0.76, 0.78],
 		parts: [[49, 0, 452, 265], [170, 265, 421, 512]]
 	},
 	betelPalm: {
@@ -39,7 +39,7 @@ export const FlatPlants: Partial<Record<Tile3DInstanceType, FlatPlant>> = {
 		color: 'styles/modern/realistic/billboards/farm_betel_palm_c.webp',
 		side: 9.85,
 		largest: 1,
-		tint: [1.22, 1.2, 1.27],
+		tint: [0.9, 0.92, 1],
 		parts: [[132, 0, 374, 155], [232, 155, 282, 512]]
 	}
 };

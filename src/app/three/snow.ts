@@ -11,9 +11,9 @@ import {getMonth} from "~/lib/game/highGround";
 
 // Snow on the mountains (#694, #1292). How much lies where: SnowCover.ts. What it looks like: partmoor's `snowNodes`
 
-/** The colors are in sRGB, as all the ground is mixed */
+/** The colors are in sRGB, as all the ground is mixed. A bit darker than snow is, and with less light round the edges than partmoor's own: a white mountain would lose its shape */
 const Look = {
-	fresh: [0.89, 0.905, 0.925], packed: [0.74, 0.79, 0.87], windFrom: 270, north: [1, 0],
+	fresh: [0.86, 0.875, 0.9], packed: [0.75, 0.785, 0.84], soft: 0.3, windFrom: 270, north: [1, 0],
 	// The edges of the patches, near by
 	ragged: 1, raggedSize: 2.6
 };

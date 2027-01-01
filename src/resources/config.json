@@ -113,7 +113,7 @@
 	"highGround": {
 		"month": 0,
 		"regions": {
-			"taiwan": {"snowLine": [2800, 2800, 2900, null, null, null, null, null, null, null, null, 3000], "snowEdge": 400, "sun": 180, "blown": 0.25, "steep": [1, 1.9], "rock": [3500, 3900], "summit": [23.47, 120.95730]},
+			"taiwan": {"snowLine": [2800, 2800, 2900, null, null, null, null, null, null, null, null, 3000], "snowEdge": 400, "sun": 180, "blown": 0.35, "steep": [0.9, 1.7], "rock": [3500, 3900], "summit": [23.47, 120.95730]},
 			"fuji": {"snowLine": [2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500], "snowEdge": 500, "sun": 180, "rock": [1550, 2600], "summit": [35.3606, 138.7274]}
 		}
 	},

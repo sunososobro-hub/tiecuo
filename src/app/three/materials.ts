@@ -420,9 +420,9 @@ export default class MapMaterials {
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
 
-			const rock = getRock(vPlace, vHeight, vSlope.length(), usage, coarse);
+			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
 			color.assign(mix(color, rock.color, rock.amount));
-			bump.assign(mix(bump, soilBump, rock.amount));
+			bump.assign(mix(bump, rock.bump, rock.amount));
 
 			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1));
 

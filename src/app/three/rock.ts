@@ -1,10 +1,10 @@
 import '../../../partmoor/ground.js';
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {float, renderGroup, uniform} from 'three/tsl';
+import {float, If, mix, renderGroup, smoothstep, uniform, vec3} from 'three/tsl';
 import MathUtils from "~/lib/math/MathUtils";
 import {getHighGround, HighGround, Regions} from "~/lib/game/highGround";
-import {groundNoise} from "~/app/three/groundNodes";
+import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import {getStretch} from "~/app/three/SnowCover";
 
 /**
@@ -27,6 +27,8 @@ export const RockProfile: PartmoorAlpineProfile = {
 	brightnessMix: 0.48
 };
 const Away = 2;
+/** Light and dark of the rock: how large, meters, and how much */
+const Rubble = [[41, 0.7], [13, 0.6], [4.3, 0.5]];
 
 /** From stretched meters in that region to the heights of the profile: times the first, plus the second */
 function getRise({rock: [from, full]}: HighGround, stretch: number): [number, number] {
@@ -50,11 +52,32 @@ export function updateRock(pivot: {x: number; y: number}): void {
 	summit.value.set(x - pivot.x, y - pivot.y);
 }
 
-/** Inside `Fn`. place: from the pivot, height: stretched meters, slope: rise per meter, coarse: how light the soil is there. Color in sRGB */
-export function getRock(place: any, height: any, slope: any, usage: any, coarse: any): {amount: any; color: any} {
-	return Partmoor.groundAlpine(TSL, {
-		at: place.sub(summit), height: height.mul(rise.x).add(rise.y), slope, distance: float(Away), usage, coarse
-	}, RockProfile, groundNoise);
+/**
+ * Inside `Fn`. place: from the pivot, height: stretched meters, slope: rise per meter, coarse: how light the soil is there.
+ * Color in sRGB; `bump` is the one of the soil, as far off as it can be seen
+ */
+export function getRock(
+	place: any, {at, pixel}: GroundPlace, height: any, slope: any, usage: any, coarse: any, soilBump: any
+): {amount: any; color: any; bump: any} {
+	const level = height.mul(rise.x).add(rise.y).toVar();
+	const light = float(coarse).toVar();
+	const bump = vec3(soilBump).toVar();
+
+	If(level.greaterThan(RockProfile.heightRange[0] - 1.5 * RockProfile.raggedHeight), () => {
+		// From the next slope the picture of the soil is a pattern of squares: there rubble and ledges make the light and the dark
+		const away = smoothstep(0.25, 1, pixel);
+		const rubble = Rubble.map(([size, share], i) =>
+			groundNoise(at.div(size).add(i * 23 + 3)).sub(0.5).mul(share).mul(smoothstep(size * 0.25, size * 0.8, pixel).oneMinus())
+		).reduce((sum, part) => sum.add(part));
+
+		light.assign(mix(light, rubble.add(1), away));
+		bump.assign(mix(bump, vec3(0.5, 0.5, 1), away));
+	});
+
+	return {
+		...Partmoor.groundAlpine(TSL, {at: place.sub(summit), height: level, slope, distance: float(Away), usage, coarse: light}, RockProfile, groundNoise),
+		bump
+	};
 }
 
 /** The same for single places. x, z: Mercator meters, height: stretched meters */

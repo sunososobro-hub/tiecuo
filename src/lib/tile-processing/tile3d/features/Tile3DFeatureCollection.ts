@@ -37,6 +37,6 @@ export default interface Tile3DFeatureCollection {
 	seaWalls?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
-	/** What hangs on the plain blocks, see `fittings.ts`. Null where nothing does */
-	fittings?: TileFittings;
+	/** Works out what hangs on the plain blocks, see `fittings.ts`: takes a while, and nobody waits for it. Null where nothing does */
+	getFittings?: () => Promise<TileFittings | null>;
 }

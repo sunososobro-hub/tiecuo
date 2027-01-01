@@ -404,8 +404,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.earthworks = earthworks?.getBuffers();
-		collection.fittings = isTaiwan && this.params.fittings ?
-			await this.getFittings(collection, vectorTile.areas.filter(area => !extruded.includes(area)), heightPromise, this.params.fittings) : null;
+
+		if (isTaiwan && this.params.fittings) {
+			const others = vectorTile.areas.filter(area => !extruded.includes(area));
+
+			// The page gets arrays of its own: those of the land are still asked when the tile is gone
+			if (collection.earthworks) {
+				collection.earthworks = Object.fromEntries(Object.entries(collection.earthworks).map(([name, value]) => (
+					[name, ArrayBuffer.isView(value) ? (value as Float32Array).slice() : value]
+				))) as typeof collection.earthworks;
+			}
+
+			collection.getFittings = (): Promise<TileFittings> => this.getFittings(collection, others, heightPromise, this.params.fittings);
+		}
+
 		collection.bridges = bridges;
 
 		return collection;

@@ -3,7 +3,8 @@ import * as path from "path";
 import * as houseParts from "~/resources/houseParts.json";
 import * as libraryFiles from "~/resources/libraryFiles.json";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
-import {buildFitting, createShadowBox, getShadowBounds, getShadowPlace, PartsOf} from "~/app/world/fittings/fittingModels";
+import {createShadowBox, getShadowPlace} from "~/app/objects/models/shadowBox";
+import {buildFitting, getShadowBounds, PartsOf} from "~/app/world/fittings/fittingModels";
 import {FittingKind, FittingKinds, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {BalconySize, PipeHeight, PipeRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 

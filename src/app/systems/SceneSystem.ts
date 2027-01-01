@@ -5,6 +5,8 @@ import Vec2 from '~/lib/math/Vec2';
 import TileSystem from './TileSystem';
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import HouseModels from "~/app/objects/models/HouseModels";
+import {createShadowBox, getShadowPlace} from "~/app/objects/models/shadowBox";
+import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import Terrain from "../objects/Terrain";
 import Tile from "~/app/objects/Tile";
@@ -13,7 +15,7 @@ import InstancedTree from "~/app/objects/InstancedTree";
 import AdvancedInstancedObject from "~/app/objects/AdvancedInstancedObject";
 import InstancedObject from "~/app/objects/InstancedObject";
 import Config from "~/app/Config";
-import {HouseMidDistance, HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
+import {HouseMidDistance, HouseNearDistance, HouseRecipes} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {LODConfig, Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import Camera from "~/lib/core/Camera";
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
@@ -52,6 +54,7 @@ export default class SceneSystem extends System {
 	public houseReach: number = 1;
 	/** The same for the detailed ones, with thousands of triangles each. Phones only */
 	public nearReach: number = 1;
+	private readonly farShadows: StretchedInstancedObject = new StretchedInstancedObject(createShadowBox());
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	/** By the names the map tiles have them under, once they are there */
 	private readonly plants: Map<string, Plants> = new Map();
@@ -100,8 +103,14 @@ export default class SceneSystem extends System {
 		}
 
 		for (const {name, model} of HouseModels.getSimpleModels()) {
-			this.objects.instancedObjects.set(name, new GenericInstancedObject(model));
+			const object = new GenericInstancedObject(model);
+
+			object.castsShadow = !name.endsWith('Far');
+			this.objects.instancedObjects.set(name, object);
 		}
+
+		this.farShadows.isShadowOnly = true;
+		this.objects.instancedObjects.set('houseFarShadow', this.farShadows);
 
 		for (let i = 0; i < ShopSignCount; i++) {
 			const model = `shopSign${String(i + 1).padStart(2, '0')}`;
@@ -433,6 +442,27 @@ export default class SceneSystem extends System {
 			) : mergedBuffer);
 			this.loadIfSeen(name, mergedBuffer);
 		}
+
+		this.updateFarShadows(origin);
+	}
+
+	/** Of the farthest townhouses, whatever their kind, all at once: one draw, and not one for each of a dozen kinds (#1330) */
+	private updateFarShadows(origin: Vec2): void {
+		const places: number[] = [];
+
+		HouseRecipes.forEach((house, i) => {
+			const {instances, instanceCount} = this.objects.instancedObjects.get(`house${i}Far`);
+			const box = HouseModels.getFarBox(house);
+
+			for (let k = 0; k < instanceCount; k++) {
+				places.push(...getShadowPlace(box, [...instances.subarray(k * 5, k * 5 + 5), 1, 1, 1]));
+			}
+		});
+
+		this.farShadows.position.set(origin.x, 0, origin.y);
+		this.farShadows.updateMatrix();
+		this.farShadows.updateMatrixWorld();
+		this.farShadows.placeInstances(places);
 	}
 
 	/**

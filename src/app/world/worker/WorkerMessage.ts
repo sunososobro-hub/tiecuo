@@ -35,7 +35,9 @@ export namespace WorkerMessage {
 	export enum FromWorkerType {
 		Success,
 		Error,
-		RequestHeight
+		RequestHeight,
+		/** What hangs on its blocks, after the tile itself: null for nothing (#1330) */
+		Fittings
 	}
 
 	export interface FromWorker {
@@ -44,5 +46,7 @@ export namespace WorkerMessage {
 		payload?: any;
 		/** Of a request for heights: the finer ones of the island, NaN where there are none */
 		isFine?: boolean;
+		/** Of a tile: what hangs on its blocks follows */
+		hasFittings?: boolean;
 	}
 }

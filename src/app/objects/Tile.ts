@@ -150,7 +150,7 @@ export default class Tile extends Object3D {
 	public seaWalls: Float32Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
-	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does */
+	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does, and until it is worked out */
 	public fittings: TileFittings = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
@@ -213,7 +213,7 @@ export default class Tile extends Object3D {
 		this.sea = buffers.sea ?? null;
 		this.seaWalls = buffers.seaWalls ?? null;
 		this.bridges = buffers.bridges;
-		this.fittings = buffers.fittings ?? null;
+		buffers.fittings?.then(fittings => this.fittings = fittings);
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

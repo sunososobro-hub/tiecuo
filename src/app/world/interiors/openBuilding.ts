@@ -600,6 +600,24 @@ export function *openBuildingInSteps(
 	let from = 0;
 	let covered: Pane[] = [];
 	const walls4door = edges.filter(e => length(e) >= DoorWidth + 0.2).sort((a, b) => length(b) - length(a));
+	// Under a floor the map put level with the street, the land may be higher at the back or the sides than at the
+	// front: a door there would lead down into the room. The street at the door is no higher than a step above the floor,
+	// and first as high as the floor, give or take two steps (mapmoor#69). Without such a floor nothing is asked
+	const isLevel = (x: number, z: number, flush: boolean): boolean => {
+		if (given === null) {
+			return true;
+		}
+
+		const street = getGround(x, z);
+
+		if (street === null) {
+			return !flush;
+		}
+
+		const rise = street - (level + FloorLift);
+
+		return rise <= StepRise && (!flush || rise >= -2 * StepRise);
+	};
 	const framesOf = new Map<number[], Pane[]>();
 
 	// Where the street is as high as the floor, if there is such a place; otherwise steps lead up to the door
@@ -637,7 +655,8 @@ export function *openBuildingInSteps(
 
 						const middle = place + DoorWidth / 2;
 
-						if (isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
+						if (isLevel(edge[0] + ux * middle, edge[1] + uz * middle, flush) &&
+							isOpenTo(edge[0] + ux * middle, edge[1] + uz * middle, inward(edge), depth)) {
 							doorEdge = edge;
 							from = !coversDoor(frames, place) && frames.some(w => isUnderDoor(w, place)) ?
 								makeRoomForFrame(frames, place, 2 * space) : place;

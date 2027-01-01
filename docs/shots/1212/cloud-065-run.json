@@ -1,0 +1,85 @@
+{
+  "baseline_image": "https://github.com/sunososobro-hub/tin-apocalypse/blob/02e7b0cfd4018443be08287be8b9a46f2c964c36/docs/shots/1212/on.png",
+  "tin_commit": "40448f38db0d3ad63d3087a01f16c568495ef44b",
+  "camera": "#22.65948,121.47520,11.00,0.00,133.97",
+  "pose": {
+    "x": 2590758.6093158806,
+    "y": 31.894931912577338,
+    "z": 13522557.406128712
+  },
+  "sky_time": "11:00",
+  "browser": "156.0.8078.79",
+  "canvas_size": [
+    576,
+    324
+  ],
+  "a_url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.85&gpu=webgl#22.65948,121.47520,11,0,133.97",
+  "c_url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.65&gpu=webgl#22.65948,121.47520,11,0,133.97",
+  "archives": [
+    "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+    "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+  ],
+  "model_asset_request_counts": [
+    195,
+    271,
+    195
+  ],
+  "regions": {
+    "upper_sky": {
+      "bounds_xyxy": [
+        445,
+        12,
+        790,
+        70
+      ],
+      "original_a_luma_mean": 231.19,
+      "a_luma_mean": 231.19,
+      "c_luma_mean": 224.97,
+      "a_luma_stddev": 0.92,
+      "c_luma_stddev": 0.93,
+      "mean_absolute_rgb_change": 5.46
+    },
+    "lower_sky": {
+      "bounds_xyxy": [
+        190,
+        78,
+        690,
+        125
+      ],
+      "original_a_luma_mean": 230.07,
+      "a_luma_mean": 230.07,
+      "c_luma_mean": 224.81,
+      "a_luma_stddev": 1.71,
+      "c_luma_stddev": 1.82,
+      "mean_absolute_rgb_change": 4.45
+    },
+    "horizon": {
+      "bounds_xyxy": [
+        300,
+        158,
+        680,
+        204
+      ],
+      "original_a_luma_mean": 221.61,
+      "a_luma_mean": 222.11,
+      "c_luma_mean": 212.71,
+      "a_luma_stddev": 3.27,
+      "c_luma_stddev": 12.17,
+      "mean_absolute_rgb_change": 8.85
+    },
+    "foreground": {
+      "bounds_xyxy": [
+        325,
+        393,
+        635,
+        478
+      ],
+      "original_a_luma_mean": 149.07,
+      "a_luma_mean": 154.33,
+      "c_luma_mean": 152.96,
+      "a_luma_stddev": 11.81,
+      "c_luma_stddev": 12.21,
+      "mean_absolute_rgb_change": 1.44
+    }
+  }
+}

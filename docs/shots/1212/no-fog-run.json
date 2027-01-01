@@ -1,0 +1,46 @@
+{
+  "on": {
+    "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.65&gpu=webgl&mist=0#22.65948,121.47520,0,0,133.97",
+    "time": "2026-12-30T03:00:00.000Z",
+    "browser": "156.0.8078.79",
+    "state": {
+      "hash": "#22.65948,121.47520,5.00,0.00,133.97",
+      "pose": null,
+      "cameraState": null,
+      "body": "0\n© OpenStreetMap © Overture Maps © Shi et al. (CC BY 4.0) © 內政部 2026 年版 DTM Terrain Tiles 授權聲明\n🧍 小黃人\n操作提示 ▴\n操作提示：點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速\n附近這一區\n測試模式 ▾",
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ]
+    },
+    "no_fog": true
+  },
+  "off": {
+    "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.65&gpu=webgl&cloudlayer=0&mist=0#22.65948,121.47520,0,0,133.97",
+    "time": "2026-12-30T03:00:00.000Z",
+    "browser": "156.0.8078.79",
+    "state": {
+      "hash": "#22.65948,121.47520,5.00,0.00,133.97",
+      "pose": null,
+      "cameraState": null,
+      "body": "0\n© OpenStreetMap © Overture Maps © Shi et al. (CC BY 4.0) © 內政部 2026 年版 DTM Terrain Tiles 授權聲明\n🧍 小黃人\n操作提示 ▴\n操作提示：點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速\n附近這一區\n測試模式 ▾",
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ]
+    },
+    "no_fog": true
+  }
+}

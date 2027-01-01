@@ -430,7 +430,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const {boardBottom, boardTop} = SignShape;
 		const places = await getMapmoor().findWallPlaces({
-			pieces: extruded, scale, isWindow: isWindowPicture, getHeights,
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest,
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({

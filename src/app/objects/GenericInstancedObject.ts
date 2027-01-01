@@ -13,10 +13,14 @@ export default class GenericInstancedObject extends InstancedObject {
 	 * Also those of models/flatPlants.ts
 	 */
 	public foliage: 0 | 1 | 2 = 0;
+	/** The name the map tiles have it under, for a level of detail of a plant (Plants.ts) */
+	public standsFor: string = null;
 	/** Called when its model is on the screen, with everything it needs sent to the graphics card */
 	public onShown: () => void = null;
 	/** Small things do without a shadow */
 	public castsShadow: boolean = true;
+	/** Stands in for the shadows of others: nobody sees the thing itself */
+	public isShadowOnly: boolean = false;
 	/** Not drawn when its radius over its distance is less than this, whatever the picture quality */
 	public smallestSeen: number = 0;
 	/** Fewer triangles that throw the shadow, in the place of the model itself */

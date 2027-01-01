@@ -10,6 +10,7 @@
 // SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
 // ENGINE=three lets the browser have WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
+// WEATHER=<json file> answers /api/weather with that file; without it there is no such page, as on a server without one. With QUERY=sea=live, or the sea does not ask (#1293)
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
 // MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
@@ -29,7 +30,7 @@
 // A police station stands at 24.91338,121.14587 and an army post at 24.91338,121.14700
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
-// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
+// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views, and rice (west) and bananas (east) north of their road: rice=24.9152,121.1476,10,60,25 (#1301)
 // TRAIN_LINE=1: open land with the map's two railway ways along the line of the scenery train (#1163) and a road over its tunnel. With QUERY=train
 // HILL=lat,lon,lat,lon,metres: the ground is so much higher within 30 m of the stretch between the two places, as before 90 m from it: a hill over that tunnel
 // STORES=1 adds ?stores: one building of each kind around the start of the game
@@ -100,7 +101,8 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
   if(process.env.LOW_WALLS)[[-55,1],[-10,1.5],[35,2]].forEach(([e,height],i)=>{const c=clipLine(rv(e,150),rv(e+40,150),x,y);if(c)add(2,{type:'wall',osmId:7400000+i,osmType:1,wallType:'concrete',height},c)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
  }else if(process.env.GROVES&&x>cx&&x-cx<=4&&Math.abs(y-cy)<=3){road('unclassified',[[0,.4],[1,.4]]);
-  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]])
+  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]]);
+  add(3,{type:'farmland',osmId:7400005,osmType:1},[[.05,.05],[.45,.05],[.45,.35],[.05,.35]]);add(3,{type:'farmland',osmId:7400017,osmType:1},[[.5,.05],[.95,.05],[.95,.35],[.5,.35]])
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // a signalised crossroads (#212), as the map would give it
   if(x===cx&&y===cy)add(1,{type:'trafficSignals',osmId:id++,osmType:1},[[.35,.5]]);
@@ -171,6 +173,7 @@ const step=p=>process.env.STEP?p.evaluate(ms=>new Promise(y=>{stepClock(ms);let 
 if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(f,t,...a)=>wait(f,t>=4000&&t<=60000?t*40:t,...a)});if(process.env.SMALL)await c.addInitScript(()=>{const next=window.requestAnimationFrame.bind(window);window.framesLeft=Infinity;window.requestAnimationFrame=f=>window.framesLeft>0?next(t=>{window.framesLeft--;f(t)}):0});
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
+if(process.env.WEATHER)await c.route('**/api/weather?*',r=>r.fulfill({body:fs.readFileSync(process.env.WEATHER),contentType:'application/json'}));
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
 const dem=process.env.DEM&&{file:fs.openSync(process.env.DEM),size:fs.statSync(process.env.DEM).size,name:fs.readFileSync(new URL('../src/app/Config.ts',import.meta.url),'utf8').match(/OwnHeightFile: 't\/(.+?)'/)[1]};
 await c.route(/^https:/,async r=>{const u=r.request().url();

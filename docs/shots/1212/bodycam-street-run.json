@@ -1,0 +1,269 @@
+{
+  "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&mapmoor=local&partmoor=local&cloud=0.65&mist=4&look=default&gpu=webgl#25.0337765,121.5612346,5,181,20",
+  "requested_camera_hash": "25.0337765,121.5612346,5,181,20",
+  "sky_time": "11:00",
+  "tin_commit": "40448f38db0d3ad63d3087a01f16c568495ef44b",
+  "browser": "156.0.8078.79",
+  "readiness_seconds": 138,
+  "conditions": {
+    "street": {
+      "hash": "#25.0337765,121.5612346,5,181,20",
+      "pose": {
+        "x": 2879894.585704994,
+        "y": 11.361030231258288,
+        "z": 13532136.604022466
+      },
+      "cameraState": {
+        "x": 2879876.7662291485,
+        "z": 13532128.855893852,
+        "pitch": 0.08726646259971647,
+        "yaw": 3.5517450278084604,
+        "distance": 19.505312517638746
+      },
+      "mistMode": "4",
+      "puffsVisible": false,
+      "airMistBeams": [
+        5.5e-05,
+        0,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "walking": true,
+        "thirdPerson": false,
+        "nearby": 6,
+        "ready": 6,
+        "waiting": 129,
+        "port": [
+          [
+            "54897,28058",
+            true,
+            211905
+          ]
+        ],
+        "geometry": [
+          [
+            "54896,28058",
+            32768,
+            275895,
+            0
+          ],
+          [
+            "54896,28059",
+            0,
+            305991,
+            424926
+          ],
+          [
+            "54897,28058",
+            32768,
+            211905,
+            0
+          ],
+          [
+            "54897,28059",
+            0,
+            301437,
+            0
+          ],
+          [
+            "54898,28058",
+            32768,
+            135297,
+            0
+          ],
+          [
+            "54898,28059",
+            0,
+            471942,
+            500148
+          ]
+        ],
+        "sceneMeshes": 219
+      }
+    },
+    "street-oblique": {
+      "hash": "#25.0337765,121.5612346,5,181,20",
+      "pose": {
+        "x": 2879894.585704994,
+        "y": 11.36382294001478,
+        "z": 13532136.604022466
+      },
+      "cameraState": {
+        "x": 2879876.2691543656,
+        "z": 13532143.090253228,
+        "pitch": 0.08726646259971647,
+        "yaw": 2.8012534494508987,
+        "distance": 19.505312517638746
+      },
+      "mistMode": "4",
+      "puffsVisible": false,
+      "airMistBeams": [
+        5.5e-05,
+        0,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "walking": true,
+        "thirdPerson": false,
+        "nearby": 6,
+        "ready": 6,
+        "waiting": 136,
+        "port": [
+          [
+            "54897,28058",
+            true,
+            211905
+          ]
+        ],
+        "geometry": [
+          [
+            "54896,28058",
+            32768,
+            275895,
+            0
+          ],
+          [
+            "54896,28059",
+            0,
+            305991,
+            424926
+          ],
+          [
+            "54897,28058",
+            32768,
+            211905,
+            0
+          ],
+          [
+            "54897,28059",
+            0,
+            301437,
+            0
+          ],
+          [
+            "54898,28058",
+            32768,
+            135297,
+            0
+          ],
+          [
+            "54898,28059",
+            0,
+            471942,
+            500148
+          ]
+        ],
+        "sceneMeshes": 219
+      }
+    },
+    "street-north": {
+      "hash": "#25.0337765,121.5612346,5,181,20",
+      "pose": {
+        "x": 2879894.585704994,
+        "y": 11.366211478735648,
+        "z": 13532136.604022466
+      },
+      "cameraState": {
+        "x": 2879913.1174638635,
+        "z": 13532142.447063593,
+        "pitch": 0.08726646259971647,
+        "yaw": 0.3054326190990073,
+        "distance": 19.505312517638746
+      },
+      "mistMode": "4",
+      "puffsVisible": false,
+      "airMistBeams": [
+        5.5e-05,
+        0,
+        0
+      ],
+      "canvases": [
+        [
+          576,
+          324
+        ]
+      ],
+      "scripts": [
+        "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+        "https://game.jovenven.com/count.js"
+      ],
+      "geometry": {
+        "walking": true,
+        "thirdPerson": false,
+        "nearby": 8,
+        "ready": 6,
+        "waiting": 140,
+        "port": [
+          [
+            "54897,28058",
+            true,
+            211905
+          ]
+        ],
+        "geometry": [
+          [
+            "54896,28058",
+            32768,
+            275895,
+            0
+          ],
+          [
+            "54896,28059",
+            0,
+            305991,
+            424926
+          ],
+          [
+            "54897,28058",
+            32768,
+            211905,
+            0
+          ],
+          [
+            "54897,28059",
+            0,
+            301437,
+            0
+          ],
+          [
+            "54898,28058",
+            32768,
+            135297,
+            0
+          ],
+          [
+            "54898,28059",
+            0,
+            471942,
+            500148
+          ]
+        ],
+        "sceneMeshes": 225
+      }
+    }
+  },
+  "map_archives": [
+    "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+    "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+  ]
+}

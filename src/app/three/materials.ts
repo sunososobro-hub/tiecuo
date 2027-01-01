@@ -925,7 +925,7 @@ export default class MapMaterials {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const isCard = uv().x.greaterThan(1.5);
 		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
-		const color = ownPicture('picture', place);
+		const color = ownPicture('picture', place, true);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
 		const texel = fwidth(place.mul(ownPictureSize('picture')));
 		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(isFar ? varying(select(isCard, float(0), float(0.25))) : 0.25).add(1));
@@ -934,7 +934,7 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
 		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
 		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
-		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+		material.colorNode = vec4(color.rgb.mul(varying(toLinear(attribute('color', 'vec3')))), 1);
 
 		if (isFar) {
 			this.turnCards(material, isCard);

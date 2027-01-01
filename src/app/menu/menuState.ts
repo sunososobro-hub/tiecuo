@@ -9,8 +9,6 @@ import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
 import {getTrainStart} from "../../lib/scenery/train";
 import {islandSearch, isIslandShown, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
-import {diveSearch, wantsDive} from "../../lib/scenery/sea";
-import {SnorkelConfig} from "../../lib/scenery/snorkel";
 
 export interface Start {
 	/** A new person; without one the game kept in this browser goes on */
@@ -57,10 +55,6 @@ export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lo
 		return getTrainStart(location.search);
 	}
 
-	if (!open && mode === 'relax' && typeof location !== 'undefined' && wantsDive(location.search)) {
-		return SnorkelConfig.start;
-	}
-
 	return open || mode === 'infect' ? getStartPlace('infect') : null;
 }
 
@@ -92,14 +86,9 @@ export function goToIsland(): void {
 	location.assign(location.pathname + islandSearch(location.search));
 }
 
-/** To the beach of 綠島 (#1208), by a fresh load, as to the island: whether one snorkels is settled when a page starts */
-export function goToDive(): void {
-	location.assign(location.pathname + diveSearch(location.search));
-}
-
-/** `location.reload()`, and without the scenery (the island, the beach) if this page has it */
+/** `location.reload()`, and without the scenery if this page has it */
 export function reloadOffIsland(): void {
-	if (wantsIsland(location.search) || wantsDive(location.search)) {
+	if (wantsIsland(location.search)) {
 		location.assign(location.pathname + offIslandSearch(location.search));
 	} else {
 		location.reload();
@@ -196,14 +185,6 @@ class Menu {
 				this.mode = 'relax';
 			} else {
 				this.close({who: defaultPlayer(), place: StartPlaces.relax, mode: 'relax'});
-			}
-		} else if (typeof location !== 'undefined' && wantsDive(location.search)) {
-			// the beach of 綠島, or the place in the address (#1208)
-			if (location.hash) {
-				this.open = false;
-				this.mode = 'relax';
-			} else {
-				this.close({who: defaultPlayer(), place: SnorkelConfig.start, mode: 'relax'});
 			}
 		}
 

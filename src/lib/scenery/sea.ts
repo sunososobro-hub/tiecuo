@@ -186,17 +186,5 @@ export class SeaDepth {
 	}
 }
 
-/** `?mode=dive` in the address: to the beach of 綠島, on the map of Taiwan, past the home page */
-export const wantsDive = (search: string): boolean => new URLSearchParams(search).get('mode') === 'dive';
-
-/** The address of that beach, with whatever else was asked for in this one */
-export function diveSearch(search: string): string {
-	const query = new URLSearchParams(search);
-
-	query.set('mode', 'dive');
-	return `?${query}`;
-}
-
-/** Only the scenery has the sea to snorkel in: the island, with all the sea around it, and the beach of 綠島 */
-export const isSeaOpen = (): boolean => isIslandShown() ||
-	typeof location !== 'undefined' && wantsDive(location.search);
+/** Only the scenery has the sea to snorkel in (#1208): 雲蓮島, the beach of 綠島 where it begins, and every other shore */
+export const isSeaOpen = (): boolean => isIslandShown();

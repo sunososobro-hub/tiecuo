@@ -12,7 +12,6 @@ import {createTimeOfInterest} from "astronomy-bundle/time";
 import {createStar} from "astronomy-bundle/stars";
 import {createLocation} from "astronomy-bundle/earth";
 import Mat4 from "~/lib/math/Mat4";
-import ResourceLoader from "~/app/world/ResourceLoader";
 
 const StaticPresets: [Vec3, Vec3][] = [
 	[new Vec3(-1, -1, -1).normalize(), new Vec3(0, 1, 0).normalize()],
@@ -20,9 +19,6 @@ const StaticPresets: [Vec3, Vec3][] = [
 	[new Vec3(1, -0.3, 1).normalize(), new Vec3(0, 1, 0).normalize()],
 	[new Vec3(0, 1, 0).normalize(), new Vec3(-1, -1, -1).normalize()]
 ];
-
-/** The sun lower than about 9 degrees: well before the first star can be seen */
-const StarsFromSunDirection = -0.15;
 
 enum MapTimeState {
 	Dynamic,
@@ -231,13 +227,6 @@ export default class MapTimeSystem extends System {
 			this.ambientIntensity = 0.1;
 			this.lightDirection = this.moonDirection;
 			this.lightIntensity = 0;
-		}
-
-		// the stars are only downloaded when the sun gets low (sunDirection points down from the sun)
-		if (this.sunDirection.y > StarsFromSunDirection) {
-			for (let i = 0; i < 6; i++) {
-				ResourceLoader.request(`starmap${i}`);
-			}
 		}
 
 		this.windowLightThreshold = MathUtils.clamp(this.sunDirection.y * 5. + 0.2, 0, 1);

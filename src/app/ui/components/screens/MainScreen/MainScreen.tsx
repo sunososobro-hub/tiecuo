@@ -2,7 +2,7 @@ import React, {useCallback, useContext, useEffect, useState} from "react";
 import LegalAttributionPanel from "~/app/ui/components/LegalAttributionPanel";
 import {useRecoilValue} from "recoil";
 import DebugInfo from "~/app/ui/components/DebugInfo";
-import {ActionsContext, AtomsContext} from "~/app/ui/UI";
+import {AtomsContext} from "~/app/ui/UI";
 import SearchPanel from "~/app/ui/components/SearchPanel";
 import TimePanel from "~/app/ui/components/TimePanel";
 import NavPanel from "~/app/ui/components/NavPanel";
@@ -23,7 +23,6 @@ import {isHudHidden} from "~/app/firstVersion";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
-	const actions = useContext(ActionsContext);
 
 	const loadingProgress = useRecoilValue(atoms.resourcesLoadingProgress);
 	const [activeModalWindow, setActiveModalWindow] = useState<string>('');

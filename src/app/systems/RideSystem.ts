@@ -340,7 +340,6 @@ export default class RideSystem extends System {
 	}
 
 	private show(effect: DriveEffect): void {
-		// the old engine draws none of them
 		if (this.effects.length < MaxEffects) {
 			this.effects.push(effect);
 		}

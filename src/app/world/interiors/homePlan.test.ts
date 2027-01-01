@@ -1,4 +1,4 @@
-import {jest, describe, expect, it} from "@jest/globals";
+import {describe, expect, it} from "@jest/globals";
 
 import planHouse, {createSides, getCorners, House, Point, Side} from "./housePlan";
 import {planPartHouse} from "./partHouse";

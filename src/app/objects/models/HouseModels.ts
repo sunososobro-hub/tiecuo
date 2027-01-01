@@ -28,6 +28,8 @@ interface NamedModel {
 	model: ModelSourceBuffers;
 }
 
+/** The closed ground floor and the walls with marks baked in: `room_open` and `shell_plain` are used in their place */
+const Replaced = ['room', 'shell'];
 const Parts = houseParts as unknown as Record<string, {sockets: Record<string, Pose[]>}>;
 const Half = HouseWidth / 2;
 const FoundationDepth = 4;
@@ -198,7 +200,7 @@ export default class HouseModels {
 
 	/** The ground floor is empty and open to the stairs, which are drawn by themselves (three/interiors.ts) */
 	public static async loadDetailedModels(): Promise<NamedModel[]> {
-		const names = Object.keys(Parts);
+		const names = Object.keys(Parts).filter(name => !Replaced.includes(name));
 		const geometries = await Promise.all(names.map(name => ModelLibrary.loadHousePart(name)));
 		const parts = new Map(names.map((name, i) => [name, geometries[i]]));
 		const routes = typeof location === 'undefined' ? {} : getRoutes(location.search);

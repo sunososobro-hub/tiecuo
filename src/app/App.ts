@@ -24,7 +24,6 @@ import SceneSystem from './systems/SceneSystem';
 import ResourceLoader, {ResourceJSON} from './world/ResourceLoader';
 import ModelLibrary from './world/ModelLibrary';
 import resourcesList from '../resources/resources.json';
-import VehicleSystem from "./systems/VehicleSystem";
 import TerrainSystem from "./systems/TerrainSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
@@ -162,7 +161,6 @@ class App {
 				HandsSystem,
 				SlippyMapSystem,
 				GuessSystem,
-				VehicleSystem,
 				this.renderSystem,
 				MapWorkerSystem,
 				TileLoadingSystem,

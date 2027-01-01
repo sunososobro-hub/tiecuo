@@ -69,8 +69,6 @@ const Finds = ['咬到了！他等一下會站起來，跟你一起追。', '逮
 /** Metres a cry lights the edge of the screen from (估) */
 const HeardFar = 60;
 
-/** A still picture instead of a body with bones, for the old engine */
-export type PutStill = (kind: 'living' | 'dead', look: number, walking: boolean, phase: number, x: number, y: number, z: number, heading: number, tall: number) => void;
 
 /** Seconds the houses get before anybody is put among them */
 const HousesFirst = 4;
@@ -586,35 +584,31 @@ export default class InfectionGame {
 	}
 
 	/** Everybody of this frame, the player too when seen from behind */
-	public draw(cast: Cast | null, scale: number, putStill: PutStill): void {
+	public draw(cast: Cast, scale: number): void {
 		const {getHeight, controls} = this.place;
 		this.parts.forEach(part => part.draw?.(scale));
 
 		for (const human of this.game?.humans ?? []) {
 			const y = human.y ?? human.stands ?? getHeight(human.x, human.z);
 
-			if (cast && this.parts.some(part => part.drawHuman?.(cast, human, y, scale)) || y === null) {
+			if (this.parts.some(part => part.drawHuman?.(cast, human, y, scale)) || y === null) {
 				continue;
 			}
 
-			if (cast) {
-				cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
-					human.down ? (human.down.left > GetUp ? 'knocked' : 'kneel') :
-						human.held === 'tongue' ? 'shield' : human.mood === 'hide' ? 'hide' : isPanting(human) ? 'winded' : isStaggering(human) ? 'stagger' : null,
-					human.held === 'tongue' || human.mood === 'flee');
-			} else {
-				putStill('living', human.look, human.walking, human.phase, human.x, y, human.z, human.heading, 1);
-			}
+			cast.putSurvivor(human, human.look, {x: human.x, y, z: human.z, turn: human.heading, scale},
+				human.down ? (human.down.left > GetUp ? 'knocked' : 'kneel') :
+					human.held === 'tongue' ? 'shield' : human.mood === 'hide' ? 'hide' : isPanting(human) ? 'winded' : isStaggering(human) ? 'stagger' : null,
+				human.held === 'tongue' || human.mood === 'flee');
 		}
 
 		for (const one of this.game?.turned ?? []) {
 			const y = one.y ?? one.stands ?? getHeight(one.x, one.z);
 
 			if (y !== null && !isBeforeCamera(controls.body, one, y, scale)) {
-				this.putDead(cast, one, y, scale, putStill);
+				this.putDead(cast, one, y, scale);
 
 				if (this.fresh.delete(one) && !one.upright) {
-					cast?.playTurning(one);
+					cast.playTurning(one);
 				}
 			}
 		}
@@ -622,7 +616,7 @@ export default class InfectionGame {
 		const saddle = this.place.getSaddle();
 
 		// on a scooter it is the same one that walks (#787)
-		if (cast && saddle) {
+		if (saddle) {
 			cast.putRider(this.me, this.me.look, saddle, this.me.tint);
 		}
 
@@ -644,18 +638,14 @@ export default class InfectionGame {
 		Object.assign(me, {x: body.x, z: body.z});
 
 		me.phase = (me.phase + (me.walking ? 0.02 : 0.004)) % 1;
-		this.putDead(cast, me, body.y, scale, putStill);
+		this.putDead(cast, me, body.y, scale);
 	}
 
 	private drawnAt: {x: number; z: number} = null;
 
-	private putDead(cast: Cast | null, dead: Dead, y: number, scale: number, putStill: PutStill): void {
-		if (cast) {
-			cast.putDead(dead, dead.look, {x: dead.x, y, z: dead.z, turn: dead.heading, scale: scale * dead.tall}, dead.wait, dead.hits,
-				getEyes(dead, y, scale), dead.tint);
-		} else {
-			putStill('dead', dead.look, dead.walking, dead.phase, dead.x, y, dead.z, dead.heading, dead.tall);
-		}
+	private putDead(cast: Cast, dead: Dead, y: number, scale: number): void {
+		cast.putDead(dead, dead.look, {x: dead.x, y, z: dead.z, turn: dead.heading, scale: scale * dead.tall}, dead.wait, dead.hits,
+			getEyes(dead, y, scale), dead.tint);
 	}
 
 	/** The camera is up in the air, or the page is somewhere else */

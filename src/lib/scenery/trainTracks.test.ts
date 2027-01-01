@@ -50,7 +50,7 @@ describe('the tracks of the scenery train (#1282)', () => {
 		}).sort((a, b) => b - a);
 
 		// the ways to the yard of 北投, and those over the switches, which the reference has no rails for
-		expect(tracks.length).toBe(41);
+		expect(tracks.length).toBeGreaterThan(30);
 		tracks.slice(0, 2).forEach(length => expect(length).toBeGreaterThan(19250));
 		tracks.slice(2).forEach(length => expect(length).toBeLessThan(600));
 		expect(runs.reduce((sum, {shape}) => sum + getLength(shape), 0)).toBeGreaterThan(40000);

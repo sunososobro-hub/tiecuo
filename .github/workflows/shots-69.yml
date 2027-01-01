@@ -17,14 +17,16 @@ jobs:
       matrix:
         include:
           # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (item/120 brings its own copy of the map code)
-          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c g2', walks: ''}
-          - {name: after, part: 1, merge: 'item/120', bundle: '', off: '', views: 'g1 g1c g2', walks: ''}
-          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g2c g3 g3c', walks: ''}
-          - {name: after, part: 2, merge: 'item/120', bundle: '', off: '', views: 'g2c g3 g3c', walks: ''}
-          - {name: before, part: 3, merge: '', bundle: '', off: '', views: 'g4 g4c j1', walks: ''}
-          - {name: after, part: 3, merge: 'item/120', bundle: '', off: '', views: 'g4 g4c j1', walks: ''}
-          - {name: before, part: 4, merge: '', bundle: '', off: '', views: 'j1c', walks: 'i1 i2'}
-          - {name: after, part: 4, merge: 'item/120', bundle: '', off: '', views: 'j1c', walks: 'i1 i2'}
+          - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c', walks: '', homes: ''}
+          - {name: after, part: 1, merge: 'item/120', bundle: '', off: '', views: 'g1 g1c', walks: '', homes: ''}
+          - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g2 g2c', walks: '', homes: ''}
+          - {name: after, part: 2, merge: 'item/120', bundle: '', off: '', views: 'g2 g2c', walks: '', homes: ''}
+          - {name: before, part: 3, merge: '', bundle: '', off: '', views: 'g3 g3c', walks: '', homes: ''}
+          - {name: after, part: 3, merge: 'item/120', bundle: '', off: '', views: 'g3 g3c', walks: '', homes: ''}
+          - {name: before, part: 4, merge: '', bundle: '', off: '', views: 'j1c', walks: '', homes: ''}
+          - {name: after, part: 4, merge: 'item/120', bundle: '', off: '', views: 'j1c', walks: '', homes: ''}
+          - {name: before, part: 5, merge: '', bundle: '', off: '', views: '', walks: '', homes: 'h1 h2'}
+          - {name: after, part: 5, merge: 'item/120', bundle: '', off: '', views: '', walks: '', homes: 'h1 h2'}
     env:
       # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
       # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份
@@ -41,6 +43,8 @@ jobs:
       # in front of the door and a few metres in: way 948616032, a house made of parts
       i1: 22.66505,121.47191,10,54,8
       i2: 22.64676,121.47710,10,16,8
+      h1: 25.1102,121.8457,0,500,500
+      h2: 22.66492,121.47192,0,500,500
       # section 7 from the scan: way 948616020, the shop most buried on dev (1.9 m), from the street and from above;
       # way 948616032, the one highest over its road after #1195 (16 m), from four sides
       a1: 22.66645,121.47018,10,57,40
@@ -82,14 +86,8 @@ jobs:
           git worktree add -q "$RUNNER_TEMP/w" origin/dev
           cd "$RUNNER_TEMP/w"
           for b in ${{ matrix.merge }}; do
-            # dev's mapmoor copy (ccfe3b4) is newer than #1195's (ac70094) and contains it: keep dev's copy and pin;
-            # anything else that does not merge stops the run
-            if ! git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/$b; then
-              git checkout --ours -- mapmoor src/app/world/worker/mapmoorLoad.ts docs/mapmoor-release.md 2>/dev/null || true
-              git add -A mapmoor src/app/world/worker/mapmoorLoad.ts docs/mapmoor-release.md
-              if git diff --name-only --diff-filter=U | grep .; then exit 1; fi
-              git -c user.name=shots -c user.email=actions@github.com commit -q --no-edit
-            fi
+            git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit -X theirs origin/$b
+            grep -q getBuildingPads mapmoor/mapmoor.js
           done
           head -1 mapmoor/VERSION
           f=src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
@@ -114,8 +112,10 @@ jobs:
           export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three QUERY='nostats=1&mapmoor=local' CLEAN=1
           out="$RUNNER_TEMP/out/${{ matrix.name }}"; mkdir -p "$out"; cd "$RUNNER_TEMP/w"
           # one view at a time, with long waits: shops, grass and poles are all in before the picture
-          for v in ${{ matrix.views }}; do SIZE=1400x1000 WAIT=240000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          for v in ${{ matrix.views }}; do SMALL=1 SIZE=1400x1000 WAIT=300000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           for v in ${{ matrix.walks }}; do WAIT=150000 WALK=link FIRST=1 WALKWAIT=40000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          # the room one wakes up in on a slope
+          for v in ${{ matrix.homes }}; do HOME_VIEWS=1 FIRST=1 WAIT=200000 timeout 1200 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
           ls -la "$out"
       - if: always()
         uses: actions/upload-artifact@v4

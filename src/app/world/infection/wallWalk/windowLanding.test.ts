@@ -1,7 +1,6 @@
 // In by a window and stuck (#855): on a real tile, from where a window puts one there is a way on. Before, one was put
 // down unlooked, in the furniture or the wall as often as not
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

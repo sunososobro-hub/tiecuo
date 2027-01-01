@@ -4,6 +4,7 @@ import Config from './Config';
 import {Buttons} from './playStats';
 import {onRequest} from '../../functions/api/ev.js';
 import {createStats} from '../../partmoor/net/stats.js';
+import * as config from '~/resources/config.json';
 
 const {DatabaseSync} = (process as any).getBuiltinModule('node:sqlite');
 
@@ -93,6 +94,15 @@ test('every name written in the game is on the list', () => {
 
 	expect(written.length).toBeGreaterThan(60);
 	expect(written.filter(name => !(Buttons as readonly string[]).includes(name))).toEqual([]);
+});
+
+test('every row and link of the home page is on the list', () => {
+	const {modes, corners} = config.home as PartmoorHomeLayout;
+	const rows = modes.flatMap(mode => mode.items ?? [mode]).concat(corners['top-right'] as never[]);
+	const names = rows.flatMap(({stat}) => stat ?? []);
+
+	expect(names.length).toBeGreaterThan(8);
+	expect(names.filter(name => !(Buttons as readonly string[]).includes(name))).toEqual([]);
 });
 
 test('every setting with a row of buttons is on the list', () => {

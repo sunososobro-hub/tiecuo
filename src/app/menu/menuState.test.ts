@@ -51,7 +51,7 @@ test('"survival" of config.json: three values, anything else is hidden (#792)', 
 
 test('?survival brings the survival game in full whatever is set (#775)', () => {
 	expect(survivalEntry('')).toBe('hidden');
-	expect(survivalEntry('?engine=old', 'trial')).toBe('trial');
+	expect(survivalEntry('?fly', 'trial')).toBe('trial');
 	expect(survivalEntry('?survival')).toBe('full');
 	expect(survivalEntry('?menu=1&survival=1', 'hidden')).toBe('full');
 });

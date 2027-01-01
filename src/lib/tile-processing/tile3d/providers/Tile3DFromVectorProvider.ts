@@ -41,7 +41,7 @@ export interface Tile3DProviderParams {
 	finePromise?: (positions: Float64Array) => Promise<Float64Array>;
 	/** The game's own ground (#1194), known at every place: Mercator meters of the world in, meters up out, null beyond it */
 	ownLand?: (x: number, z: number) => number | null;
-	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
+	/** Cut roads into the slopes they run along (lib/earthworks) */
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;

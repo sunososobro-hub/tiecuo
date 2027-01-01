@@ -268,6 +268,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** From the person's eyes to the camera, taken off before the next move like the bob */
 	private readonly boom: Vec3 = new Vec3();
 	private boomDistance: number = 0;
+	/** How far over to the right the camera is in a house. Null outside */
+	private boomSide: number | null = null;
 	/** Over the garden wall in front (#950). Only the camera is raised and turned, `pitch` stays what the player chose */
 	private readonly wallSight: WallSight = new WallSight();
 	/** How steep the steps ahead are, eased: the camera must not jump at the foot of the stairs */
@@ -927,6 +929,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		if (this.viewBlend === 0) {
 			this.wallSight.reset();
 			this.boomDistance = 0;
+			this.boomSide = null;
 			return;
 		}
 
@@ -959,10 +962,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			}
 
 			return around.isInWay(x, z);
-		}), wanted * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb, isCutInside);
+		}), wanted * easeViewBlend(this.viewBlend), this.boomDistance, deltaTime, this.climb, isCutInside, this.boomSide);
 
 		this.boom.set(boom.x, boom.y, boom.z);
 		this.boomDistance = boom.distance;
+		this.boomSide = isCutInside ? boom.side : null;
 		this.camera.position.x += boom.x;
 		this.camera.position.y += boom.y;
 		this.camera.position.z += boom.z;

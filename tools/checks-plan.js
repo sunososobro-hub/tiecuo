@@ -10,14 +10,14 @@ const Ui = ['tests', 'start', 'ui'];
 const UiEnter = [...Ui, 'enter'];
 /** In src/app/ui, but the game or the systems import these: not the interface alone. quickTests.test.ts keeps this list true */
 const SharedUi = [
-	'infection/Curtain.ts', 'infection/IslandMap.ts', 'UIActions.ts', 'UISystemState.ts', 'RenderGraphSnapshot.ts', 'state/atoms.ts', 'state/utils.ts',
+	'infection/Curtain.ts', 'infection/IslandMap.ts', 'UIActions.ts', 'UISystemState.ts', 'state/atoms.ts', 'state/utils.ts',
 	'components/screens/Menu/reservedArt.ts'
 ].map(file => `src/app/ui/${file}`);
 /** Only seen once somebody opens them in the game (quickTests.test.ts: nothing on the way in imports them). The rest of the interface is on the way in */
-const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel|RenderGraphViewer)\//;
+const InGame = /^src\/app\/ui\/components\/(InfoModalPanel|RecordsModalPanel|SavedPlacesModalPanel|DebugPanel|DebugInfo|DataTimestamp|TimePanel)\//;
 /** Shared parts that draw the interface alone (quickTests.test.ts: only src/app/ui calls them). All are on the home page or mounted on the way in */
-const UiParts = ['modelist', 'menu', 'titlesign'];
-const UiCopies = /^partmoor\/(modelist\/|(menu|titlesign)\.js$)/;
+const UiParts = ['modelist', 'homepage', 'menu', 'titlesign'];
+const UiCopies = /^partmoor\/((modelist|homepage)\/|(menu|titlesign)\.js$)/;
 const Release = 'src/app/partmoorRelease.ts', Local = 'src/app/partmoorLocal.ts';
 
 /** The first row that fits counts */

@@ -3,15 +3,6 @@ $rust: #9a4a2c;
 $paper: #e6ded0;
 $red: #d9342b;
 $steel: rgba(30, 32, 36, 0.86);
-// what lies behind the words of the home page, whatever the picture is like there (#804). homeContrast.test.ts holds
-// every one of these to 4.5:1 with the words over plain white
-$shade: rgba(0, 0, 0, 0.68);
-$solid: #b3261e;
-$word: #ffffff;
-$tag: #ffd27a;
-$column: clamp(230px, 26vw, 340px);
-// the column of the modes, wide enough for the longest row
-$start: clamp(270px, 40vw, 440px);
 
 .menu {
 	position: fixed;
@@ -69,45 +60,19 @@ $start: clamp(270px, 40vw, 440px);
 		linear-gradient(#1d2430 0, #4a5566 38%, #8a5a4a 58%, #2a1d17 72%, #100c0a);
 }
 
-// the picture (1838 x 856) fills the window; the sides give way first, the dark door on the left stays behind the words
-.art {
+// the home page fills it (partmoor's homepage; what is on it, and its colours, is "home" of src/resources/config.json)
+.page {
 	position: absolute;
 	inset: 0;
 }
 
-.scene {
+// a swapped picture of another shape stays in the same room
+.sign {
 	display: block;
 	width: 100%;
 	height: 100%;
-	object-fit: cover;
-	object-position: 45% 50%;
-}
-
-// the left side darkened, so that the words can be read
-.shade {
-	position: fixed;
-	inset: 0;
-	// as dark as $shade to the end of the column, then away
-	background: linear-gradient(90deg, $shade calc(3% + env(safe-area-inset-left) + #{$column}),
-		transparent calc(3% + env(safe-area-inset-left) + #{$column} + 16vw));
-}
-
-// the big title at the top left; the column of entries starts under it (its height is two thirds of its width)
-.menu {
-	--sign: min(32vw, 52vh);
-	--sign-top: calc(max(8px, 4vh) + env(safe-area-inset-top));
-}
-
-.sign {
-	position: absolute;
-	left: calc(3% + env(safe-area-inset-left));
-	top: var(--sign-top);
-	width: var(--sign);
-	// a swapped picture of another shape stays in the same room
-	height: calc(var(--sign) * 0.667);
 	object-fit: contain;
 	object-position: left top;
-	pointer-events: none;
 }
 
 .home {
@@ -126,37 +91,6 @@ $start: clamp(270px, 40vw, 440px);
 	}
 }
 
-// the home page: one column on the left, under the sign; the right side is left to the picture
-.column {
-	position: absolute;
-	top: 0;
-	bottom: 0;
-	left: calc(3% + env(safe-area-inset-left) - 8px);
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	width: calc(#{$start} + 16px);
-	padding: calc(var(--sign-top) + var(--sign) * 0.667 + 1vh) 8px calc(8px + env(safe-area-inset-bottom));
-}
-
-// the list of the modes (partmoor's modelist): it fills what is left of the column and scrolls by itself
-.modes {
-	flex: 1 1 0;
-	width: 100%;
-	min-height: 0;
-
-	:global(.pm-modes) {
-		font-size: clamp(22px, 4.6vh, 40px);
-	}
-}
-
-// who made it and how much has come, at the bottom left
-.foot {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-}
-
 .games {
 	display: flex;
 	flex-direction: column;
@@ -166,64 +100,6 @@ $start: clamp(270px, 40vw, 440px);
 	margin-bottom: auto;
 	overflow-y: auto;
 	touch-action: pan-y;
-}
-
-.market {
-	position: absolute;
-	top: calc(10px + env(safe-area-inset-top));
-	right: calc(10px + env(safe-area-inset-right));
-	display: flex;
-	align-items: center;
-	min-height: 44px;
-	padding: 0 16px;
-	font-size: 15px;
-	font-weight: bold;
-	color: #fff;
-	text-decoration: none;
-	background: $steel;
-	border: 1px solid #c9764f;
-	border-radius: 4px;
-
-	&:hover {
-		border-color: $paper;
-	}
-}
-
-// the foot of the page, in the middle: the two lower corners are taken
-.notice {
-	position: absolute;
-	left: 50%;
-	bottom: calc(4px + env(safe-area-inset-bottom));
-	transform: translateX(-50%);
-	font-size: 11px;
-	white-space: nowrap;
-	text-shadow: 0 0 2px #000, 0 0 4px #000, 0 1px 6px #000;
-	pointer-events: none;
-}
-
-// under VenGame, in the top right corner
-.rating {
-	position: absolute;
-	top: calc(62px + env(safe-area-inset-top));
-	right: calc(10px + env(safe-area-inset-right));
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	width: 34px;
-	height: 34px;
-	font-size: 12px;
-	font-weight: 900;
-	line-height: 1;
-	color: #fff;
-	background: #d9621e;
-	border: 2px solid #fff;
-	border-radius: 5px;
-	pointer-events: none;
-
-	b {
-		font-size: 15px;
-	}
 }
 
 .swatch {
@@ -531,43 +407,22 @@ $start: clamp(270px, 40vw, 440px);
 		min-height: 36px;
 	}
 
-	// a smaller sign and one line at the foot leave the height to the list
-	.menu {
-		--sign: min(20vw, 28vh);
-		--sign-top: calc(2px + env(safe-area-inset-top));
-	}
-
-	.column {
-		padding-top: calc(var(--sign-top) + var(--sign) * 0.667);
-		padding-bottom: calc(2px + env(safe-area-inset-bottom));
-	}
-
 	.menu .confirm button {
 		min-height: 44px;
 	}
 
-	.modes :global(.pm-modes) {
-		gap: 2px;
+	// one line at the foot of the home page
+	.progress {
+		width: auto;
+		font-size: 12px;
 	}
 
-	.foot {
-		flex-direction: row-reverse;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 12px;
+	.bar {
+		width: 40px;
+	}
 
-		.progress {
-			width: auto;
-			font-size: 12px;
-		}
-
-		.bar {
-			width: 40px;
-		}
-
-		.credit {
-			font-size: 12px;
-		}
+	.credit {
+		font-size: 12px;
 	}
 
 	.card {
@@ -599,26 +454,6 @@ $start: clamp(270px, 40vw, 440px);
 		flex-direction: column;
 	}
 
-	// held upright: the sign on top, the picture across the middle (the legs under the shutter and the one hiding
-	// both in the window), the entries below
-	.menu {
-		--sign: min(72vw, 30vh);
-		--sign-top: calc(2vh + env(safe-area-inset-top));
-	}
-
-	.art {
-		top: 22vh;
-		bottom: auto;
-		height: 50vh;
-		-webkit-mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
-		mask-image: linear-gradient(transparent, #000 8%, #000 86%, transparent);
-	}
-
-	// 46 to 88 % of the picture's width has to show
-	.scene {
-		object-position: 80% 50%;
-	}
-
 	.panel {
 		width: 100%;
 		max-height: 58%;
@@ -639,58 +474,5 @@ $start: clamp(270px, 40vw, 440px);
 		dl {
 			gap: 2px 12px;
 		}
-	}
-
-	// the foot is left to the notice
-	.column {
-		width: min(340px, 96vw);
-		padding-bottom: calc(24px + env(safe-area-inset-bottom));
-	}
-
-	.modes :global(.pm-modes) {
-		font-size: clamp(22px, 3.4vh, 34px);
-	}
-
-	// pushed to the bottom, under the picture; as tall as its rows until there are too many
-	.modes {
-		display: flex;
-		flex: 0 1 auto;
-		flex-direction: column;
-		margin-top: auto;
-	}
-
-	.modes :global(.pm-modes) {
-		flex: 0 1 auto;
-		height: auto;
-		min-height: 0;
-	}
-
-	.tagline {
-		padding-left: 14px;
-	}
-
-	.shade {
-		background: linear-gradient(transparent 36%, $shade 48%);
-	}
-}
-
-// said only where a phone is held upright (#973): data-turned=no is a phone's page that is not turned
-.tagline {
-	display: none;
-}
-
-@media (orientation: portrait) {
-	// it goes down with the list, right over it
-	:global(html[data-turned=no]) .tagline + .modes {
-		margin-top: 0;
-	}
-
-	:global(html[data-turned=no]) .tagline {
-		display: block;
-		margin: auto 0 8px;
-		font-size: 16px;
-		font-weight: bold;
-		color: #fff;
-		text-shadow: 0 0 3px #000, 0 2px 6px #000;
 	}
 }

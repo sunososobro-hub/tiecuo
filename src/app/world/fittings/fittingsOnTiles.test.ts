@@ -14,17 +14,19 @@ import {getGameParams} from "~/app/world/worker/gameHooks";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
 import openBuilding, {DoorHeight, DoorWidth} from "~/app/world/interiors/openBuilding";
 import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buffers/Tile3DFeaturesToBuffersConverter";
-import {FittingKind, FittingKinds, FittingNumbers, isWindowPicture, TileFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {FittingKind, FittingKinds, FittingNumbers, isOnRoof, isWindowPicture, RoomSizes, TileFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import type Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {Colors, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
+import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 
 const {fittings: {on, ...rules}} = JSON.parse(fs.readFileSync('src/resources/config.json', 'utf8'));
 // The corners are asked for where they are, in the tile
 const Lands: Record<string, (x: number, z: number) => number> = {flat: () => 0, slope: (x, z) => 20 + x * 0.05 + 3 * Math.sin(z / 60)};
-const make = (x: number, y: number, land: string): Promise<Tile3DFeatureCollection> => new Tile3DFromVectorProvider({
+const make = (x: number, y: number, land: string, hasEarthworks: boolean = false): Promise<Tile3DFeatureCollection> => new Tile3DFromVectorProvider({
 	...getGameParams(false),
+	hasEarthworks,
 	overpassEndpoint: '',
 	fittings: {...rules, where: null},
 	heightPromise: async (p): Promise<Float64Array> => Float64Array.from({length: p.length / 2}, (_, i) => Lands[land](p[i * 2], p[i * 2 + 1]))
@@ -59,7 +61,8 @@ interface Hung {
 const Boxes: Record<FittingKind, [half: number, down: number, up: number, out: number]> = {
 	windowWide: [1.2, 0, 1.4, 0.13], windowHalf: [0.6, 0, 1.4, 0.13], windowBath: [0.35, 0, 0.6, 0.13],
 	windowWideCaged: [1.38, 0.14, 1.92, 0.76], windowHalfCaged: [0.78, 0.14, 1.92, 0.76],
-	coolerSplit: [0.52, 0.36, 0.56, 0.5], coolerBox: [0.41, 0.34, 0.68, 0.57], tank: [0.6, 0, 2.5, 0.6], tankFlat: [1.05, 0, 1.55, 0.5]
+	coolerSplit: [0.52, 0.36, 0.56, 0.5], coolerBox: [0.41, 0.34, 0.68, 0.57], tank: [0.6, 0, 2.5, 0.6], tankFlat: [1.05, 0, 1.55, 0.5],
+	stairHouse: [RoomSizes.stairHouse.width / 2, 0, 2.64, RoomSizes.stairHouse.depth / 2], tinRoom: [RoomSizes.tinRoom.width / 2, 0, 2.85, RoomSizes.tinRoom.depth / 2]
 };
 
 const unpack = ({places, buildings}: TileFittings): Hung[] => Array.from({length: places.length / FittingNumbers}, (_, i) => {
@@ -68,14 +71,15 @@ const unpack = ({places, buildings}: TileFittings): Hung[] => Array.from({length
 	return {kind: FittingKinds[kind], x, y, z, rotation, wider, higher, building: `${buildings[i * 2]},${buildings[i * 2 + 1]}`};
 });
 
-const isInside = (x: number, z: number, t: number[][]): boolean => {
+/** With `slack` also on a seam between two triangles */
+const isInside = (x: number, z: number, t: number[][], slack: number = -1e-3): boolean => {
 	const sides = t.map(([ax, , az], i) => {
 		const [bx, , bz] = t[(i + 1) % 3];
 
 		return (bx - ax) * (z - az) - (bz - az) * (x - ax);
 	});
 
-	return sides.every(side => side > 1e-3) || sides.every(side => side < -1e-3);
+	return sides.every(side => side > -slack) || sides.every(side => side < slack);
 };
 
 const Tiles = [['54882_28049', 'flat'], ['54882_28049', 'slope'], ['54821_28082', 'slope']];
@@ -83,7 +87,8 @@ const Tiles = [['54882_28049', 'flat'], ['54882_28049', 'slope'], ['54821_28082'
 it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 	const [x, y] = tile.split('_').map(Number);
 	const scale = MathUtils.getMercatorScaleFactorForTile(x, y, 16);
-	const {extruded, instances, fittings} = await ask(x, y, land);
+	const {extruded, instances, getFittings} = await ask(x, y, land);
+	const fittings = await getFittings();
 	const all = unpack(fittings);
 	const isShutter = (r: number, g: number, b: number): boolean => Colors.shutter.some(color => color === (r << 16 | g << 8 | b));
 	const triangles = extruded.flatMap(({positionBuffer: p, colorBuffer: c, textureIdBuffer, idBuffer}) => (
@@ -117,21 +122,39 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 	const placed = new Map<string, Hung[]>();
 
 	expect(all.length).toBeGreaterThan(1000);
-	expect(new Set(all.map(({kind}) => kind)).size).toBeGreaterThan(6);
+	expect(new Set(all.map(({kind}) => kind)).size).toBeGreaterThan(8);
 
 	for (const thing of all) {
 		const [half, down, up, out] = Boxes[thing.kind].map(v => v * scale);
 		const around = near.get(square(thing.x, thing.z)) ?? [];
 		const say = (what: string): number => faults.push(`${thing.kind} at ${Math.round(thing.x)},${Math.round(thing.z)} ${what}`);
 
-		if (thing.kind.startsWith('tank')) {
-			if (!around.some(t => t.isLid && Math.abs(t.top - thing.y) < 0.1 && isInside(thing.x, thing.z, t.corners))) {
-				say('is not on a roof');
+		if (isOnRoof(thing.kind)) {
+			const [c, s] = [Math.cos(thing.rotation), Math.sin(thing.rotation)];
+
+			for (const [p, q] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+				const [px, pz] = [thing.x + c * half * p + s * out * q, thing.z - s * half * p + c * out * q];
+
+				if (!around.some(t => t.isLid && Math.abs(t.top - thing.y) < 0.1 && isInside(px, pz, t.corners, 0.1))) {
+					say('is not on a roof');
+				}
+
+				if (around.some(t => t.isLid && Math.min(...t.corners.map(corner => corner[1])) > thing.y + 0.1 && isInside(px, pz, t.corners))) {
+					say('is in a building');
+				}
 			}
 
-			if (around.some(t => t.isLid && t.top > thing.y + 0.1 && isInside(thing.x, thing.z, t.corners))) {
-				say('is in a building');
+			for (const other of (placed.get(thing.building) ?? []).filter(({kind}) => isOnRoof(kind))) {
+				const [dx, dz] = [other.x - thing.x, other.z - thing.z];
+				const isTurned = Math.abs(Math.cos(other.rotation - thing.rotation)) < 0.5;
+				const [wide, deep] = [Boxes[other.kind][isTurned ? 3 : 0], Boxes[other.kind][isTurned ? 0 : 3]].map(v => v * scale);
+
+				if (Math.abs(c * dx - s * dz) < half + wide && Math.abs(s * dx + c * dz) < out + deep) {
+					say(`is in a ${other.kind}`);
+				}
 			}
+
+			placed.set(thing.building, [...placed.get(thing.building) ?? [], thing]);
 
 			continue;
 		}
@@ -180,7 +203,7 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 		}
 
 		// Against what hangs on the same wall already
-		for (const other of placed.get(thing.building) ?? []) {
+		for (const other of (placed.get(thing.building) ?? []).filter(({kind}) => !isOnRoof(kind))) {
 			const [along, off] = onWall([other.x, 0, other.z]);
 			const [otherHalf, otherDown, otherUp] = Boxes[other.kind].map(v => v * scale);
 
@@ -200,13 +223,31 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 it('is the same every time', async () => {
 	const [first, second] = [await ask(54821, 28082, 'slope'), await make(54821, 28082, 'slope')];
 
-	expect(second.fittings).toEqual(first.fittings);
+	expect(await second.getFittings()).toEqual(await first.getFittings());
+}, 120000);
+
+it('can still be worked out when the tile was sent to the page, which takes its arrays away', async () => {
+	const collection = await make(54821, 28082, 'slope', true);
+	const buffers = Tile3DFeaturesToBuffersConverter.convert(collection);
+
+	for (const buffer of new Set(getTile3DBuffersTransferables(buffers))) {
+		(buffer as any).transfer();
+	}
+
+	expect([buffers.extruded.positionBuffer.length, buffers.earthworks.blocks.length]).toEqual([0, 0]);
+
+	const [sent, whole] = [await collection.getFittings(), await (await make(54821, 28082, 'slope', true)).getFittings()];
+
+	// Parts of one building are one by then: a few windows look at their own walls now
+	expect(sent.places.length).toBeGreaterThan(whole.places.length * 0.97);
 }, 120000);
 
 it('leaves the door of an opened house free', async () => {
 	const collection = await ask(54882, 28049, 'flat');
 	const scale = MathUtils.getMercatorScaleFactorForTile(54882, 28049, 16);
-	const {extruded, fittings} = Tile3DFeaturesToBuffersConverter.convert(collection);
+	// In this order, as the worker does it: the tile is away when this is asked
+	const {extruded} = Tile3DFeaturesToBuffersConverter.convert(collection);
+	const fittings = await collection.getFittings();
 	const all = unpack(fittings).filter(({kind}) => kind.startsWith('window'));
 	let [opened, taken] = [0, 0];
 

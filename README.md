@@ -70,7 +70,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 更新地圖資料 | 看 `docs/map-data.md` |
 | 上線 | PR 合進 `dev`：先上測試站，全綠自動升到 `main` 並上線（[`docs/dev-line.md`](docs/dev-line.md)） |
 
-貼圖是自己畫的或用 meshmoor 的 CC0 材質，成品放在 meshmoor `base/textures/`（產生腳本在那邊的 `tools/surfaces/`），遊戲從 R2 下載，抓不到用內建的；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，`tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
+貼圖是自己畫的或用 meshmoor 的 CC0 材質，成品放在 meshmoor `base/textures/`（產生腳本在那邊的 `tools/surfaces/`），遊戲從 R2 下載，抓不到用內建的；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，mapmoor 的 `tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
 
 房子缺了或樓高不對，請直接到 [OpenStreetMap](https://www.openstreetmap.org/) 補。
 

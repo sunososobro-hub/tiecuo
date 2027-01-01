@@ -6,13 +6,15 @@ import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor, {onMapmoor} from "~/lib/mapmoor";
-import type {BridgeSegment, DeckIndex} from "../../../mapmoor/bridges";
+import type {BridgeRules, BridgeSegment, DeckIndex} from "../../../mapmoor/bridges";
+import clearDecks, {Underpass} from "~/app/world/train/clearDecks";
 import hangDeck, {HungModels, HungShape, loadHungModels} from "~/app/three/suspension";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import type Tile from "~/app/objects/Tile";
 import {unpackRoads} from "~/lib/game/traffic";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
+import {DeckLift, FootSlab as FootSlabSize, RoadSlab} from "~/app/three/deckSizes";
 
 // Decks, railings and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
 // Which roads and paths have one is said in the tiles; that and how high the decks are is mapmoor's (docs/bridges.md there). The switches are
@@ -28,7 +30,7 @@ const Stride = 200;
 const Many = 40;
 /** Seconds between two looks for new tiles or heights */
 const Every = 1;
-const Slab = 0.8;
+const Slab = RoadSlab;
 /** The concrete under the railing of a road */
 const Parapet = 0.35;
 const PierHalf = 0.9;
@@ -36,7 +38,7 @@ const ParapetHalf = 0.1;
 /** Under a road nearer to the ground than this there is no way through */
 const SolidBelow = 2;
 /** The same of a footbridge, in meters. `RailFrom`: somebody would fall that far without a railing */
-const FootSlab = 0.25;
+const FootSlab = FootSlabSize;
 const RailHeight = 1.1;
 const RailFrom = 0.6;
 const HandrailHalf = 0.05;
@@ -44,7 +46,7 @@ const PostHalf = 0.15;
 /** Higher than this over the ground a footbridge stands on piers, and over water on none: the big ones hang */
 const LowDeck = 3;
 /** Decks lie a little above the ground where the ramp begins, so that neither shows through the other */
-const Lift = 0.06;
+const Lift = DeckLift;
 /** Meters: the end of a hanging bridge this near to the ground is a bank */
 const BankHeight = 0.3;
 /** Seconds before models that did not come are asked for again */
@@ -200,6 +202,13 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		/** Four sides from below the ground up to the deck */
 		const addPier = (px: number, pz: number, ground: number, top: number, half: number): void => {
 			const r = half * scale;
+			const way = context.underpass?.road.at(px, pz, r);
+
+			// none where the train goes, unless the pier ends below the track
+			if (way && top > way.from) {
+				return;
+			}
+
 			const ring = [[-r, -r], [r, -r], [r, r], [-r, r]];
 
 			ring.forEach(([dx, dz], i) => {
@@ -512,7 +521,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			const missing = pieces.flatMap(tile => getMapmoor().getBridgePlacesBeyond(tile, scale)).filter(place => !isLoaded(...place)).length;
 			const cell = [camera.x, camera.z].map(v => Math.round(v / scale / Stride)).join();
 			const now = over.map(tile => tile.localId).join() + ` ${missing} ${cell}` +
-				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount}`;
+				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount} ${context.underpass?.version() ?? 0}`;
 
 			if (now === signature || !over.length && !index.segments.length) {
 				return;
@@ -525,15 +534,20 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			const start = performance.now();
 
+			const {road: overRoad, foot: overFoot} = context.underpass ?? {road: null, foot: null};
+
 			isBusy = true;
 			context.work.add(function *(): Generator<void> {
 				try {
-					const {buildBridgeDecksInSteps} = getMapmoor();
+					const {buildBridgeDecksInSteps, getBridgeMarks} = getMapmoor();
 					const options = {tiles: pieces, getGround, scale, isLoaded};
-					const segments = roadRules ? yield* buildBridgeDecksInSteps({...options, rules: roadRules}) : [];
+					const clear = (decks: BridgeSegment[], under: Underpass, {slope}: BridgeRules): BridgeSegment[] =>
+						under ? clearDecks(decks, under, slope, scale, getBridgeMarks()) : decks;
+					const segments = roadRules ?
+						clear(yield* buildBridgeDecksInSteps({...options, rules: roadRules}), overRoad, roadRules) : [];
 
 					if (footRules) {
-						segments.push(...yield* buildBridgeDecksInSteps({...options, rules: footRules, foot: footRules}));
+						segments.push(...clear(yield* buildBridgeDecksInSteps({...options, rules: footRules, foot: footRules}), overFoot, footRules));
 					}
 
 					// Heights come in for all the map around, and mostly nothing changes here

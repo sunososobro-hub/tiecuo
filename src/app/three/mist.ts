@@ -6,6 +6,8 @@ import SettingsSystem from "~/app/systems/SettingsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyMistAir} from "~/app/three/mistAir";
+import {Lying} from "~/app/three/mistWood";
+import {createMistWood} from "~/app/three/mistWoodNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 /**
@@ -25,6 +27,8 @@ const Wind = [0.9, 0.35];
 /** Above the ground, lowest and highest middle of a puff */
 const Low = 0.3;
 const High = 6;
+/** Above the ground a puff fades in over this, or the ground cuts it off in a straight line. Meters */
+const GroundFade = 1.2;
 /** Metres above the ground: the whole fog up to the first, none from the second on, or the map could not be seen from the air */
 const FadeFrom = 120;
 const FadeTo = 500;
@@ -47,7 +51,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 	const strength = TSL.uniform(0);
 
 	if (count > 0) {
-		const {attribute, uv, vec2, vec3, vec4, cameraViewMatrix, cameraProjectionMatrix, positionGeometry, mx_noise_float} = TSL;
+		const {attribute, uv, vec2, vec3, vec4, mix, step, Fn, varyingProperty, cameraViewMatrix, cameraProjectionMatrix, positionGeometry, mx_noise_float} = TSL;
 		const square = new THREE.PlaneGeometry(1, 1);
 		const geometry = new THREE.InstancedBufferGeometry();
 		const seeds = new Float32Array(count * 4);
@@ -66,20 +70,35 @@ export default function createMist(context: ThreeContext): ThreePart {
 		const material = new THREE.MeshBasicNodeMaterial();
 		const seed = attribute('seed', 'vec4');
 		const flat = seed.xy.mul(Box).add(shift).mod(Box).sub(Box / 2);
-		const place = vec3(flat.x, seed.z.mul(High - Low).add(Low), flat.y).add(middle);
-		const inView = cameraViewMatrix.mul(vec4(place, 1));
+		const foot = vec3(flat.x, 0, flat.y).add(middle);
 		// wider than high: banks of fog, not balls
 		const size = seed.w.mul(6).add(6);
 		const corner = positionGeometry.xy.mul(vec2(size, size.mul(0.5)));
-		// none in one's face, and none where they would jump to the other side of the square
-		const far = inView.z.negate().smoothstep(5, 16).mul(flat.length().smoothstep(Box * 0.32, Box * 0.48).oneMinus());
 		const soft = uv().sub(0.5).length().mul(2).oneMinus().max(0).pow(1.5);
 		const lumps = mx_noise_float(uv().mul(3).add(seed.xy.mul(17))).mul(0.6).add(0.8);
 
-		material.vertexNode = cameraProjectionMatrix.mul(inView.add(vec4(corner, 0, 0)));
+		// Trees: see mistWood.ts. What is not there takes no pixels either
+		const share = varyingProperty('float', 'vMistShare');
+		const above = varyingProperty('float', 'vMistAbove');
+		const getWood = createMistWood(context.builtUp, context.view);
+
+		material.vertexNode = Fn(() => {
+			const wood = getWood(foot.xz).toVar();
+			const height = seed.z.mul(High - Low).mul(mix(1, Lying.middle, wood.y)).add(Low).toVar();
+			const inView = cameraViewMatrix.mul(vec4(foot.add(vec3(0, height, 0)), 1)).toVar();
+			const shape = corner.mul(vec2(1, mix(1, Lying.size, wood.y))).mul(step(0.001, wood.x)).toVar();
+			// none in one's face, and none where they would jump to the other side of the square
+			const far = inView.z.negate().smoothstep(5, 16).mul(flat.length().smoothstep(Box * 0.32, Box * 0.48).oneMinus());
+
+			share.assign(far.mul(wood.x));
+			// how much of the height of the card is height in the world: less when looking down
+			above.assign(height.add(shape.y.mul(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).y)));
+
+			return cameraProjectionMatrix.mul(inView.add(vec4(shape, 0, 0)));
+		})();
 		// at night the sky is nearly black, and the puffs would be lost on the dark ground
 		material.colorNode = sky.horizon.mul(1.05).max(vec3(0.09, 0.105, 0.14));
-		material.opacityNode = soft.mul(lumps).mul(TSL.varying(far)).mul(strength).clamp(0, 1);
+		material.opacityNode = soft.mul(lumps).mul(share).mul(above.smoothstep(0, GroundFade)).mul(strength).clamp(0, 1);
 		material.transparent = true;
 		material.depthWrite = false;
 		// it is the air itself

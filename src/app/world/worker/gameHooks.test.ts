@@ -35,7 +35,7 @@ describe('what the game hangs on the map', () => {
 		const {home} = getSurvival().outbreak;
 		const {x, y} = MathUtils.degrees2tile(home.lat, home.lon, 16);
 		const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
-		const {getLots} = getGameParams(true, false, home).hooks;
+		const {getLots} = getGameParams(true, false, null, home).hooks;
 
 		expect(getLots(tileX, tileY)).toHaveLength(1);
 		expect(getLots(tileX - 1, tileY)).toEqual([]);

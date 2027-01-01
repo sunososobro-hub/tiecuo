@@ -459,9 +459,10 @@ function stop(human: Human, threats: Threat[], world: InfectionWorld, hasHomes: 
 function turnToRoom(one: Human, world: InfectionWorld): void {
 	const reach = 0.7 * world.scale;
 	const isOpenTo = (way: number): boolean => {
-		const to = {x: one.x + Math.sin(way) * reach, z: one.z + Math.cos(way) * reach, stands: one.stands};
+		const at = (far: number): Point => ({x: one.x + Math.sin(way) * far, z: one.z + Math.cos(way) * far, stands: one.stands});
 
-		return isClearAt(to, world) && world.canSee(one, to);
+		// on the way there too: what is low is seen over, and the far end may be clear behind it (#1189)
+		return [0.45, 0.75, 1].every(share => isClearAt(at(reach * share), world)) && world.canSee(one, at(reach));
 	};
 
 	if (one.stands !== undefined && !isOpenTo(one.open ?? one.heading)) {

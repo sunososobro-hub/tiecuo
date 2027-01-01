@@ -18,6 +18,8 @@ export namespace WorkerMessage {
 		hasTrain?: boolean;
 		/** The player's house in the survival story (#1148) */
 		storyHome?: Outbreak['home'];
+		/** Address of the line of the scenery train, where it is driven (#1163) */
+		trainLine?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		groundChoices?: GroundChoices;

@@ -2,6 +2,7 @@ import {isIslandShown} from "~/lib/scenery/island";
 import {isStoryMode} from "~/app/storyMode";
 import {getSurvival} from "~/lib/game/story/survival";
 import {wantsTrain} from "~/lib/scenery/train";
+import Menu from "~/app/menu/menuState";
 import System from "../System";
 import MapWorkerSystem from "./MapWorkerSystem";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
@@ -157,6 +158,9 @@ export default class TileLoadingSystem extends System {
 			hasIsland: isIslandShown(),
 			hasTrain: wantsTrain(location.search),
 			...(isStoryMode ? {storyHome: getSurvival().outbreak.home} : {}),
+			// where the train is driven, and only there, the rail under it goes
+			...(wantsTrain(location.search) && Menu.mode === 'relax' && !isIslandShown() ?
+				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			// only the new engine draws them
 			...(isTerrainHeightEnabled && isThreeEngine(location.search) ? {

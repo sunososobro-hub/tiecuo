@@ -10,7 +10,8 @@ export function getPageSize(has: number, count: number, isSmall: boolean): numbe
 	return Math.max(count, isSmall ?
 		// twice the room each time, up to a point: most kinds of ground have little of it
 		Math.min(SmallPageSize, Math.max(SmallFirstPageSize, has)) :
-		has === 0 ? FirstPageSize : PageSize);
+		// a computer too: jumping straight to the full page, a little more than the first one held cost 6 MB more (#1219)
+		Math.min(PageSize, Math.max(FirstPageSize, has)));
 }
 
 interface Gap {

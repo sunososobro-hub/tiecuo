@@ -4,20 +4,16 @@
 
 | 要做什麼 | 怎麼做 |
 |---|---|
-| 更新資料、換範圍 | 到 mapmoor 做：[`docs/map-tools.md`](https://github.com/sunososobro-hub/mapmoor/blob/main/docs/map-tools.md)（改那邊的 `tools/map`，切到測試位置，owner 核准後上線）。這裡的 `map` 流程不再切圖上線（sunososobro-hub/mapmoor#8） |
-| 切全台 | `area.json` 的範圍改成 `118.0,21.7,122.2,26.5`（含金門、馬祖）。**owner 看過楊梅的圖、說可以才做** |
-| 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支 |
-| 退回舊的一版 | Actions 的 `map` 手動跑（main），`live` 填那一版的 `v/map.json` 內容；舊檔都還在 R2。加 `seaBarrier` 層（#1081）之前那版：`{"file":"t/82c86e28927692d1f636e4fffd306a8378d0f144.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`（對照圖 `docs/shots/1081-harbour.jpg`，左到右：改前、改後、舊版遊戲讀新圖磚；上到下：烏石、安平、南寮）。2026-12-25 那版：`{"file":"t/358ff08c90b969aba976e8404938bb3a3756fe5c.pmtiles","area":"taiwan","timestamp":"2026-12-24T21:21:14Z"}` |
+| 更新資料、換範圍、改切圖規則 | 到 mapmoor 做：[`docs/map-tools.md`](https://github.com/sunososobro-hub/mapmoor/blob/main/docs/map-tools.md)。切到測試位置、看過圖，owner 核准後上線（sunososobro-hub/mapmoor#8） |
+| 退回舊的一版 | 同一份文件的「換指標」：mapmoor 的 Actions → `map`，`point` 選 `back`，owner 核准。舊檔都還在 R2，各版的指標也列在那裡 |
+| 看新舊對照圖 | Actions 的 `map-shots` 跑完，圖在 `map-shots` 分支；還沒上線的用 `REAL=1 MAP_POINTER=v/map-test.json node tools/preview.mjs …` 看 |
 
 ## 怎麼運作
 
-1. 切圖（2026-12-31 起由 mapmoor 的 `map` 流程做，步驟相同）：下載 [Geofabrik 的台灣檔](https://download.geofabrik.de/asia/taiwan.html)，用 [StrandedKitty/planetiler](https://github.com/StrandedKitty/planetiler) 的 `StreetsProfile` 切（縮放 9 到 16），再轉成一個 PMTiles 檔。不能叫它直接寫 PMTiles，第 16 級的編號會溢位，每一格都放錯位置。海岸線來自 osmdata.openstreetmap.de
-   切之前 `tools/map/profile.py` 給 `StreetsProfile` 加六樣：紅綠燈（`point` 層 `trafficSignals`）、補給點（`supply` 層，只在第 14 級）和店家、銀行、車站、加油站等（`shops` 層，只在第 14 級，擺建築用，#243）、港口（`harbour` 層，只在第 16 級，#655：`harbourBasin` 港池、`harbourLand` 港區和防波堤，鋪碼頭用；沒有這層的舊圖磚照舊畫），靠海的堤（`seaBarrier` 層，#1081，見下一節），以及橋（`bridge` 層，#686，見下面「橋」）。PR 上只用假的一角試切（`try.py`）
-2. `tools/map/check.mjs`：抽 12 格跟 Streets GL 的比，哪一種東西少了三成以上就停，不上傳
-3. `tools/map/upload.py`：經過 Worker 放進 R2，讀回來核對，再換 `v/map.json`。舊的檔案都留著
-4. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
+1. 切圖、抽查、上傳、換 `v/map.json`：都在 mapmoor，資料從哪來、每一層收什麼見 [`docs/map-tools.md`](https://github.com/sunososobro-hub/mapmoor/blob/main/docs/map-tools.md)
+2. 網站：`src/lib/tile-processing/vector/providers/fetchVectorTile.ts`，每一格只問自己的 R2，沒有就是空白
 
-- R2 桶是 `tiecuo-tiles`。網站直接讀桶的網域 `map.jovenven.com`（不算 Worker 次數；CORS 設在桶上）。寫入走 Worker `tiecuo-map`（`tools/map/worker.js`，改了要自己部署），只有這個倉庫 `main` 的 Actions 能寫，沒有密碼要保管
+- R2 桶是 `tiecuo-tiles`。網站直接讀桶的網域 `map.jovenven.com`（不算 Worker 次數；CORS 設在桶上）。寫入走 Worker `tiecuo-map`，程式和規則在 mapmoor（`tools/map/worker.js`）。這個倉庫只能存檔（`map-island` 用），不能換 `v/map.json`
 - `map.jovenven.com` 沒有設快取規則，Cloudflare 不會快取圖磚檔，每次下載都算一次 R2 讀取（一個月 1,000 萬次免費，超過收錢）。所以抓過的留在瀏覽器裡（`KeptSource.ts`，最多約 3,000 片，#893），要讀這些檔一律用它，不要直接用 pmtiles 的 `FetchSource`
 - 高低起伏來自內政部 DTM 和 Terrain Tiles，不在這裡面
 - 資料是 OpenStreetMap 的（ODbL），畫面上的 © OpenStreetMap 不能拿掉
@@ -26,22 +22,14 @@
 
 只在第 16 級，跟 `harbour` 層分開；舊版遊戲不認得這些 `type`，直接略過。
 
-| `type` | 形狀 | 收什麼 |
-|---|---|---|
-| `seaBreakwater` | 線 | `man_made=breakwater` 畫成線的（畫成面的在 `harbour` 層，不重複收） |
-| `seaGroyne` | 線、面 | `man_made=groyne`，**只收靠海的**（內陸的是河裡的丁壩，有些整條河堤也掛這個標籤） |
-| `seaWall` | 線 | `man_made=dyke`／`embankment`、`barrier=retaining_wall`，**只收靠海的** |
+收哪些、有哪些欄位、怎麼算靠海，在 mapmoor 的 `docs/map-tools.md`「圖磚裡多收的層」。
 
-- 欄位：`type`、`width`（公尺，小數）、`surface`、`material`、`osmId`、`osmType`；沒標的欄位就沒有。
-- 靠不靠海在切圖前由 `tools/map/seawalls.py` 算：整條線至少 `NEAR_SEA_SHARE`（一半）的長度離海岸線在 `NEAR_SEA_METERS` 內才算（堤、土堤 100 公尺，擋土牆 40 公尺，突堤 500 公尺）。整條算，所以只有尾端碰到海的河堤不會收。海岸線會伸進河口，所以另外扣掉一半以上在河道中心線（`waterway=river`）`NEAR_RIVER_METERS`（150 公尺）內的。它列出 way 編號，`map` 流程用 `-Dtiecuo.seawalls=` 交給 `StreetsProfile`。規則測試：`python3 tools/map/seawalls_test.py`。
 - 遊戲端：`VectorFeatureCollection.seaBarriers`（沒有就沒這欄），每條是 `polyline` 或 `area`，`descriptor.type === 'seaBarrier'`、`barrierKind` 是 `breakwater`／`groyne`／`seawall`。刻意不放進 `polylines`、`areas`，畫地面、路、房子的程式看不到。
 
 ## 橋（`bridge` 層，#686）
 
-只在第 16 級。`highway`／`railway` 有 `bridge=*`（`no` 除外）的線，路本身照舊在原來的層，這層只是標出哪幾段是橋；舊版遊戲不認得就略過。
+哪些線算橋、有哪些欄位，在 mapmoor 的 `docs/map-tools.md`「圖磚裡多收的層」。這層只標出哪幾段是橋，路本身照舊在原來的層。
 
-- 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`bridge:structure`（照 OSM 的值，沒標就沒有；2027-01-01 以後切的圖磚才有，#1160）、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
-- 跨圖磚的橋會被切開，用 `osmId` 接回來。
 - 解析在 Mapmoor（`collection.bridges`）。挑哪些路上橋（`getRoadBridges`，在圖磚 Worker 裡）、橋面高度、走上去的高度也在 Mapmoor（那邊的 `docs/bridges.md`，mapmoor#67），要改規則改那邊再換版。遊戲端：`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
   - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬；圖上畫進車道裡的那種（這裡的路比實際寬）推到車道外緣，兩端回到原位
   - **橋頭**：接得到別條路的一端留 6 公尺貼地的路，引道蓋住它，路口才不會變成死路。兩座橋在地上的路口相接，兩邊都落地
@@ -61,11 +49,10 @@
     - 塔和鋼纜是 meshmoor 的 `suspension_tower`、`steel_cable`，纜繩怎麼垂、斜纜落在哪是 partmoor 的 `cables`。塔照橋寬和高度拉：塔腳和塔頂不變形，只拉中間
     - 數值在 `config.json` 的 `bridges.foot.hung`：`inset` 塔離橋頭多遠（佔全長）、`sag` 主纜垂多深（佔兩塔距離，至少 `leastSag` 公尺）、`low` 最低點離橋面、`fall` 斜纜一公尺降多少、`every` 吊索間隔、`main`／`hanger` 粗細（半徑）
     - 吊橋不立橋墩。塔柱擋人，橋面走得過去
-- 加這層之前那版（退回用）：`{"file":"t/0eb74e648bad9b20f83b329d83bd6810c0214645.pmtiles","area":"taiwan","timestamp":"2026-12-30T21:21:26Z"}`
 
 ## 日本富士山一帶（#668）
 
-`tools/map/japan.json` 是範圍，`map-japan` 流程用 Geofabrik 的日本中部檔切，只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
+到 mapmoor 切：`map` 流程，`area` 選 `japan`（範圍在那邊的 `tools/map/japan.json`），只存進 R2、不換 `v/map.json`（台灣不受影響）。切完把它印的 `stored:` 檔名填進 `Config.FujiMapFile`。網站的範圍寫在 `src/lib/tile-processing/vector/providers/fuji.ts`，改範圍兩邊一起改。高度用 Terrain Tiles。
 
 ## 雲蓮島（放鬆模式，#1031）
 
@@ -105,7 +92,7 @@
 
 ## 房子
 
-OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（`tools/map/footprints.py`，切圖時每次抓最新版）。
+OpenStreetMap 只畫了台灣一部分的房子，其餘用 [Overture Maps](https://docs.overturemaps.org/guides/buildings) 的輪廓補（mapmoor 的 `tools/map/footprints.py`，切圖時每次抓最新版）。
 
 - 補的那包是 Shi 等人從衛星圖辨識的東亞房子，[CC BY 4.0](https://doi.org/10.5281/zenodo.8174931)，可商用，要標出處；整份地圖仍是 ODbL。畫面右下角兩個都有標，不能拿掉
 - 碰到 OpenStreetMap 已經畫的房子就不補；補的編號從 4000000000 開始（超過 2^32 網站會只剩影子）

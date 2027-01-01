@@ -47,7 +47,7 @@ test('what surely does not reach the game runs only what it can break', () => {
 	const rows: [string, string[], string[]][] = [
 		['docs/map-rules.md', [], []], ['shots/debug.jpg', [], []], ['.agent/routine.md', [], []],
 		['docs/tuning.md', Tests, QuickTests], ['.agent/foreman.sh', Tests, QuickTests], ['src/lib/a.test.ts', Tests, QuickTests], ['functions/api/ev.js', Tests, QuickTests],
-		['tools/map/profile.py', Tests, QuickTests], ['.github/workflows/map.yml', Tests, QuickTests],
+		['tools/map/upload.py', Tests, QuickTests], ['.github/workflows/map-island.yml', Tests, QuickTests],
 		['tools/perfgate-base.json', [...Tests, ...Perfgate, 'next'], QuickTests], ['tools/promotegate-accept.json', [...Tests, ...NotWorse, 'next', 'live'], QuickTests],
 		['tools/smoke.play.js', [...Tests, 'build, smoke'], [...QuickTests, 'build, smoke']]
 	];
@@ -80,7 +80,7 @@ test('nothing that is built into the game has a row that skips checks', () => {
 test('whatever a test reads runs the tests', () => {
 	const read = [...new Set(tests.filter(file => !file.endsWith('/quickTests.test.ts')).flatMap(findNamed))];
 
-	expect(read).toEqual(expect.arrayContaining(['docs/tuning.md', 'tools/map/profile.py']));
+	expect(read).toEqual(expect.arrayContaining(['docs/tuning.md', 'tools/board-server.mjs']));
 	expect(read.filter(file => !needsOf(file).includes('tests'))).toEqual([]);
 });
 
@@ -126,7 +126,7 @@ test('text alone runs none', () => {
 
 test('whatever jest cannot follow runs everything', () => {
 	for (const file of [
-		'src/resources/config.json', 'src/app/a.scss', '.agent/foreman.sh', 'functions/api/ev.js', 'src/types.d.ts', 'tools/map/profile.py', 'partmoor/people.js', 'mapmoor/VERSION', 'package-lock.json',
+		'src/resources/config.json', 'src/app/a.scss', '.agent/foreman.sh', 'functions/api/ev.js', 'src/types.d.ts', 'tools/map/upload.py', 'partmoor/people.js', 'mapmoor/VERSION', 'package-lock.json',
 		'jest.config.ts', '.github/workflows/deploy.yml', 'docs/tuning.md', 'docs/multiplayer.md', 'something/new.xyz'
 	]) {
 		expect([file, planTests([['M', 'src/lib/a.ts'], ['M', file]])]).toEqual([file, 'all']);

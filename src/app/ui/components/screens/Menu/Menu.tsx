@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {
-	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+	getStartPlace, goToDive, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
 } from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
@@ -21,7 +21,8 @@ import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSceneryTag, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
-import {isIslandShown, offIslandSearch} from "../../../../../lib/scenery/island";
+import {offIslandSearch} from "../../../../../lib/scenery/island";
+import {isSeaOpen} from "../../../../../lib/scenery/sea";
 import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -342,8 +343,8 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island does not go away without a fresh load
-		if (isIslandShown()) {
+		// the island and the beach do not go away without a fresh load
+		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
 			return;
@@ -424,6 +425,8 @@ const MenuScreen: React.FC = () => {
 		}
 	}, {
 		id: 'relax', label: '風景', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
+	}, {
+		id: 'dive', label: '浮潛', sub: '綠島', stat: 'home-dive', onPick: goToDive
 	}, {
 		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
 			// a game is going on in this page: a room starts from a fresh load

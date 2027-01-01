@@ -147,6 +147,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?engine=old`、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
+**溝邊不長草**（mapmoor#82）：溝的混凝土緣不在地表資料裡，所以另外用 `three/ditchClear.ts` 記挖開的溝口和平面溝條；草葉按自己的大小退開，坡面植物退 0.6 公尺；樹林地被在做圖磚時多讓 0.6 公尺（`tile3d/forestRoom.ts`），鎮上的雜草叢整叢不放（`keepWeedsOffDitches`）。溝岸的姑婆芋是刻意種在岸上的，不動。改前改後（草葉染成洋紅）：`docs/shots/mapmoor-82/`。
+
 岸邊畫在水外 6 公尺內，壓在田和草地上面、路的下面（`shaders/chunks/bank.glsl`）：水線彎彎曲曲，接著濕泥、一塊一塊的碎石，再長出雜草。30 公尺內有圖上的房子就改成 1.6 公尺寬的水泥護岸，水線是直的。河、溪、埤塘的岸只是畫在地上，沒有高低；海和港口有，見下一節。改前改後：`docs/shots/river-bank.jpg`。
 
 新引擎的岸（#1085）：同一套畫法在 `three/waterBank.ts`，貼圖用已載入的地面貼圖；海（圖磚帶海面高度的那些）不畫。流動的河和水圳轉角磨圓（mapmoor `src/tile3d/shore/smoothShore.ts`），靜水、海、圖磚切邊、兩塊水共用的點照圖資不動。改前改後：`docs/shots/1085-bank.jpg`。
@@ -161,16 +163,16 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 | 規則 | 現在的值 |
 |---|---|
-| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 只有緊貼水邊的 10 公尺陸地鋪水泥、不長草，到第一條步道（`footway` 類）或街道為止；港內的 `service` 路不算街道。再往外照一般地面長（土、碎石、草）（#1018） |
-| 堤道（港池和海或防波堤之間 35 公尺內的窄地，到 55 公尺漸漸不算；mapmoor#78） | 從港池到海整塊水泥，遇到步道、街道就停。規則是 mapmoor 的 `wharf` |
-| 堤上、碼頭、港區、貼著防波堤，又沒寫 `surface` 的 `service`、`track`（mapmoor#78） | 併入碼頭水泥：不畫柏油、標線、機車格，路邊不長草、不立東西；車子照樣能走。有 `surface` 的、停車場裡的照舊。規則是 mapmoor 的 `wharfRoad`。改前改後：`docs/shots/mapmoor-78/` |
+| 港池（`leisure=marina`、`seamark:type=harbour`、`water=harbour`，或港區標籤畫在水面上） | 整塊判定（mapmoor#87）：港池到後面的街道、步道、牆或圖上標示的面，整塊是同一片水泥、不長草。塊太大（寬過 400 公尺或 8 公頃）就看 60 公尺內有沒有路、房子或另一邊的水，有就鋪到那裡；都沒有才只鋪緊貼水邊的 10 公尺（#1018）。規則是 mapmoor 的 `harbour`、`harbourSide`、`apron`。改前改後（左改前、右改後）：`docs/shots/mapmoor-87/harbour.jpg` |
+| 堤道（港池和海、防波堤或堤上的牆之間約 57 公尺內的窄地；mapmoor#78、#87） | 從港池到海整塊水泥，遇到步道、街道就停。規則是 mapmoor 的 `mole` |
+| 堤上、碼頭、港區、貼著防波堤，或兩邊都是上面那種水泥塊，又沒寫 `surface` 的 `service`、`track`（mapmoor#78、#87） | 併入碼頭水泥：不畫柏油、標線、機車格，路邊不長草、不立東西；車子照樣能走。有 `surface` 的、停車場裡的照舊。規則是 mapmoor 的 `harbourRoad`。改前改後：`docs/shots/mapmoor-78/` |
 | 港區陸地有 `surface` 標籤（最優先） | `concrete`／`asphalt`／`paving_stones` 照鋪；`rock`／`gravel` 石頭、`sand` 沙、`grass` 草；`ground`／`dirt`／`earth`／`unpaved` 照一般地面；其他值當沒標（#1018） |
 | 港區（`landuse=harbour`／`port`、`industrial=port`）、碼頭（`man_made=quay` 畫成面的） | 整塊水泥 |
-| 防波堤（`man_made=breakwater` 畫成面的，在港區裡面也算） | 石頭地面，港池邊的水泥不蓋上去；牆照舊（#1018） |
+| 防波堤（`man_made=breakwater` 畫成面的，在港區裡面也算） | 沒寫 `surface` 的堤頂跟碼頭同一片水泥，牆照舊（mapmoor#87；之前是石頭，#1018）。標 `rock`、`gravel` 的照標籤。開關是 `Tile3DFromVectorProvider` 呼叫 `layQuays` 時的 `breakwater` |
 | 不蓋掉的 | 水面、樹林、灌木、農田；草地、沙灘、球場照圖畫在水泥上面 |
 | 岸邊 | 和鎮上一樣是直的水泥護岸，新引擎有垂直的牆，見下一節 |
 | 舊圖磚 | 圖磚要重切過才有 `harbourType` 和 `surface`；沒有的話防波堤仍整塊水泥 |
-| 路到海之間沒標示的地 | 離海水 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
+| 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
 ## 防波堤的消波塊（#1069）
@@ -196,7 +198,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 規則 | 現在的值 |
 |---|---|
 | 成排機車 | 港池或港區 40 公尺內的街道和港內道路兩側（併入碼頭的路除外，mapmoor#78），每 17 公尺約一半機會一排 3～8 台，直停在白線格裡；避開水、房子、路（`tile3d/taiwan/harbourScooters.ts`） |
-| 黃黑警示條 | 12 公尺內有車道的碼頭緣（`tile3d/quayWalls.ts`，顏色在 `three/materials.ts`，只有新引擎） |
+| 黃黑警示條 | 12 公尺內有車道的碼頭緣（mapmoor `src/tile3d/shore/quayWalls.ts`，顏色在 `three/materials.ts`，只有新引擎） |
 | 靠山擋土牆 | 沿用陡坡的水泥護坡（#283） |
 
 ## 海面和碼頭的高低（#780，只有新引擎）
@@ -320,9 +322,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **畫在牆上的鐵捲門最高一層樓**（#944，最多 4 公尺）：坡地上房子的一樓地板可能比路邊高好幾層，鐵捲門仍貼著路邊的地面、只有一層高，招牌跟著它走，上面的牆照樓上畫。圖：`shots/944-shutters.jpg`（假的坡地；左改前、右改後）。
 
-**鐵捲門拉得開**（#223）：零件透天厝的整面鐵捲門寬 3.7 公尺，按 E 拉開、拉下。上面的小門會先關好再跟著升；升到七成六（約 1.8 公尺）才走得過去；有人站在下面就停在那裡，不會壓下來。小門和鐵捲門是同一把鎖，約六成鎖著。半開的房型（12 種裡的 2 種）沒鎖、沒小門。鐵捲門後面 0.8 公尺盡量不擺家具（別處真的放不下才放）。數字在 `interiors/shutters.ts`，門片是 meshmoor 的 `shutter_curtain_door`、`shutter_curtain`。圖：`shots/shutter-223.jpg`。
+**鐵捲門拉得開**（#223）：零件透天厝的整面鐵捲門寬 3.7 公尺，按 E 拉開、拉下。鐵捲門上不開小門（#1203）：升到七成六（約 1.8 公尺）才走得過去，這是進出的唯一入口；有人站在下面就停在那裡，不會壓下來。約六成鎖著。半開的房型（12 種裡的 2 種）沒鎖。鐵捲門後面 0.8 公尺盡量不擺家具（別處真的放不下才放）。數字在 `interiors/shutters.ts`，門片是 meshmoor 的 `shutter_curtain`。圖：`shots/shutter-223.jpg`。
 
-**大門的門框**（#988）：地圖建物開出來的門，外牆上圍一圈固定不轉的門框（素材庫 `door_frame`，深色鐵框），比門洞每邊和上面多 9 公分；放門時讓開窗戶，讓不開的那扇窗不畫（`openBuilding.ts` 的 `FrameWidth`）。透天的小門框在鐵捲門片上。門檻還沒有素材。圖：`shots/988.jpg`（左改前、右改後；上關下開；只看門，介面文字不管）。
+**大門的門框**（#988）：地圖建物開出來的門，外牆上圍一圈固定不轉的門框（素材庫 `door_frame`，深色鐵框），比門洞每邊和上面多 9 公分；放門時讓開窗戶，讓不開的那扇窗不畫（`openBuilding.ts` 的 `FrameWidth`）。透天沒有大門，鐵捲門整面開。門檻還沒有素材。圖：`shots/988.jpg`（左改前、右改後；上關下開；只看門，介面文字不管）。
 
 **門一定走得進去**（#272）：地圖房子的門開在最長、門前 1.6 公尺沒有別的房子或盆栽、機車、電線杆的牆，中間被擋就往旁邊挪；每面牆都沒空地就不開門。斜坡上屋內地板比路面高（最多 1 公尺），門檻踩得上去，不算牆。換成零件的房子每側最多比原輪廓多 0.35 公尺，不蓋住隔壁的門。檢查：`app/world/interiors/walkIn.test.ts` 蓋整個假鎮，每扇門走進走出。圖：`shots/walk-in-272.jpg`。
 

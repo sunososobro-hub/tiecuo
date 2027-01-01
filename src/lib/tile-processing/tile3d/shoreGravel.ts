@@ -1,4 +1,4 @@
-import type Coast from "~/lib/earthworks/coast";
+import type {Coast} from "../../../../mapmoor/earthworks";
 
 // Shingle on the land between a road and the sea where the map says nothing about it (#780, rule 4 of #1018). Where it goes by what the map
 // draws is mapmoor's `shore` rule (docs/neighbours.md there); only the game has the heights, which tell the sea from a pond and a beach from a cliff

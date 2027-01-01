@@ -72,9 +72,9 @@ export function islandSearch(search: string): string {
 	return `?${query}`;
 }
 
-/** The address of the other games. One that does not ask for the island is left letter for letter */
+/** The address of the other games. One that asks for no scenery (the island, the beach of #1208) is left letter for letter */
 export function offIslandSearch(search: string): string {
-	if (!wantsIsland(search)) {
+	if (!wantsIsland(search) && new URLSearchParams(search).get('mode') !== 'dive') {
 		return search;
 	}
 

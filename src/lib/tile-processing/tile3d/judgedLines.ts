@@ -1,4 +1,4 @@
-import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/providers/CombinedVectorFeatureProvider";
+import type {VectorReader} from "~/lib/tile-processing/vector/providers/vectorReader";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
@@ -54,7 +54,7 @@ export interface JudgedTile {
  * @param toWorld moves the nodes of a tile as it comes to where the tile being built has them
  */
 export default async function judgeTile(
-	map: VectorFeatureCollection, provider: Pick<CombinedVectorFeatureProvider, 'getFeaturesOfTypes'>,
+	map: VectorFeatureCollection, provider: Pick<VectorReader, 'getFeaturesOfTypes'>,
 	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
 ): Promise<JudgedTile> {
 	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
@@ -97,5 +97,5 @@ export default async function judgeTile(
 	};
 }
 
-/** A stream that runs in concrete, drawn by `DitchHandler` and not as water with a bank */
+/** A stream that runs in concrete, drawn by `createDitches` and not as water with a bank */
 export const isDitch = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'ditch';

@@ -1,4 +1,5 @@
 import '../../../partmoor/smooth/quality.js';
+import gameHud from "~/app/gameHud";
 import {device, DeviceClass, Limits} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import SettingsContainer from "~/app/settings/SettingsContainer";
@@ -243,6 +244,8 @@ export default class PictureQuality {
 
 		this.current = this.mix();
 		setTimingQuality(this.label);
+		// the menu of the gear says which level is in use (partmoor#152)
+		gameHud.picture = this.current.name;
 
 		for (const listener of this.listeners) {
 			listener(this.level, index);

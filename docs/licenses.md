@@ -21,13 +21,27 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、`line.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把關渡到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把北投到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
 - 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
+
+起站代號（網址 `?train=<代號>` 直接站在那站月台；只寫 `?train` 從關渡開始；清單在 `src/resources/config.json` 的 `train.starts`）：
+
+| 代號 | 站 |
+|---|---|
+| `beitou` | 北投 |
+| `fuxinggang` | 復興崗 |
+| `zhongyi` | 忠義 |
+| `guandu` | 關渡 |
+| `zhuwei` | 竹圍 |
+| `hongshulin` | 紅樹林 |
+| `tamsui` | 淡水 |
+
+形狀分段下載（約 1.4 公里一個檔），開到附近才抓、走遠放掉；前面的軌道還沒到就停在原地。
 
 ## npm 套件（`dependencies` 含間接）
 

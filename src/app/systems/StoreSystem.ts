@@ -127,6 +127,7 @@ export default class StoreSystem extends System {
 	/** What has become of each shop, in the survival story (#1148). Null: as the map has them */
 	public getLook: (id: number, kind: ShopKindName, model: string) => ShopLook | null = null;
 	private looks: string = '';
+	private looksWait: number = 0;
 	private wait: number = 0;
 	private thingsAt: {x: number; z: number} = {x: Infinity, z: Infinity};
 
@@ -924,11 +925,17 @@ export default class StoreSystem extends System {
 
 	public update(deltaTime: number): void {
 		this.wait -= deltaTime || 0;
+		this.looksWait -= deltaTime || 0;
+
+		// not with the work: that can go on for long, and the day goes on meanwhile
+		if (this.looksWait <= 0) {
+			this.looksWait = LookEvery;
+			this.updateLooks();
+		}
 
 		if (this.wait <= 0 && this.work.size === 0) {
 			this.wait = LookEvery;
 			this.work.add(() => this.refresh());
-			this.updateLooks();
 		}
 
 		const until = performance.now() + Math.max(WorkTime, Math.min((deltaTime || 0) * 100, WorkTimeMost));

@@ -383,3 +383,22 @@ test('the door can only be mended by day with none of them near', () => {
 	expect(day.street.kept.door).toBe(1);
 	expect(day.home.isFrontShut).toBe(true);
 });
+
+test('once the power is off the lamp cannot burn; the light in the hand is seen in the street, and not out of the shut house', () => {
+	const world = build(4.9, {kept: {isLampOn: true}});
+	const outside = placeAtHouse(frame, 6);
+	const atPlayer = ({x, z}: {x: number; z: number}): boolean => world.street.lures.some(lure => Math.hypot(lure.x - x, lure.z - z) < 0.01 && lure.kind === 'call');
+
+	world.run(0.2, outside);
+	expect(atPlayer(outside)).toBe(false);
+	expect(world.street.isLampSeen).toBe(true);
+
+	world.street.hasPower = false;
+	world.setDay(4.91);
+	world.run(0.2, outside);
+	expect(world.street.kept.isLampOn).toBe(false);
+	expect(world.street.getSwitchAt(inside.x, inside.z)).toBeNull();
+	expect(atPlayer(outside)).toBe(true);
+	world.run(0.2, inside);
+	expect(atPlayer(inside)).toBe(false);
+});

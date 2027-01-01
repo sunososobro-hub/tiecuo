@@ -141,7 +141,7 @@ const LargestBath = 11;
 /** What a bathroom is cut off keeps at least this many square meters: a narrow house has a small kitchen */
 const LeastBesideBath = 6.5;
 /** A home is divided again, at most this often, while a floor of it has no bathroom */
-const Attempts = 4;
+const Attempts = 3;
 /** Doorways of a home that lie closer than this to one line, meters, show one room straight through the other */
 const DoorOffset = 0.8;
 const SearchStep = 0.2;
@@ -474,6 +474,27 @@ function *divideOnce(
 		Math.abs(o.nx * nx + o.nz * nz) > 0.9 && Math.abs((x - o.x) * o.nz - (z - o.z) * o.nx) < DoorOffset * unit
 	));
 
+	/** Are these the two rooms that were asked for */
+	function isWorthIt(parts: Side[][], rules: CutRules | null): boolean {
+		const sizes = parts.map(areaOf);
+
+		if (Math.min(...sizes) < (rules ? rules.bath ? LeastBath : rules.least : MinRoomArea)) {
+			return false;
+		}
+
+		if (!rules?.bath) {
+			return true;
+		}
+
+		const bath = sizes[0] < sizes[1] ? 0 : 1;
+		const ring = getCorners(parts[bath]);
+		// it has no doorway yet but the one to come, and neither the stairs nor the way in end up in it
+		const hasDoorway = parts[bath].some(side => side.isPartition && side.gaps.some(g => g.kind === 'door'));
+
+		return sizes[bath] <= rules.bath && sizes[1 - bath] >= rules.least && !hasDoorway &&
+			!home.reached.some(([x, z]) => isInRing(x, z, ring));
+	}
+
 	/** Cuts the room in two, if there is a way. Without `rules` as the rooms of any house are cut */
 	function *cutRoom(room: Side[], rules: CutRules | null): Generator<void, boolean> {
 		const longest = room.reduce((a, b) => lengthOf(b) > lengthOf(a) ? b : a);
@@ -524,6 +545,11 @@ function *divideOnce(
 				continue;
 			}
 
+			// the sizes do not depend on where the doorway is, and looking for its place takes far longer
+			if (!isWorthIt(divide(room, cut, {from: 0, to: 0, bottom: 0, top: 0, kind: 'gap'}, half), rules)) {
+				continue;
+			}
+
 			const inset = Math.max(room[a.side].inset, room[b.side].inset) + JambWidth * unit;
 			const places: number[] = [];
 
@@ -553,23 +579,6 @@ function *divideOnce(
 			const from = home ? choice[random() < 0.5 ? 0 : choice.length - 1] : choice[Math.floor(random() * choice.length)];
 			const gap: Gap = {from, to: from + doorWidth, bottom: floorHeight, top: lintel, kind: 'door'};
 			const parts = divide(room, cut, gap, half);
-			const sizes = parts.map(areaOf);
-
-			if (Math.min(...sizes) < (rules ? rules.bath ? LeastBath : rules.least : MinRoomArea)) {
-				continue;
-			}
-
-			if (rules?.bath) {
-				const bath = sizes[0] < sizes[1] ? 0 : 1;
-				const ring = getCorners(parts[bath]);
-				// its own doorway is the only one it may have, and neither the stairs nor the way in end up in it
-				const doorways = parts[bath].reduce((sum, side) => sum + side.gaps.filter(g => g.kind === 'door' && side.isPartition).length, 0);
-
-				if (sizes[bath] > rules.bath || sizes[1 - bath] < rules.least || doorways > 1 || home.reached.some(([x, z]) => isInRing(x, z, ring))) {
-					continue;
-				}
-			}
-
 			const clear = DoorClearance * unit;
 
 			partitions.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, from, to: from + doorWidth, lintel});

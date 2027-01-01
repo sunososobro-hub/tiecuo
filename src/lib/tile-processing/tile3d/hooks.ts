@@ -31,6 +31,8 @@ export interface TileHooks {
 	isCrossed?: (ring: [number, number][]) => boolean;
 	/** True where the game lets no plant of the map stand, in Mercator meters */
 	isBare?: (x: number, z: number) => boolean;
+	/** True where a wire from a to b (map meters) hangs across something of the game's: it is not strung, the poles stay (#1163) */
+	isStrungAcross?: (ax: number, az: number, bx: number, bz: number) => boolean;
 	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
 	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

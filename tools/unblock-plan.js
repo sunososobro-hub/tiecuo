@@ -87,8 +87,8 @@ function decide(runs, isNewerRunning) {
 		const known = sure.filter(({green}) => green).sort((a, b) => costOf(a) - costOf(b))[0];
 		return known ? {act: 'blame', red: known} : {act: 'ask', why: `${sure.map(({measure}) => measure).join('、')}：查過的紀錄裡沒有綠過`};
 	}
+	if (isNewerRunning) return {act: 'wait', why: reds.length || lost.length ? '只紅過一次，較新的一輪正在量' : '檢查都綠，只是沒升上去，較新的一輪正在跑'};
 	if (!reds.length && !lost.length) return {act: 'ask', why: '沒有檢查是紅的，卡在別的地方（看 promote 摘要）'};
-	if (isNewerRunning) return {act: 'wait', why: '只紅過一次，較新的一輪正在量'};
 	if (runs[0].attempt < 2) return {act: 'rerun', why: `只紅過一次：${[...reds.map(({measure}) => measure), ...lost].join('、')}`};
 	return {act: 'ask', why: `重跑過還是沒量成：${lost.join('、')}`};
 }

@@ -92,6 +92,7 @@ gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f 
 ## `dev` 紅燈（#1228）
 `promote` 的摘要寫出哪個工作紅、從哪個 commit 開始紅、上次綠之後併進了哪些 PR（`tools/held.mjs`）。
 1. 跑 `node tools/unblock.mjs`（#1268；切到最新的 `dev`，`--dry` 只看不做）。總工頭每小時、工人開工（`gate.sh` 提醒）都會跑，重複跑沒關係。它做這些：
+   - `main` 還沒併回 `dev`（直達正式之後）：開併回的 PR。
    - 只紅過一次：重跑紅的工作，排除抖動；已經有較新的一輪在量就等它。下載大小、型別同一份程式答案都一樣，不重跑。
    - 確定是紅的：從紀錄找出那一項「最後一次綠」到「第一次紅」之間併進來的 PR。超過一張就在本機對半量（打包＋那一項關卡），找出第一張變紅的。
    - 退掉那張：開 `revert/<PR 號>` 到 `dev`、開自動合併，在原單寫紅在哪並重開；沒有原單就開一張。

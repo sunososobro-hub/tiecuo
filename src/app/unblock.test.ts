@@ -124,6 +124,7 @@ test('what is no code of ours is tried once more, and then somebody has to look'
 	expect(decide([run('b', []), run('a', null)], false).act).toBe('rerun');
 	expect(decide([run('b', [], {attempt: 2}), run('a', null)], false).act).toBe('ask');
 	// nothing but promote is red
+	expect(decide([run('b', null), run('a', null)], true).act).toBe('wait');
 	expect(decide([run('b', null), run('a', null)], false).act).toBe('ask');
 	// never seen green
 	expect(decide([run('b', ['x']), run('a', ['x'])], false).act).toBe('ask');

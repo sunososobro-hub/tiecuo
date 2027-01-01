@@ -3,6 +3,7 @@ import {jest, describe, expect, it} from "@jest/globals";
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import planHouse, {createSides, getCorners, House, Point, Side} from "./housePlan";
 import {planPartHouse} from "./partHouse";
+import {furnishGroundInSteps} from "./houseRooms";
 import {finish} from "~/lib/steps";
 
 // The rooms that a home is cut into (#1189)
@@ -57,5 +58,22 @@ describe('a home', () => {
 		expect(plan().meter).toBe(1);
 		expect(hasBath()).toBe(false);
 		expect(hasBath(1.103)).toBe(true);
+	});
+
+	it('nearly always has a sofa in its living room', () => {
+		const door = {x: 0, z: 0, inX: 0, inZ: -1};
+		const found = Array.from({length: 40}, (_, seed) => {
+			const house = planHouse({
+				floors: [0, 1, 2].map(i => ({
+					sides: createSides([[-3, 0], [3, 0], [3, -8.8], [-3, -8.8]] as Point[], 0),
+					floorHeight: i * 3.4, ceilingHeight: i * 3.4 + 3.2
+				})),
+				unit: 1, meter: 1.103, seed: (seed + 1) * 7919, door
+			});
+
+			return finish(furnishGroundInSteps(house, (seed + 1) * 7919, door as any)).some(f => f.model === 'sofa');
+		}).filter(Boolean).length;
+
+		expect(found).toBeGreaterThanOrEqual(36);
 	});
 });

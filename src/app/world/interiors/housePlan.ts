@@ -462,7 +462,7 @@ interface Division {
  */
 function *divideOnce(
 	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][],
-	home: {rooms: number; reached: Point[]; entrance: Passage | null} | null = null
+	home: {rooms: number; reached: Point[]; entrance: Passage | null} | null = null, meter: number = unit
 ): Generator<void, Division> {
 	const half = PartitionThickness / 2 * unit;
 	const doorWidth = InnerDoorWidth * unit;
@@ -472,7 +472,7 @@ function *divideOnce(
 	const done = new Set<Side[]>();
 	const kept = [...keep];
 	const passages: Passage[] = home?.entrance ? [home.entrance] : [];
-	const areaOf = (room: Side[]): number => Math.abs(getSignedArea(getCorners(room))) / unit ** 2;
+	const areaOf = (room: Side[]): number => Math.abs(getSignedArea(getCorners(room))) / meter ** 2;
 	/** Would one look through this doorway and another in one go? */
 	const isInLine = ({x, z, nx, nz}: Passage): boolean => passages.some(o => (
 		Math.abs(o.nx * nx + o.nz * nz) > 0.9 && Math.abs((x - o.x) * o.nz - (z - o.z) * o.nx) < DoorOffset * unit
@@ -693,7 +693,7 @@ export function *planHouseInSteps(request: HouseRequest): Generator<void, House>
 			entrance: i === 0 ? {x: door.x, z: door.z, nx: door.inX, nz: door.inZ} : null
 		} : null;
 
-		storeys.push({...floor, ...yield* divideFloor(floor, unit, random, keep, solid, home), hole: i > 0 ? getStairHole(stairs) : null});
+		storeys.push({...floor, ...yield* divideFloor(floor, unit, random, keep, solid, home, meter), hole: i > 0 ? getStairHole(stairs) : null});
 	}
 
 	const corners = used.flatMap(({sides}) => getCorners(sides));

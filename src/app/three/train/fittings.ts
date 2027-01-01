@@ -235,7 +235,9 @@ export default function createFittings(
 				});
 
 				if (built.wings.length) {
-					const isStanding = Math.abs(train.state.speed) < Still && Math.abs(train.middle - frame.distance) < Mark;
+					// with the doors of the train, which shut before it goes (#1327)
+					const isStanding = Math.abs(train.state.speed) < Still && Math.abs(train.middle - frame.distance) < Mark &&
+						(train as {mayOpen?: boolean}).mayOpen !== false;
 					const door = built.stands.find(({isDoor}) => isDoor);
 
 					built.share = slideGates(built.share, isStanding, seconds, settings.gates);

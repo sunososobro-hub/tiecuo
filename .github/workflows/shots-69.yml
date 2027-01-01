@@ -16,15 +16,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (tools/shots69/mapmoor-120.js)
+          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level (item/120 brings its own copy of the map code)
           - {name: before, part: 1, merge: '', bundle: '', off: '', views: 'g1 g1c g2', walks: ''}
-          - {name: after, part: 1, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g1 g1c g2', walks: ''}
+          - {name: after, part: 1, merge: 'item/120', bundle: '', off: '', views: 'g1 g1c g2', walks: ''}
           - {name: before, part: 2, merge: '', bundle: '', off: '', views: 'g2c g3 g3c', walks: ''}
-          - {name: after, part: 2, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g2c g3 g3c', walks: ''}
+          - {name: after, part: 2, merge: 'item/120', bundle: '', off: '', views: 'g2c g3 g3c', walks: ''}
           - {name: before, part: 3, merge: '', bundle: '', off: '', views: 'g4 g4c j1', walks: ''}
-          - {name: after, part: 3, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'g4 g4c j1', walks: ''}
+          - {name: after, part: 3, merge: 'item/120', bundle: '', off: '', views: 'g4 g4c j1', walks: ''}
           - {name: before, part: 4, merge: '', bundle: '', off: '', views: 'j1c', walks: 'i1 i2'}
-          - {name: after, part: 4, merge: 'item/120', bundle: 'tools/shots69/mapmoor-120.js', off: '', views: 'j1c', walks: 'i1 i2'}
+          - {name: after, part: 4, merge: 'item/120', bundle: '', off: '', views: 'j1c', walks: 'i1 i2'}
     env:
       # mapmoor#120. All look at a place on the road, whose height stays, so both builds have the same camera. The front, and the cut
       # behind the house from higher up: way 948616032, way 1462595812, way 1462388352, houses made of parts, a row in 九份

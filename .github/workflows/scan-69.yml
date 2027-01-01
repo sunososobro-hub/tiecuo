@@ -16,9 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # mapmoor#120: before = dev as it is; after = dev with the ground under the houses cut level. Both with the __scan69 notes
-          - {name: before, merge: '', bundle: mapmoor-09ed28d-scan.js}
-          - {name: after, merge: 'item/120', bundle: mapmoor-120-scan.js}
+          # mapmoor#120, part 2: the sidewalks are kept too. Every run also cuts the same tile with the first version (016574b) and compares
+          - {name: after2, merge: 'item/120', bundle: mapmoor-120b-scan.js, patch: tin-120b.patch}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
@@ -29,10 +28,10 @@ jobs:
           cd "$RUNNER_TEMP/w"
           for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit -X theirs origin/$b; done
           head -1 mapmoor/VERSION; git log --oneline -1
+          git apply "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.patch }}"
           # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-8358738-scan.patch, mapmoor-120-scan.patch)
-          case "$(head -1 mapmoor/VERSION)" in 09ed28d*|016574b*) ;; *) exit 1 ;; esac
           cp "$GITHUB_WORKSPACE/tools/scan69/${{ matrix.bundle }}" mapmoor/mapmoor.js
-          mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE/tools/scan69/scan69.test.ts" tools/scan69/
+          mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE"/tools/scan69/{scan69.test.ts,mapmoor-016574b.js} tools/scan69/
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: cd "$RUNNER_TEMP/w" && npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund pngjs@7
@@ -55,7 +54,8 @@ jobs:
         with: {pattern: 'scan-*', merge-multiple: true, path: shots/120/scan}
       - run: |
           git config --global user.name scan; git config --global user.email actions@github.com
-          node tools/scan69/summary.mjs shots/120/scan/before.jsonl shots/120/scan/after.jsonl > shots/120/scan/summary.md || true
+          node tools/scan69/summary.mjs shots/120/scan/before.jsonl shots/120/scan/after2.jsonl > shots/120/scan/summary2.md || true
+          node tools/scan69/summary120.mjs shots/120/scan/after2 > shots/120/scan/sidewalks2.txt || true
           git add shots/120/scan
           git -c user.name=scan -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] scan of ${GITHUB_SHA::7}"
           git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

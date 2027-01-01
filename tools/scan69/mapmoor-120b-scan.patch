@@ -1,0 +1,102 @@
+diff --git a/src/tile3d/buildingParts.ts b/src/tile3d/buildingParts.ts
+index f225317..825ca6e 100644
+--- a/src/tile3d/buildingParts.ts
++++ b/src/tile3d/buildingParts.ts
+@@ -160,7 +160,7 @@ export function createAreas({map, drawnAreas = map.areas, scale, ground, buildin
+ 
+ 	addShopFronts(handlers, map, scale);
+ 
+-	if (buildings.floorToRoad) {
++	if (buildings.floorToRoad || (globalThis as any).__scan69) {
+ 		addFloorRoads(handlers, drawnAreas, map, scale);
+ 	}
+ 
+diff --git a/src/tile3d/handlers/VectorAreaHandler.ts b/src/tile3d/handlers/VectorAreaHandler.ts
+index 7f55149..f2c3f04 100644
+--- a/src/tile3d/handlers/VectorAreaHandler.ts
++++ b/src/tile3d/handlers/VectorAreaHandler.ts
+@@ -301,7 +301,7 @@ export default class VectorAreaHandler implements Handler {
+ 			}
+ 
+ 			const corners = positions.length / 2;
+-			const outer = this.settings.buildings?.floorToRoad ? this.rings.find(ring => ring.type !== VectorAreaRingType.Inner) : null;
++			const outer = this.settings.buildings?.floorToRoad || (globalThis as any).__scan69 ? this.rings.find(ring => ring.type !== VectorAreaRingType.Inner) : null;
+ 			const plan = outer ? planFloor(
+ 				outer.nodes.map(node => <Point>[node.x, node.y]), this.floorRoads ?? this.shopFrontRoads ?? [], this.mercatorScale
+ 			) : null;
+@@ -323,6 +323,11 @@ export default class VectorAreaHandler implements Handler {
+ 							this.frontHeight = Math.max(this.frontHeight, heights[i]);
+ 						}
+ 
++						// SCAN ONLY (mapmoor#69): without floorToRoad the extra samples are only looked at, nothing is built from them
++						if (i >= corners && !this.settings.buildings?.floorToRoad) {
++							continue;
++						}
++
+ 						minHeight = Math.min(minHeight, heights[i]);
+ 						maxHeight = Math.max(maxHeight, heights[i]);
+ 					}
+@@ -837,6 +842,14 @@ export default class VectorAreaHandler implements Handler {
+ 		if (this.settings.buildings?.floorToRoad) {
+ 			geometry.floorHeight = facadeMinHeight * this.mercatorScale;
+ 		}
++		if ((globalThis as any).__scan69) {
++			const ring = this.rings.find(r => r.type !== VectorAreaRingType.Inner);
++			(geometry as any).scan = {
++				id: this.osmReference?.id ?? 0, floor: facadeMinHeight, front: this.frontHeight, min: this.terrainMinHeight, max: this.terrainMaxHeight,
++				foundation: !!this.descriptor.buildingFoundation, walls: this.descriptor.buildingHeight - this.descriptor.buildingRoofHeight - this.descriptor.buildingMinHeight, shop: !!this.shopFrontRoads?.length, signs: signs.length,
++				x: ring ? ring.nodes.reduce((a, n) => a + n.x, 0) / ring.nodes.length : 0, z: ring ? ring.nodes.reduce((a, n) => a + n.y, 0) / ring.nodes.length : 0
++			};
++		}
+ 
+ 		const features: Tile3DFeature[] = [
+ 			geometry,
+diff --git a/src/tile3d/taiwan/HouseHandler.ts b/src/tile3d/taiwan/HouseHandler.ts
+index 59b0194..5de5d72 100644
+--- a/src/tile3d/taiwan/HouseHandler.ts
++++ b/src/tile3d/taiwan/HouseHandler.ts
+@@ -123,7 +123,7 @@ export default class HouseHandler implements Handler {
+ 		}
+ 
+ 		// The middle of each wall too: the front first
+-		const more = this.settings.floorToRoad ? [[0, 0], [0, -depth], [-width / 2, -depth / 2], [width / 2, -depth / 2]] : [];
++		const more = this.settings.floorToRoad || (globalThis as any).__scan69 ? [[0, 0], [0, -depth], [-width / 2, -depth / 2], [width / 2, -depth / 2]] : [];
+ 
+ 		for (const house of this.houses) {
+ 			for (const [x, z] of more) {
+@@ -146,7 +146,11 @@ export default class HouseHandler implements Handler {
+ 						// The two front corners and the middle between them
+ 						const front = Math.max(corners[0], corners[1], middles[0]);
+ 
+-						house.y = this.settings.isGroundCut ? front : Math.max(front, Math.max(highest, ...middles) - MaxBuried);
++						// SCAN ONLY (mapmoor#69): without floorToRoad the middles are only looked at
++						if (this.settings.floorToRoad) {
++							house.y = this.settings.isGroundCut ? front : Math.max(front, Math.max(highest, ...middles) - MaxBuried);
++						}
++						(house as any).scan = {front, min: Math.min(...corners, ...middles), max: Math.max(highest, ...middles)};
+ 					}
+ 
+ 					return house.isMapped || highest - Math.min(...corners) < MaxSlope;
+@@ -175,7 +179,8 @@ export default class HouseHandler implements Handler {
+ 			y: house.y * this.mercatorScale,
+ 			z: house.z * this.mercatorScale,
+ 			scale: this.mercatorScale,
+-			rotation: Math.atan2(house.fx, house.fz)
++			rotation: Math.atan2(house.fx, house.fz),
++			...((house as any).scan ? {scan: {...(house as any).scan, floor: house.y, upper: this.settings.floors[house.recipe], mapped: house.isMapped, sign: house.sign !== undefined, x: house.x, z: house.z}} : {})
+ 		})));
+ 
+ 		features.push(...this.houses.filter(house => house.sign !== undefined).map(house => (<Tile3DInstance>{
+diff --git a/src/tile3d/taiwan/StreetHandler.ts b/src/tile3d/taiwan/StreetHandler.ts
+index 6dd8395..db0b91a 100644
+--- a/src/tile3d/taiwan/StreetHandler.ts
++++ b/src/tile3d/taiwan/StreetHandler.ts
+@@ -771,6 +771,8 @@ export default class StreetHandler implements Handler {
+ 			this.getForecourtRule(paths)
+ 		);
+ 		this.clearMedians();
++		// SCAN ONLY (mapmoor#120): where the sidewalks are
++		((globalThis as any).__walks120 ??= []).push({paving: this.paving, scale: this.mercatorScale});
+ 		// Before the trees and scooters: those make room for them
+ 		const signals = this.collection.nodes.filter(({descriptor}) => descriptor.type === 'trafficSignals')
+ 			.map(({x, y}) => <[number, number]>[x / this.mercatorScale, y / this.mercatorScale]);

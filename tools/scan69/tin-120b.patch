@@ -1,0 +1,39 @@
+diff --git a/src/lib/mapmoor.ts b/src/lib/mapmoor.ts
+index 361cab30..919b9964 100644
+--- a/src/lib/mapmoor.ts
++++ b/src/lib/mapmoor.ts
+@@ -11,7 +11,7 @@ export const MapmoorNeeds = [
+ 	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
+ 	// what is built into the land (lib/earthworks)
+ 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+-	'loadFineLand', 'getCornerWeights', 'getBuildingPads',
++	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
+ 	// the heights of the land (app/terrain)
+ 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
+ 	// what lies along the water (lib/tile-processing/tile3d)
+diff --git a/src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts b/src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
+index 405633d3..a9c98df2 100644
+--- a/src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
++++ b/src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts
+@@ -276,7 +276,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
+ 					isGroundCut: earthworks !== null
+ 				})),
+ 				new PartHandler(map.createStreet({
+-					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
++					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore,
++					// no scooter and no pole on the face cut behind a house (mapmoor#120)
++					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
+ 				})),
+ 				new PartHandler(map.createBanks({map: vectorTile, scale}))
+ 			);
+@@ -516,9 +518,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
+ 			// Level ground under the houses of a slope, as high as the street before them; streets and paths stay (mapmoor#120)
+ 			houses: {
+ 				pads: getMapmoor().getBuildingPads({areas: town.areas, polylines: collection.polylines, scale, lots: town.lots, houseSize: HouseSize}),
+-				kept: collection.polylines.filter(({descriptor}) => descriptor.type === 'path').map(({descriptor, nodes}) => ({
+-					points: nodes.map((node): [number, number] => [node.x, node.y]), halfWidth: (descriptor.width || 2) / 2 * scale
+-				}))
++				kept: getMapmoor().getKeptGround({polylines: collection.polylines, scale})
+ 			}
+ 		});
+ 

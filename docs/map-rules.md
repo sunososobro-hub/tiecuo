@@ -77,6 +77,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - **裸岩**（`three/rock.ts`）：Partmoor 的 `groundAlpine`，遠近都畫。高度先換算成富士山的刻度再問，所以各區共用一份色盤。這是地表視覺近似，不是實測植被圖。
 - 即時氣溫和積雪（partmoor#175）還沒接：要接就換掉 `snow.ts` 裡傳給 `SnowCover.update` 的月份，或 `getSnowRules` 回傳的雪線。踩雪留痕是另一張單。
 
+前後圖：[台灣三座山](shots/1292/taiwan.jpg)、[站在玉山頂](shots/1292/stand.jpg)、[富士山](shots/1292/fuji.jpg)（預覽的假山）、[夏天、山腰、平地](shots/1292/same.jpg)。
+
 以下是 #722 當時只有富士山遠景時的比較。
 
 白天同鏡位比較：[圖](shots/722-fuji-alpine.jpg)。真實 Terrarium 高程圖磚 z10/906/404、Tin 改前後地形 shader、既有貼圖和 outdoor 薄遠景霧（mist=4），固定相機 (35.440, 138.7274)、1800 m、朝山頂 1950 m。地面用無土地使用圖磚時的既有 guessWood，未載入整個遊戲及 OSM 建物。

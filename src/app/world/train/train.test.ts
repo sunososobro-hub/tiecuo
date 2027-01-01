@@ -82,6 +82,61 @@ describe('the scenery train (#1163)', () => {
 		expect(before).toBeGreaterThan(1000);
 	});
 
+	// where the ballast track ends and the slab begins: what is left of the ballast there must not lie in the slab's face
+	test('no ballast shows through the slab where it begins', () => {
+		const file = zlib.gunzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.bin.gz')));
+		const rows = new Int16Array(file.buffer, file.byteOffset, file.length / 2);
+		// triangles of one material between two d, in meters
+		const between = (key: string, from: number, to: number): number[][][] => line.chunks.flatMap(chunk =>
+			chunk.groups.flatMap(([material, first, count]) => {
+				const found: number[][][] = [];
+
+				for (let i = first; line.materials[material].key === key && i < first + count; i += 3) {
+					const d = line.from + (rows[i * 4 + 3] & 0xffff) / 4;
+
+					if (d > from && d < to) {
+						found.push([0, 1, 2].map(k => [
+							chunk.x + rows[(i + k) * 4] / 100, rows[(i + k) * 4 + 1] / 100, chunk.z + rows[(i + k) * 4 + 2] / 100
+						]));
+					}
+				}
+
+				return found;
+			})
+		);
+		const concrete = between('concrete', 18600, 18760);
+		const ballast = between('ballast', 18600, 18760);
+		// how high a material lies at a point of the map, over the triangles that cover it
+		const top = (triangles: number[][][], x: number, z: number): number => triangles.reduce((high, [a, b, c]) => {
+			const den = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+			const s = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / den;
+			const t = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / den;
+
+			return Math.abs(den) > 1e-3 && s >= 0 && t >= 0 && s + t <= 1 ?
+				Math.max(high, a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1])) : high;
+		}, -Infinity);
+		let flush = 0;
+
+		for (let d = 18656; d < 18696; d++) {
+			const i = line.path.findIndex(row => row[0] > d);
+			const [from, to] = [line.path[i - 1], line.path[i]];
+			const f = (d - from[0]) / (to[0] - from[0]);
+			const length = Math.hypot(to[1] - from[1], to[2] - from[2]);
+
+			for (let off = -7; off <= 7; off += 0.25) {
+				const x = from[1] + (to[1] - from[1]) * f - (to[2] - from[2]) / length * off;
+				const z = from[2] + (to[2] - from[2]) * f + (to[1] - from[1]) / length * off;
+				const over = top(ballast, x, z) - top(concrete, x, z);
+
+				// flush with it or a little over it, as the reference has them
+				flush += over > -0.04 && over < 0.15 ? 1 : 0;
+			}
+		}
+
+		// the reference's own pieces give hundreds
+		expect(flush).toBeLessThan(5);
+	});
+
 	test('the buildings of the map give way at the stations only', () => {
 		const at = (lat: number, lon: number): boolean => {
 			const {x, y} = MathUtils.degrees2meters(lat, lon);

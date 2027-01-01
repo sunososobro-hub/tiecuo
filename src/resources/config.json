@@ -140,6 +140,16 @@
 			"fuji": {"snowLine": [2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500], "snowEdge": 500, "sun": 180, "rock": [1550, 2600], "summit": [35.3606, 138.7274]}
 		}
 	},
+	"groundMarks": {
+		"surfaces": {
+			"snow": {"depth": 0.14, "most": 0.3, "rise": 0.3, "packed": 0.8, "heal": 900, "soften": 0.05, "rough": 1},
+			"sand": {"depth": 0.045, "most": 0.12, "rise": 0.5, "packed": 0.5, "heal": 180, "soften": 0.07, "rough": 0.6}
+		},
+		"looks": {
+			"snow": {"packed": [0.9, 0.93, 0.97], "pit": [0.62, 0.7, 0.82]},
+			"sand": {"packed": [0.86, 0.84, 0.82], "pit": [0.5, 0.46, 0.42]}
+		}
+	},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
 	"woods": {"filled": true},
 	"fittings": {"on": true, "where": [{"south": 25.0776, "north": 25.0796, "west": 121.4791, "east": 121.4813}],

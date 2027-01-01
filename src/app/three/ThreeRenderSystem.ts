@@ -1132,6 +1132,15 @@ export default class ThreeRenderSystem extends System {
 		return this.groundPages.get(key);
 	}
 
+	public wearSurface(material: any, x?: number, z?: number, reach?: number): void {
+		for (const [key, pages] of this.groundPages) {
+			// those far away are simpler, and never under anybody's feet
+			if (key.startsWith(`${GroundKind.Surface},`) && !key.endsWith(',far')) {
+				pages.wear(material, x, z, reach);
+			}
+		}
+	}
+
 	private getHousePages(): TilePages {
 		if (!this.housePages) {
 			this.housePages = new TilePages(this.scene, {

@@ -21,6 +21,8 @@ export const MapmoorNeeds = [
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
+	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',
 	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
 	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
 	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks',
@@ -30,6 +32,8 @@ export const MapmoorNeeds = [
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// the one rule for doors, shutters and windows (#1203)
 	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
+	// where something may hang on a wall or stand on a roof (tile3d/fittings.ts)
+	'findWallPlaces',
 	// what may be put on a surface (three/landCover.ts), and beside or on what takes up room there (three/OccupiedGround.ts)
 	'getSurface', 'mayStand', 'createOccupied', 'getOccupant', 'createDitchLines', 'clearWeedClumps'
 ] as const satisfies readonly MapmoorName[];

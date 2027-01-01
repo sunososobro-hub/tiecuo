@@ -14,12 +14,15 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import FittingsSystem from "~/app/systems/FittingsSystem";
 import FurnitureSystem from "~/app/systems/FurnitureSystem";
 import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
+import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
+import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
@@ -574,7 +577,11 @@ export default class ThreeRenderSystem extends System {
 				instance(InstanceStructure.Generic), this.getInstanceMaterial(null, InstanceStructure.Generic, isOnWheels), true
 			)),
 			createSample(instance(InstanceStructure.Generic), this.materials.townhouse, true),
-			createSample(instance(InstanceStructure.Advanced), wire)
+			createSample(instance(InstanceStructure.Advanced), wire),
+			// what hangs on plain blocks (#1330), where there is any
+			...getFittingRules(location.search) ? [createSample(
+				instance(InstanceStructure.Stretched), this.getInstanceMaterial(null, InstanceStructure.Stretched, false), true
+			)] : []
 		]);
 	}
 
@@ -702,6 +709,7 @@ export default class ThreeRenderSystem extends System {
 		// everything is chosen again
 		this.chosen.x = Infinity;
 		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
+		this.systemManager.getSystem(FittingsSystem).share = houseReach;
 
 		if (savesMemory) {
 			this.coarse = coarse;
@@ -1366,7 +1374,8 @@ export default class ThreeRenderSystem extends System {
 			// The last one that was drawn: of a model that never got ready nobody has seen anything
 			const previous = entry && (entry.mesh.parent ? entry.mesh : entry.previous);
 
-			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
+			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ??
+				(object instanceof StretchedInstancedObject ? InstanceStructure.Stretched : InstanceStructure.Generic);
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
 				this.getInstanceLook(name, object, structure)
@@ -1598,6 +1607,14 @@ export default class ThreeRenderSystem extends System {
 
 		if (structure === InstanceStructure.Advanced) {
 			return this.materials.wire;
+		}
+
+		if (structure === InstanceStructure.Stretched) {
+			if (!this.instanceMaterials.has('stretched')) {
+				this.instanceMaterials.set('stretched', this.materials.createInstance(false, false, false, true));
+			}
+
+			return this.instanceMaterials.get('stretched');
 		}
 
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};

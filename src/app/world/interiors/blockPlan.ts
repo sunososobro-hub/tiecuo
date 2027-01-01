@@ -617,20 +617,30 @@ const clearFlight = (sides: Side[], flight: Flight): Side[] => (
 	sides.map(side => ({...side, gaps: side.gaps.filter(gap => !isBesideFlight(side, gap, flight))}))
 );
 
-/** @param storeys of the whole house, more than it has `floors` to walk on where it is high */
-export default function *planBlockInSteps(request: HouseRequest, storeys: number): Generator<void, House | null> {
-	const {floors, unit, meter = unit, seed, door} = request;
+type Scale = Required<Pick<House, 'unit' | 'meter'>>;
 
-	if (floors.length < 2) {
-		return null;
-	}
+/** Where no door may open on: the steps, and on the ground floor the front door */
+const getTaken = (flight: Flight, unit: number, entrance: Point[] | null): Point[][] => [
+	getStrip(flight, 0, flight.run, -flight.width / 2, (StairWidth / 2 + SideRoom) * unit), ...entrance ? [entrance] : []
+];
 
+interface Found {
+	core: Core;
+	flight: Flight;
+	/** Of the floors from the lowest one on that go with this core */
+	layouts: Layout[];
+	sides: Side[][];
+	closed: number;
+}
+
+/**
+ * The place for the corridor and the stairs that goes with the most floors, the same on all of them
+ * @param least so many floors have to go with it
+ */
+function *findCore({floors, door}: HouseRequest, {unit, meter}: Scale, least: number): Generator<void, Found | null> {
 	const entrance = getEntrance(door, unit);
-	let found: {core: Core; flight: Flight; layouts: Layout[]; sides: Side[][]; closed: number} = null;
+	let found: Found = null;
 	let compared = 0;
-	const getTaken = (flight: Flight, level: number): Point[][] => [
-		getStrip(flight, 0, flight.run, -flight.width / 2, (StairWidth / 2 + SideRoom) * unit), ...level ? [] : [entrance]
-	];
 
 	for (const core of findCores(floors, door, unit)) {
 		yield;
@@ -666,112 +676,207 @@ export default function *planBlockInSteps(request: HouseRequest, storeys: number
 			layouts.push(layout);
 		}
 
-		if (layouts.length === floors.length) {
+		if (layouts.length >= least) {
 			// a part of a house with a notch may not touch the hall: then other places are better, if there are any
 			let closed = 0;
 
 			for (const [level, {hall, flats}] of layouts.entries()) {
 				yield;
-				closed += flats.filter(flat => !canConnect(flat, hall, unit, getTaken(flight, level))).length;
+				closed += flats.filter(flat => !canConnect(flat, hall, unit, getTaken(flight, unit, level ? null : entrance))).length;
 			}
 
 			compared++;
 
-			if (!found || closed < found.closed) {
+			const more = layouts.length - (found?.layouts.length ?? 0);
+
+			if (!found || more > 0 || more === 0 && closed < found.closed) {
 				found = {core, flight, layouts, sides: outlines, closed};
 			}
 
-			if (!closed || compared >= Compared) {
+			if (!closed && layouts.length === floors.length || compared >= Compared) {
 				break;
 			}
 		}
 	}
 
-	if (!found) {
-		return null;
-	}
+	return found;
+}
 
-	const {core: {frame: {u, v}, to, shaft}, flight, layouts, sides} = found;
-	const random = createRandom(seed);
-	const planned: Storey[] = [];
+/** Doors, flats and their rooms on one floor */
+function *planStorey(
+	{core: {frame: {u, v}, to, shaft}, flight}: Pick<Found, 'core' | 'flight'>, layout: Layout, sides: Side[],
+	{floorHeight, ceilingHeight}: Pick<FloorShape, 'floorHeight' | 'ceilingHeight'>, {unit, meter}: Scale,
+	entrance: Point[] | null, storeys: number, random: () => number
+): Generator<void, Storey> {
+	const hall = copy(layout.hall);
+	const lintel = floorHeight + Math.min(InnerDoorHeight * unit, ceilingHeight - floorHeight - 0.1 * unit);
+	const taken = getTaken(flight, unit, entrance);
+	const doorways: Partition[] = [];
+	const doors: Point[] = [];
+	const rooms: Side[][] = [hall];
+	const flats: Flat[] = [];
+	const inner: Partition[] = [];
+	const closed: Side[][] = layout.shaft ? [layout.shaft] : [];
 
-	for (const [level, {floorHeight, ceilingHeight}] of floors.entries()) {
-		const layout = layouts[level];
-		const hall = copy(layout.hall);
-		const lintel = floorHeight + Math.min(InnerDoorHeight * unit, ceilingHeight - floorHeight - 0.1 * unit);
-		const taken = getTaken(flight, level);
-		const doorways: Partition[] = [];
-		const doors: Point[] = [];
-		const rooms: Side[][] = [hall];
-		const flats: Flat[] = [];
-		const inner: Partition[] = [];
-		const closed: Side[][] = layout.shaft ? [layout.shaft] : [];
+	for (const shape of [...layout.flats, ...layout.store ? [layout.store] : []]) {
+		yield;
 
-		for (const shape of [...layout.flats, ...layout.store ? [layout.store] : []]) {
-			yield;
+		const room = copy(shape);
+		const way = connect(room, hall, floorHeight, lintel, unit, taken, doors, random);
 
-			const room = copy(shape);
-			const way = connect(room, hall, floorHeight, lintel, unit, taken, doors, random);
-
-			if (!way) {
-				closed.push(room);
-				continue;
-			}
-
-			doorways.push(way.partition);
-			doors.push(way.middle);
-
-			if (shape === layout.store) {
-				rooms.push(room);
-				continue;
-			}
-
-			const [x, z] = way.middle;
-			const [inX, inZ] = way.inward;
-			const threshold = getStrip(
-				{...flight, x, z, upX: inX, upZ: inZ, openX: -inZ, openZ: inX}, 0, DoorClearance * unit,
-				-InnerDoorWidth / 2 * unit, InnerDoorWidth / 2 * unit
-			);
-			const cut = yield* divideFloor(
-				{sides: room, floorHeight, ceilingHeight}, unit, random, [threshold], [threshold], {
-					rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2),
-					reached: [[x + inX * 0.5 * unit, z + inZ * 0.5 * unit]], entrance: {x, z, nx: inX, nz: inZ}, attempts: FlatAttempts
-				}, meter
-			);
-			const first = cut.rooms.findIndex(sides => isInRing(x + inX * 0.3 * unit, z + inZ * 0.3 * unit, getCorners(sides)));
-			const ordered = [cut.rooms[first], ...cut.rooms.filter((_, i) => i !== first)];
-
-			flats.push({rooms: ordered.map((_, i) => rooms.length + i)});
-			rooms.push(...ordered);
-			inner.push(...cut.partitions);
+		if (!way) {
+			closed.push(room);
+			continue;
 		}
 
-		// nobody gets in by a window where there is no way on, or a wall stands behind it
-		const outline = sides[level].map(side => ({...side, gaps: side.gaps.filter(gap => {
-			const [x, z] = getGapMiddle(side, gap);
+		doorways.push(way.partition);
+		doors.push(way.middle);
 
-			return rooms.some(room => room.some(o => !o.isPartition && o.gaps.some(g => {
-				const [gx, gz] = getGapMiddle(o, g);
+		if (shape === layout.store) {
+			rooms.push(room);
+			continue;
+		}
 
-				return Math.hypot(gx - x, gz - z) < 0.05 * unit && Math.abs(g.bottom - gap.bottom) < 1e-3;
-			})));
-		})}));
-		const at = (shaft[0] + shaft[1]) / 2;
-		const lift: Lift = {x: u[0] * at + v[0] * to, z: u[1] * at + v[1] * to, inX: -v[0], inZ: -v[1]};
+		const [x, z] = way.middle;
+		const [inX, inZ] = way.inward;
+		const threshold = getStrip(
+			{...flight, x, z, upX: inX, upZ: inZ, openX: -inZ, openZ: inX}, 0, DoorClearance * unit,
+			-InnerDoorWidth / 2 * unit, InnerDoorWidth / 2 * unit
+		);
+		const cut = yield* divideFloor(
+			{sides: room, floorHeight, ceilingHeight}, unit, random, [threshold], [threshold], {
+				rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2),
+				reached: [[x + inX * 0.5 * unit, z + inZ * 0.5 * unit]], entrance: {x, z, nx: inX, nz: inZ}, attempts: FlatAttempts
+			}, meter
+		);
+		const first = cut.rooms.findIndex(sides => isInRing(x + inX * 0.3 * unit, z + inZ * 0.3 * unit, getCorners(sides)));
+		const ordered = [cut.rooms[first], ...cut.rooms.filter((_, i) => i !== first)];
 
-		planned.push({
-			sides: outline, floorHeight, ceilingHeight, rooms, flats,
-			partitions: [...getSolidWalls([...layout.flats, ...layout.store ? [layout.store] : [], ...closed], doorways, lintel), ...inner],
-			hole: level ? getStairHole(flight) : null, ...storeys >= LiftStoreys ? {lift} : {}
-		});
+		flats.push({rooms: ordered.map((_, i) => rooms.length + i)});
+		rooms.push(...ordered);
+		inner.push(...cut.partitions);
 	}
 
-	const corners = sides.flatMap(getCorners);
+	// nobody gets in by a window where there is no way on, or a wall stands behind it
+	const outline = sides.map(side => ({...side, gaps: side.gaps.filter(gap => {
+		const [x, z] = getGapMiddle(side, gap);
+
+		return rooms.some(room => room.some(o => !o.isPartition && o.gaps.some(g => {
+			const [gx, gz] = getGapMiddle(o, g);
+
+			return Math.hypot(gx - x, gz - z) < 0.05 * unit && Math.abs(g.bottom - gap.bottom) < 1e-3;
+		})));
+	})}));
+	const at = (shaft[0] + shaft[1]) / 2;
+	const lift: Lift = {x: u[0] * at + v[0] * to, z: u[1] * at + v[1] * to, inX: -v[0], inZ: -v[1]};
+
+	return {
+		sides: outline, floorHeight, ceilingHeight, rooms, flats,
+		partitions: [...getSolidWalls([...layout.flats, ...layout.store ? [layout.store] : [], ...closed], doorways, lintel), ...inner],
+		hole: entrance ? null : getStairHole(flight), ...storeys >= LiftStoreys ? {lift} : {}
+	};
+}
+
+/** @param outlines of the floors that are different */
+function createHouse(planned: Storey[], flight: Flight, outlines: Side[][], {unit, meter}: Scale, seed: number): House {
+	const corners = outlines.flatMap(getCorners);
 	const [xs, zs] = [corners.map(p => p[0]), corners.map(p => p[1])];
 
 	return {
 		storeys: planned, unit, meter, seed,
 		flights: planned.slice(1).map(({floorHeight}, i) => ({...flight, bottom: planned[i].floorHeight, top: floorHeight})),
 		bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]
+	};
+}
+
+/**
+ * Every floor at once
+ * @param storeys of the whole house, more than it has `floors` to walk on where it is high
+ */
+export default function *planBlockInSteps(request: HouseRequest, storeys: number): Generator<void, House | null> {
+	const {floors, unit, meter = unit, seed, door} = request;
+	const scale = {unit, meter};
+	const found = floors.length < 2 ? null : yield* findCore(request, scale, floors.length);
+
+	if (!found) {
+		return null;
+	}
+
+	const random = createRandom(seed);
+	const planned: Storey[] = [];
+
+	for (const [level, floor] of floors.entries()) {
+		planned.push(yield* planStorey(
+			found, found.layouts[level], found.sides[level], floor, scale, level ? null : getEntrance(door, unit), storeys, random
+		));
+	}
+
+	return createHouse(planned, found.flight, found.sides, scale, seed);
+}
+
+/** The numbers of one floor of a high block: the floors come and go in any order, so each has its own */
+const createFloorRandom = (seed: number, level: number): (() => number) => createRandom((seed + level * 49979687) % 2147483646);
+
+/** Apart from `planTowerInSteps`, or the house would hold on to all that was at hand there */
+function createFloorPlanner(
+	found: Pick<Found, 'core' | 'flight'>, planned: Storey[], storeys: number,
+	addWindows: (floor: FloorShape) => Side[], scale: Scale, seed: number
+): House['planFloor'] {
+	return function *(level: number): Generator<void> {
+		const storey = planned[level];
+		const {floorHeight, ceilingHeight, bare} = storey;
+		const {core, flight} = found;
+		const withWindows = clearFlight(addWindows({sides: bare, floorHeight, ceilingHeight}), flight);
+
+		yield;
+
+		// walls step aside for windows: should that leave no room for a flat, the windows are only on the outside
+		const layout = layOut(withWindows, core, scale.unit, scale.meter, null);
+		const plain = layout ? null : clearFlight(bare, flight);
+
+		const rooms = yield* planStorey(
+			found, layout ?? layOut(plain, core, scale.unit, scale.meter, null), plain ?? withWindows, storey, scale, null, storeys,
+			createFloorRandom(seed, level)
+		);
+
+		// at once, as the work may be given up halfway
+		Object.assign(storey, rooms);
+	};
+}
+
+/**
+ * A house with more floors than are worked out at once (#1189): only the ground floor is, the others have their outline,
+ * their height and the stairs, until `House.planFloor` is asked for one. It ends below the first floor that the stairs do
+ * not go with, as where a tower gets narrower
+ * @param request `floors` above the ground floor have no windows; floors alike share their `sides`
+ * @param storeys of the whole house
+ * @param addWindows gives the sides of such a floor with its windows
+ */
+export function *planTowerInSteps(
+	request: HouseRequest, storeys: number, addWindows: (floor: FloorShape) => Side[]
+): Generator<void, House | null> {
+	const {floors, unit, meter = unit, seed, door} = request;
+	const scale = {unit, meter};
+	const different = floors.filter(({sides}, i) => floors.findIndex(o => o.sides === sides) === i);
+	const found = different.length < 2 ? null : yield* findCore({...request, floors: different}, scale, 2);
+
+	if (!found) {
+		return null;
+	}
+
+	const {core, flight, layouts} = found;
+	const fitting = different.slice(0, layouts.length).map(({sides}) => sides);
+	const end = floors.findIndex(({sides}) => !fitting.includes(sides));
+	const used = end < 0 ? floors : floors.slice(0, end);
+	const planned: Storey[] = [
+		yield* planStorey(found, layouts[0], found.sides[0], floors[0], scale, getEntrance(door, unit), storeys, createFloorRandom(seed, 0)),
+		...used.slice(1).map(({sides, floorHeight, ceilingHeight}): Storey => ({
+			sides, bare: sides, floorHeight, ceilingHeight, rooms: [], partitions: [], flats: [], hole: getStairHole(flight)
+		}))
+	];
+
+	return {
+		...createHouse(planned, flight, fitting, scale, seed),
+		planFloor: createFloorPlanner({core, flight}, planned, storeys, addWindows, scale, seed)
 	};
 }

@@ -22,7 +22,9 @@ const getHours = (kind: PassKind, light: number): [number, number] => (
 
 /** When one of a kind comes on day `date` (whole), as long as it is stage `stage`: the same for the same seed, in order */
 export function getPassDays(numbers: TownNumbers, begun: Begun, stage: string, seed: number, date: number, light: number, kind: PassKind): number[] {
-	const count = Math.round(kind === 'garbage' ? numbers.garbage.perDay : numbers[kind][stage] ?? 0);
+	// more of them only once it is said that there are more
+	const rate = kind === 'ambulance' && begun.ambulances === undefined ? Object.values(numbers.ambulance)[0] : numbers[kind as 'delivery'][stage] ?? 0;
+	const count = Math.round(kind === 'garbage' ? numbers.garbage.perDay : rate);
 	const [from, to] = getHours(kind, light);
 
 	return Array.from({length: count}, (_, i) => date + from + (to - from) * (i + 0.15 + 0.7 * share(`${seed} ${kind} ${date} ${i}`)) / count)

@@ -425,7 +425,7 @@ export default class StreetLife {
 	private sound({x, z, scale, seconds, begun}: StreetLifeNow): void {
 		const {passEvery, hornEvery, dogEvery} = this.numbers.sounds;
 
-		this.place.setAround(begun.silence !== undefined ? [] : begun.policeGone !== undefined ? ['dog_bark'] : null, dogEvery);
+		this.place.setAround(begun.silence !== undefined ? [] : begun.onlyDogs !== undefined ? ['dog_bark'] : null, dogEvery);
 
 		for (const pass of this.passes) {
 			const left = (this.soundWaits.get(pass) ?? 0) - seconds;

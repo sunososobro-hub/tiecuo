@@ -36,7 +36,7 @@ import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
 import ShopCrowd, {ShopCrowdPlace} from "./ShopCrowd";
-import StreetLife, {StreetLifePlace} from "./StreetLife";
+import StreetLife, {StreetLifeNow, StreetLifePlace} from "./StreetLife";
 import StreetDead, {StreetNow, StreetPlace} from "./StreetDead";
 import Station, {StationNow, StationPlace} from "./Station";
 
@@ -198,6 +198,10 @@ export default class SurvivalGame {
 
 	/** Fewer and fewer drive */
 	public isAbout(lane: Lane, vehicle: Vehicle): boolean {
+		if (this.begun.onlyDogs !== undefined) {
+			return false;
+		}
+
 		if (!this.draws.has(vehicle)) {
 			this.draws.set(vehicle, share(`${getRoadKey(lane)} ${lane.vehicles.indexOf(vehicle)} drives`));
 		}
@@ -344,9 +348,11 @@ export default class SurvivalGame {
 		this.shopCrowd.update(x, z, scale, seconds, id => this.getWish(id));
 		this.station.update(x, z, scale, seconds, now, driven);
 		this.at = {lat, lon};
-		this.life.update(this.getStreetNow(here));
+		const street = this.getStreetNow(here);
+
+		this.life.update(street);
 		this.home.update(here, this.progress);
-		this.card.show(isDead(survivor) ? null : this.describeThirst(here, this.describeHere(here, now)));
+		this.card.show(isDead(survivor) ? null : this.describeThirst(here, this.describeHere(here, now, street)));
 
 		const {full, stash} = this.words.knock.home;
 
@@ -364,7 +370,7 @@ export default class SurvivalGame {
 		}
 	}
 
-	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): Parameters<StreetLife['update']>[0] {
+	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): StreetLifeNow {
 		const day = getDay(this.progress);
 
 		return {
@@ -463,7 +469,7 @@ export default class SurvivalGame {
 			this.water < Thirsty ? {title, aside: '', note: count ? '' : none, buttons: count ? [button] : []} : null;
 	}
 
-	private describeHere(here: Here, now: StationNow): CardView | null {
+	private describeHere(here: Here, now: StationNow, street: StreetLifeNow): CardView | null {
 		const {x, z, scale, driven} = here;
 		const attack = driven ? null : this.street.describeAttack(x, z);
 
@@ -471,7 +477,7 @@ export default class SurvivalGame {
 			return attack;
 		}
 
-		const stopped = this.life.describe(this.getStreetNow(here));
+		const stopped = this.life.describe(street);
 
 		if (stopped) {
 			return stopped;

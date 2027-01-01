@@ -12,6 +12,7 @@ import {findStreet, getHalf, placeOn, StreetPath} from "./streetPath";
 import {getSurvival} from "./survival";
 import {getTheft, planTheft, TheftTimes} from "./theft";
 import {findTownMistakes, TownNumbers} from "./town";
+import {getWords} from "./words";
 
 const scenario = getSurvival();
 const {town} = scenario.outbreak;
@@ -68,7 +69,7 @@ describe('those who come by', () => {
 	});
 
 	test('the same hours for the same seed, others for another, the garbage truck only by day, and one number is how many', () => {
-		const days = (seed: number, kind: PassKind, numbers = town): number[] => getPassDays(numbers, {}, 'rush', seed, 2, light, kind);
+		const days = (seed: number, kind: PassKind, numbers = town): number[] => getPassDays(numbers, {ambulances: 1}, 'rush', seed, 2, light, kind);
 
 		expect(days(7, 'ambulance')).toEqual(days(7, 'ambulance'));
 		expect(days(8, 'ambulance')).not.toEqual(days(7, 'ambulance'));
@@ -81,7 +82,7 @@ describe('those who come by', () => {
 			let all = 0;
 
 			for (let i = 0; i < Math.round(1 / step); i++) {
-				all += getDue(town, {}, 'rush', 7, 2 + i * step, 2 + (i + 1) * step, light).filter(kind => kind === 'ambulance').length;
+				all += getDue(town, {ambulances: 1}, 'rush', 7, 2 + i * step, 2 + (i + 1) * step, light).filter(kind => kind === 'ambulance').length;
 			}
 
 			return all;
@@ -182,8 +183,7 @@ describe('the roadblock', () => {
 			const block = buildRoadblock(path, 120, isForward);
 			expect(block.gapWidth).toBeGreaterThanOrEqual(LeastGap - 1e-9);
 			const sign = isForward ? 1 : -1;
-			const aside = ((placeOn(path, 120).x - block.gap.x) + (block.gap.z)) * 1;
-			expect(Math.abs(aside)).toBeLessThan(half + 1);
+			expect(Math.abs(block.gap.z)).toBeLessThan(half);
 
 			for (let run = -20; run <= 20; run += 0.5) {
 				const {x, heading} = placeOn(path, 120 + run * sign);
@@ -307,4 +307,19 @@ test('a mistake in those numbers is found', () => {
 	expect(broken(copy => copy.roadblock.fromShop = 5)).toBe(1);
 	expect(broken(copy => copy.looters.share = 2)).toBe(1);
 	expect(CarKinds.filter(({body}) => ['truck_garbage', 'ambulance', 'sedan_body', 'suv_family'].includes(body))).toHaveLength(4);
+});
+
+test('what the phone says and what goes on in the street are on the same days', () => {
+	const begun = begunAt(6);
+	const posts = (getWords().posts).filter(({event}) => event);
+	const dayOf = (id: string): number => begun[posts.find(post => post.id === id).event];
+
+	// the truck comes until it is written that it does not, and so do the riders
+	expect(getPassDays({...town, garbage: {...town.garbage, perDay: 6}}, begun, 'rush', 7, Math.floor(dayOf('garbage')), light, 'garbage').every(day => day < dayOf('garbage'))).toBe(true);
+	expect(getHeapSize(town, begun, dayOf('garbage') + 0.01, 0.5)).toBeGreaterThan(0);
+	expect(begun.deliveryStops).toBe(dayOf('delivery'));
+	expect(begun.carTheft).toBe(dayOf('theft'));
+	// no phone any more by then: it has to be seen
+	expect(begun.onlyDogs).toBeGreaterThan(begun.noSignal);
+	expect(posts.some(({event}) => event === 'roadblocks') || begun.roadblocks >= begun.noSignal).toBe(true);
 });

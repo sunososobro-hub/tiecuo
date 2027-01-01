@@ -80,6 +80,12 @@ export interface BuildingSettings {
 	smoothNormalsAngle?: number;
 	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back as `isFlagged` */
 	flagBuilding?: (kind: string | undefined) => boolean;
+	/**
+	 * On a slope the ground floor is level with the highest ground along the walls facing the nearest road (within 15 m), and no
+	 * more than 3 m (or half the walls) below the highest ground under the house; the ground is asked for every 2 m along the walls.
+	 * Without a road near, or left out: as before, the lowest corner, or the highest for `buildingFoundation` (#69)
+	 */
+	floorToRoad?: boolean;
 }
 
 /** Triangles of one building. y is the height above the sea, Mercator meters */
@@ -184,4 +190,6 @@ export declare function createHouses(options: {
 	lots?: HouseLot[];
 	/** Rows of them along the roads of a town, wherever the map has nothing else */
 	makeUpHouses?: boolean;
+	/** The floor is level with the highest ground along the front, and no more than 3 m below the highest under the house; left out, the highest corner (#69) */
+	floorToRoad?: boolean;
 }): TilePart<GroundPiece | GroundMask | Thing>;

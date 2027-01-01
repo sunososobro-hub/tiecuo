@@ -5,7 +5,7 @@ import Tile from "../objects/Tile";
 import StretchedInstancedObject from "../objects/StretchedInstancedObject";
 import isInDoorway from "../world/fittings/isInDoorway";
 import getFittingRules, {FittingSettings} from "../world/fittings/fittingRules";
-import loadFitting, {hasShadow, isFine} from "../world/fittings/fittingModels";
+import loadFitting, {getShadowBounds, hasShadow, isFine} from "../world/fittings/fittingModels";
 import {createShadowBox, getShadowPlace} from "../objects/models/shadowBox";
 import {device} from "../device";
 import {FittingKind, FittingKinds, FittingNumbers, isOnRoof} from "~/lib/tile-processing/tile3d/fittings";
@@ -154,7 +154,7 @@ export default class FittingsSystem extends System {
 			this.place(object, list, originX, originZ);
 
 			for (let i = 0; i < list.length && hasShadow(kind); i += PlaceNumbers) {
-				shadows.push(...getShadowPlace(object.model.boundingBox, list.slice(i, i + PlaceNumbers)));
+				shadows.push(...getShadowPlace(getShadowBounds(kind, object.model.boundingBox), list.slice(i, i + PlaceNumbers)));
 			}
 		}
 

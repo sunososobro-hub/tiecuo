@@ -1,13 +1,18 @@
 import {DoorHeight, DoorWidth, FrameWidth, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {FittingKind, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {BalconySize, PipeRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 
-/** Is the window where this door was cut into the wall (openBuilding.ts paints the painted one over, #943) */
+/** How wide, meters */
+const Widths: Partial<Record<FittingKind, number>> = {balcony: BalconySize.half * 2, pipe: PipeRoom.right * 2};
+
+/** Is the window, balcony or pipe where this door was cut into the wall (openBuilding.ts paints the painted one over, #943) */
 export default function isInDoorway(
 	window: {kind: FittingKind; x: number; y: number; z: number; wider: number}, {door, floorHeight}: Pick<OpenedBuilding, 'door' | 'floorHeight'>, scale: number
 ): boolean {
-	const size = WindowSizes[window.kind.replace('Caged', '') as keyof typeof WindowSizes];
+	const width = WindowSizes[window.kind.replace('Caged', '') as keyof typeof WindowSizes]?.[0] ?? Widths[window.kind];
 
-	if (!door || !size || window.y > floorHeight + (DoorHeight + FrameWidth) * scale) {
+	// Without its lowest storey the rest of a pipe would hang in the air
+	if (!door || !width || window.kind !== 'pipe' && window.y > floorHeight + (DoorHeight + FrameWidth) * scale) {
 		return false;
 	}
 
@@ -15,5 +20,5 @@ export default function isInDoorway(
 	const along = Math.abs(dx * door.inZ - dz * door.inX);
 	const off = Math.abs(dx * door.inX + dz * door.inZ);
 
-	return off < 0.4 * scale && along < (DoorWidth / 2 + FrameWidth + size[0] * window.wider / 2) * scale;
+	return off < 0.4 * scale && along < (DoorWidth / 2 + FrameWidth + width * window.wider / 2) * scale;
 }

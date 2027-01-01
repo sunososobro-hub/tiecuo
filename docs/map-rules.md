@@ -42,14 +42,15 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 |---|---|---|
 | 哪扇窗、屋頂哪裡可以掛 | mapmoor `findWallPlaces`（那邊 `docs/d3.md`） | 整扇在牆上、前方 0.3 公尺內沒有別棟、沒被招牌或土蓋到；鐵捲門上本來就沒有窗。屋頂要平的、離邊 1.2 公尺 |
 | 用哪個零件 | `tile3d/fittings.ts`（圖磚 Worker） | 照畫的窗框大小挑大窗、半窗、氣窗，長寬各自拉到剛好蓋住；要拉超過 1.7 倍或縮到 0.55 倍以下就不掛。鐵窗要前方 0.85 公尺淨空，冷氣掛窗的右邊，離下一扇窗留得下鐵窗才掛。鐵窗、冷氣離地 2.3 公尺以上才有，學校、工廠這些不住人的沒有 |
+| 陽台、窗框凸邊、水管（第 3 段） | `tile3d/wallAddons.ts`；位置是 mapmoor 的 `balconies`、`strips` | 陽台自己帶落地門，那扇窗就不掛；離地 2.6 公尺以上、前方 2 公尺沒東西、不住人的沒有，上下同一排一起有。窗框凸邊併在大窗、半窗裡，每扇都有，不多一次繪製。水管一層一節，從地面接到牆頂，只在牆的兩端；一樓是騎樓或整面鐵捲門的那面沒有。先放陽台、再水管，鐵窗和冷氣撞到就不掛（`WallRoom`）。幾成：`balconyHouses`、`balconies`（那種房子幾成的窗排）、`pipes` |
 | 幾成 | `config.json` 的 `fittings` | `cagedHouses` 幾成的房子有鐵窗、`cages` 那種房子幾成的窗有、`coolers` 冷氣、`boxed` 其中穿牆的、`tanks` 水塔、`lying` 其中躺著的、`stairHouses` 放得下的平屋頂幾成有樓梯間、`tinRooms` 住家幾成有頂樓加蓋（鐵皮屋）、`highest` 掛到幾公尺高（再高的窗 mapmoor 就不算，省圖磚時間）。照房子編號和位置算，每次打開都一樣 |
 | 屋頂上的房間 | `tile3d/fittings.ts` 的 `Rooms` | 位置問 mapmoor 的 `rooms`：整個底面在屋頂上、離邊 0.4 公尺，放不下就沒有。先擺樓梯間、再擺加蓋，水塔最後；彼此留 0.5 公尺。高過 `highest` 的屋頂不擺。只有畫面，人還沒辦法進去，碰撞也沒有 |
-| 看多遠 | 同上 | 到 `far` 公尺，鐵窗、冷氣（細桿會閃）只到 `fine`，鐵窗不見時窗還在；跟著畫質的 `houseReach` 縮，手機再乘 `phone`。一種只有一級模型：素材庫的遠景檔 |
-| 畫 | `systems/FittingsSystem.ts` | 每種零件一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。影子全部合成一個看不見的方塊物件（`objects/models/shadowBox.ts`），窗和鐵窗不丟。著色器跟零件透天厝同一支（`materials.townhouse`），不多編 |
-| 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；被店面換掉一樓的房子，牆上全部不掛。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
+| 看多遠 | 同上 | 到 `far` 公尺，鐵窗、冷氣、水管（細桿會閃）只到 `fine`，鐵窗不見時窗還在；跟著畫質的 `houseReach` 縮，手機再乘 `phone`。一種只有一級模型：素材庫的遠景檔（陽台、窗框、水管是中景檔） |
+| 畫 | `systems/FittingsSystem.ts` | 每種零件一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。影子全部合成一個看不見的方塊物件（`objects/models/shadowBox.ts`），窗、鐵窗、水管不丟。著色器跟零件透天厝同一支（`materials.townhouse`），不多編 |
+| 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；水管碰到門就整條不掛；被店面換掉一樓的房子，牆上全部不掛。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
 | 什麼時候算 | `world/worker/WorkerInstance.ts` | 圖磚送出去、Worker 手上沒有別的圖磚時才算，再另外送給頁面（`Tile.fittings` 晚一點才有值） |
 
-檢查：`fittingsOnTiles.test.ts` 掃整塊真圖磚，抓懸空、插進隔壁、蓋到鐵捲門、招牌、門，和互相重疊。圖：`docs/shots/1330/`（左改前、右改後；`taiwan-*` 是全台打開加屋頂房間，上楊梅、下台北市區，樣品街在最下面）。
+檢查：`fittingsOnTiles.test.ts` 掃整塊真圖磚，抓懸空、插進隔壁、蓋到鐵捲門、招牌、門，和互相重疊。水管另外查頭尾：從地面起、每節相接、不高過牆。圖：`docs/shots/1330/`（左改前、右改後；`taiwan-*` 是全台打開加屋頂房間，上楊梅、下台北市區，樣品街在最下面）。
 
 ## 真房子的外牆
 

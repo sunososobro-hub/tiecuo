@@ -187,7 +187,10 @@ function *furnishStorey(
 	const fronts = rooms.map(sides => level === 0 && isInRing(door.x + door.inX, door.z + door.inZ, getCorners(sides)));
 	const areas = rooms.map(sides => getArea(sides, house.unit));
 	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, house.unit), 0);
-	const planned = isHome(house.storeys.length, ground) ? planRooms(areas, level, fronts.indexOf(true)) : null;
+	const [flight] = level > 0 ? house.flights : [];
+	const middle = flight && getStrip(flight, flight.run / 2, flight.run / 2, 0, 0)[0];
+	const stairs = middle ? rooms.findIndex(sides => isInRing(middle[0], middle[1], getCorners(sides))) : -1;
+	const planned = isHome(house.storeys.length, ground) ? planRooms(areas, level, fronts.indexOf(true), stairs) : null;
 
 	for (const [i, sides] of rooms.entries()) {
 		const isFront = fronts[i];

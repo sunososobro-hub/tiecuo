@@ -72,7 +72,8 @@ describe('sitting in the scenery train (#1283)', () => {
 				expect(train.isBeside(spot.x, spot.z, spot.y)).toBe(true);
 				open = seconds;
 			} else if (!handle.canLeave && wasOpen) {
-				expect(seconds - open).toBeCloseTo(TrainConfig.dwell, 0);
+				// shut again before it goes
+				expect(seconds - open).toBeCloseTo(TrainConfig.dwell - 3, 0);
 			}
 
 			wasOpen = handle.canLeave;
@@ -86,14 +87,15 @@ describe('sitting in the scenery train (#1283)', () => {
 
 	test('turning round leaves every car where it stands, and it goes back as fast as it came', () => {
 		const {train} = getOn('淡水站');
-		const before = [0, 1].map(car => train.placeCar(car));
+		const all = Array.from({length: TrainConfig.cars}, (_, car) => car);
+		const before = all.map(car => train.placeCar(car));
 		const {distance} = train.state;
 		const seat = train.getSeat();
 
 		train.turnRound();
 		expect(train.state.distance).toBeCloseTo(distance, 6);
-		[0, 1].forEach(car => {
-			const at = train.placeCar(1 - car);
+		all.forEach(car => {
+			const at = train.placeCar(TrainConfig.cars - 1 - car);
 			expect(Math.hypot(at.x - before[car].x, at.z - before[car].z, at.y - before[car].y)).toBeLessThan(0.01);
 			expect(Math.cos(at.heading - before[car].heading)).toBeCloseTo(-1, 4);
 		});
@@ -115,7 +117,7 @@ describe('sitting in the scenery train (#1283)', () => {
 		expect(train.middle).toBe(middle);
 	});
 
-	test('the window looks out to the left of the line, the other view ahead of the nose, both ways', () => {
+	test('the window looks out to the left of the line, the other view out of the front, both ways', () => {
 		const {train, ride} = getOn('竹圍站');
 		const nose = (): {x: number; z: number} => {
 			const at = train.placeCar(0);
@@ -124,11 +126,12 @@ describe('sitting in the scenery train (#1283)', () => {
 		};
 		const seat = ride.seat.at();
 		const car = train.placeCar(0);
-		// inside the car, at its left side, and sitting over the floor
+		// inside the car, across from the window, and sitting over the floor
 		const left = (seat.x - origin.x - car.x) * Math.cos(car.heading) - (seat.z - origin.y - car.z) * Math.sin(car.heading);
-		expect(left).toBeCloseTo(TrainConfig.seat.left, 5);
-		expect(left).toBeLessThan(TrainConfig.width / 2);
-		expect(seat.y - car.y).toBeCloseTo(TrainConfig.seat.up, 5);
+		const [[seatLeft, seatUp]] = train.sockets[TrainConfig.seat];
+		expect(left).toBeCloseTo(seatLeft, 5);
+		expect(Math.abs(left)).toBeLessThan(TrainConfig.width / 2);
+		expect(seat.y - car.y).toBeCloseTo(seatUp, 1);
 		expect(ride.seat.turn()).toBeGreaterThan(MathUtils.toRad(45));
 		expect(ride.seat.other()).toBe('看車頭');
 
@@ -139,7 +142,8 @@ describe('sitting in the scenery train (#1283)', () => {
 		for (const way of [1, -1]) {
 			const eye = ride.seat.at();
 			const at = nose();
-			expect(Math.hypot(eye.x - at.x, eye.z - at.z)).toBeCloseTo(TrainConfig.front.ahead, 4);
+			// behind the windscreen
+			expect(Math.hypot(eye.x - at.x, eye.z - at.z)).toBeCloseTo(TrainConfig.length / 2 - train.sockets[TrainConfig.front][0][2], 4);
 			expect(Math.cos(eye.heading - train.pose.heading)).toBeCloseTo(way, 3);
 			train.turnRound();
 		}

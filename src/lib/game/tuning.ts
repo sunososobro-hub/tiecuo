@@ -136,7 +136,9 @@ const Ranges = {
 	traffic: {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
-		scooterShare: [0.55, 0, 1]
+		scooterShare: [0.55, 0, 1],
+		// of the bays of parking lots (#1324), how many have a car in them
+		parkedShare: [0.45, 0, 1]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them
@@ -220,11 +222,6 @@ const Ranges = {
 		bent: [3.5, 1, 15],
 		stagger: [0.9, 0.5, 3],
 		ease: [2, 0, 6]
-	},
-	// snow on Mount Fuji (#694): from this height on, and half the height of its ragged edge. Meters above the sea
-	fuji: {
-		snowLine: [2700, 0, 5000],
-		snowEdge: [350, 10, 1500]
 	},
 	// playing one of the dead, the chase (#851): the player's dash (how long, the rest after it, metres a second, from how far
 	// to how far, half of what counts as ahead, radians) and those of the others who go round to cut the way off (their

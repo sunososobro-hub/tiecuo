@@ -1,0 +1,33 @@
+{
+	"note": "山頂無相台、阿彌陀佛前崖台。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [-60, -985, 110, -780],
+	"lift": 4,
+	"small": 1.6,
+	"pixels": 110,
+	"error": {
+		"far": 0.03,
+		"near": 0.018
+	},
+	"thin": 0.07,
+	"middle": [20, 600, -900],
+	"top": 700,
+	"slots": {
+		"bench": "townBench"
+	},
+	"wood": [
+		"townCedar",
+		"townBroadleaf",
+		"townPineFar",
+		"townFern"
+	],
+	"rooted": [
+		"townCedar",
+		"townBroadleaf",
+		"townPineFar",
+		"townFern"
+	],
+	"low": [
+		"townFern"
+	],
+	"open": [[-40, -960, 2, -900]]
+}

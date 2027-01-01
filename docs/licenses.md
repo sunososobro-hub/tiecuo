@@ -51,6 +51,8 @@
 
 怎麼坐（#1283）：上車就是乘客，車自己開，每站停 `train.dwell` 秒，到終點折返；V（手機按鈕）換車窗／車頭。站著等人的車不會自己開走。要自己開：`config.json` 的 `train.drive` 改 `true`，或網址加 `drive`（例如 `?train=shipai&drive`）。
 
+車廂和聲音（#1327）：都是 meshmoor 的（CC0），沒有用參考專案的車、圖或錄音。車廂 `vehicles/rail/metro_*`，聲音 `base/sfx/vehicle/rail_*`（程式合成）；多大聲、多高照 partmoor `rail`。
+
 形狀分段下載（約 1.4 公里一個檔），開到附近才抓、走遠放掉；前面的軌道還沒到就停在原地。
 
 ## npm 套件（`dependencies` 含間接）
@@ -95,6 +97,7 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | OpenStreetMap、Overture 房子輪廓 | ODbL（畫面右下角標示不能拿掉） | 可，相同方式分享 |
 | Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
+| ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 
 ### Esri Terrain3D（#22 第 1 步）

@@ -1,12 +1,16 @@
 // Who drives the scenery train while one sits in it (#1283): only which pedal, and when. The driving itself stays
 // partmoor's `rail`. Meters along the line and m/s, `way` 1 towards its far end
 
+import {ClosedAfter} from "~/lib/scenery/trainDoors";
+
 /** Share of the brakes used for a stop: the whole of them would throw one off the seat. 估 */
 const Gentle = 0.55;
 /** m/s below what may be driven from where on the power comes back: in between it rolls */
 const Slack = 0.3;
 /** Meters beside the mark that are a stop at it */
 const Near = 0.3;
+/** Seconds it takes to shut the doors, the beeps before it with them */
+const Shutting = ClosedAfter + 0.4;
 /** Meters before a stop from which on it is announced */
 const Soon = 300;
 
@@ -58,6 +62,11 @@ export default class TrainDriver {
 	/** The stop it stands at with its doors open, or null on the way */
 	public get standing(): Stop | null {
 		return this.isOpen ? this.stops[this.target] : null;
+	}
+
+	/** Are the doors to be open: not in the last moments before it goes */
+	public get isOpenFor(): boolean {
+		return this.isOpen && this.wait > Shutting;
 	}
 
 	/** Does it turn round where it stands */

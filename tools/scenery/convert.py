@@ -230,6 +230,7 @@ def main(source, folder, area, options=None):
 			used, index = np.unique(index, return_inverse=True); first = first[used]
 			groups.append({'name': '_'.join([look[1], look[0]] + (['metal'] if look[2] else [])), 'image': None if look[0] == 'plain' else look[0], 'roughness': 0.5 if look[2] else 0.85,
 				'metalness': 0.35 if look[2] else 0, 'twoSided': look[3], 'cutout': look[4], 'position': position[first], 'normal': normal[first], 'uv': uv[first], 'color': color[first], 'index': index.reshape(-1)})
+		if not groups: continue
 		path = f'{folder}/{area}_{where}.glb'
 		write_glb(path, groups, images)
 		size = len(open(path, 'rb').read())

@@ -28,12 +28,14 @@ import createTemple from "~/app/three/temple";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
+import createSeaWaves from "~/app/three/seaWaves";
 import createSeabed from "~/app/three/seabed";
 import createGarden from "~/app/three/garden";
 import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
+import type SnowCover from "~/app/three/SnowCover";
 import createRain from "~/app/three/rain";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
@@ -76,6 +78,8 @@ export interface ThreeContext {
 	materials: MapMaterials;
 	/** The height of the ground, also for the processor */
 	heights: GroundHeights;
+	/** How much snow lies where (#1292) */
+	snow: SnowCover;
 	/** Which land is built up, and which is wood */
 	builtUp: BuiltUpLand;
 	/** What takes up room there: ask `occupied.mayStand` before putting anything on the ground, after `occupied.prepare` for its tile */
@@ -131,6 +135,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['廟', createTemple],
 	['橋', createBridges],
 	['水溝', createTrenches],
+	['海浪', createSeaWaves],
 	['海底', createSeabed],
 	['水下世界', createGarden],
 	['列車', createTrain],

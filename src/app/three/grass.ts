@@ -13,7 +13,6 @@ import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
 import {Bare, getBladeReach, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {isSnowy} from "~/app/three/snow";
 
 const Model = 'styles/taiwan/lowpoly/nature/grass_tuft.glb';
 /** Of the model, meters */
@@ -54,7 +53,7 @@ async function loadTuft(): Promise<any> {
 
 /** Blades of grass around the camera (#223), in one draw call: meadows, lawns and the weeds in the joints of the concrete. Where: grassLand.ts */
 export default function createGrass(context: ThreeContext): ThreePart {
-	const {heights, builtUp, occupied, systemManager} = context;
+	const {heights, snow, builtUp, occupied, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
 	const pieces: Map<Tile, GroundPiece[]> = new Map();
 	/** Null while it is being worked out */
@@ -126,7 +125,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		const {density, scale} = open > lot ?
 			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
 
-		if (density * open <= lot || isSnowy(x, z, heights.getHeightAt(x, z))) {
+		if (density * open <= lot || snow.isSnowy(x, z)) {
 			return Bare;
 		}
 
@@ -169,7 +168,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			// The lawns of the map are green, open land is yellowish everywhere
 			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
-				if (!controls.collision || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+				if (!controls.collision || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;
 				}
 

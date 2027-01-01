@@ -14,6 +14,8 @@ export const MapmoorNeeds = [
 	'loadFineLand', 'getCornerWeights', 'getBuildingPads',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
+	// where snow lies (app/three/SnowCover.ts)
+	'createSnowMap',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',
@@ -24,6 +26,8 @@ export const MapmoorNeeds = [
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
 	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',
+	// where cars stand on parking lots (lib/game/parking.ts)
+	'layoutParkingLot',
 	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
 	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
 	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks',

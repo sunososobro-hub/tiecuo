@@ -799,6 +799,174 @@
 				0.4199885427951813
 			]
 		},
+		"townCedar": {
+			"path": "styles/taiwan/lowpoly/nature/cedar.glb",
+			"local": "/models/cedar.glb",
+			"min": [
+				-2.1649999618530273,
+				-0.008492025546729565,
+				-2.5
+			],
+			"max": [
+				2.1649999618530273,
+				15.119999885559082,
+				2.5
+			]
+		},
+		"townBroadleaf": {
+			"path": "styles/taiwan/lowpoly/nature/broadleaf.glb",
+			"local": "/models/broadleaf.glb",
+			"min": [
+				-0.32899999618530273,
+				-0.004212185274809599,
+				-0.3959999978542328
+			],
+			"max": [
+				0.32899999618530273,
+				1.0210000276565552,
+				0.3959999978542328
+			]
+		},
+		"townFern": {
+			"path": "styles/taiwan/lowpoly/nature/fern.glb",
+			"local": "/models/fern.glb",
+			"min": [
+				-1.0750000476837158,
+				0.0,
+				-1.0825318098068237
+			],
+			"max": [
+				1.0750000476837158,
+				0.699999988079071,
+				1.0825318098068237
+			]
+		},
+		"townArhatStaff": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb",
+			"local": "/models/arhat_stand_staff_broom.glb",
+			"min": [
+				-0.6854000091552734,
+				0.0,
+				-0.5875999927520752
+			],
+			"max": [
+				0.6854000091552734,
+				2.5100998878479004,
+				0.5875999927520752
+			]
+		},
+		"townArhatBowl": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb",
+			"local": "/models/arhat_stand_bowl_up.glb",
+			"min": [
+				-0.5246000289916992,
+				0.0,
+				-0.49799999594688416
+			],
+			"max": [
+				0.5246000289916992,
+				2.221400022506714,
+				0.49799999594688416
+			]
+		},
+		"townArhatRaft": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_stand_raft.glb",
+			"local": "/models/arhat_stand_raft.glb",
+			"min": [
+				-0.8374999761581421,
+				0.0,
+				-0.4878000020980835
+			],
+			"max": [
+				0.8374999761581421,
+				2.221400022506714,
+				0.4878000020980835
+			]
+		},
+		"townArhatPagoda": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_stand_pagoda.glb",
+			"local": "/models/arhat_stand_pagoda.glb",
+			"min": [
+				-0.5127999782562256,
+				0.0,
+				-0.5220000147819519
+			],
+			"max": [
+				0.5127999782562256,
+				2.4600000381469727,
+				0.5220000147819519
+			]
+		},
+		"townArhatEar": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_sit_side_earpick.glb",
+			"local": "/models/arhat_sit_side_earpick.glb",
+			"min": [
+				-0.6276999711990356,
+				0.0,
+				-0.5609999895095825
+			],
+			"max": [
+				0.6276999711990356,
+				1.3746999502182007,
+				0.5609999895095825
+			]
+		},
+		"townArhatOpen": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_sit_lotus_open_hands.glb",
+			"local": "/models/arhat_sit_lotus_open_hands.glb",
+			"min": [
+				-0.6276999711990356,
+				0.0,
+				-0.5609999895095825
+			],
+			"max": [
+				0.6276999711990356,
+				1.3746999502182007,
+				0.5609999895095825
+			]
+		},
+		"townArhatLeaf": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_sit_banana_leaf.glb",
+			"local": "/models/arhat_sit_banana_leaf.glb",
+			"min": [
+				-0.8851000070571899,
+				0.0,
+				-0.5805000066757202
+			],
+			"max": [
+				0.8851000070571899,
+				1.7976000308990479,
+				0.5805000066757202
+			]
+		},
+		"townArhatChin": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_sit_chin_hand.glb",
+			"local": "/models/arhat_sit_chin_hand.glb",
+			"min": [
+				-0.6276999711990356,
+				0.0,
+				-0.5609999895095825
+			],
+			"max": [
+				0.6276999711990356,
+				1.3746999502182007,
+				0.5609999895095825
+			]
+		},
+		"townArhatTiger": {
+			"path": "styles/taiwan/lowpoly/figures/arhat_sit_tiger_head.glb",
+			"local": "/models/arhat_sit_tiger_head.glb",
+			"min": [
+				-0.8838000297546387,
+				0.0,
+				-0.9886000156402588
+			],
+			"max": [
+				0.8838000297546387,
+				1.3746999502182007,
+				0.9886000156402588
+			]
+		},
 		"templeFurnace": {
 			"path": "styles/taiwan/realistic/temple/jinlu_furnace_mid.glb",
 			"local": "/models/jinlu_furnace_mid.glb",
@@ -1065,6 +1233,48 @@
 				42.03158187866211
 			]
 		},
+		"betelPalm": {
+			"path": "styles/taiwan/lowpoly/nature/betel_palm_mid.glb",
+			"local": "/models/betel_palm_mid.glb",
+			"min": [
+				-2.096675395965576,
+				0,
+				-2.0103986263275146
+			],
+			"max": [
+				2.026507616043091,
+				9.83032512664795,
+				2.059511661529541
+			]
+		},
+		"banana": {
+			"path": "styles/taiwan/lowpoly/nature/banana_mid.glb",
+			"local": "/models/banana_mid.glb",
+			"min": [
+				-1.818748950958252,
+				0,
+				-1.4744549989700317
+			],
+			"max": [
+				1.6262770891189575,
+				3.227450132369995,
+				1.6788575649261475
+			]
+		},
+		"bananaFar": {
+			"path": "styles/taiwan/lowpoly/nature/banana_far.glb",
+			"local": "/models/banana_far.glb",
+			"min": [
+				-1.818748950958252,
+				0,
+				-1.4744549989700317
+			],
+			"max": [
+				1.6262770891189575,
+				3.247901201248169,
+				1.6788575649261475
+			]
+		},
 		"flowerPot": {
 			"path": "styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb",
 			"local": "/models/flower_pot_large_mid.glb",
@@ -1161,6 +1371,62 @@
 				11.5600004196167,
 				2.5,
 				8.5600004196167
+			]
+		},
+		"rice": {
+			"path": "styles/taiwan/lowpoly/nature/rice_patch_mid.glb",
+			"local": "/models/rice_patch_mid.glb",
+			"min": [
+				-0.9933076500892639,
+				0,
+				-0.9786279797554016
+			],
+			"max": [
+				1.012208342552185,
+				0.6152607798576355,
+				1.0371289253234863
+			]
+		},
+		"riceFar": {
+			"path": "styles/taiwan/lowpoly/nature/rice_patch_far.glb",
+			"local": "/models/rice_patch_far.glb",
+			"min": [
+				-0.8547442555427551,
+				0,
+				-0.8434860110282898
+			],
+			"max": [
+				0.8905458450317383,
+				0.5884806513786316,
+				0.9308841228485107
+			]
+		},
+		"acacia": {
+			"path": "styles/taiwan/lowpoly/nature/acacia_mid.glb",
+			"local": "/models/acacia_mid.glb",
+			"min": [
+				-2.6095354557037354,
+				-0.022087981924414635,
+				-2.4673516750335693
+			],
+			"max": [
+				2.5763397216796875,
+				7.4359869956970215,
+				2.5431182384490967
+			]
+		},
+		"acaciaFar": {
+			"path": "styles/taiwan/lowpoly/nature/acacia_far.glb",
+			"local": "/models/acacia_far.glb",
+			"min": [
+				-2.467183828353882,
+				-0.022087981924414635,
+				-2.2961478233337402
+			],
+			"max": [
+				2.316629409790039,
+				7.119999885559082,
+				2.4671194553375244
 			]
 		},
 		"riverRocks": {

@@ -1,4 +1,5 @@
 import type {LineData, TrainChunk, TrainSegment} from "~/lib/scenery/train";
+import type {Alignment} from "~/lib/scenery/trainGround";
 
 // The shapes of the scenery train (#1163) come in segments, fetched as one comes near and let go far behind. No picture
 // and no network here: three/train/line.ts says how a file is fetched and what is made of it
@@ -18,6 +19,33 @@ export function unpackShape(rows: Int16Array, first: number, count: number, base
 	}
 
 	return {shape, along};
+}
+
+/** Meters a switch is beside the middle of the track it belongs to, at most, and between two that are one */
+const Beside = 2.3;
+const Apart = 8;
+
+/** Where on the line another track comes in or leaves: meters along it. The reference lays such tracks a little lower */
+export function findSwitches(chunk: Pick<TrainChunk, 'x' | 'z' | 'tracks'>, rows: Int16Array, base: number, line: Pick<Alignment, 'find'>): number[] {
+	const found: number[] = [];
+
+	for (const [, first, count, , low] of chunk.tracks) {
+		if (low <= 0) {
+			continue;
+		}
+
+		const {shape} = unpackShape(rows, first, count, base);
+
+		for (const i of [0, count - 1]) {
+			const beside = line.find(chunk.x + shape[i * 3], chunk.z + shape[i * 3 + 2]);
+
+			if (beside && Math.abs(beside.right) < Beside && !found.some(d => Math.abs(d - beside.d) < Apart)) {
+				found.push(beside.d);
+			}
+		}
+	}
+
+	return found;
 }
 
 /** The segment and its chunk that cover d meters along the line; no chunk where nothing is drawn */

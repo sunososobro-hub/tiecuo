@@ -139,6 +139,34 @@ interface PartmoorActors<T extends PartmoorRole> {
 	update(deltaTime: number, eye: {x: number; y: number; z: number}): void;
 }
 
+/** Meters, seconds, m/s, km; directions in degrees where it comes from, 0 north and 90 east. What is left out is the part's own */
+interface PartmoorSeaState {
+	windSpeed?: number;
+	windFrom?: number;
+	fetch?: number;
+	swellHeight?: number;
+	swellPeriod?: number;
+	swellFrom?: number;
+	choppiness?: number;
+	foam?: number;
+	/** Significant height it is never higher than */
+	most?: number;
+}
+
+interface PartmoorSea {
+	readonly tier: 'full' | 'light';
+	/** Significant height, meters */
+	readonly height: number;
+	/** How long it has gone on */
+	seconds: number;
+	set(next: PartmoorSeaState): PartmoorSea;
+	update(seconds: number, x?: number, z?: number): void;
+	setOrigin(x: number, z: number): void;
+	waves(input: {at: any; waterDepth?: any; shore?: any; spacing?: any}): {offset: any; slope: any; normal: any; foam: any; roughness: any};
+	surfaceAt(x: number, z: number, place?: {waterDepth?: number; shore?: number}): {height: number; normal: number[]};
+	dispose(): void;
+}
+
 /** partmoor's `sit` */
 interface PartmoorSeat {
 	seatTop: number;
@@ -485,6 +513,12 @@ interface PartmoorDrivePad {
 }
 
 declare const Partmoor: {
+	/** How far the last start got (`startlog`), see app/startRecord.ts */
+	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
+		readonly last: any; readonly fails: number; readonly safe: boolean; readonly seconds: number; readonly note: string;
+		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
+		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
+	};
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -507,6 +541,10 @@ declare const Partmoor: {
 		surface(input: any, look?: any): {color: any; light: any; roughness: any; normal: any; foam: any};
 		drawnBefore(three: any, renderer: any, options?: {float?: boolean; stencil?: boolean}): {depth: any; behind: any};
 	};
+	/** The sea that rises (`seawaves`), see three/seaWaves.ts */
+	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]} & PartmoorSeaState): PartmoorSea;
+	SEA_WAVES: {shoreWidth: number};
+	seaSheet(options?: {near?: number; far?: number; around?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	/** The picture it reads: size x size x 4 bytes */
 	rippleNoise(size?: number): Uint8Array;
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
@@ -523,6 +561,11 @@ declare const Partmoor: {
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};
 	groundAlpineShare(input: {at: [number, number]; height: number; slope: number; distance: number; usage: number; enabled?: number},
 		profile: PartmoorAlpineProfile, noise?: (x: number, z: number) => number): number;
+	/** Snow as a surface: its look, and how it takes every light. See docs/land.md of partmoor */
+	snowNodes(tsl: any, look?: object, noises?: {groundHash: any; groundNoise: any}): {
+		surface(input: {at: any; amount?: any; pixel?: any; normal?: any; hollow?: any}): {amount: any; color: any; roughness: any; normal: any};
+	};
+	addSnowLight(three: any, tsl: any, material: any, options: {amount?: any; at?: any; pixel?: any; noises?: object; [look: string]: any}): any;
 	createActors<T extends PartmoorRole>(motion: PartmoorMotion, options?: {
 		getHeight?: (x: number, z: number) => number | null;
 		forget?: number; slopeReach?: number; lie?: number; sink?: number; sinkDepth?: number;

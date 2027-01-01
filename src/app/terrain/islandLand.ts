@@ -1,6 +1,6 @@
 import Config from "~/app/Config";
 import {isIslandShown, Island} from "~/lib/scenery/island";
-import {isLandOnTile, LandFile, readLand} from "~/lib/scenery/town";
+import {LandFiles, pickLands, readLands} from "~/lib/scenery/town";
 import {whenMapmoor} from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 
@@ -8,9 +8,9 @@ import type {ExtraLand} from "../../../mapmoor/terrain";
 // nothing here is loaded
 
 let land: ExtraLand = null;
-/** The ground of its town, finer than the rest (#1194) */
-let town: ReturnType<typeof readLand> = null;
-let townFile: ArrayBuffer = null;
+/** The ground of its town and of the trail up its mountain, finer than the rest (#1194) */
+let town: ReturnType<typeof readLands> = null;
+let townFiles: ArrayBuffer[] = null;
 
 async function getLand(): Promise<ExtraLand> {
 	const mapmoor = await whenMapmoor();
@@ -33,22 +33,24 @@ export async function loadIslandLand(): Promise<void> {
 }
 
 /** For the worker that makes this tile: it cuts the ground finer than it can ask for here */
-export const getTownLand = (x: number, y: number): ArrayBuffer | undefined => townFile && isLandOnTile(x, y) ? townFile : undefined;
+export const getTownLand = (x: number, y: number): (ArrayBuffer | null)[] | undefined => townFiles && pickLands(townFiles, x, y);
 
 let townLoading: Promise<void> = null;
 
 /** Without it the land there is a plain slope. Asked again by the next tile when it did not come */
 function loadTown(): Promise<void> {
-	townLoading ??= fetch(`./reserved/town/${LandFile}`)
-		.then(async response => {
-			if (!response.ok) {
-				throw new Error(String(response.status));
-			}
+	townLoading ??= Promise.all(LandFiles.map(async name => {
+		const response = await fetch(`./reserved/town/${name}`);
 
-			const file = await response.arrayBuffer();
+		if (!response.ok) {
+			throw new Error(String(response.status));
+		}
 
-			town = readLand(file);
-			townFile = file;
+		return response.arrayBuffer();
+	}))
+		.then(files => {
+			town = readLands(files);
+			townFiles = files;
 		})
 		.catch(e => {
 			console.error('No land of the town', e);

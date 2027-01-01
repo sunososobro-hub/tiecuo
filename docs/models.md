@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 242 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 251 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -32,6 +32,11 @@
 | `wire` | 電線 | `styles/taiwan/lowpoly/street/wire.glb` |
 | `suspension_tower` | 吊橋橋塔（#1160，照橋寬和高度拉伸） | `styles/modern/realistic/street/suspension_tower.glb` |
 | `steel_cable` | 吊橋的主纜、吊索、斜纜：一段鋼纜拉長 | `styles/modern/realistic/street/steel_cable.glb` |
+| `trainHead` | 電車車頭（#1327，沿線列車 `?train`） | `styles/modern/realistic/vehicles/rail/metro_head.glb` |
+| `trainMiddle` | 電車中間節 | `styles/modern/realistic/vehicles/rail/metro_middle.glb` |
+| `trainGangway` | 兩節之間的連通道 | `styles/modern/realistic/vehicles/rail/metro_gangway.glb` |
+| `trainHeadCabin` | 電車車內（車頭那節，只有近、中兩級） | `styles/modern/realistic/vehicles/rail/metro_head_cabin.glb` |
+| `trainMiddleCabin` | 電車車內（中間節，遊戲只用中級） | `styles/modern/realistic/vehicles/rail/metro_middle_cabin.glb` |
 | `hydrant` | 消防栓 | `styles/taiwan/lowpoly/street/hydrant.glb` |
 | `bench` | 公園長椅 | `styles/taiwan/lowpoly/street/bench_park.glb` |
 | `picnicTable` | 野餐桌 | `styles/taiwan/lowpoly/outdoor/picnic_table.glb` |
@@ -85,6 +90,18 @@
 | `townFerry` | 港口渡船 | `styles/taiwan/lowpoly/vehicles/ferry_small.glb` |
 | `townMaitreya` | 港邊彌勒佛 | `styles/taiwan/lowpoly/figures/maitreya.glb` |
 | `townLionSmall` | 媽祖小廟石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
+| `townCedar` | 登山步道的柳杉 | `styles/taiwan/lowpoly/nature/cedar.glb` |
+| `townBroadleaf` | 登山步道的闊葉樹 | `styles/taiwan/lowpoly/nature/broadleaf.glb` |
+| `townFern` | 登山步道的蕨 | `styles/taiwan/lowpoly/nature/fern.glb` |
+| `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
+| `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
+| `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |
+| `townArhatPagoda` | 羅漢（托塔） | `styles/taiwan/lowpoly/figures/arhat_stand_pagoda.glb` |
+| `townArhatEar` | 羅漢（挖耳） | `styles/taiwan/lowpoly/figures/arhat_sit_side_earpick.glb` |
+| `townArhatOpen` | 羅漢（開掌） | `styles/taiwan/lowpoly/figures/arhat_sit_lotus_open_hands.glb` |
+| `townArhatLeaf` | 羅漢（蕉葉） | `styles/taiwan/lowpoly/figures/arhat_sit_banana_leaf.glb` |
+| `townArhatChin` | 羅漢（托腮） | `styles/taiwan/lowpoly/figures/arhat_sit_chin_hand.glb` |
+| `townArhatTiger` | 羅漢（伏虎） | `styles/taiwan/lowpoly/figures/arhat_sit_tiger_head.glb` |
 | `templeFurnace` | 廟口金爐 | `styles/taiwan/realistic/temple/jinlu_furnace_mid.glb` |
 | `templeSlab` | 廟口御路石 | `styles/taiwan/realistic/temple/carved_dragon_slab_mid.glb` |
 | `templeRidgeDragons` | 廟頂雙龍 | `styles/taiwan/realistic/temple/ridge_dragons_mid.glb` |
@@ -103,6 +120,13 @@
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |
 | `towerCrane` | 塔式吊車 | `styles/taiwan/lowpoly/machines/tower_crane.glb` |
+| `betelPalm` | 檳榔樹 | `styles/taiwan/lowpoly/nature/betel_palm_mid.glb` |
+| `banana` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_mid.glb` |
+| `bananaFar` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_far.glb` |
+| `rice` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_mid.glb` |
+| `riceFar` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_far.glb` |
+| `acacia` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_mid.glb` |
+| `acaciaFar` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_far.glb` |
 | `riverRocks` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_mid.glb` |
 | `riverRocksFar` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_far.glb` |
 | `tetrapod` | 消波塊 | `styles/taiwan/lowpoly/nature/tetrapod.glb` |
@@ -319,10 +343,6 @@
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
 | `street_tree` | 行道樹（6.9 公尺，最低葉離地 2.55 公尺） | `styles/modern/realistic/nature/forest/street_tree.glb` |
-| `farm_betel_palm` | 檳榔樹 | `styles/modern/realistic/nature/farm/betel_palm.glb` |
-| `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |
-| `farm_acacia` | 相思樹 | `styles/modern/realistic/nature/farm/acacia.glb` |
-| `farm_banana` | 香蕉叢 | `styles/modern/realistic/nature/farm/banana.glb` |
 | `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
 | `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
 | `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |
@@ -383,11 +403,12 @@
 |---|---|---|
 | `tube_lamp` | 日光燈管 | `styles/modern/realistic/lighting/tube_lamp.glb` |
 
-## 室內擺設（程式有點名、沒附備份）（5）
+## 室內擺設（程式有點名、沒附備份）（6）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
 | `ceiling_lamp` | 圓形吸頂燈 | `styles/modern/realistic/lighting/ceiling_lamp.glb` |
+| `elevator_door` | 電梯門（大樓門廳，縮成 0.66 倍） | `styles/modern/realistic/fittings/elevator_door.glb` |
 | `shower_stall` | 淋浴間 | `styles/modern/realistic/furniture/cabin/shower_stall.glb` |
 | `grand_piano` | 平台鋼琴 | `styles/modern/realistic/furniture/leisure/grand_piano.glb` |
 | `laundry_cart` | 洗衣推車 | `styles/modern/realistic/furniture/service/laundry_cart.glb` |

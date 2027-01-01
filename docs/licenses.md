@@ -49,6 +49,8 @@
 | `hongshulin` | 紅樹林 |
 | `tamsui` | 淡水 |
 
+怎麼坐（#1283）：上車就是乘客，車自己開，每站停 `train.dwell` 秒，到終點折返；V（手機按鈕）換車窗／車頭。站著等人的車不會自己開走。要自己開：`config.json` 的 `train.drive` 改 `true`，或網址加 `drive`（例如 `?train=shipai&drive`）。
+
 形狀分段下載（約 1.4 公里一個檔），開到附近才抓、走遠放掉；前面的軌道還沒到就停在原地。
 
 ## npm 套件（`dependencies` 含間接）

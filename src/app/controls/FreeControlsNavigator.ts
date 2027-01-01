@@ -114,6 +114,18 @@ export interface Swimmer {
 		yaw: number, keys: ReadonlySet<string>): number | null;
 }
 
+/** A seat of a vehicle one does not drive (#1283): the eyes are where it says, and the look stays as it was turned */
+export interface Seat {
+	/** The eyes, and the heading the look turns with. Map units */
+	at(): {x: number; y: number; z: number; heading: number};
+	/** Radians to the left of that heading one looks at first */
+	turn(): number;
+	/** Over to the other view */
+	change(): void;
+	/** What the other view is called */
+	other(): string;
+}
+
 /** A vehicle being driven */
 export interface Ride {
 	/** Told after every frame of driving; `hit` is the speed something was run into with, m/s, or 0 */
@@ -132,6 +144,8 @@ export interface Ride {
 	height?: () => number;
 	/** The floor one gets out onto at (x, z), or null for the ground: a platform */
 	exitFloor?: (x: number, z: number) => number | null;
+	/** With `move`: one is carried and has nothing to drive with */
+	seat?: Seat;
 }
 
 // The camera comes back behind the vehicle this long after it was last turned, and this fast
@@ -303,7 +317,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 					pressed('view');
 				}
 
-				this.toggleThirdPerson();
+				// in a seat the button in the dock has this key
+				if (!this.ride?.seat) {
+					this.toggleThirdPerson();
+				}
 			}
 		});
 		document.addEventListener('keyup', (e: KeyboardEvent) => this.pressedKeys.delete(e.code));
@@ -322,6 +339,13 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public toggleThirdPerson(): void {
 		// Only the target flips here; addBoom glides the camera and pitch over, so fighting
 		// does not jump-cut from behind the shoulder into the person's eyes
+		if (this.ride?.seat) {
+			this.ride.seat.change();
+			this.sitDown();
+
+			return;
+		}
+
 		this.isThirdPerson = !this.isThirdPerson;
 	}
 
@@ -468,6 +492,34 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.rideYaw = getForwardYaw(ride.state.heading);
 		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
 		this.pitch = this.isThirdPerson ? RidePitch : 0;
+		this.boomDistance = 0;
+
+		if (ride.seat) {
+			this.sitDown();
+		}
+	}
+
+	/** Looks the way the seat does */
+	private sitDown(): void {
+		const {seat} = this.ride;
+
+		this.rideLook = -seat.turn();
+		this.rideYaw = this.yaw = MathUtils.normalizeAngle(getForwardYaw(seat.at().heading) + this.rideLook);
+		this.pitch = 0;
+	}
+
+	/** Carried along, one only looks round */
+	private updateSeat(deltaTime: number): void {
+		const {state, seat, move} = this.ride;
+
+		this.removeBoom();
+		move({throttle: 0, steer: 0, handbrake: false}, deltaTime);
+		const {x, y, z, heading} = seat.at();
+
+		this.rideLook += MathUtils.normalizeAngle(this.yaw - this.rideYaw + Math.PI) - Math.PI;
+		this.rideYaw = this.yaw = MathUtils.normalizeAngle(getForwardYaw(heading) + this.rideLook);
+		this.eyeHeight = y - (this.getRideHeight(state) ?? y);
+		this.camera.position.set(x, y, z);
 		this.boomDistance = 0;
 	}
 
@@ -628,6 +680,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private updateRide(deltaTime: number): void {
+		if (this.ride.seat) {
+			this.updateSeat(deltaTime);
+
+			return;
+		}
+
 		const {state, spec, scale} = this.ride;
 		// with pedals on the screen the thumb that walked up to the car does not drive it off (#613)
 		const [stickX, stickY] = this.pads ? [0, 0] : this.getStick();
@@ -1213,7 +1271,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
 			const touch: TouchPoint = {id, startX: x, startY: y, x, y, at: e.timeStamp};
 
-			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads) {
+			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads && !this.ride?.seat) {
 				this.stickTouch = touch;
 				this.lockedStick = null;
 			} else if (!this.lookTouch) {
@@ -1623,7 +1681,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const deltaTime = Math.min(frameTime, MaxTimeStep);
 
 		// in a vehicle the arrows drive
-		const turn = this.ride ? 0 : getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
+		const turn = this.ride && !this.ride.seat ? 0 : getKeyTurnSpeed(this.walkState === 'walking') * deltaTime;
 		this.yaw += this.getAxis(['ArrowRight'], ['ArrowLeft']) * turn;
 		this.pitch += this.getAxis(['ArrowDown'], ['ArrowUp']) * turn;
 		this.pitch = MathUtils.clamp(
@@ -1634,7 +1692,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// a finger sliding down went on to straight above the head (#827)
 		if (this.walkState === 'walking') {
-			const blend = this.ride ? Number(this.isThirdPerson) : this.viewBlend;
+			const blend = this.ride?.seat ? 0 : this.ride ? Number(this.isThirdPerson) : this.viewBlend;
 			this.pitch = limitPitch(this.pitch, blend, MathUtils.toRad(Config.MaxFreeCameraPitch));
 		}
 

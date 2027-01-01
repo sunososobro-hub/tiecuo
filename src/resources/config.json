@@ -80,6 +80,10 @@
 	},
 	"train": {
 		"on": false,
+		"drive": false,
+		"dwell": 12,
+		"seat": {"left": 0.9, "forward": 0, "up": 2.3, "turn": 65},
+		"front": {"ahead": 0.3, "up": 2.6},
 		"home": "guandu",
 		"starts": {
 			"minquan": {"name": "民權西路站", "lat": 25.062255, "lon": 121.519671, "yaw": -22},

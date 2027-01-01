@@ -7,6 +7,7 @@ import TileSystem from "./TileSystem";
 import Menu from "../menu/menuState";
 import {startOnRoad} from "../../lib/game/startOnRoad";
 import offerInteraction from "../world/story/Interact";
+import getActionDock from "../world/story/ActionDock";
 import DriveSounds from "../controls/DriveSounds";
 import CarRadio from "../radio/CarRadio";
 import getVehicleSpec, {getVehicleEngineKind} from "../vehicles/specs";
@@ -597,6 +598,8 @@ export default class RideSystem extends System {
 			this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
 		this.readout.hidden = false;
+		// phones leave this line out where their own row says the same: not to one who only sits there
+		this.readout.dataset.ride = this.aboard?.seat ? 'seat' : '';
 
 		if (this.readout.textContent !== text) {
 			this.readout.textContent = text;
@@ -620,6 +623,8 @@ export default class RideSystem extends System {
 		if (this.aboard && controls.ride !== this.aboard) {
 			this.aboard = null;
 		}
+
+		getActionDock().show('V', this.aboard?.seat?.other() ?? null, () => controls.toggleThirdPerson());
 
 		if (!this.aboard) {
 			return false;

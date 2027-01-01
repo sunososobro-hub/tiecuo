@@ -430,6 +430,19 @@ export default class MapMaterials {
 			const landUse = readLandUse(inPicture).toVar();
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
+			/** From tile to tile little by little: one color for 600 m would show its corners from a mountain */
+			const readNeedles = (byHeight: any): any => {
+				const from = tile.sub(0.5).toVar();
+				const share = fract(from).toVar();
+				const known = float(byHeight).toVar();
+				const at = (x: number, y: number): any => {
+					const needles = textureLoad(builtUp.map, ivec2(floor(from).add(vec2(x, y)).clamp(0, Config.TerrainMaskResolution - 1))).y.mul(255);
+
+					return select(needles.greaterThan(254.5), known, needles.div(254));
+				};
+
+				return mix(mix(at(0, 0), at(1, 0), share.x), mix(at(0, 1), at(1, 1), share.x), share.y);
+			};
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
@@ -471,7 +484,8 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus()
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus(),
+				needles: readNeedles
 			});
 
 			// No wood on a wall, and none on a cliff

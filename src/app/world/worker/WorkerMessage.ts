@@ -28,6 +28,7 @@ export namespace WorkerMessage {
 		footbridges?: FootbridgeRules;
 		streetTrees?: StreetTreeRules;
 		filledWoods?: boolean;
+		forestTypes?: boolean;
 		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}

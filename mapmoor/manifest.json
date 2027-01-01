@@ -1,9 +1,11 @@
 {
   "version": "0.8.0",
-  "build": "c2dbeae6c8a26958",
+  "build": "4d27307b7e73d124",
   "exports": [
     "ChoiceNames",
     "DitchClear",
+    "ForestStandDefaults",
+    "ForestTypes",
     "MaterialNames",
     "MostSlope",
     "OccupantRules",
@@ -34,6 +36,7 @@
     "createEarthworks",
     "createEarthworksMap",
     "createExtraLand",
+    "createForestTypes",
     "createGroundBuilder",
     "createHeightLoader",
     "createHeightProvider",
@@ -86,9 +89,14 @@
     "getFootbridges",
     "getForestRoom",
     "getForestRoomGrid",
+    "getForestStandDefaults",
+    "getForestStands",
+    "getForestTypeGrid",
+    "getForestTypes",
     "getGroundGrid",
     "getGroundMaterials",
     "getHungDecks",
+    "getKeptGround",
     "getLandForm",
     "getNeighbourTileTypes",
     "getOccupant",
@@ -141,6 +149,7 @@
     "pathRule",
     "planTown",
     "readForestRoom",
+    "readForestType",
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
@@ -162,9 +171,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 637097,
-      "gzip": 220721,
-      "sha256": "4a59189a61c5040e13ea4afe5ef9e95106fbda1a95e9b5e411e0679851e32f05"
+      "bytes": 643073,
+      "gzip": 223022,
+      "sha256": "e1d6eb9808ee5715bc08583679e8cd4b4a75aca11404d045bb40677e7415f6da"
     },
     "loader.js": {
       "bytes": 8946,
@@ -172,14 +181,14 @@
       "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
-      "bytes": 9447,
-      "gzip": 3157,
-      "sha256": "9b777220158e9f0ebeab390c2a892b8f7b0e324ef4d11e1872bb34eee2d688ea"
+      "bytes": 9764,
+      "gzip": 3265,
+      "sha256": "44f548859d2a5b63d186459c39cafc71ba61cb3ab4d37724e87a1fd712e35e35"
     },
     "earthworks.d.ts": {
-      "bytes": 8633,
-      "gzip": 2944,
-      "sha256": "a5282843fe209b9ee549f805fbfba6b17c86e861980ff386f44e154464d75ca2"
+      "bytes": 9173,
+      "gzip": 3131,
+      "sha256": "04869bda01611f876cca197406b98a77760209e6dabb42af00ae431c3743e3f6"
     },
     "terrain.d.ts": {
       "bytes": 5830,
@@ -187,14 +196,14 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 19613,
-      "gzip": 6699,
-      "sha256": "88d25cd4918014004ceedbaa1bdcb7386335208dfdd6484f7b7215eaf09b60b6"
+      "bytes": 19822,
+      "gzip": 6762,
+      "sha256": "e38fba32bbbad15909600c63472e37d5ebd7c3276be4f8c799e27687d7d3815f"
     },
     "buildings.d.ts": {
-      "bytes": 17978,
-      "gzip": 6159,
-      "sha256": "a8be94d47c654507029acb4fae77a697c11444a8c5a6a44eae7f2886c0e9b5ce"
+      "bytes": 18465,
+      "gzip": 6325,
+      "sha256": "8975d0783b3a04e7ff78c361083b12f22eeb1709263d98b66d3447b1559f6584"
     },
     "shore.d.ts": {
       "bytes": 18457,
@@ -212,9 +221,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 716,
-      "gzip": 295,
-      "sha256": "4be30c3574b66b4329e55cb67e9994d5316f34a89cb4fefc9ac826faa8a88cd7"
+      "bytes": 747,
+      "gzip": 301,
+      "sha256": "ac6d12d6d3c430fa8e50e1c8fac1f7459bee1d2161cabc0b6182fbd4f6016826"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -255,6 +264,11 @@
       "bytes": 4359,
       "gzip": 1613,
       "sha256": "9616c4208a93314b485ae099692f7e125d602568c1e851c49e88ca9933e7537d"
+    },
+    "forestTypes.d.ts": {
+      "bytes": 3223,
+      "gzip": 1249,
+      "sha256": "1447796e98140f05a978282af58128360a4e3e2e21e7de659fd56bc97e4d937d"
     }
   }
 }

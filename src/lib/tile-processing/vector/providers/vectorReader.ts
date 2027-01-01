@@ -11,14 +11,20 @@ export interface VectorReader {
 }
 
 let filledWoods = false;
+let forestTypes = false;
 
 /** Whether the woods the map itself does not have are read as well (mapmoor#121, `woods` of config.json) */
 export function setFilledWoods(isOn: boolean): void {
 	filledWoods = isOn;
 }
 
+/** Whether the tiles also say what kind of wood grows where (mapmoor#141, `woods` of config.json) */
+export function setForestTypes(isOn: boolean): void {
+	forestTypes = isOn;
+}
+
 const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> =>
-	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods});
+	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods, forestTypes});
 
 /**
  * The island has a harbor and paths of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that, and its

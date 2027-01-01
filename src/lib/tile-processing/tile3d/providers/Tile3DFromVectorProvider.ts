@@ -339,6 +339,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.forestRoom = isForestDense ?
 			map.getForestRoom({map: woods, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom), laid: collection.projected}) : null;
+		collection.forestTypes = collection.forestRoom ? vectorTile.forestTypes ?? null : null;
 
 		if (coast) {
 			const roads = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')

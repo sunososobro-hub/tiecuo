@@ -84,6 +84,8 @@ export default interface Tile3DBuffers {
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */
 	forestRoom: Uint8Array | null;
+	/** See mapmoor's `readForestType` */
+	forestTypes?: Uint8Array | null;
 	/** See `trenches.ts` */
 	trenches: Float32Array | null;
 	/** See mapmoor's `getWaterMap` */

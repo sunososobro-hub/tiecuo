@@ -1,6 +1,6 @@
 // Types of the areas of a tile: buildings, houses made of the game's parts, building sites, fields, woods and all kinds of ground.
 // Places, `map` and `scale` are those of roads.d.ts. Sizes are meters, if nothing else is said.
-import type {GetHeights, GroundPoint, Pad} from './earthworks.js';
+import type {KeptLine, GetHeights, GroundPoint, Pad} from './earthworks.js';
 import type {Box, GroundMask, GroundPiece, GroundSettings, MapObjects, StreetLot, Thing, TilePart} from './roads.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
@@ -90,7 +90,8 @@ export interface BuildingSettings {
 	floorToRoad?: boolean;
 	/**
 	 * With `floorToRoad`, where `createEarthworks` got `houses`: the ground under the houses is cut level, so the hill behind one never lifts its
-	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut
+	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut: a house the map knows no height of
+	 * gets more storeys where that road is higher than its roof, up to the most of `houseLevels`
 	 */
 	isGroundCut?: boolean;
 }
@@ -227,6 +228,11 @@ export declare function getBuildingPads(options: {
 	/** Needed with `lots` */
 	houseSize?: PartHouseSize;
 }): Pad[];
+/**
+ * What keeps its height beside those houses, for `createEarthworks({houses: {kept}})`: every road and path, and along each road its sidewalk
+ * or shoulder, as wide as its class has it in town (#120). The same `polylines` as above
+ */
+export declare function getKeptGround(options: {polylines: VectorPolyline[]; scale: number}): KeptLine[];
 
 /** What can be in a front. The rule for them: docs/d3.md, tile3d/openings.ts */
 export type OpeningKind = 'door' | 'shutter' | 'window';

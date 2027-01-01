@@ -401,7 +401,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 步道、小溪 | 樹靠得比較近，樹冠在頭上接起來 | mapmoor `forestRoom.ts` 的 `TrailCloseness` |
 | 電線、電塔 | 電線兩側 5 公尺只長矮的，電塔底下空著 | 同上 |
 | 陡坡 | 每公尺升 1.2～1.8 公尺以上不長；路和房子旁 0.55～0.85 以上是水泥護坡（#283），也不長 | `getForestShares`、`getHold` |
-| 樹種 | 海拔 500～1,200 公尺慢慢換成柳杉，1,100 公尺以下有竹子 | partmoor `forest` |
+| 樹種 | 照真實林型（下面「林型」）；沒有資料的地方，海拔 500～1,200 公尺慢慢換成柳杉，1,100 公尺以下有竹子 | `three/forestKinds.ts`、partmoor `forest` |
 | 遠的 | 270～340 公尺外不種樹，地面直接畫樹冠；還沒載入的地方照坡度和海拔猜 | `forestLand.ts` 的 `getForestLand`、`guessWood` |
 | 更遠的樹 | 340 公尺外同一批樹留一部分，每棵一片轉向鏡頭的圖（4 面），越遠越稀：電腦到 1,600 公尺、手機到 1,000 公尺；稜線上多留，山的輪廓才不光滑（#1207） | `three/forest.ts` 的 `Distant`，規則在 partmoor `forest` |
 | 遠山的明暗 | 背光的坡整片暗下來（影子圖畫不到的遠處也是）；遠處單顆樹冠淡成樹群的明暗 | `forestLand.ts` 的 `Crowns` |
@@ -412,6 +412,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 遠山（#1207）：南方澳往山上看 `24.58300,121.86650,3,270,150` 加 `?fly&mist=4`，上改前、下改後：`docs/shots/1207/hills.jpg`。碼頭背後是山：`docs/shots/1207/quay.jpg`（綠島南寮漁港的真圖磚，背後用 `HILL` 墊 30 公尺假山腳）。
 
 **圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
+
+**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林還沒有模型（sunososobro-hub/meshmoor#552），先用柳杉和闊葉樹暫代，模型好了改那幾行就換。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。
 
 ## 路旁的坡
 

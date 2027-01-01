@@ -27,6 +27,8 @@ export default interface Tile3DFeatureCollection {
 	earthworks?: EarthworksBuffers;
 	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */
 	forestRoom?: Uint8Array;
+	/** What kind of wood it is, for mapmoor's `readForestType`. Null where nobody says */
+	forestTypes?: Uint8Array | null;
 	/** Where a ditch opens the land, see `trenches.ts`. Null without any */
 	trenches?: Float32Array;
 	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */

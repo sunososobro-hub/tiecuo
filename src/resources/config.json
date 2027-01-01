@@ -152,7 +152,18 @@
 		}
 	},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
-	"woods": {"filled": true},
+	"woods": {"filled": true, "types": true,
+		"stands": {
+			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
+			"cedar": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
+			"pine": {"kinds": {"cryptomeria_a": 0.6, "cryptomeria_b": 1.4}},
+			"cypress": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
+			"hemlock": {"kinds": {"cryptomeria_a": 1, "cryptomeria_b": 1}},
+			"fir": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}},
+			"bamboo": {"kinds": {"bamboo_clump": 1, "tree_slim_a": 0.05}},
+			"casuarina": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}},
+			"mangrove": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.35}
+		}},
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},

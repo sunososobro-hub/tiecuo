@@ -3,7 +3,9 @@
 		{"id": "phone", "from": {"day": 0}, "to": {"day": 1}, "done": {"phone": true}},
 		{"id": "town", "from": {"day": 0}, "to": {"day": 1}, "done": {"near": 60}, "target": "shop"},
 		{"id": "buy", "from": {"day": 0}, "to": {"day": 1}, "done": {"bought": {"water": 1, "food": 1}}, "target": "shop"},
+		{"id": "trunk", "from": {"day": 0}, "to": {"day": 0.6}, "needs": ["buy"], "done": {"trunk": 1}},
 		{"id": "back", "from": {"day": 0}, "to": {"day": 1}, "needs": ["buy"], "done": {"home": true}, "target": "home"},
+		{"id": "sleep", "from": {"nightOf": 0}, "to": {"day": 1}, "done": {"slept": true}, "target": "home"},
 
 		{"id": "dusk2", "words": "dusk", "from": {"day": 2.55}, "to": {"day": 3}, "done": {"shut": true}, "target": "home"},
 		{"id": "stock", "from": {"day": 1}, "to": {"after": ["panicBuying", 0.3]}, "done": {"have": {"water": 4, "food": 4}}, "target": "shop"},

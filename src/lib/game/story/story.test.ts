@@ -180,7 +180,7 @@ test('everything happens where the player lives, and in the order the street goe
 	const street = ['deliveryStops', 'garbageStops', 'noSignal', 'blackout', 'waterStops'].map(id => begun[id]);
 	expect(street).toEqual([...street].sort((a, b) => a - b));
 	expect(begun.blackout - begun.outageNotice).toBeGreaterThanOrEqual(2);
-	expect(new Set(scenario.events.map(({by}) => by))).toEqual(new Set(['W2', 'W3', 'W4', 'W5', 'W6', 'W7']));
+	expect(new Set(scenario.events.map(({by}) => by))).toEqual(new Set(['W2', 'W3', 'W4', 'W5', 'W6', 'W8']));
 });
 
 test('events end with their last stage, and those of the night are gone by day', () => {

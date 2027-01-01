@@ -129,7 +129,8 @@ export default class HomeLife {
 		this.scene.clear();
 	}
 
-	private nameOf(id: string): string {
+	/** What somebody who came to the door is called */
+	public nameOf(id: string): string {
 		const who = getWho(this.place.getSeed(), id);
 
 		return this.place.nameOf(who, this.place.lookOf(who));

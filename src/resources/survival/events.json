@@ -28,7 +28,7 @@
 		{"id": "garbageStops", "name": "垃圾車沒來", "by": "W6", "from": "rush", "to": "firstNight", "when": {"after": ["deliveryStops", 0.4]}},
 		{"id": "firstKnocks", "name": "有人敲門求助", "by": "W4", "from": "rush", "to": "rush", "when": {"day": 2.6}, "perDay": 1},
 		{"id": "bittenStrays", "name": "晚上街上出現被咬後逃來才變的人", "by": "W5", "from": "rush", "to": "lawless", "when": {"cases": 100}, "night": true, "perDay": 1},
-		{"id": "patrolForms", "name": "巡守隊組成，幫忙搬水巡邏", "by": "W7", "from": "rush", "to": "firstNight", "when": {"day": 3}},
+		{"id": "patrolForms", "name": "巡守隊組成，幫忙搬水巡邏", "by": "W8", "from": "rush", "to": "firstNight", "when": {"day": 3}},
 
 		{"id": "policeGone", "name": "報警沒人來", "by": "W6", "from": "lawless", "to": "firstNight"},
 		{"id": "shopsPried", "name": "店家鐵門被撬", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"orderBelow": 30}, "cost": 2},
@@ -36,13 +36,13 @@
 		{"id": "blackout", "name": "停電", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["outageNotice", 2]}, "cost": 3},
 		{"id": "waterStops", "name": "停水", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["blackout", 0.4]}, "cost": 2},
 		{"id": "moreKnocks", "name": "敲門求助的人變多", "by": "W4", "from": "lawless", "to": "lawless", "perDay": 3},
-		{"id": "patrolLedger", "name": "巡守隊拿本子登記每家物資", "by": "W7", "from": "lawless", "to": "lawless", "when": {"after": ["patrolForms", 1.2]}},
+		{"id": "patrolLedger", "name": "巡守隊拿本子登記每家物資", "by": "W8", "from": "lawless", "to": "lawless", "when": {"after": ["patrolForms", 1.2]}},
 		{"id": "roadblocks", "name": "路障盤查", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"orderBelow": 15}},
 		{"id": "burntShops", "name": "有店被燒黑", "by": "W6", "from": "lawless", "to": "firstNight", "when": {"after": ["shopsPried", 1.2]}},
 		{"id": "onlyDogs", "name": "街上只剩狗叫", "by": "W6", "from": "lawless", "to": "lawless", "when": {"after": ["waterStops", 0.6]}},
 
 		{"id": "silence", "name": "整條街安靜下來", "by": "W6", "from": "firstNight", "to": "firstNight"},
 		{"id": "firstHorde", "name": "第一批殭屍到，會衝、聽力更好", "by": "W5", "from": "firstNight", "to": "firstNight", "when": {"day": 5.7}, "night": true},
-		{"id": "holdUntilDawn", "name": "撐到天亮就過關", "by": "W7", "from": "firstNight", "to": "firstNight"}
+		{"id": "holdUntilDawn", "name": "撐到天亮就過關", "by": "W8", "from": "firstNight", "to": "firstNight"}
 	]
 }

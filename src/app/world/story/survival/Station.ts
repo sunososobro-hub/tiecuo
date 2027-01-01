@@ -56,6 +56,20 @@ export default class Station {
 		this.tanks.set(owned, this.own);
 	}
 
+	/** One that was kept with the game stands there again (W8) */
+	public restore(owned: Owned, share: number, isOwn: boolean): void {
+		if (isOwn) {
+			this.own = share;
+			this.adopt(owned);
+		} else {
+			this.tanks.set(owned, share);
+		}
+	}
+
+	public isOwn(owned: Owned): boolean {
+		return owned === this.ownCar;
+	}
+
 	/** To be kept: of the vehicle one sits in, which is the player's when the page comes back, or of the player's own */
 	public getKept(driven: Owned | null): number {
 		return driven ? this.getTank(driven) : this.own;

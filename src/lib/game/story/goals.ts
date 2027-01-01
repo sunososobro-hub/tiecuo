@@ -30,6 +30,10 @@ export interface GoalDone {
 	answered?: true;
 	/** That day has come */
 	day?: number;
+	/** So many portions in the boots of cars (W8) */
+	trunk?: number;
+	/** Has slept in this game (W8) */
+	slept?: true;
 }
 
 export interface Goal {
@@ -55,6 +59,8 @@ export interface GoalNow {
 	isShut: boolean;
 	tank: number;
 	hasAnswered: boolean;
+	trunk: number;
+	hasSlept: boolean;
 }
 
 /** In the order of the list: it is over, is being done, comes later on this day */
@@ -89,7 +95,9 @@ function isDone({done, target}: Goal, now: GoalNow, day: number): boolean {
 		done.home && !now.isHome || done.shut && !now.isShut ||
 		now.tank < done.tank ||
 		done.answered && !now.hasAnswered ||
-		day < done.day
+		day < done.day ||
+		now.trunk < done.trunk ||
+		done.slept && !now.hasSlept
 	);
 }
 
@@ -106,19 +114,23 @@ export function passGoals(scenario: Scenario, story: Story, area: string, now: G
 	return fresh;
 }
 
-/** The one to do now: the first of the file that is open. Null when there is nothing to do */
-export function getGoal(scenario: Scenario, story: Story, area: string, kept: string[]): Goal | null {
+/**
+ * The one to do now: the first of the file that is open. Null when there is nothing to do
+ * @param isDriving somebody at the wheel is on the way somewhere: the first that has a place goes before the others (W8)
+ */
+export function getGoal(scenario: Scenario, story: Story, area: string, kept: string[], isDriving: boolean = false): Goal | null {
 	const {begun} = story.areas[area];
+	const open = scenario.goals.filter(goal => !kept.includes(goal.id) && isOpen(scenario, goal, getDay(story), begun));
 
-	return scenario.goals.find(goal => !kept.includes(goal.id) && isOpen(scenario, goal, getDay(story), begun)) ?? null;
+	return isDriving && open.find(({target}) => target) || open[0] || null;
 }
 
 /** Everything of this day, in the order it begins: what is known of it by now */
-export function listGoals(scenario: Scenario, story: Story, area: string, kept: string[]): {goal: Goal; state: GoalState}[] {
+export function listGoals(scenario: Scenario, story: Story, area: string, kept: string[], isDriving: boolean = false): {goal: Goal; state: GoalState}[] {
 	const day = getDay(story);
 	const today = Math.floor(day);
 	const {begun} = story.areas[area];
-	const current = getGoal(scenario, story, area, kept);
+	const current = getGoal(scenario, story, area, kept, isDriving);
 
 	return scenario.goals
 		.map((goal, at) => ({goal, at, from: getGoalDay(scenario, goal.from, begun), to: getGoalDay(scenario, goal.to, begun)}))
@@ -137,7 +149,8 @@ export function countGoal({done}: Goal, now: Pick<GoalNow, 'bought' | 'have'>): 
 }
 
 const Kinds: Record<keyof GoalDone, [number, number] | 'goods' | 'true'> = {
-	phone: 'true', near: [1, 1000], bought: 'goods', have: 'goods', home: 'true', shut: 'true', tank: [0, 1], answered: 'true', day: [0, 30]
+	phone: 'true', near: [1, 1000], bought: 'goods', have: 'goods', home: 'true', shut: 'true', tank: [0, 1], answered: 'true', day: [0, 30],
+	trunk: [1, 200], slept: 'true'
 };
 const Keys: (keyof Goal)[] = ['id', 'words', 'from', 'to', 'needs', 'done', 'target'];
 

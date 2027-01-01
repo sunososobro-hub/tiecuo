@@ -34,6 +34,13 @@ export interface OwnLot {
 	fz: number;
 }
 
+/** A tree of the game's own where the map has none: map units in the tile, x north and z east, and meters high */
+export interface OwnTree {
+	x: number;
+	z: number;
+	height: number;
+}
+
 /**
  * What a game hangs on the map code (#1044). The map asks and hands the answers on, it does not know what they are for.
  * They run where the tiles are made, in a worker: no page and no state of the game. Without them it is just the map
@@ -60,6 +67,8 @@ export interface TileHooks {
 	isCrossed?: (ring: [number, number][]) => boolean;
 	/** True where the game lets no plant of the map stand, in Mercator meters */
 	isBare?: (x: number, z: number) => boolean;
+	/** Trees the game plants itself (#1148): those on a road are left out */
+	getTrees?: (tileX: number, tileY: number) => OwnTree[];
 	/** True where a wire from a to b (map meters) hangs across something of the game's: it is not strung, the poles stay (#1163) */
 	isStrungAcross?: (ax: number, az: number, bx: number, bz: number) => boolean;
 	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */

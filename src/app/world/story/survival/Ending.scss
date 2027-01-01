@@ -1,0 +1,187 @@
+// The dark of sleep, and how it ended, in the survival story (#1148, W8)
+
+.sleep,
+.ending {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	box-sizing: border-box;
+	color: #fff;
+	font: 16px/1.5 sans-serif;
+	touch-action: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	button {
+		min-width: 132px;
+		min-height: 48px;
+		padding: 0 22px;
+		border: 1px solid rgba(255, 255, 255, 0.45);
+		border-radius: 12px;
+		background: rgba(255, 255, 255, 0.12);
+		color: inherit;
+		font: 700 17px sans-serif;
+		cursor: pointer;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+}
+
+.sleep {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	background: rgba(4, 5, 9, 0.95);
+	animation: shut 0.5s;
+
+	&[hidden] {
+		display: none;
+	}
+
+	p {
+		margin: 0;
+		color: #b9c0cc;
+	}
+
+	b {
+		font-size: 34px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	button {
+		margin-top: 14px;
+	}
+}
+
+@keyframes shut {
+	from {
+		background: rgba(4, 5, 9, 0);
+	}
+}
+
+.ending {
+	display: flex;
+	overflow: auto;
+	padding: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+	background: rgba(8, 9, 12, 0.72);
+	touch-action: pan-y;
+
+	> div {
+		box-sizing: border-box;
+		width: min(560px, 100%);
+		margin: auto;
+		padding: 20px 24px;
+		border-radius: 16px;
+		background: rgba(18, 19, 23, 0.94);
+	}
+
+	h2 {
+		margin: 0;
+		color: #ff9a7a;
+		font-size: 28px;
+		line-height: 1.3;
+	}
+
+	&[data-won='true'] h2 {
+		color: #ffd76a;
+	}
+
+	p {
+		margin: 6px 0 12px;
+	}
+
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr;
+		gap: 0 16px;
+		margin: 0;
+	}
+
+	dt,
+	dd {
+		margin: 0;
+		padding: 5px 0;
+	}
+
+	dt {
+		grid-column: 1;
+		border-top: 1px solid rgba(255, 255, 255, 0.16);
+		color: #c9ccd0;
+	}
+
+	dd {
+		grid-column: 2;
+	}
+
+	dt + dd {
+		border-top: 1px solid rgba(255, 255, 255, 0.16);
+	}
+
+	dd + dd {
+		padding-top: 0;
+	}
+
+	footer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-top: 16px;
+
+		button {
+			flex: 1 1 auto;
+		}
+	}
+
+	&[data-won='false'] button,
+	button:first-child {
+		border-color: transparent;
+		background: #a3301f;
+	}
+
+	&[data-won='true'] button:first-child {
+		background: #7b5f10;
+	}
+}
+
+// a phone held sideways is low
+@media (max-height: 480px) {
+	.ending {
+		> div {
+			padding: 12px 18px;
+			font-size: 14px;
+		}
+
+		h2 {
+			display: inline;
+			margin-right: 12px;
+			font-size: 21px;
+		}
+
+		p {
+			display: inline;
+		}
+
+		dl {
+			margin-top: 8px;
+		}
+
+		dt,
+		dd {
+			padding: 2px 0;
+		}
+
+		footer {
+			margin-top: 10px;
+		}
+
+		button {
+			min-height: 44px;
+		}
+	}
+}

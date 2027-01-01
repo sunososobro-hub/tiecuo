@@ -67,6 +67,7 @@ import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import plantTrees from "~/lib/tile-processing/tile3d/plantTrees";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
@@ -323,6 +324,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz}) =>
 				!Plants.includes(instanceType) || !hooks.isBare(px + offset.x, pz + offset.y));
+		}
+
+		if (hooks.getTrees) {
+			collection.instances.push(...await plantTrees(
+				hooks.getTrees(x, y).filter(({x: px, z: pz}) => isClearOfRoads?.([px, pz]) ?? true),
+				MathUtils.getMercatorScaleFactorForTile(x, y, zoom), heightPromise
+			));
 		}
 
 		if (hooks.isStrungAcross) {

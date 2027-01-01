@@ -8,6 +8,7 @@ import '../../partmoor/titlesign.js';
 import '../street/partmoor/sound.js';
 import '../../partmoor/screen.js';
 import '../../partmoor/buttons.js';
+import '../../partmoor/caption.js';
 import '../../partmoor/budget.js';
 import '../../partmoor/smooth/quality.js';
 import '../../partmoor/smooth/warmup.js';

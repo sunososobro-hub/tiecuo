@@ -82,7 +82,6 @@ import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
 import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
 import {isStoryMode} from "../storyMode";
-import {getParking} from "../../lib/game/story/house";
 import SurvivalGame from "../world/story/survival/SurvivalGame";
 import {goRound, pushOutOf} from "../../lib/game/story/jam";
 import {isWayOpen} from "../world/interiors/doors";
@@ -217,6 +216,11 @@ const HungryKinLines = ['家裡沒東西吃了。', '好餓……', '找得到�
 const OnlyGuns = isStoryMode ? null : FirstGuns;
 /** Higher than this over the ground one is above whatever stands in the road, metres */
 const BlockTop = 1.2;
+/** What one can sleep on there */
+const Beds = ['double_bed', 'sofa'];
+/** Of a frame, for a night that is slept through: milliseconds of work, and seconds of it that count */
+const SleepMs = 14;
+const MaxSleepFrame = 0.25;
 /** Metres from the middle of the player's own house in the survival story to that of the same house in the book of households */
 const OwnHouse = 4;
 /** From one end of that house to the other, metres */
@@ -536,8 +540,23 @@ export default class PeopleSystem extends System {
 				this.crowd.callOut();
 				this.outbreak.fled.clear();
 			},
+			// the boots of cars, the bed and the end (W8)
+			bringBack: car => this.systemManager.getSystem(RideSystem).bringBack(car),
+			isOnDeck: owned => this.systemManager.getSystem(RideSystem).isOnDeck(owned),
+			getBeds: () => this.findBeds(),
+			restart: (): void => this.playAgain(),
 			save: (): void => this.save()
 		};
+	}
+
+	/** In the player's house of the survival story (#1148), on every floor */
+	private findBeds(): {x: number; z: number; floor: number}[] {
+		const {home} = this.survival;
+
+		return [...this.systemManager.getSystem(TileSystem).tiles.values()].flatMap(({interiors, position}) => (
+			interiors.flatMap(({furniture = [], floorHeight}) => furniture.filter(({model}) => Beds.includes(model))
+				.map(({x, z}) => ({x: x + position.x, z: z + position.z, floor: floorHeight})).filter(({x, z}) => home.isInside(x, z)))
+		));
 	}
 
 	/** Somebody on foot goes round what stands in the road, as the dead do (#1148). Not upstairs, and not on a bridge over it */
@@ -772,7 +791,7 @@ export default class PeopleSystem extends System {
 			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
 		}
 
-		if (driven) {
+		if (driven && !this.survival) {
 			const {vehicle, pose, spec} = driven;
 			const isScooter = spec.lean > 0;
 
@@ -780,6 +799,11 @@ export default class PeopleSystem extends System {
 				kind: isScooter ? 'scooter' : 'car', color: isScooter ? vehicle.kind : this.leftCar?.color ?? 0,
 				x: pose.x, z: pose.z, heading: pose.heading
 			};
+		}
+
+		if (this.survival) {
+			// it keeps all of them by itself, with what is in them
+			return null;
 		}
 
 		// still where the page before left it, and nobody has got in since
@@ -1242,11 +1266,12 @@ export default class PeopleSystem extends System {
 	private showGrapple(): void {
 		const {body, presses} = this.grapple;
 		const held = isHeld(this.grapple);
-		this.systemManager.getSystem(ControlsSystem).setHeld(held);
+		this.systemManager.getSystem(ControlsSystem).setHeld(held || Boolean(this.survival?.isStill));
 		// whole and never with a raincoat: nothing to show in the survival story
 		this.view.showBody(isDead(this.survivor) || this.survival && body.hp >= 1 ? null : this.survival ? {hp: body.hp, coat: null} : body);
 		this.view.showHeld(held ? presses / pressesNeeded(this.grapple) : null);
-		this.view.showAgain(isDead(this.survivor));
+		// the survival story says how it went, and has the button there (#1148)
+		this.view.showAgain(isDead(this.survivor) && !this.survival);
 
 		if (isDead(this.survivor)) {
 			step('end');
@@ -2386,10 +2411,10 @@ export default class PeopleSystem extends System {
 
 		const {transport} = this.life;
 
-		if (transport !== 'none') {
+		if (transport !== 'none' && !this.survival) {
 			// without a door, beside where one set out
 			const door = room?.door ?? {x, z, inX: 1, inZ: 0};
-			const spot = this.survival ? getParking(this.survival.scenario.outbreak.home) : parkingSpot(door, transport, (px, pz, radius) => (
+			const spot = parkingSpot(door, transport, (px, pz, radius) => (
 				ground(px, pz) !== null && !collision.isDeep(px, pz) && !collision.isIndoors(px, pz, ground(px, pz)) && isClear(px, pz, ground(px, pz), radius)
 			), (px, pz) => street.isOnRoad(px, pz), scale);
 
@@ -2612,6 +2637,44 @@ export default class PeopleSystem extends System {
 		} : null;
 	}
 
+	private visitSurvival(x: number, z: number, scale: number, seconds: number): void {
+		const {driven} = this.systemManager.getSystem(RideSystem);
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		this.survival?.visit({
+			x, z, ...MathUtils.meters2degrees(x, z), scale, seconds, survivor: this.survivor, health: this.health, driven,
+			bearing: driven ? Math.PI / 2 - driven.pose.heading : controls.walkYaw,
+			feet: controls.feetHeight, hp: this.grapple.body.hp, stash: this.stash,
+			isHungry: isHungry(this.table, this.stash), useHome: () => this.view.onHome()
+		});
+	}
+
+	/**
+	 * For one who sleeps the night goes by faster (#1148, W8). Nothing is reckoned for it: these are the steps of `update` for one who lies
+	 * awake in the same place, only many of them in one frame, and no longer than any other. So it comes out the same
+	 */
+	private sleepOn(x: number, z: number, scale: number): void {
+		const {survival} = this;
+
+		if (survival.sleepPace === null || this.systemManager.getSystem(ControlsSystem).walkState !== 'walking') {
+			return;
+		}
+
+		const began = performance.now();
+
+		for (let left = survival.sleepPace * Math.min(MaxSleepFrame, this.frameSeconds); left > 0 && survival.sleepPace !== null && performance.now() - began < SleepMs; left -= MaxDeltaTime) {
+			const step = Math.min(MaxDeltaTime, left);
+
+			this.story.update(step);
+			survival.update(this.story.time, true, {x, z, scale, survivor: this.survivor, stash: this.stash});
+			this.updateDead(x, z, scale, step);
+			passTime(this.survivor, step, DAY);
+			this.feed(step);
+			this.fighter.update(step);
+			this.visitSurvival(x, z, scale, step);
+		}
+	}
+
 	/** The people's files have come */
 	public get isLoaded(): boolean {
 		return this.crowd !== null && this.crowd !== undefined;
@@ -2640,6 +2703,12 @@ export default class PeopleSystem extends System {
 			if (this.life && this.survival) {
 				this.life = {...this.life, family: [], transport: 'car'};
 			}
+
+			if (this.survival) {
+				// vehicles like all others somebody has been in, so that what is in them stays there
+				this.survival.parkCars(this.leftCar, (this.who?.seed ?? 0) % 97);
+				this.parked = this.leftCar = null;
+			}
 		}
 
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
@@ -2666,13 +2735,14 @@ export default class PeopleSystem extends System {
 		if (visible) {
 			this.settlement?.startFrame();
 			this.frameSeconds = deltaTime || 0;
-			const step = Math.min(MaxDeltaTime, deltaTime || 0);
+			const step = this.survival?.isHalted ? 0 : Math.min(MaxDeltaTime, deltaTime || 0);
 			const careful = (walker: Walker): boolean => (
 				this.survival ? this.survival.isCareful(walker.resident?.id) : isCareful(walker.look)
 			);
 			const wary = (walker: Walker): boolean => this.suspected || careful(walker);
 
 			if (this.survival) {
+				this.sleepOn(x, z, scale);
 				this.crowd.reserve(this.survival.line.length + this.survival.home.bodies.length, x, z);
 			}
 
@@ -2764,13 +2834,7 @@ export default class PeopleSystem extends System {
 				}
 
 				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor, this.health, this.shopsOpen()));
-				const {driven} = this.systemManager.getSystem(RideSystem);
-				this.survival?.visit({
-					x, z, lat, lon, scale, seconds: step, survivor: this.survivor, health: this.health, driven,
-					bearing: driven ? Math.PI / 2 - driven.pose.heading : this.systemManager.getSystem(ControlsSystem).walkYaw,
-					feet: this.systemManager.getSystem(ControlsSystem).feetHeight, hp: this.grapple.body.hp, stash: this.stash,
-					isHungry: isHungry(this.table, this.stash), useHome: () => this.view.onHome()
-				});
+				this.visitSurvival(x, z, scale, step);
 				this.updateMedicine();
 				this.saveWait -= step;
 

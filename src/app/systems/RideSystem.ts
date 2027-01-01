@@ -18,6 +18,7 @@ import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/dri
 import {Ride} from "../controls/FreeControlsNavigator";
 import type {TrainHandle} from "../world/train/TrainHandle";
 import MathUtils from "~/lib/math/MathUtils";
+import type {KeptCar} from "../../lib/game/story/trunk";
 import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -137,7 +138,11 @@ export default class RideSystem extends System {
 		this.owned.push(owned);
 
 		if (this.owned.length > MaxOwned) {
-			this.owned.shift();
+			const survival = this.systemManager.getSystem(PeopleSystem)?.survival;
+			// the oldest, unless there is something in it in the survival story (#1148)
+			const oldest = survival ? this.owned.findIndex(one => one !== this.current && one !== owned && !survival.mustKeep(one)) : 0;
+
+			this.owned.splice(Math.max(0, oldest), 1);
 		}
 
 		return owned;
@@ -149,6 +154,46 @@ export default class RideSystem extends System {
 			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec(type, 0).length, s: 0, forward: true, left: true, askew: 0};
 
 		return this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
+	}
+
+	/** One of a game that was kept (#1148): it stands where it was left. `isUp` on the deck of a bridge */
+	public bringBack(car: Pick<KeptCar, 'vehicle' | 'x' | 'z' | 'heading' | 'isUp'>): Owned {
+		const {vehicle: {type, kind, paint, rider, length}, x, z, heading, isUp} = car;
+		const owned = this.keep(
+			{type, kind, paint, rider, length, s: 0, forward: true, left: true, askew: 0}, {x, z, heading}, getVehicleSpec(type, kind)
+		);
+
+		if (isUp) {
+			this.toLift.add(owned);
+		}
+
+		return owned;
+	}
+
+	public isOnDeck({pose}: Owned): boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		return Boolean(collision) && collision.getDeckHeight(pose.x, pose.z, this.getHeight(pose, pose.x, pose.z)) !== null;
+	}
+
+	/** Those that were left on a bridge which has not come yet */
+	private readonly toLift: Set<Owned> = new Set();
+
+	private liftOnDecks(): void {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		for (const owned of this.toLift) {
+			const {pose} = owned;
+			const height = owned === this.current ? null : collision?.getRoadDeck(pose.x, pose.z, pose.heading) ?? null;
+
+			if (height !== null) {
+				collision.putOnDeck(pose, pose.x, pose.z, height);
+			}
+
+			if (height !== null || owned === this.current) {
+				this.toLift.delete(owned);
+			}
+		}
 	}
 
 	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
@@ -725,6 +770,7 @@ export default class RideSystem extends System {
 		if (this.restoreWait <= 0) {
 			this.restoreWait = RestoreEvery;
 			this.takeAwayAgain();
+			this.liftOnDecks();
 		}
 
 		this.updateReadout();

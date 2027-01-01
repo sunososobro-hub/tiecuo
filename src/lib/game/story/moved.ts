@@ -2,9 +2,10 @@
 // changed since. Nobody is left standing half way, and nothing of the old street is looked for in the new one. Pure numbers
 import MathUtils from "~/lib/math/MathUtils";
 import type {Game} from "../save";
-import {getDoorstep, getHouseFrame, getHouseMiddle} from "./house";
+import {getDoorstep, getHouseFrame, getHouseMiddle, getParking} from "./house";
 import type {Outbreak} from "./scenario";
 import {createStreet} from "./streetDead";
+import {sumTrunks} from "./trunk";
 
 /** Metres: the house is where it was */
 const Same = 5;
@@ -18,7 +19,8 @@ export function moveHome(game: Game | null, {home, fuel}: Pick<Outbreak, 'home' 
 		return null;
 	}
 
-	const {car, at, survival: {roadblock, street, tank, ...survival}, ...rest} = game;
+	const {car, at, survival: {roadblock, street, tank, cars, ...survival}, ...rest} = game;
+	const own = cars?.find(({isOwn}) => isOwn);
 	const {lat, lon, yaw} = getDoorstep(home);
 	const door = MathUtils.degrees2meters(lat, lon);
 
@@ -28,6 +30,8 @@ export function moveHome(game: Game | null, {home, fuel}: Pick<Outbreak, 'home' 
 			...survival,
 			// enough to get to the shops and back, wherever it was left
 			...(tank === undefined ? {} : {tank: Math.max(tank, fuel.start)}),
+			// one car in the yard, with everything that was in the boots of all of them (W8)
+			...(own ? {cars: [{...own, ...getParking(home), tank: Math.max(own.tank, fuel.start), trunk: sumTrunks(cars.map(({trunk}) => trunk))}]} : {}),
 			// those who have come already stay counted, and whoever is down stays down
 			...(street ? {street: {...street, door: createStreet().door, strays: street.strays.filter(({isDown}) => isDown)}} : {})
 		}

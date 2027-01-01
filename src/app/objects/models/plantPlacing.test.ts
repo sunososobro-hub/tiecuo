@@ -1,6 +1,11 @@
 import plants from "~/app/objects/models/plantList";
 import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
+import * as fs from 'fs';
+import * as path from 'path';
+import parseGLB from "~/app/objects/models/parseGLB";
+import {
+	FarmSizes, FarmSource, getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource, PlantSources
+} from "~/app/objects/models/plantPlacing";
 import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 const size = (): {width: number; height: number} => ({width: 2, height: 10});
@@ -62,8 +67,37 @@ describe('plants', () => {
 		expect(count(1)).toBe(3);
 	});
 
-	test('every kind of the list belongs to one group', () => {
-		expect(getPlantKinds().filter(kind => getPlantGroup(kind) === 'pot')).toHaveLength(3);
+	test('every kind of the list belongs to one group and is drawn for one source', () => {
+		const all = (PlantSources as PlantSource[]).flatMap(getPlantKinds);
+
+		expect(new Set(all).size).toBe(all.length);
+		expect(getPlantKinds('flowerPot').map(getPlantGroup)).toEqual(['pot', 'pot', 'pot']);
+		expect(getPlantKinds('shrubbery').map(getPlantGroup)).not.toContain('tree');
+	});
+
+	describe.each(Object.keys(FarmSizes) as FarmSource[])('%s', source => {
+		test('stands where the tile says, as large as it says', () => {
+			expect(place(source, [3, 1, 4, 0.8, 0.5])).toEqual([[getPlantKinds(source)[0], [3, 1, 4, 0.8, 0.5]]]);
+			expect(getPlantGroup(getPlantKinds(source)[0])).toBe(source);
+		});
+
+		test('a tile is asked for as long as one of them may be near enough', () => {
+			const [last] = PlantDistances[source].slice(-1);
+
+			// the corners of a tile are 432 m from its middle
+			expect(Tile3DInstanceLODConfig[source].LOD0MaxDistance).toBeGreaterThanOrEqual(last + 432);
+		});
+
+		test.each(['', '_mid', '_far'])('the model%s fits into the box of the tile, in the picture the shader knows', level => {
+			const file = path.join(__dirname, `../../../resources/library/plants/${plants.farm[source][0]}${level}.glb`);
+			const {buffer, byteOffset, byteLength} = fs.readFileSync(file);
+			const {position, parts} = parseGLB(buffer.slice(byteOffset, byteOffset + byteLength) as ArrayBuffer);
+			const [width, height] = FarmSizes[source];
+
+			expect(Math.max(...Array.from(position).filter((_, i) => i % 3 !== 1).map(Math.abs))).toBeLessThanOrEqual(width / 2 + 0.05);
+			expect(Math.max(...Array.from(position).filter((_, i) => i % 3 === 1))).toBeLessThanOrEqual(height);
+			expect(parts.map(({name}) => name)).toEqual([level === '_far' ? 'FarmFar' : 'Farm']);
+		});
 	});
 
 	test('levels of detail by distance', () => {

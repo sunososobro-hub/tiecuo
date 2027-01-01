@@ -6,3 +6,4 @@ titlesign: a7ac8ea91d1c4243b886e4527976ce71d96f6d5d
 
 surface: e15ae30 candidate (partmoor#111, not released; only loaded for models with a surface)
 menu pause (partmoor 0.38.0, #141)
+menu: partmoor 0.43.0 5ff29e2 (partmoor#152)

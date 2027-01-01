@@ -7,7 +7,7 @@ const Slow = {
 	'interiors/upstairsSlopeMap': 36, 'interiors/upstairsSlopeMapMore': 36, 'interiors/upstairsSteepMap': 51, 'wallWalk/indoors': 51, 'wallWalk/indoorsHill': 48, 'wallWalk/wallWalk': 44,
 	'roadScan/roadScan': 42, 'interiors/walkInSteep': 41, 'interiors/walkInSteepest': 41, 'interiors/upstairsSlope': 41, 'wallWalk/wallWalkLong': 40,
 	'interiors/upstairsMap': 39, 'interiors/blocks': 25, 'interiors/blocksSteep': 25, 'wallWalk/indoorsCityMore': 38, 'interiors/walkIn': 38, 'interiors/walkInGentle': 38, 'people/householder': 35,
-	'wallWalk/indoorsCity': 35, 'interiors/upstairsSteep': 32, 'coastScan/coastScan': 25, 'interiors/upstairs': 24, 'worker/shopsOnRoads': 23,
+	'wallWalk/indoorsCity': 35, 'interiors/upstairsSteep': 32, 'coastScan/coastScan': 25, 'interiors/upstairs': 24, 'worker/shopsOnRoads': 23, 'worker/laneTraffic': 27,
 	'three/bank': 18, 'interiors/furnish': 11
 };
 const Others = 4;

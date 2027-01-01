@@ -48,6 +48,10 @@ export interface Tile3DProviderParams {
 	/** Roads and paths over a bridge get a deck of their own (mapmoor, docs/bridges.md) and are left out of the ground. Null where nothing draws it */
 	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
+	/** Trees along roads are smaller ones, with their leaves above people's heads (#1301). Without it all trees are alike */
+	streetTrees?: StreetTreeRules;
+	/** Windows, cages and tanks on the plain blocks of the map (#1330); null or left out for none */
+	fittings?: FittingRules | null;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -57,10 +61,13 @@ export interface Tile3DProviderParams {
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
+import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
 
@@ -76,6 +83,12 @@ const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = n
 const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+/**
+ * The walls against the sea (mapmoor#119): 4 m where they face the open sea and 1.3 m elsewhere unless `sizes` says otherwise. `extend`:
+ * also on to the head of a narrow mole where the map has none
+ */
+const SeaWallOptions = {extend: true};
 
 /** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
 const WireLength = 50;
@@ -229,7 +242,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const drawn = {...vectorTile, areas: extruded};
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
-		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null});
+		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
@@ -277,9 +290,27 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (roadSurface) {
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
 			const space = map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale, fills: roadSurface.shape.fills});
+			const described = getDescribedTrees(collection.instances, vectorTile.nodes);
 
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
+
+			if (this.params.streetTrees) {
+				await markStreetTrees(collection.instances, described, {
+					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees
+				});
+			}
+
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
+		}
+
+		// inland there are none: nothing is asked of the tiles around
+		const seaWalls = (coast || shore.seaWalls) && map.createSeaWalls({
+			map: vectorTile, own: shore, around: await this.getShoreAround(x, y, zoom), coast, scale, materialNumbers: MaterialNumbers, ...SeaWallOptions
+		});
+
+		if (seaWalls) {
+			collection.hugging.push(toBox(seaWalls.walls));
+			collection.seaWalls = await getSolidWalls(seaWalls.faces, scale, heightPromise);
 		}
 
 		if (hooks.isBare) {
@@ -357,11 +388,52 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
+		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+
+		collection.roads = hooks.packRoads?.(carriageways);
+		// The rules of its lanes are those of Taiwan, as the paint is
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
 		collection.earthworks = earthworks?.getBuffers();
+		collection.fittings = isTaiwan && this.params.fittings ?
+			await this.getFittings(collection, vectorTile.areas.filter(area => !extruded.includes(area)), heightPromise, this.params.fittings) : null;
 		collection.bridges = bridges;
 
 		return collection;
+	}
+
+	/** What hangs on the buildings of the map and stands on their roofs (#1330). `others`: areas that are not drawn, like those of the townhouses */
+	private async getFittings(
+		{x, y, zoom, extruded, instances}: Tile3DFeatureCollection, others: VectorArea[],
+		getHeights: Tile3DProviderParams['heightPromise'], rules: FittingRules
+	): Promise<TileFittings> {
+		const [northWest, southEast] = [MathUtils.tile2degrees(x, y, zoom), MathUtils.tile2degrees(x + 1, y + 1, zoom)];
+
+		if (!isFitted(rules, {south: southEast.lat, north: northWest.lat, west: northWest.lon, east: southEast.lon})) {
+			return null;
+		}
+
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const {boardBottom, boardTop} = SignShape;
+		const places = await getMapmoor().findWallPlaces({
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights,
+			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
+				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
+			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
+				x: sign.x, y: sign.y + boardBottom * sign.scale, z: sign.z,
+				width: HouseSize.width * sign.scale / scale, height: (boardTop - boardBottom) * sign.scale / scale
+			}))
+		});
+		const isNear = ({x: px, z: pz}: {x: number; z: number}): boolean => {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+			const {lat, lon} = MathUtils.meters2degrees(px + offset.x, pz + offset.y);
+
+			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
+		};
+
+		return packFittings(chooseFittings(
+			rules.where ? {windows: places.windows.filter(isNear), roofs: places.roofs.filter(isNear)} : places,
+			extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged})), rules, scale
+		));
 	}
 
 	/** Height of the untouched land, in Mercator meters */
@@ -477,7 +549,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		let water = WaterOfTiles.get(key);
 
 		if (!water) {
-			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...getMapmoor().getBarrierTypes()]).then(collection => {
+			water = this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['water', 'waterway', 'harbourBasin', 'harbourLand', ...getMapmoor().getBarrierTypes(), ...getMapmoor().getSeaWallTypes()]).then(collection => {
 				Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(collection, x, y, zoom);
 
 				return {
@@ -528,7 +600,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				points: line.nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (line.descriptor.width || 6) / 2 * scale,
 				oneway: line.descriptor.lanesBackward === 0 || line.descriptor.lanesForward === 0,
-				isBridge: isRaised(line)
+				isBridge: isRaised(line),
+				material: line.descriptor.pathMaterial
 			}));
 	}
 

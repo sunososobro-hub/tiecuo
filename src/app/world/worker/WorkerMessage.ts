@@ -1,5 +1,7 @@
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 export namespace WorkerMessage {
 	export enum ToWorkerType {
@@ -24,6 +26,8 @@ export namespace WorkerMessage {
 		groundChoices?: GroundChoices;
 		roadBridges?: BridgeRules;
 		footbridges?: FootbridgeRules;
+		streetTrees?: StreetTreeRules;
+		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}
 

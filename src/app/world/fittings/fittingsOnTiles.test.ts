@@ -18,13 +18,15 @@ import {FittingKind, FittingKinds, FittingNumbers, isOnRoof, isWindowPicture, Ro
 import type Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {Colors, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
+import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
 import MathUtils from "~/lib/math/MathUtils";
 
 const {fittings: {on, ...rules}} = JSON.parse(fs.readFileSync('src/resources/config.json', 'utf8'));
 // The corners are asked for where they are, in the tile
 const Lands: Record<string, (x: number, z: number) => number> = {flat: () => 0, slope: (x, z) => 20 + x * 0.05 + 3 * Math.sin(z / 60)};
-const make = (x: number, y: number, land: string): Promise<Tile3DFeatureCollection> => new Tile3DFromVectorProvider({
+const make = (x: number, y: number, land: string, hasEarthworks: boolean = false): Promise<Tile3DFeatureCollection> => new Tile3DFromVectorProvider({
 	...getGameParams(false),
+	hasEarthworks,
 	overpassEndpoint: '',
 	fittings: {...rules, where: null},
 	heightPromise: async (p): Promise<Float64Array> => Float64Array.from({length: p.length / 2}, (_, i) => Lands[land](p[i * 2], p[i * 2 + 1]))
@@ -222,6 +224,22 @@ it('is the same every time', async () => {
 	const [first, second] = [await ask(54821, 28082, 'slope'), await make(54821, 28082, 'slope')];
 
 	expect(await second.getFittings()).toEqual(await first.getFittings());
+}, 120000);
+
+it('can still be worked out when the tile was sent to the page, which takes its arrays away', async () => {
+	const collection = await make(54821, 28082, 'slope', true);
+	const buffers = Tile3DFeaturesToBuffersConverter.convert(collection);
+
+	for (const buffer of new Set(getTile3DBuffersTransferables(buffers))) {
+		(buffer as any).transfer();
+	}
+
+	expect([buffers.extruded.positionBuffer.length, buffers.earthworks.blocks.length]).toEqual([0, 0]);
+
+	const [sent, whole] = [await collection.getFittings(), await (await make(54821, 28082, 'slope', true)).getFittings()];
+
+	// Parts of one building are one by then: a few windows look at their own walls now
+	expect(sent.places.length).toBeGreaterThan(whole.places.length * 0.97);
 }, 120000);
 
 it('leaves the door of an opened house free', async () => {

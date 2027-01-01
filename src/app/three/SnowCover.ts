@@ -293,7 +293,7 @@ export default class SnowCover {
 		return quarter;
 	}
 
-	/** Looked for once in every tile: most of Taiwan is far too low */
+	/** Looked for once in every tile, at every other height: most of Taiwan is far too low */
 	private getHighest(level: number, east: number, south: number): number {
 		const source = this.getSource(level, east, south);
 		const part = level === 0 ? 0 : (south & 1) * 2 + (east & 1);
@@ -302,7 +302,24 @@ export default class SnowCover {
 			this.highest.set(source, []);
 		}
 
-		return this.highest.get(source)[part] ??= this.getHeights(level, east, south).reduce((most, height) => height > most ? height : most, -Infinity);
+		const known = this.highest.get(source);
+
+		if (known[part] === undefined) {
+			const width = level === 0 ? Size : Size * 2;
+			let most = -Infinity;
+
+			for (let row = 0; row < Size; row += 2) {
+				const from = ((part >> 1) * Size + row) * width + (part & 1) * Size;
+
+				for (let i = from; i < from + Size; i += 2) {
+					most = Math.max(most, source[i]);
+				}
+			}
+
+			known[part] = most;
+		}
+
+		return known[part];
 	}
 }
 

@@ -119,7 +119,7 @@ const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
 const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
-const WithoutShadow = ['shrubbery', 'flowerPot', 'wire', 'rice', 'riceFar'];
+const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
 /** Meters. White lines and fences are thinner than a pixel from there on, whatever way they lie */
 const PaintReach = 1200;
@@ -131,7 +131,7 @@ const LeastPixels = 0.75;
 const LeastHousePixels = 2;
 const RoofDepth = 12;
 
-/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
+/** Phones with a lighter picture (#843): plants in groves stand farther apart from there on, until they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
 /** Cars and scooters, and who rides them: they lean with the road */
@@ -1562,6 +1562,7 @@ export default class ThreeRenderSystem extends System {
 		const isStretched = structure === InstanceStructure.Advanced;
 		// wires have three scales and no shadow
 		const own = object instanceof GenericInstancedObject ? object.smallestSeen : 0;
+		const plant = object instanceof GenericInstancedObject && object.standsFor || name;
 		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
@@ -1584,7 +1585,7 @@ export default class ThreeRenderSystem extends System {
 			]),
 			step: ChooseMeters,
 			turn: ChooseTurn,
-			sparseFrom: this.coarse > 1 && name in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(name) ? SparseFrom[name] : 0,
+			sparseFrom: this.coarse > 1 && plant in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(plant) ? SparseFrom[plant] : 0,
 			texels: this.shadowViews.maps.map(({texel}) => texel),
 			getMaps: (px, py, pz, r) => this.shadowViews.getMaps(px + left, py + position.y, pz + top, r, ChooseTurn)
 		});
@@ -1598,7 +1599,8 @@ export default class ThreeRenderSystem extends System {
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
 
 		// leaves are sRGB for the graphics card, as in the woods, which have the same pictures
-		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace);
+		// and bark goes on up the trunk
+		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace, foliage === 1);
 	}
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */

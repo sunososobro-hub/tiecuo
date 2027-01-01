@@ -13,6 +13,10 @@ export interface Radar {
 	living: Point[];
 	/** The others of the dead: the player is not one of them */
 	dead: Point[];
+	/** Where one of them has just cried, 1 just now to 0 gone (#811) */
+	cries?: (Point & {fresh: number})[];
+	/** For the last few: where the nearest is, on the rim when it is farther than the map goes */
+	lead?: Point | null;
 	/** A tap on the small map */
 	open(): void;
 }
@@ -20,8 +24,8 @@ export interface Radar {
 /** Out of sight until found: in the furniture, or down behind cover (#773) */
 export const isUnfound = (human: Human): boolean => human.held === 'hidden' || !human.held && human.mood === 'hide';
 
-/** Those near who have a dot: the unfound have none, or hiding would be for nothing */
-export const radarLiving = (humans: Human[]): Human[] => humans.filter(human => !isUnfound(human));
+/** Those near who have a dot: the unfound have none, or hiding would be for nothing. Of the very last ones all do (#811), or they would never be found */
+export const radarLiving = (humans: Human[], isAll: boolean = false): Human[] => isAll ? humans : humans.filter(human => !isUnfound(human));
 
 /** The living and the player's own kind on the whole island, those in person counted in */
 export const tally = (island: IslandState, game: {humans: unknown[]; turned: unknown[]}): {live: number; dead: number} => ({

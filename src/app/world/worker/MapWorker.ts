@@ -1,13 +1,13 @@
 import Vec2 from "~/lib/math/Vec2";
 import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
-	/** Roads are cut into the land, which only the new engine draws */
+	/** Roads are cut into the land */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */

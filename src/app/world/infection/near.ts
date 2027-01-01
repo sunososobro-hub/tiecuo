@@ -45,7 +45,7 @@ export default class Near {
 	) {
 	}
 
-	private cellOf(one: Human | Turned): number {
+	public cellOf(one: Human | Turned): number {
 		const here = this.cellAt(one);
 
 		return here >= 0 ? here : this.homes.get(one) ?? 0;

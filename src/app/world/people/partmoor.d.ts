@@ -307,13 +307,18 @@ interface PartmoorMode {
 	hidden?: boolean;
 	stat?: string;
 	data?: Record<string, string>;
+	color?: string;
 	onPick?: () => void;
+	/** A group, which opens and closes: one level deep */
+	items?: PartmoorMode[];
 }
 
 interface PartmoorModeListOptions {
 	parent?: HTMLElement;
 	items: PartmoorMode[] | (() => PartmoorMode[]);
 	selected?: string;
+	/** The id of the group open at first */
+	open?: string;
 	keyboard?: boolean;
 	colors?: {accent?: string; accentText?: string; text?: string; tag?: string};
 }
@@ -322,10 +327,57 @@ interface PartmoorModeList {
 	readonly element: HTMLElement;
 	readonly footer: HTMLElement;
 	readonly selected: string | null;
+	readonly open: string | null;
 	select(id: string): void;
+	toggle(id: string): void;
 	key(event: KeyboardEvent): boolean;
 	update(next: Partial<PartmoorModeListOptions>): void;
 	refresh(): void;
+	destroy(): void;
+}
+
+/** partmoor's `homepage`: the whole home page out of one layout (partmoor#169) */
+interface PartmoorHomeMode {
+	id: string;
+	/** The code name of what it does, when that is not its id */
+	action?: string;
+	label: string;
+	sub?: string;
+	color?: string;
+	stat?: string;
+	hidden?: boolean;
+	items?: PartmoorHomeMode[];
+}
+
+type PartmoorHomeAction = (() => void) | {onPick: () => void; hidden?: boolean; sub?: string};
+type PartmoorHomePiece = {text: string; href?: string; stat?: string} | {badge: string[]; label?: string} | {node: string};
+
+interface PartmoorHomeLayout {
+	background?: {image: string; at?: string; upright?: string};
+	title?: string | PartmoorHomePiece;
+	tagline?: string | {text: string; only?: string};
+	colors?: Partial<Record<'accent' | 'accentText' | 'text' | 'tag' | 'shade' | 'panel' | 'edge' | 'badge', string>>;
+	selected?: string;
+	open?: string;
+	modes?: PartmoorHomeMode[];
+	foot?: PartmoorHomePiece[];
+	corners?: Partial<Record<'top-right' | 'bottom-right' | 'bottom', PartmoorHomePiece[]>>;
+}
+
+interface PartmoorHomeOptions {
+	parent?: HTMLElement;
+	list?: (options: PartmoorModeListOptions) => PartmoorModeList;
+	layout: PartmoorHomeLayout;
+	actions?: Record<string, PartmoorHomeAction>;
+	keyboard?: boolean;
+}
+
+interface PartmoorHomePage {
+	readonly element: HTMLElement;
+	readonly modes: PartmoorModeList | null;
+	slot(name: string): HTMLElement;
+	key(event: KeyboardEvent): boolean;
+	update(next: Partial<Pick<PartmoorHomeOptions, 'layout' | 'actions'>>): void;
 	destroy(): void;
 }
 
@@ -381,10 +433,43 @@ interface PartmoorMenu {
 	destroy(): void;
 }
 
+/** partmoor's `drivepad`: a slider that steers and two pedals, for a phone (#840) */
+type PartmoorPedal = 'gas' | 'brake';
+interface PartmoorPedals {
+	isHeld(pedal: PartmoorPedal): boolean;
+	/** `finger` is the pedal it came down on; speed in metres per second, negative backwards */
+	press(finger: PartmoorPedal, speed: number): void;
+	lift(finger: PartmoorPedal): void;
+	/** -1 all the way left, 1 all the way right */
+	turn(steer: number): void;
+	release(): void;
+	step(speed: number): PartmoorDriveInput;
+}
+interface PartmoorDrivePad {
+	readonly wheel: HTMLElement;
+	readonly gas: HTMLButtonElement;
+	readonly brake: HTMLButtonElement;
+	/** Put away it lets go of everything */
+	hidden: boolean;
+	step(speed?: number): PartmoorDriveInput;
+	/** Wires its parts anew: not for every frame */
+	release(): void;
+	destroy(): void;
+}
+
 declare const Partmoor: {
+	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
+	createDrivePad(options: {
+		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
+		labels?: {wheel?: string; gas?: string; brake?: string};
+		classes?: {wheel?: string; knob?: string; gas?: string; brake?: string; pedal?: string; pressed?: string};
+		deadZone?: number; standing?: number; slideSteer?: number; css?: boolean;
+	}): PartmoorDrivePad;
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
 	/** The list of modes of the home page (partmoor#158) */
 	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
+	homeModes(modes: PartmoorHomeMode[], actions: Record<string, PartmoorHomeAction>): PartmoorMode[];
+	createHomePage(options: PartmoorHomeOptions): PartmoorHomePage;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
 		readonly paused: boolean; add(why: string): void; remove(why: string): void;
 	};

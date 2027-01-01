@@ -8,8 +8,10 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares, guessTrees} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
+import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
-import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {isSnowy} from "~/app/three/snow";
 import {fujiAlpineShare} from "~/app/three/fujiGroundRules";
 import {getLeafClear} from "~/app/three/sightClear";
@@ -20,6 +22,9 @@ const ShadowLength = 60;
 /** Half the width of a trunk that is walked into, at scale 1 */
 const TrunkHalf = 0.28;
 const RetryAfter = 20000;
+/** What grows under the trees in partmoor's `forestRules`, and the largest size it gets there */
+const Undergrowth = ['silvergrass', 'weed_flower', 'shrub_wild', 'fern_clump', 'giant_taro'];
+const LargestUndergrowth = 1.35;
 /** The flat trees on the hills beyond (#1207): how far they go, meters, and how many there may be */
 const Distant = {to: 1600, most: 16000};
 const PhoneDistant = {to: 1000, most: 6000};
@@ -30,7 +35,7 @@ const HillStep = 20;
 
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
-	const {heights, systemManager} = context;
+	const {heights, occupied, systemManager} = context;
 	const tiles: Map<string, Tile> = new Map();
 	const {TileSize} = Config;
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
@@ -39,7 +44,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 		const tile = getTile(x, z);
 
 		return tile?.forestRoom && !heights.isCleared(x, z) ?
-			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
+			getMapmoor().readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);
@@ -66,6 +71,9 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const start = async (): Promise<void> => {
 		const assets = await loadPlants();
 		const phone = isPhone();
+		const reaches = getReaches(assets.plants);
+		// Which plant it will be is not known when its place is asked for
+		const reach = Math.max(...Undergrowth.map(kind => reaches[kind] ?? 0)) * LargestUndergrowth;
 
 		const made = ForestParts.createForestAround(THREE, TSL, {
 			assets,
@@ -76,7 +84,11 @@ export default function createForest(context: ThreeContext): ThreePart {
 			origin: [context.pivot.x, context.pivot.y],
 			height: (x, z) => heights.getHeightAt(x, z),
 			trees: (x, z) => getShares(x, z).trees,
-			plants: (x, z) => getShares(x, z).plants,
+			plants: (x, z) => {
+				const share = getShares(x, z).plants;
+
+				return share > 0 && occupied.mayStand('woodPlant', x, z, reach) ? share : 0;
+			},
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
 			ready: (x0, z0, x1, z1) => {
 				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
@@ -85,6 +97,10 @@ export default function createForest(context: ThreeContext): ThreePart {
 
 				// A square on the seam is planted again when the other tile arrives
 				const corners = [getTile(x0, z0), getTile(x1, z0), getTile(x0, z1), getTile(x1, z1)];
+
+				if (corners.some(tile => tile?.forestRoom && !occupied.isPrepared(tile))) {
+					return false;
+				}
 
 				return corners.some(tile => tile) &&
 					corners.reduce((sum, tile) => sum * 65536 + (tile ? tile.localId + 1 : 0), 0) + heights.cutVersion;

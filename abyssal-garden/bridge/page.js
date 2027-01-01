@@ -1,28 +1,24 @@
 // The page of the garden: his template and his files, in the order of his build.mjs, with before.js in front, bridge.js
 // behind, and main.js.patch.js on his main.js (#1118)
+const {createHash} = require('crypto');
 const {readFileSync} = require('fs');
 const path = require('path');
 const patchMain = require('./main.js.patch');
+const {quickMath, quickWorld, quickNear} = require('./quicker');
 
 const read = file => readFileSync(path.join(__dirname, '..', file), 'utf8');
 const source = name => read(`source/src/${name}.js`);
 
-function swapHypot(text) {
-	const [before, after] = ['atan2, hypot, exp, round } = Math;', 'atan2, exp, round } = Math;\nconst hypot = (a, b, c = 0, d = 0) => sqrt(a * a + b * b + c * c + d * d);'];
-
-	if (!text.includes(before)) {
-		throw new Error('abyssal-garden: math.js has changed at: hypot');
-	}
-
-	return text.replace(before, after);
-}
-
 module.exports = function makePage() {
 	const {text: main, grower} = patchMain(source('main'));
-	// `Math.hypot` guards against numbers no garden has and takes half of the time. The world comes out the same, byte for byte
-	const math = swapHypot(source('math'));
-	const grow = [math, source('world'), read('bridge/grow.js').replace(/\/\*([A-Z]+)\*\/\n/g, (_, name) => grower[name])].join('\n');
+
+	grower.NEAR = quickNear(grower.NEAR);
+
+	const grow = [quickMath(source('math')), quickWorld(source('world')), read('bridge/grow.js').replace(/\/\*([A-Z]+)\*\/\n/g, (_, name) => grower[name])].join('\n');
+	// another one whenever anything that has a say in the world has changed: the worker, the rock, the places looked at
+	const grown = createHash('sha256').update([grow, source('shaders'), main].join('\n')).digest('hex').slice(0, 16);
 	const js = [
+		`const GROWN = '${grown}';`,
 		`const GROW = ${JSON.stringify(grow).replace(/<\//g, '<\\/')};`, read('bridge/before.js'),
 		source('quality'), source('math'), source('shaders'), source('world'), main, source('audio'), read('bridge/bridge.js')
 	].join('\n');

@@ -13,7 +13,7 @@ import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
-import digTrenches, {keepWeedsOffDitches} from "~/lib/tile-processing/tile3d/trenches";
+import digTrenches from "~/lib/tile-processing/tile3d/trenches";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -41,11 +41,11 @@ export interface Tile3DProviderParams {
 	finePromise?: (positions: Float64Array) => Promise<Float64Array>;
 	/** The game's own ground (#1194), known at every place: Mercator meters of the world in, meters up out, null beyond it */
 	ownLand?: (x: number, z: number) => number | null;
-	/** Cut roads into the slopes they run along (lib/earthworks). Only the new engine can draw that */
+	/** Cut roads into the slopes they run along (lib/earthworks) */
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
-	/** Roads and paths over a bridge get a deck of their own (`roadBridges.ts`, `footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	/** Roads and paths over a bridge get a deck of their own (mapmoor, docs/bridges.md) and are left out of the ground. Null where nothing draws it */
 	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
@@ -54,12 +54,10 @@ export interface Tile3DProviderParams {
 	hooks?: TileHooks;
 }
 
-import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import {getSeaCells} from "~/lib/scenery/sea";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
-import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
-import getRoadBridges, {isInWater} from "~/lib/tile-processing/tile3d/roadBridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -71,11 +69,16 @@ const TileSize = 611.4962158203125;
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
 const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
+/** What of the things that stand about grows */
+const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'rice'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
 const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = new Map();
 const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+/** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
+const WireLength = 50;
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: VectorReader;
@@ -101,13 +104,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
-		const shore = getMapmoor().getShoreOnTile(vectorTile);
+		const map = getMapmoor();
+		const shore = map.getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
-		const mapped = [
-			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		] as const;
-		const roadBridges = this.params.roadBridges ? getRoadBridges(...mapped, this.params.roadBridges) : null;
-		const footbridges = this.params.footbridges ? getFootbridges(...mapped, this.params.footbridges) : null;
+		const mapped = {map: vectorTile, size: 40075016.68 / (1 << zoom), scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)};
+		const roadBridges = this.params.roadBridges ?
+			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers}) : null;
+		const footbridges = this.params.footbridges ? map.getFootbridges({...mapped, rules: this.params.footbridges}) : null;
 		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
 		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
 			const low = footbridges ? lines.filter(line => !footbridges.isRaised(line)) : lines;
@@ -116,7 +119,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		};
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
-		const map = getMapmoor();
 		const isTaiwan = map.isInTaiwan(lat, lon);
 		// The current goes by the lines as mapped, as the tiles around do
 		const waterways = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'waterway');
@@ -144,7 +146,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (roadBridges) {
 			// Benches and statues of the bridge would stand on the water
-			vectorTile.nodes = vectorTile.nodes.filter(node => !(roadBridges.isBelow(node) && isInWater(node, vectorTile.areas)));
+			vectorTile.nodes = vectorTile.nodes.filter(node => !(roadBridges.isBelow(node) && map.isInWater(node, vectorTile.areas)));
 		}
 
 		if (footbridges) {
@@ -200,6 +202,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				)
 			));
 			mappedLots = mappedLots.filter(lot => !isThere(lot.x, lot.z));
+		}
+
+		// Nor any whose walls stand where the game runs something through (#1163)
+		if (hooks.isCrossed) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			extruded = extruded.filter(({descriptor, rings}) => !(
+				(descriptor.type === 'building' || descriptor.type === 'buildingPart') &&
+				hooks.isCrossed(rings[0].nodes.map(node => [node.x + offset.x, node.y + offset.y]))
+			));
 		}
 
 		if (coast) {
@@ -270,8 +282,30 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
 		}
 
+		if (hooks.isBare) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz}) =>
+				!Plants.includes(instanceType) || !hooks.isBare(px + offset.x, pz + offset.y));
+		}
+
+		if (hooks.isStrungAcross) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz, scaleX, rotationY}) => {
+				if (instanceType !== 'wire') {
+					return true;
+				}
+
+				// from its middle half of its length to both ends
+				const [dx, dz] = [-Math.cos(rotationY) * scaleX * WireLength / 2, Math.sin(rotationY) * scaleX * WireLength / 2];
+
+				return !hooks.isStrungAcross(px - dx + offset.x, pz - dz + offset.y, px + dx + offset.x, pz + dz + offset.y);
+			});
+		}
+
 		collection.forestRoom = isForestDense ?
-			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
+			map.getForestRoom({map: woods, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom), laid: collection.projected}) : null;
 
 		if (coast) {
 			const roads = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')
@@ -313,9 +347,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
-		collection.instances = keepWeedsOffDitches(
-			collection.instances, vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		);
+		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md). The ditches are still lines here
+		const occupied = map.createOccupied({
+			scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom),
+			pieces: collection.projected.map(({positionBuffer, textureIdBuffer}) => ({position: positionBuffer, pictures: textureIdBuffer})),
+			getOccupant: ({pictures}, i) => getOccupant(pictures[i]),
+			sources: [map.createDitchLines(vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom))]
+		});
+
+		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
 		collection.earthworks = earthworks?.getBuffers();

@@ -7,7 +7,7 @@
 
 ## 整地和高度（D2，mapmoor#6）
 程式在 mapmoor `src/earthworks/`、`src/terrain/`，說明在那邊的 `docs/ground.md`。Tin 直接呼叫 mapmoor，`src/lib/earthworks/` 只剩數字，`src/app/terrain/` 只剩網址和提示的接線：要改規則改 mapmoor，再照下面換版。
-- 留在 Tin：高度檔網址、快取名 `tiecuo-map`、提示文字、貼圖和水面遮罩（`TileAreaLoader`、`tile-source/`），島的座標、檔名、起點和廟前整平（`island.ts`、`islandLand.ts`）。
+- 留在 Tin：高度檔網址、快取名 `tiecuo-map`、提示文字、遠近兩級高度的載入（`TileAreaLoader`、`tile-source/`），島的座標、檔名、起點和廟前整平（`island.ts`、`islandLand.ts`）。
 - `grid.ts`、`coast.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。
 
@@ -34,6 +34,10 @@
 小溪／水溝、山徑／鋪面步道、堤上的路、沒標示的地（整塊或一片）由 mapmoor 的 `typeLines`、`typeGround` 判（規則和怎麼加在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 抓需要的鄰居圖磚、挑要用哪幾條（`RuleNames`）、改數字（`RuleNumbers`），要在切房子、鋪碼頭之前呼叫。
 - 沒開 `yard`（房子之間鋪水泥）和 `woodside`（樹林邊）：房子四周和樹林的地面這裡已經有定案的畫法（`map-rules.md`「地面」）。要試就把名字加進 `RuleNames`。
 - 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
+
+## 橋（mapmoor#67）
+程式在 mapmoor `src/tile3d/bridges/`，說明在那邊的 `docs/bridges.md`。圖磚 Worker 呼叫 `getRoadBridges`、`getFootbridges`，頁面的 `app/three/bridges.ts` 把周圍圖磚接起來算橋面，`WalkCollision` 用同一份回答人站多高。
+- 留在 Tin：`config.json` 的 `bridges`、開關（`bridgeRules.ts`）、橋面、欄杆、橋墩和吊橋的塔與纜繩怎麼畫。
 
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。

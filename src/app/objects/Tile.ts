@@ -5,21 +5,15 @@ import Camera from "~/lib/core/Camera";
 import Vec2 from "~/lib/math/Vec2";
 import TileExtrudedMesh from "./TileExtrudedMesh";
 import TileProjectedMesh from "./TileProjectedMesh";
-import TileLabelBuffers from "./TileLabelBuffers";
-import Tile3DBuffers, {
-	Tile3DBuffersExtruded,
-	Tile3DBuffersLabels
-} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
+import Tile3DBuffers, {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import TileHuggingMesh from "~/app/objects/TileHuggingMesh";
 import AABB3D from "~/lib/math/AABB3D";
-import Vec3 from "~/lib/math/Vec3";
 import {
 	InstanceStructureSchemas,
 	Tile3DInstanceLODConfig,
 	Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import InstancedObject from "~/app/objects/InstancedObject";
-import TerrainMask from "~/app/objects/TerrainMask";
 import EventEmitter from "~/app/EventEmitter";
 import {OpenedBuilding, Vertex} from "~/app/world/interiors/openBuilding";
 
@@ -147,21 +141,20 @@ export default class Tile extends Object3D {
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
 	public sea: Uint8Array = null;
-	/** See `tile3d/bridges.ts` */
+	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
 	public inFrustum: boolean = true;
 	public distanceToCamera: number = null;
 	public disposed = false;
-	public readonly labelBuffersList: TileLabelBuffers[] = [];
-	public labelsAABB: AABB3D = null;
 	public readonly instanceBuffers: TileInstanceBuffers = new Map();
 
 	public extrudedMesh: TileExtrudedMesh;
 	public projectedMesh: TileProjectedMesh;
 	public huggingMesh: TileHuggingMesh;
-	public terrainMaskMesh: TerrainMask;
+	/** Triangles over the built-up land, two numbers a corner, in tiles */
+	public builtUpLand: Float32Array;
 	/** The buildings around the walking person, hollow. Drawn instead of their solid selves */
 	public interiorMesh: TileExtrudedMesh;
 	public readonly interiors: OpenedBuilding[] = [];
@@ -176,8 +169,6 @@ export default class Tile extends Object3D {
 	public readonly shopFloors: {floor: number[][][]; floorHeight: number}[] = [];
 
 	public readonly usedHeightTiles: Vec2[] = [];
-
-	public terrainMaskSliceIndex: number = null;
 
 	public constructor(x: number, y: number) {
 		super();
@@ -214,10 +205,9 @@ export default class Tile extends Object3D {
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);
 		this.huggingMesh = new TileHuggingMesh(buffers.hugging);
-		this.terrainMaskMesh = new TerrainMask(buffers.terrainMask.positionBuffer);
+		this.builtUpLand = buffers.terrainMask.positionBuffer;
 
 		this.add(this.extrudedMesh, this.projectedMesh, this.huggingMesh);
-		this.updateLabelBufferList(buffers.labels);
 
 		for (const [key, instanceBuffers] of Object.entries(buffers.instances)) {
 			const LOD0 = instanceBuffers.interleavedBufferLOD0;
@@ -284,32 +274,6 @@ export default class Tile extends Object3D {
 		transformOrigin.y = origin.y;
 
 		return transformed;
-	}
-
-	private updateLabelBufferList(buffers: Tile3DBuffersLabels): void {
-		for (let i = 0; i < buffers.text.length; i++) {
-			const text = buffers.text[i];
-			const priority = buffers.priority[i];
-			const mercatorScale = MathUtils.getMercatorScaleFactorForTile(this.x, this.y, 16);
-			const x = this.position.x + buffers.position[i * 3];
-			const y = this.position.y + buffers.position[i * 3 + 1] * mercatorScale;
-			const z = this.position.z + buffers.position[i * 3 + 2];
-
-			const label = new TileLabelBuffers({
-				text,
-				priority,
-				x,
-				y,
-				z
-			});
-			this.labelBuffersList.push(label);
-		}
-
-		const box = buffers.boundingBox;
-		this.labelsAABB = new AABB3D(
-			new Vec3(box.minX, box.minY, box.minZ),
-			new Vec3(box.maxX, box.maxY, box.maxZ)
-		);
 	}
 
 	public updateDistanceToCamera(camera: Camera): void {
@@ -460,7 +424,6 @@ export default class Tile extends Object3D {
 
 		if (this.interiorMesh) {
 			this.remove(this.interiorMesh);
-			this.interiorMesh.dispose();
 			this.interiorMesh = null;
 		}
 
@@ -504,25 +467,10 @@ export default class Tile extends Object3D {
 	public dispose(): void  {
 		this.disposed = true;
 
-		if (this.extrudedMesh) {
-			this.extrudedMesh.dispose();
-			this.extrudedMesh = null;
-		}
-
-		if (this.interiorMesh) {
-			this.interiorMesh.dispose();
-			this.interiorMesh = null;
-		}
-
-		if (this.projectedMesh) {
-			this.projectedMesh.dispose();
-			this.projectedMesh = null;
-		}
-
-		if (this.huggingMesh) {
-			this.huggingMesh.dispose();
-			this.huggingMesh = null;
-		}
+		this.extrudedMesh = null;
+		this.interiorMesh = null;
+		this.projectedMesh = null;
+		this.huggingMesh = null;
 
 		if (this.parent) {
 			this.parent.remove(this);

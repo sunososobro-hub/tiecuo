@@ -1,6 +1,5 @@
-import {jest, describe, expect, it} from "@jest/globals";
+import {describe, expect, it} from "@jest/globals";
 
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import planHouse, {createSides, Point} from "./housePlan";
 import {planPartHouse} from "./partHouse";
 import {furnishGroundInSteps, furnishUpstairs, HidingModels, LeastHidingPlaces} from "./houseRooms";

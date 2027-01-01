@@ -20,9 +20,9 @@ import {zombieLoad} from "~/lib/game/zombieLoad";
 /** Seconds after a shot that still count as shooting: what it stirs up goes on for a while */
 const ShootingTime = 2;
 
-const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '風景'};
+const ModeNames: Record<GameMode, string> = {zombie: '打殭屍', infect: '當殭屍', race: '飆車', relax: '放鬆', guess: '猜地點'};
 
-/** What the new engine tells; the old one has none of it */
+/** What the engine tells; nothing until it is there */
 interface Engine extends System {
 	note?: string;
 	isBuilding?: boolean;
@@ -68,7 +68,7 @@ export function describeGame(systems: SystemManager, getEngine: () => System): v
 		const engine = getEngine() as Engine;
 
 		return [
-			`引擎：${engine?.note ?? '舊引擎'}${engine?.quality ? `｜畫質：${engine.quality.label}` : ''}`,
+			`引擎：${engine?.note ?? '還沒好'}${engine?.quality ? `｜畫質：${engine.quality.label}` : ''}`,
 			`版本：${BUILD_DATE} · ${COMMIT_SHA.slice(0, 7)}`,
 			...(getEnterSeconds() === null ? [] : [`進場秒數：${getEnterSeconds().toFixed(1)}`])
 		];

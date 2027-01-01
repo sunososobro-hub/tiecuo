@@ -51,7 +51,7 @@ test('"survival" of config.json: three values, anything else is hidden (#792)', 
 
 test('?survival brings the survival game in full whatever is set (#775)', () => {
 	expect(survivalEntry('')).toBe('hidden');
-	expect(survivalEntry('?engine=old', 'trial')).toBe('trial');
+	expect(survivalEntry('?fly', 'trial')).toBe('trial');
 	expect(survivalEntry('?survival')).toBe('full');
 	expect(survivalEntry('?menu=1&survival=1', 'hidden')).toBe('full');
 });
@@ -80,7 +80,7 @@ test('the home page is asked for after a reload, also with a place in the addres
 	delete (globalThis as {sessionStorage?: unknown}).sessionStorage;
 });
 
-test('"scenery.tag" of config.json: the words under 「風景」, nothing without (#1031)', () => {
+test('"scenery.tag" of config.json: the words under 「放鬆」, nothing without (#1031)', () => {
 	const heard: string[] = [];
 	const stop = listenSceneryTag(tag => heard.push(tag));
 

@@ -1,0 +1,85 @@
+// The pictures of houses, ground and trees, in the order in which the numbers of `tile3d/textures.ts` name them
+
+/** Four for each: color, normal, mask, glow */
+export const ExtrudedLayers: string[] = [
+	'roofGeneric1Diffuse', 'roofGeneric1Normal', 'roofCommonMask', 'noGlow',
+	'roofGeneric2Diffuse', 'roofGeneric2Normal', 'roofCommonMask', 'noGlow',
+	'roofGeneric3Diffuse', 'roofGeneric3Normal', 'roofCommonMask', 'noGlow',
+	'roofGeneric4Diffuse', 'roofGeneric4Normal', 'roofCommonMask', 'noGlow',
+	'roofTilesDiffuse', 'roofTilesNormal', 'roofTilesMask', 'noGlow',
+	'roofMetalDiffuse', 'roofMetalNormal', 'roofMetalMask', 'noGlow',
+	'roofConcreteDiffuse', 'roofConcreteNormal', 'roofConcreteMask', 'noGlow',
+	'roofThatchDiffuse', 'roofThatchNormal', 'roofThatchMask', 'noGlow',
+	'roofEternitDiffuse', 'roofEternitNormal', 'roofEternitMask', 'noGlow',
+	'roofGrassDiffuse', 'roofGrassNormal', 'roofGrassMask', 'noGlow',
+	'roofGlassDiffuse', 'roofGlassNormal', 'roofGlassMask', 'noGlow',
+	'roofTarDiffuse', 'roofTarNormal', 'roofTarMask', 'noGlow',
+	'facadeGlassDiffuse', 'facadeGlassNormal', 'facadeGlassMask', 'glassGlow',
+	'facadeBrickWallDiffuse', 'facadeBrickWallNormal', 'facadeBrickWallMask', 'noGlow',
+	'facadeBrickWindowDiffuse', 'facadeBrickWindowNormal', 'facadeBrickWindowMask', 'window0Glow',
+	'facadePlasterWallDiffuse', 'facadePlasterWallNormal', 'facadePlasterWallMask', 'noGlow',
+	'facadePlasterWindowDiffuse', 'facadePlasterWindowNormal', 'facadePlasterWindowMask', 'window1Glow',
+	'facadeWoodWallDiffuse', 'facadeWoodWallNormal', 'facadeWoodWallMask', 'noGlow',
+	'facadeWoodWindowDiffuse', 'facadeWoodWindowNormal', 'facadeWoodWindowMask', 'window0Glow',
+	'facadeBlockWallDiffuse', 'facadeBlockWallNormal', 'facadeBlockWallMask', 'window0Glow',
+	'facadeBlockWindowDiffuse', 'facadeBlockWindowNormal', 'facadeBlockWindowMask', 'window1Glow',
+	'facadeTileWallDiffuse', 'facadeTileWallNormal', 'facadeTileWallMask', 'noGlow',
+	'facadeTileWindowDiffuse', 'facadeTileWindowNormal', 'facadeTileWindowMask', 'window1Glow',
+	'facadePebbleWallDiffuse', 'facadePebbleWallNormal', 'facadePebbleWallMask', 'noGlow',
+	'facadePebbleWindowDiffuse', 'facadePebbleWindowNormal', 'facadePebbleWindowMask', 'window1Glow',
+	'facadeStoneWallDiffuse', 'facadeStoneWallNormal', 'facadeStoneWallMask', 'noGlow',
+	'facadeStoneWindowDiffuse', 'facadeStoneWindowNormal', 'facadeStoneWindowMask', 'window1Glow'
+];
+
+/** Three for each: color, normal, mask */
+export const ProjectedLayers: string[] = [
+	'pavementDiffuse', 'pavementNormal', 'pavementMask',
+	'asphaltDiffuse', 'asphaltNormal', 'commonMask',
+	'cobblestoneDiffuse', 'cobblestoneNormal', 'commonMask',
+	'footballPitchDiffuse', 'commonNormal', 'commonMask',
+	'basketballPitchDiffuse', 'basketballPitchNormal', 'commonMask',
+	'tennisPitchDiffuse', 'commonNormal', 'commonMask',
+	'manicuredGrassDiffuse', 'commonNormal', 'commonMask',
+	'cyclewayDiffuse', 'commonNormal', 'commonMask',
+	'railwayDiffuse', 'railwayNormal', 'railwayMask',
+	'rockDiffuse', 'rockNormal', 'rockMask',
+	'sandDiffuse', 'sandNormal', 'sandMask',
+	'hedgeDiffuse', 'hedgeNormal', 'hedgeMask',
+	'woodFenceDiffuse', 'woodFenceNormal', 'woodFenceMask',
+	'concreteFenceDiffuse', 'concreteFenceNormal', 'concreteFenceMask',
+	'asphaltRoadDiffuse', 'asphaltNormal', 'commonMask',
+	'asphaltUnmarkedRoadDiffuse', 'asphaltNormal', 'commonMask',
+	'concreteRoadDiffuse', 'asphaltNormal', 'commonMask',
+	'concreteUnmarkedRoadDiffuse', 'asphaltNormal', 'commonMask',
+	'concreteIntersectionDiffuse', 'commonNormal', 'commonMask',
+	'woodRoadDiffuse', 'woodRoadNormal', 'woodRoadMask',
+	'helipadDiffuse', 'helipadNormal', 'commonMask',
+	'gardenDiffuse', 'gardenNormal', 'commonMask',
+	'soilDiffuse', 'soilNormal', 'soilMask',
+	'grassDiffuse', 'grassNormal', 'commonMask',
+	'forestFloorDiffuse', 'forestFloorNormal', 'forestFloorMask',
+	'chainLinkFenceDiffuse', 'chainLinkFenceNormal', 'chainLinkFenceMask',
+	'metalFenceDiffuse', 'metalFenceNormal', 'metalFenceMask',
+	'stoneWallDiffuse', 'stoneWallNormal', 'stoneWallMask',
+	'concreteWallDiffuse', 'concreteWallNormal', 'concreteWallMask',
+	'farmland0Diffuse', 'farmland0Normal', 'farmlandMask',
+	'farmland1Diffuse', 'farmland1Normal', 'farmlandMask',
+	'farmland2Diffuse', 'farmland2Normal', 'farmlandMask',
+	'gravelDiffuse', 'gravelNormal', 'gravelMask',
+	'dirtRoadDiffuse', 'dirtRoadNormal', 'dirtRoadMask',
+	'sandRoadDiffuse', 'sandRoadNormal', 'sandRoadMask',
+	'railwayTopDiffuse', 'railwayNormal', 'railwayMask',
+	'railDiffuse', 'railwayNormal', 'railwayMask',
+	'pitchGenericDiffuse', 'pitchGenericNormal', 'commonMask',
+	'concreteDiffuse', 'concreteNormal', 'concreteMask',
+	'drainGrateDiffuse', 'commonNormal', 'commonMask',
+	'manholeDiffuse', 'commonNormal', 'commonMask'
+];
+
+/** Two for each: color, normal */
+export const TreePictures: string[] = [
+	'treeTallDiffuse', 'treeTallNormal',
+	'treeCedarDiffuse', 'treeCedarNormal',
+	'treeWideDiffuse', 'treeWideNormal',
+	'treeBanyanDiffuse', 'treeBanyanNormal'
+];

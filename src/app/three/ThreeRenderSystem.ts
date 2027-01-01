@@ -4,6 +4,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
 import '../../../partmoor/smooth/sendless.js';
 import '../../../partmoor/smooth/keepshaders.js';
+import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
@@ -24,9 +25,7 @@ import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
-import {ProjectedLayers} from "~/app/render/textures/createProjectedMeshTexture";
-import {TreePictures} from "~/app/render/textures/createTreeTexture";
+import {ExtrudedLayers, ProjectedLayers, TreePictures} from "~/app/surfaces/pictureLayers";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -42,6 +41,7 @@ import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
 import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuning";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
@@ -103,7 +103,7 @@ const ViewMargin = 120;
 /** Seconds to change to the lens of a person on foot, and back */
 const LongLensSeconds = 0.5;
 
-/** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
+/** An engine that has not started by then, or fails before then, hands over to the light picture (`giveUp`). Milliseconds */
 const StartTime = 30000;
 /** A phone builds shaders more slowly, and slow is not broken */
 const PhoneStartTime = 90000;
@@ -204,7 +204,7 @@ interface InstanceMesh {
 	standSorted: SortedInstances;
 }
 
-/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
+/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. See docs/engine-three.md */
 export default class ThreeRenderSystem extends System {
 	public renderer: any;
 	private isReady: boolean = false;
@@ -223,6 +223,9 @@ export default class ThreeRenderSystem extends System {
 	private frame: number = 0;
 	public heights: GroundHeights;
 	public builtUp: BuiltUpLand;
+	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
+		work();
+	}, {order: 0}));
 	private pictures: PictureArray[] = [];
 	public materials: MapMaterials;
 	public quality: PictureQuality;
@@ -334,6 +337,8 @@ export default class ThreeRenderSystem extends System {
 		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		// before `installDrawAlike`, which keeps the function that draws one mesh: what is left for the next frame leads nobody
+		spreadShaders(this.renderer);
 		installDrawAlike(this.renderer);
 		Partmoor.keepShaders(this.renderer);
 		Partmoor.sendChangedAttributes(this.renderer.backend);
@@ -707,7 +712,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private resize(): void {
-		// The old engine draws one pixel for each pixel of the page; a phone has three, half of them is a fair middle
+		// A phone has three, half of them is a fair middle
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
@@ -1195,6 +1200,7 @@ export default class ThreeRenderSystem extends System {
 		yield* this.builtUp.add(tile);
 		yield;
 
+		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
 		this.placeTile(tile, group);
 		this.building.delete(tile);
@@ -1242,6 +1248,19 @@ export default class ThreeRenderSystem extends System {
 		return mesh;
 	}
 
+	/** A house stands there, or a shop with its pavement. There is none where nothing is built up */
+	private isFloor(tile: Tile, localX: number, localZ: number): boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		if (!collision || this.builtUp.getUsage(tile, localX / Config.TileSize, localZ / Config.TileSize) <= 0) {
+			return false;
+		}
+
+		const [x, z] = [tile.position.x + localX, tile.position.z + localZ];
+
+		return collision.getFloorHeight(x, z, this.heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
+	}
+
 	private removeTile(tile: Tile, meshes: TileMeshes): void {
 		this.scene.remove(meshes.group);
 		this.tiles.delete(tile);
@@ -1251,6 +1270,7 @@ export default class ThreeRenderSystem extends System {
 			letGo(meshes.interior);
 		}
 
+		this.occupied.remove(tile);
 		this.parts.forEach(part => part.removeTile?.(tile, meshes.group));
 	}
 

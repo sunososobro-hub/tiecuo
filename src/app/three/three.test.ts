@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import getLayerTable from "./layerTable";
 import {FringeFlag, getGroundKind, getGroundRuns, GroundKind} from "./projectedRuns";
 import {createRingGeometry, fillRing, RingCells, RingCorners} from "./ringGrid";
-import {getOldEngineUrl, isThreeEngine, isWebGLForced} from "./engineChoice";
+import {isWebGLForced} from "./engineChoice";
 import thinOut from "./thinOut";
 import Places, {getPageSize} from "./Places";
 import {GroundLayout, GroundRing, Nobody, packGround} from "./vertexPacking";
@@ -14,13 +14,9 @@ import SettingsContainer from "~/app/settings/SettingsContainer";
 import Config from "~/app/Config";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-test('the new engine draws unless the address asks for the old one', () => {
-	expect(isThreeEngine('')).toBe(true);
-	expect(isThreeEngine('?fly')).toBe(true);
-	expect(isThreeEngine('?fly&engine=old')).toBe(false);
-	expect(isThreeEngine('?fly&engine=three')).toBe(true);
-	expect(isWebGLForced('?engine=three&gpu=webgl')).toBe(true);
-	expect(isWebGLForced('?engine=three')).toBe(false);
+test('WebGPU is left alone when the address says so', () => {
+	expect(isWebGLForced('?fly&gpu=webgl')).toBe(true);
+	expect(isWebGLForced('?fly')).toBe(false);
 });
 
 test('a picture that is named twice is stored once', () => {
@@ -94,14 +90,6 @@ test('what is too small to see is left out, the rest comes in bands from near to
 	expect(Array.from(instances)).toEqual([...near, ...farAndBig]);
 	expect(counts).toEqual([0, 1]);
 	expect(thinOut(all, 5, 0.5, eye, 0, []).instances).toEqual(all);
-});
-
-it('falls back to the old engine at the same place', () => {
-	const url = getOldEngineUrl('https://tiecuo.pages.dev/?fly&engine=three#24.9,121.1,25,0,250');
-
-	expect(isThreeEngine(new URL(url).search)).toBe(false);
-	expect(new URL(url).searchParams.has('fly')).toBe(true);
-	expect(new URL(url).hash).toBe('#24.9,121.1,25,0,250');
 });
 
 describe('picture quality', () => {
@@ -422,7 +410,8 @@ describe('the pages of the ground', () => {
 
 test('a phone leaves less room in the pages of the ground', () => {
 	// a computer: as it always was
-	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 262144, 300000]);
+	expect([getPageSize(0, 300, false), getPageSize(65536, 300, false), getPageSize(131072, 300, false), getPageSize(0, 300000, false)]).toEqual([65536, 65536, 131072, 300000]);
+	expect(getPageSize(1e6, 300, false)).toBe(262144);
 	expect([getPageSize(0, 300, true), getPageSize(4096, 300, true), getPageSize(12288, 300, true)]).toEqual([4096, 4096, 12288]);
 	expect(getPageSize(1e6, 300, true)).toBe(65536);
 	expect(getPageSize(0, 90000, true)).toBe(90000);

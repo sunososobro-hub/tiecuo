@@ -18,7 +18,7 @@ export type Part = typeof Parts[number];
  * Only the name goes out. docs/stats.md says what each one is
  */
 export const Buttons = [
-	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-dive', 'home-board', 'home-settings', 'home-survival', 'home-market',
+	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
 	'choose-ok', 'choose-reroll', 'choose-back', 'continue-game', 'continue-back', 'trial-yes', 'trial-cancel',
 	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
 	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',
@@ -28,6 +28,7 @@ export const Buttons = [
 	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
+	'entry-zombie', 'entry-guess', 'guess-start', 'guess-board', 'guess-back',
 	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',
 	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
 	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
@@ -38,7 +39,9 @@ export const Buttons = [
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
 	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',
 	// not buttons: which game a visit got into, got its first bite in, and played a minute of (#968)
-	'in-infect', 'in-survival', 'in-duel', 'bite-infect', 'minute-infect', 'minute-survival', 'minute-duel'
+	'in-infect', 'in-survival', 'in-duel', 'bite-infect', 'minute-infect', 'minute-survival', 'minute-duel',
+	// not buttons: how far a visit of 當殭屍 got before its first bite (#1295)
+	'first-coach', 'first-nocoach', 'first-walk', 'first-near', 'first-miss', 'first-refill'
 ] as const;
 export type Button = typeof Buttons[number];
 
@@ -146,6 +149,11 @@ function countMinute(): void {
 	if (mode && ++playedSeconds === 60) {
 		pressed(`minute-${mode}`);
 	}
+}
+
+/** Has this visit been to that step */
+export function hasReached(name: Step): boolean {
+	return reached.has(name);
 }
 
 /** Once a page each; sent at once, a phone may close the page without a word */

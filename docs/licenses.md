@@ -8,12 +8,11 @@
 
 | 檔案 | 來源 | 授權 | 商用 |
 |---|---|---|---|
-| `textures/surfaces`、`buildings`、`starmap`、`data`（Inter 圖除外） | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
-| `textures/data/Inter-Regular.webp`、`Inter-Regular.json` | Inter 字型做的字圖 | SIL OFL 1.1 | 可，附聲明 |
+| `textures/surfaces`、`buildings` | 自己畫（meshmoor `tools/surfaces/`）或 meshmoor 材質；本次在空資料夾重跑過，都產得出來 | 自己的／CC0 | 可 |
 | `models/`、`models.json`、`houseParts.json`，以及執行時從 models.jovenven.com 抓的模型、貼圖 | meshmoor | CC0 | 可 |
 | `placeholders.json` | 由上面的貼圖產生 | 同原圖 | 可 |
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
-| `colors.json`、`shaders/`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
+| `colors.json`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
 | `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118），打包時改它的載入方式（`abyssal-garden/README.md`）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
@@ -21,7 +20,7 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把北投到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
@@ -33,6 +32,15 @@
 
 | 代號 | 站 |
 |---|---|
+| `minquan` | 民權西路（地下月台） |
+| `yuanshan` | 圓山 |
+| `jiantan` | 劍潭 |
+| `shilin` | 士林 |
+| `zhishan` | 芝山 |
+| `mingde` | 明德 |
+| `shipai` | 石牌 |
+| `qilian` | 唭哩岸 |
+| `qiyan` | 奇岩 |
 | `beitou` | 北投 |
 | `fuxinggang` | 復興崗 |
 | `zhongyi` | 忠義 |
@@ -40,6 +48,8 @@
 | `zhuwei` | 竹圍 |
 | `hongshulin` | 紅樹林 |
 | `tamsui` | 淡水 |
+
+怎麼坐（#1283）：上車就是乘客，車自己開，每站停 `train.dwell` 秒，到終點折返；V（手機按鈕）換車窗／車頭。站著等人的車不會自己開走。要自己開：`config.json` 的 `train.drive` 改 `true`，或網址加 `drive`（例如 `?train=shipai&drive`）。
 
 形狀分段下載（約 1.4 公里一個檔），開到附近才抓、走遠放掉；前面的軌道還沒到就停在原地。
 
@@ -49,9 +59,9 @@
 
 | 授權 | 套件 |
 |---|---|
-| MIT | react、react-dom、recoil、rbush、dagre、dagre-d3、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs、@proc-geo/core（算屋頂骨架，#1115）、loglevel（它用到的）等 |
-| ISC | d3 系列、earcut、polylabel 等 |
-| BSD | pbf、d3 部分模組、simplify-js、suncalc（README 寫 BSD） |
+| MIT | react、react-dom、recoil、astronomy-bundle、react-icons、react-loading-skeleton、polybooljs、@proc-geo/core（算屋頂骨架，#1115）、loglevel（它用到的）等 |
+| ISC | earcut、polylabel 等 |
+| BSD | pbf、simplify-js、suncalc（README 寫 BSD） |
 | Unlicense | robust-predicates |
 | Boost 1.0 | clipper-lib（算路面形狀，#197） |
 

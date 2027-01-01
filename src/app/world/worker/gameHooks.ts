@@ -5,9 +5,18 @@ import {getRoadRank} from "~/lib/game/cars";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
-import {getLineRail, isOnStation, LineData} from "~/lib/scenery/train";
+import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import type {Tile3DProviderParams} from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
+
+const Towns: WeakMap<LineData, ReturnType<typeof getLineTown>> = new WeakMap();
+const getTown = (line: LineData): ReturnType<typeof getLineTown> => {
+	if (!Towns.has(line)) {
+		Towns.set(line, getLineTown(line));
+	}
+
+	return Towns.get(line);
+};
 
 /** The roads cars drive on (#24) */
 /** One lookup for all tiles of a worker */
@@ -26,7 +35,7 @@ const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 
 /**
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here
- * @param hasLandmarks only the new engine draws the buildings with a model of their own (#462, #466)
+ * @param hasLandmarks the buildings with a model of their own are drawn (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
  * @param line the line it drives, where it is driven: the map's rail along it is left out
  */
@@ -45,7 +54,7 @@ export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, 
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(line ? {isReplacedRail: getRail(line)} : {})
+			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
 		}
 	};
 }

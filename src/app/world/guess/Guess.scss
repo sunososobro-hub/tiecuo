@@ -1,0 +1,154 @@
+// 「猜地點」 (#1100): on <body>, which a phone turns sideways with everything in it
+
+// nothing of the game but its picture: what is not named here could tell where one is
+:global(html.is-guess body > :not(#wrapper):not(.guess-root)), :global(html.is-guess #ui) {
+	display: none !important;
+}
+
+.root {
+	position: fixed;
+	inset: 0;
+	z-index: 2000;
+	pointer-events: none;
+	color: #f1ead8;
+	font: 16px/1.5 'Inter', sans-serif;
+	user-select: none;
+
+	[hidden] {
+		display: none !important;
+	}
+
+	button {
+		pointer-events: auto;
+		min-width: 44px;
+		min-height: 40px;
+		padding: 6px 14px;
+		border: 1px solid #8b8770;
+		border-radius: 8px;
+		background: #2a2c30;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+
+		&:disabled {
+			opacity: 0.4;
+		}
+	}
+
+	button.main {
+		border-color: #e0a33b;
+		background: #e0a33b;
+		color: #1b1408;
+		font-weight: 700;
+	}
+
+	strong {
+		font-size: 22px;
+	}
+}
+
+.cover {
+	position: absolute;
+	inset: 0;
+	overflow: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: safe center;
+	gap: 10px;
+	padding: 16px;
+	background: #14161a;
+	pointer-events: auto;
+}
+
+.results {
+	margin: 0;
+}
+
+.rank {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+
+	input {
+		pointer-events: auto;
+		user-select: text;
+		width: 190px;
+		min-height: 40px;
+		box-sizing: border-box;
+		padding: 0 10px;
+		border: 1px solid #8b8770;
+		border-radius: 8px;
+		background: #000;
+		color: inherit;
+		font: inherit;
+	}
+}
+
+.clock {
+	position: absolute;
+	top: calc(var(--safe-top) + 10px);
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 16px;
+	border-radius: 999px;
+	background: rgba(0, 0, 0, 0.6);
+	font-size: 20px;
+	white-space: nowrap;
+}
+
+.board {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	background: #14161a;
+	pointer-events: auto;
+}
+
+.field {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+
+	canvas {
+		width: 100%;
+		height: 100%;
+		display: block;
+		touch-action: none;
+	}
+}
+
+.zooms {
+	position: absolute;
+	top: calc(var(--safe-top) + 8px);
+	left: calc(var(--safe-left) + 8px);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.source {
+	position: absolute;
+	left: calc(var(--safe-left) + 8px);
+	bottom: 4px;
+	font-size: 11px;
+}
+
+.panel {
+	width: 180px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 12px;
+	padding: 12px calc(var(--safe-right) + 12px) 28px 12px;
+}
+
+.credit {
+	position: absolute;
+	right: calc(var(--safe-right) + 6px);
+	bottom: 4px;
+	font-size: 11px;
+	text-shadow: 0 0 3px #000;
+}

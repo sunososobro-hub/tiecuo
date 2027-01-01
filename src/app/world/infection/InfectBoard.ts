@@ -21,8 +21,9 @@ export interface Board {
 // one for every list of the page: a full or silent server is remembered, and the game goes on without a list
 const online = createOnline();
 
-export const createZombieBoard = (): Board =>
-	createBoard({game: BoardGame, online}) as Board;
+export const createGameBoard = (game: string): Board =>
+	createBoard({game, online}) as Board;
+export const createZombieBoard = (): Board => createGameBoard(BoardGame);
 
 /** Test games, games of two and driven browsers stay off the list */
 export const isListed = (): boolean => !isDebugMode && !isApart() && !navigator.webdriver;
@@ -39,13 +40,13 @@ const NameKey = 'tiecuo-board-name';
 const Style = `
 .infect-board{position:fixed;z-index:60;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(10,4,2,.6);
 padding:max(8px,env(safe-area-inset-top,0px)) 8px max(8px,env(safe-area-inset-bottom,0px));box-sizing:border-box;font:600 16px/1.5 system-ui,sans-serif;color:#f3ead8;text-align:center}
-.infect-board form{display:flex;flex-direction:column;gap:8px;width:min(360px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:14px 18px;border-radius:14px;background:#1c1410;border:2px solid #f3ead8}
+.infect-board form{display:flex;flex-direction:column;gap:8px;width:min(360px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:14px 18px;border-radius:var(--ui-radius-window,14px);background:var(--ui-window,#1e2024);border:2px solid #f3ead8}
 .infect-board p{margin:0}
 .infect-board b{font-size:22px;color:#ff6a55}
 .infect-board input{min-height:44px;box-sizing:border-box;width:100%;border-radius:10px;border:1px solid #f3ead8;background:#000;color:#fff;font:600 17px system-ui,sans-serif;padding:0 10px}
 .infect-board div{display:flex;gap:8px;justify-content:center}
-.infect-board button{flex:1;min-height:44px;border-radius:10px;border:2px solid #f3ead8;background:transparent;color:#f3ead8;font:700 15px system-ui,sans-serif;touch-action:manipulation}
-.infect-board button[type=submit]{background:#a3301f}
+.infect-board button{flex:1;min-height:44px;border-radius:var(--ui-radius,10px);border:1px solid var(--ui-line,#fff5);background:transparent;color:#fff;font:700 15px system-ui,sans-serif;touch-action:manipulation}
+.infect-board button[type=submit]{background:var(--ui-accent,#b3261e)}
 .infect-board [hidden]{display:none}
 `;
 

@@ -12,6 +12,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {getAskedStart, LineData, TrainConfig, TrainSegment} from "~/lib/scenery/train";
 import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
 
 // The scenery train on the map (#1163): the track, stations and viaducts of src/resources/train/ set on this game's land,
 // the stand-in cars, and the ride. Where things are is world/train/TrainLine
@@ -315,7 +316,18 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 			return top === null ? null : {x, z, feet: top};
 		},
-		floor, blocks: (): boolean => false
+		floor,
+		// a station under the ground: the feet go below the land, and no farther than the platform does
+		isSunk: (x, z): boolean => {
+			const at = toLine(x, z);
+
+			return train.isUnderground(at.x, at.z);
+		},
+		blocks: (x, z, feet): boolean => {
+			const {x: nowX, z: nowZ} = systemManager.getSystem(ControlsSystem).personPosition;
+
+			return mover.isSunk(nowX, nowZ) && floor(x, z, feet) === null;
+		}
 	};
 
 	/** How fast the train may go the way it goes, or would go */
@@ -368,7 +380,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			return ride;
 		},
 		get canLeave(): boolean {
-			return Math.abs(train.state.speed) < 0.5 && !train.isInTunnel;
+			return Math.abs(train.state.speed) < 0.5 && train.canGetOut;
 		},
 		exit: (): {x: number; z: number} | null => {
 			const {collision} = systemManager.getSystem(ControlsSystem);
@@ -419,6 +431,15 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 	let wait = 0;
 	let drawn = 0;
+
+	const {steepest, steepestFoot} = settings.over;
+
+	// bridges of the map across the line go over it (three/bridges.ts); their sizes are said there
+	context.underpass = {
+		version: (): number => train.version,
+		road: train.getUnderpass(origin, scale, RoadThickness, steepest),
+		foot: train.getUnderpass(origin, scale, FootThickness, steepestFoot)
+	};
 
 	systemManager.getSystem(RideSystem).train = handle;
 	follow();

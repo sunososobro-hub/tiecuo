@@ -7,7 +7,7 @@ export interface TileRoad {
 	/** Half the width of the carriageway, map units */
 	half: number;
 	oneway: boolean;
-	/** It has a deck of its own, see `bridges.ts` */
+	/** It has a deck of its own, see `app/three/bridges.ts` */
 	isBridge?: boolean;
 }
 
@@ -27,6 +27,12 @@ export interface TileHooks {
 	isTaken?: (x: number, z: number) => boolean;
 	/** For a tile with its middle here: the levels of houses the map says nothing about, and the most upper floors of those along streets. Empty: as the map code has it */
 	getHouseLevels?: (lat: number, lon: number) => {houseLevels?: [number, number]; mostUpperFloors?: number};
+	/** True where the outline of a building of the map (x north, z east, Mercator meters) is in the way of something of the game's: it is not made */
+	isCrossed?: (ring: [number, number][]) => boolean;
+	/** True where the game lets no plant of the map stand, in Mercator meters */
+	isBare?: (x: number, z: number) => boolean;
+	/** True where a wire from a to b (map meters) hangs across something of the game's: it is not strung, the poles stay (#1163) */
+	isStrungAcross?: (ax: number, az: number, bx: number, bz: number) => boolean;
 	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
 	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

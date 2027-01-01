@@ -384,6 +384,7 @@ export function getGivenFloor({offsetBuffer, floorBuffer}: Tile3DBuffersExtruded
  * @param neighbors outlines of houses around it which are not in the buffers
  * @param seed decides the looks of the house, its rooms and stairs
  * @param hasRooms without them the ground floor is one room, and there is nothing above
+ * @param meter map units in one real meter at this place, only for telling a home by its size
  */
 export default function openBuilding(...building: Parameters<typeof openBuildingInSteps>): OpenedBuilding | null {
 	return finish(openBuildingInSteps(...building));
@@ -398,7 +399,8 @@ export function *openBuildingInSteps(
 	obstacles: Obstacle[] = [],
 	neighbors: number[][][] = [],
 	seed: number = 1,
-	hasRooms: boolean = false
+	hasRooms: boolean = false,
+	meter: number = 1
 ): Generator<void, OpenedBuilding | null> {
 	const source: Vertex[] = [];
 
@@ -866,7 +868,7 @@ export function *openBuildingInSteps(
 			}
 		}
 
-		return yield* planHouseInSteps({floors, unit: 1, seed, door});
+		return yield* planHouseInSteps({floors, unit: 1, meter, seed, door});
 	}
 
 	const house = hasRooms ? yield* plan() : null;

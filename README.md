@@ -1,6 +1,6 @@
 # 屍戰鬼島 tiecuo
 
-殭屍遊戲，世界是一張 3D 台灣地圖。**[▶ 開來玩](https://tiecuo.pages.dev)**
+殭屍遊戲，世界是一張 3D 台灣地圖。**[▶ 開來玩](https://tin.jovenven.com)**
 
 <img src="docs/shots/readme/demo.gif" width="100%" alt="當殭屍：沿著海邊走過一排機車">
 
@@ -36,7 +36,7 @@ flowchart LR
 <details>
 <summary><b>開發說明（玩法細節、怎麼跑、怎麼換素材）</b></summary>
 
-這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tiecuo.pages.dev
+這是殭屍遊戲《屍戰鬼島》，3D 台灣地圖是它的世界：讓地圖裡的台灣長得像台灣。房子和道路資料 © [OpenStreetMap](https://www.openstreetmap.org/copyright) 貢獻者。看成品：https://tin.jovenven.com
 
 Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，StrandedKitty）。
 
@@ -46,8 +46,8 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 - 沒標樓高的小房子，猜成 2 到 4 層透天厝；一部分平屋頂加蓋鐵皮，外牆換成台灣常見的瓷磚色。OpenStreetMap 上有標的一律照標的畫，規則在 `src/lib/tile-processing/tile3d/taiwan`
 - 電線杆、公車亭、樹這些物件都來自自家的 [meshmoor](https://github.com/sunososobro-hub/meshmoor)（CC0），從 R2 下載，抓不到就用內建的。不要放別人的模型
-- 網址不帶 `#` 打開時先到首頁，背景同時載入；按「當殭屍」直接進場：你是第一個殭屍，把附近的活人都咬成同伴就贏（#728）。首頁是直列的模式清單（partmoor `modelist`，加模式改 `Menu.tsx` 的 `homeModes`）；打殭屍（生存）是清單裡標「開發中」的那列，第一次按先提醒（#792；`config.json` 的 `survival` 可改 `hidden`、`trial`、`full`，網址加 `?survival` 一律叫出來）；它不選角，用預設主角直接進場（#734；`src/app/menu`、`lib/game/who.ts`）；房子和路蓋好前蓋著一張進度條（`menu/entering.ts`）。舊存檔按「繼續」（標「打殭屍的進度」），開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
-- 手機一律畫成橫的（#574、#607）：按開始會試著全螢幕並鎖橫向；網頁還是直的（鎖直向、App 內建瀏覽器），就把 `<body>` 轉 90 度，從首頁就是橫的。只有 `src/app/sideways/turn.ts` 知道這件事：`innerWidth`、`clientX`、`getBoundingClientRect`、`matchMedia` 在手機上問到的都已經是橫的，照平常寫就好；樣式的 `vw`、`vh`、`env(safe-area-inset-*)` 照平常寫，打包時由 `tools/turn-loader.js` 換成變數（不要寫 `${n}vw` 這種拼出來的，換不到）。要自己貼到 `<html>` 上的東西不會跟著轉，一律放進 `<body>`。平板、電腦不管。觸控檢查：`tools/phone-touch.play.js`（怎麼跑寫在檔頭）
+- 網址不帶 `#` 打開時先到首頁，背景同時載入；按「當殭屍」直接進場：你是第一個殭屍，把附近的活人都咬成同伴就贏（#728）。首頁是分成殭屍模式、放鬆模式的兩層清單（partmoor `homepage`；增刪、排序、改名改 `config.json` 的 `home`，見 `docs/tuning.md`）；打殭屍（生存）是標「測試中」的那列，第一次按先提醒（#792；`config.json` 的 `survival` 可改 `hidden`、`trial`、`full`，網址加 `?survival` 一律叫出來）；它不選角，用預設主角直接進場（#734；`src/app/menu`、`lib/game/who.ts`）；房子和路蓋好前蓋著一張進度條（`menu/entering.ts`）。舊存檔按「繼續」（標「打殭屍的進度」），開新的不會蓋掉（`lib/game/slots.ts`）。背景裡的家人在家裡（吃家裡的乾糧，離開網頁那段不吃；只有大人），機車、汽車停在門口（`lib/game/family.ts`；只有新引擎畫得出家人）。拍圖 `MENU=1 MESHMOOR=../meshmoor node tools/preview.mjs <資料夾>`
+- 手機一律畫成橫的（#574、#607）：按開始會試著全螢幕並鎖橫向；網頁還是直的（鎖直向、App 內建瀏覽器），就把 `<body>` 轉 90 度，從首頁就是橫的。只有 partmoor 的 `sideways` 知道這件事（副本在 `partmoor/sideways/`，接線 `src/app/sideways.ts`，版本固定、不跟線上換版）：`innerWidth`、`clientX`、`getBoundingClientRect`、`matchMedia` 在手機上問到的都已經是橫的，照平常寫就好；樣式的 `vw`、`vh`、`env(safe-area-inset-*)` 照平常寫，打包時由 `tools/turn-loader.js` 換成變數（不要寫 `${n}vw` 這種拼出來的，換不到）。要自己貼到 `<html>` 上的東西不會跟著轉，一律放進 `<body>`。平板、電腦不管。觸控檢查：`tools/phone-touch.play.js`（怎麼跑寫在檔頭）
 - 手機的按鈕（#573）：位置和大小只在 `src/lib/game/phoneControls.ts` 那張表，樣子在 `world/story/PhoneHud.scss`，接線在 `systems/PhoneHudSystem.ts`。新的動作照舊用 `getActionDock().show()`：要出現在「射」旁邊就把鍵名加進 `NearKeys`，沒加的自動收進「⋯」。`?fly`、`?debug` 用舊的排法。開車：油門按住才走，拇指可以滑到煞車再滑回（#613；`Pedals`，觸控檢查 `tools/phone-drive.play.js`）
 - 起床的屋子門沒鎖，第三人稱走路，V 切第一人稱；帶 `#` 的網址，距離 100 公尺內的直接站在那一點第三人稱走路（重新整理回到同一點），更遠的照舊是飛行模式；`?fly#…` 一律飛行。飛行操作跟城下之戰一樣；按 F 切到地圖模式
 - 開場只載必要的，貼圖先用模糊小圖頂著，背景慢慢換成清楚的
@@ -91,7 +91,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 
 **Streets GL** is a real-time 3D map renderer built for visualizing [OpenStreetMap](https://www.openstreetmap.org/) data with a heavy focus on eye-candy features.
 
-The whole project is written in Typescript. Rendering uses three.js with WebGPU (`src/app/three`, the default, falling back to WebGL2; see [docs/engine-three.md](docs/engine-three.md)). The original Streets GL renderer, a custom WebGL2 library with a render graph, is still available with `?engine=old`. Geometry generation is done on the fly; supported map features include but are not limited to complex building shapes (according to the de-facto standard [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) schema), roads and paths, trees, etc.
+The whole project is written in Typescript. Rendering uses three.js with WebGPU (`src/app/three`, the default, falling back to WebGL2; see [docs/engine-three.md](docs/engine-three.md)). The original Streets GL renderer, a custom WebGL2 library with a render graph, has been removed (#1065); it is in the history of this repository and in [Streets GL](https://github.com/StrandedKitty/streets-gl). Geometry generation is done on the fly; supported map features include but are not limited to complex building shapes (according to the de-facto standard [Simple 3D Buildings](https://wiki.openstreetmap.org/wiki/Simple_3D_Buildings) schema), roads and paths, trees, etc.
 
 The goals of this project include providing a way to explore the feature-rich OSM database in 3D, promoting open data, and offering a way for the mapping community to easily validate the map by visual means.
 
@@ -103,7 +103,7 @@ The goals of this project include providing a way to explore the feature-rich OS
 
 ## ⭐ Features
 
-This list comes from Streets GL; some effects exist only in the old renderer (`?engine=old`).
+This list comes from Streets GL; some effects existed only in its own renderer, which is gone.
 
 - Support for the most common OpenStreetMap features
 - Configurable time of day
@@ -138,11 +138,8 @@ Map tiles are served from a small Node.js server located at [tiles.streets.gl](h
 
 This repository includes several separable modules without any external dependencies that can be used in other projects with minimal modifications.
 
-- [renderer](src/lib/renderer) — a simple WebGL2 renderer built from scratch, used by the old engine (`?engine=old`).
-- [render-graph](src/lib/render-graph) — a minimal render graph (a.k.a. frame graph) implementation for easier rendering pipeline management. It automatically reorders render passes each frame, taking into account their dependencies, and culls out render passes that don't contribute to the final image. It also does basic memory management for framebuffers.
 - [math](src/lib/math) — math utilities.
 - [core](src/lib/core) — includes scene graph and some basic classes that describe a 3D scene. Depends on `math`.
-- [bmfont](src/lib/bmfont) — a bitmap text geometry generator optimized for large bitmaps and real-time use.
 
 ## 💡 Contributing
 

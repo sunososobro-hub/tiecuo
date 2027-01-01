@@ -27,7 +27,7 @@ function createCanvases(): {made: {calls: string[]}[]} {
 }
 
 const createTile = (triangles: number): any => ({
-	x: 0, y: 0, forestRoom: null, terrainMaskMesh: {vertices: new Float32Array(triangles * 6)}
+	x: 0, y: 0, forestRoom: null, builtUpLand: new Float32Array(triangles * 6)
 });
 
 const count = (calls: string[], name: string): number => calls.filter(call => call === name).length;

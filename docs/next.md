@@ -35,7 +35,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 
 程式本來就會畫高低，設定預設也是開的，所以先找出線上為什麼是平的，不要重寫。
 
-- 高度怎麼來：`EsriElevationFetcher.ts` 抓 Esri 的 LERC 圖磚 → `TerrainHeightLoader` → 地面（`terrainRingHeight.frag`）和房子、路（`TerrainHeightProvider`）
+- 高度怎麼來：`EsriElevationFetcher.ts` 抓 Esri 的 LERC 圖磚 → `TerrainHeightLoader` → 地面（`three/GroundHeights.ts`）和房子、路（`TerrainHeightProvider`）
 - **頭號嫌疑（還沒證實）**：每張圖磚抓失敗只印一行 error，然後當成高度 0，畫面就是整片平的，不會有別的提示。線上先看主控台和 Network 的 `elevation3d.arcgis.com`、`/misc/lerc-wasm.wasm`；瀏覽器存的設定也可能把 `terrainHeight` 關掉。失敗要重試，並且看得出來
 - 也可能有高度、只是不明顯：楊梅是緩坡台地。先查鏡頭附近幾點的實際高度再下結論，不要直接把高度乘大
 - `tools/preview.mjs` 有假的高度（鎮北邊一道台地邊、東邊一座山）；`FLAT=1` 拿掉，可以看抓不到時的紅字
@@ -44,7 +44,7 @@ a8e1f17 已上線（12-25 16:54，`deploy.yml` 手動跑成功，版本 290b988�
 
 ## 現成的東西
 
-- 地面：著色器 `src/resources/shaders/terrain.frag`，混地面的方法是 partmoor 的 `ground`（`chunks/ground.glsl` 是複製品，到 partmoor 改）。貼圖在 meshmoor `base/textures/`：改那邊的 `tools/surfaces/ground.py`，再 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py`。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：meshmoor 的 `tools/surfaces/drawn.py`，拿回來的指令同上
+- 地面：畫法 `src/app/three/materials.ts`、`groundNodes.ts`，混地面的方法是 partmoor 的 `ground`。貼圖在 meshmoor `base/textures/`：改那邊的 `tools/surfaces/ground.py`，再 `node tools/library_textures.mjs ../meshmoor && python3 tools/textures.py`。其他貼圖（路、球場、鐵軌、圍牆、屋頂、外牆、星空）12-25 換成自己畫的：meshmoor 的 `tools/surfaces/drawn.py`，拿回來的指令同上
 - 哪裡算鎮上：mapmoor `townDensity.ts` 的 `getDensityMap`。房子的位置也在那裡，路邊的東西可以跟著房子放，走同一套實例（`Tile3DInstance`）
 - 電線杆模型是 `utilityPole`，地圖上已經會畫；電線接法看 mapmoor 的 `PowerlineHandler.ts`。機車在 meshmoor `styles/taiwan/lowpoly/vehicles/scooter.glb`，還沒登記到 `tools/models.mjs`，全部是紅的，要能換色
 

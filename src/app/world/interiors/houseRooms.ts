@@ -18,6 +18,8 @@ export const HidingModels = [
 ];
 /** Put into rooms of a home that has too few of these, the big one where there is room for it */
 const ExtraHidingPlaces = ['wardrobe', 'prop_trunk'];
+/** So often a living room is furnished until there is a sofa in it */
+const LivingRoomTries = 5;
 
 type Door = OpenedBuilding['door'];
 
@@ -230,17 +232,36 @@ function *furnishRoom(
 	const kinds = planned ? [planned[i]] : level > 0 ? UpperRooms : isFront ? GroundRooms : BackRooms;
 	// neighboring rooms must not start from neighboring numbers: their first draws are alike
 	const own = (seed + (level * 31 + i) * 15485863) % 2147483646;
-
-	const furniture = yield* furnishInSteps(
-		getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), own, house.unit, kinds, extra
-	);
-
-	// the bathroom of a home is small: a cart or a locker besides the shower leaves nobody room to be down in it
-	const fitting = planned?.[i] === '浴室' ? furniture.filter(f => f.model === 'shower_stall') : furniture;
-
 	const stops = getStops(house, level, sides, isFront ? door : null);
 
-	return yield* (planned ? clearHomeWays : clearWays)(house, sides, fitting, stops);
+	function *put(from: number): Generator<void, Furniture[]> {
+		const furniture = yield* furnishInSteps(
+			getRoom(house, level, i, isFront ? door : null, isFront ? avoided : []), from, house.unit, kinds, extra,
+			house.meter ?? house.unit
+		);
+
+		// the bathroom of a home is small: a cart or a locker besides the shower leaves nobody room to be down in it
+		const fitting = planned?.[i] === '浴室' ? furniture.filter(f => f.model === 'shower_stall') : furniture;
+
+		return yield* (planned ? clearHomeWays : clearWays)(house, sides, fitting, stops);
+	}
+
+	const first = yield* put(own);
+
+	// a living room without its sofa is furnished anew: what was put in first often left it in the way (#1189)
+	for (let n = 1; planned?.[i] === '客廳' && n < LivingRoomTries; n++) {
+		if (first.some(f => f.model === 'sofa')) {
+			break;
+		}
+
+		const next = yield* put((own + n * 32452843) % 2147483646);
+
+		if (next.some(f => f.model === 'sofa')) {
+			return next;
+		}
+	}
+
+	return first;
 }
 
 const isFrontRoom = ({storeys}: House, level: number, sides: Side[], door: Door): boolean => (
@@ -250,8 +271,9 @@ const isFrontRoom = ({storeys}: House, level: number, sides: Side[], door: Door)
 /** What each room of a floor is for, null where that is left to chance */
 function planStorey(house: House, level: number, door: Door): string[] | null {
 	const {rooms} = house.storeys[level];
-	const areas = rooms.map(sides => getArea(sides, house.unit));
-	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, house.unit), 0);
+	const meter = house.meter ?? house.unit;
+	const areas = rooms.map(sides => getArea(sides, meter));
+	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, meter), 0);
 	const [flight] = level > 0 ? house.flights : [];
 	const middle = flight && getStrip(flight, flight.run / 2, flight.run / 2, 0, 0)[0];
 	const stairs = middle ? rooms.findIndex(sides => isInRing(middle[0], middle[1], getCorners(sides))) : -1;

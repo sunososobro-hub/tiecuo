@@ -18,6 +18,7 @@ interface Shader {
 
 import type {Report} from "~/lib/report/reportFields";
 import {getCard} from "~/lib/perf/perfRecord";
+import {CrashTrail, Note} from "~/app/crashTrail";
 
 export interface Loss {
 	at: number;
@@ -75,6 +76,9 @@ export class LossRecord {
 	private getReport: () => string = () => '';
 	private getFacts: () => Report = (): Report => ({});
 	private made: Loss = null;
+	private readonly trail: CrashTrail = new CrashTrail();
+	/** The page before did not close properly: goes with the next problem report */
+	private before: string = '';
 
 	/**
 	 * @param getState what is being played and how it is drawn, a few words each
@@ -91,6 +95,7 @@ export class LossRecord {
 	public watch(renderer: any): void {
 		this.renderer = renderer;
 		this.card = getCard(renderer);
+		this.trail.start(tabs => this.note(tabs), note => this.keepCrash(note));
 		const {backend} = renderer;
 		const create = backend?.createRenderPipeline;
 
@@ -106,6 +111,37 @@ export class LossRecord {
 
 			return create.call(backend, renderObject, ...more);
 		};
+	}
+
+	/** What the page is doing, should it die before it can say anything (#1249) */
+	private note(tabs: number): {short: string; text: string} {
+		const memory = readMemory(this.renderer);
+		const heap = (globalThis.performance as any)?.memory;
+		const mb = (bytes: number): number => Math.round(bytes / MB);
+		const state = LossRecord.ask(this.getState, []);
+		const parts = [
+			`第 ${Math.round(this.seconds)} 秒`, ...state, `分頁 ${tabs}`, memory && say(memory),
+			heap && `JS ${mb(heap.usedJSHeapSize)}/${mb(heap.jsHeapSizeLimit)} MB`
+		].filter(Boolean);
+
+		return {short: parts.join('｜'), text: [
+			parts.join('｜'),
+			`最高：${this.peak ? `第 ${Math.round(this.peak.at)} 秒 ${say(this.peak.memory)}` : '不知道'}`,
+			`最後編的著色器：${this.shaders.map(({name, at}) => `第 ${Math.round(at)} 秒 ${name}`).join('、') || '沒有'}`,
+			`之前的繪圖錯誤：${this.errors.map(({name}) => name).join('、') || '沒有'}`
+		].join('\n')};
+	}
+
+	private keepCrash({at, short, text}: Note): void {
+		this.before = `上次分頁沒有正常關閉：${short}`;
+
+		try {
+			localStorage.setItem(Key, JSON.stringify({at, short: this.before, text: [
+				'=== 分頁沒有正常關閉的紀錄 ===', `最後記到：${new Date(at).toISOString()}`, text
+			].join('\n')}));
+		} catch (e) {
+			// full or not allowed
+		}
 	}
 
 	private static push<T>(list: T[], one: T, most: number): void {
@@ -150,7 +186,7 @@ export class LossRecord {
 	/** The record as it is now, for a problem report. @param why what has just gone wrong, if anything has */
 	public facts(why?: string): Report {
 		const known = LossRecord.ask(this.getFacts, {});
-		const errors = [why, ...this.errors.map(one => one.name), ...known.errors ?? []].filter(Boolean);
+		const errors = [why, this.before, ...this.errors.map(one => one.name), ...known.errors ?? []].filter(Boolean);
 
 		return {
 			...known,
@@ -168,6 +204,9 @@ export class LossRecord {
 		if (this.made) {
 			return this.made;
 		}
+
+		// written down here: the note of a living page is not needed any more
+		this.trail.end();
 
 		const why = describeReason(reason);
 		const memory = readMemory(this.renderer);

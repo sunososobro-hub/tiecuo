@@ -14,8 +14,10 @@ import {withLook} from "~/lib/game/look";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyScenery, applySpawn, applySurvival} from "~/lib/game/mode";
 import {applyDuel} from "~/lib/game/duel";
+import {applyGuess} from "~/lib/game/guess";
 import {soundFiles} from "../../street/sounds";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import unzip from './unzip';
 
 const LibraryURL = 'https://models.jovenven.com/';
 const LibraryGame = 'tiecuo';
@@ -25,7 +27,7 @@ const ConfigURL = '/config.json';
 const LibraryTimeout = 20000;
 /** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
 const PinnedTimeout = 8000;
-/** The very first pictures hold up the start: they do not wait for the library longer than this */
+/** The start does not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
 
 /** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
@@ -93,6 +95,11 @@ export default new class ModelLibrary {
 		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
 
+	/** The list and the config have come, or the library is too slow to hold up the start for it */
+	public async waitForStart(): Promise<void> {
+		await Promise.race([this.ready, new Promise(resolve => setTimeout(resolve, FirstFrameTimeout))]);
+	}
+
 	/** How many files the library's list did not have, so the bundled copy stands in */
 	public getMissingCount(): number {
 		return this.missing.size;
@@ -121,21 +128,12 @@ export default new class ModelLibrary {
 
 	/**
 	 * Where to get a flat texture, best first. `local` is its bundled copy
-	 * @param isFirst needed before the first frame: a slow library is not waited for
 	 */
-	public async getTextureURLs(local: string, isFirst: boolean = false): Promise<string[]> {
+	public async getTextureURLs(local: string): Promise<string[]> {
 		const path = Textures[local];
 
 		if (!path) {
 			return [local];
-		}
-
-		if (isFirst) {
-			const late = new Promise<boolean>(resolve => setTimeout(() => resolve(true), FirstFrameTimeout));
-
-			if (await Promise.race([this.ready.then(() => false), late])) {
-				return [local];
-			}
 		}
 
 		await this.ready;
@@ -188,7 +186,7 @@ export default new class ModelLibrary {
 					throw new Error(`Status: ${response.status}`);
 				}
 
-				return read(await response.arrayBuffer());
+				return read(await unzip(await response.arrayBuffer()));
 			} catch (e) {
 				console.error(`Failed to load ${url}`, e);
 			}
@@ -268,7 +266,7 @@ export default new class ModelLibrary {
 	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchSwaps(): Promise<void> {
 		const config = await this.fetchJSON(ConfigURL, PinnedTimeout, 'no-cache', '');
-		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel} = config;
+		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess} = config;
 		const {tuning, materials} = withLook(config, undefined, isIslandShown() ? 'scenery' : null);
 
 		applyTuning(tuning);
@@ -278,6 +276,7 @@ export default new class ModelLibrary {
 		applySurvival(survival);
 		applyScenery(scenery);
 		applyDuel(duel);
+		applyGuess(guess);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

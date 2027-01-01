@@ -3,7 +3,7 @@ import SlippyMapSystem from "~/app/systems/SlippyMapSystem";
 import MathUtils from "~/lib/math/MathUtils";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
-/** The flat map, seen from far up: the same picture tiles the old engine draws (SlippyMapPass) */
+/** The flat map, seen from far up: the picture tiles of SlippyMapSystem */
 export default function createFlatMap(context: ThreeContext): ThreePart {
 	const scene = new THREE.Scene();
 	const meshes: Map<HTMLImageElement, any> = new Map();

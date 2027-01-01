@@ -2,7 +2,7 @@ import {DoorWidth, WallThickness} from "./openBuilding";
 import type {OpenedBuilding} from "./openBuilding";
 import {HouseDoorway} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {createRandom} from "../../../street/interior";
-import {isMoving, isRaised, ShutterHalf, ShutterHandle, ShutterState} from "./shutters";
+import {isRaised, ShutterHalf, ShutterState} from "./shutters";
 
 // The front doors of the houses one can walk into: shut at first, some of them locked. Only door handles, no breaking
 // in and no electronic locks (issue #14). Nothing here tells whether somebody is at home
@@ -11,13 +11,13 @@ import {isMoving, isRaised, ShutterHalf, ShutterHandle, ShutterState} from "./sh
 export const LockedShare = 0.6;
 /** From the middle of the doorway, meters */
 export const DoorReach = 1.9;
-/** The leaf of a townhouse made of parts hangs in the middle of its frame, meters behind the shutter */
+/** Where the way in of a townhouse made of parts is measured from, meters behind the shutter */
 const PartInset = 0.15;
 const SwingTime = 0.45;
 const RattleTime = 0.4;
 const RattleAngle = 0.035;
 
-/** The townhouses made of parts and the buildings drawn on the map have doors of their own size */
+/** The townhouses made of parts have a shutter, the buildings drawn on the map a door */
 export type DoorKind = 'part' | 'map';
 
 /** What is remembered of a door, also after its tile is gone */
@@ -53,13 +53,13 @@ export interface Door {
 	inZ: number;
 	floorHeight: number;
 	scale: number;
-	/** The roll-up shutter it sits in */
+	/** The roll-up shutter that shuts the way in, instead of a leaf */
 	shutter?: ShutterState;
 	/** Whose door it is, as the book of households knows the building (Settlement) */
 	houseId?: number;
 }
 
-/** What a hand can be put to: the small door or the shutter around it. How far it is, in meters */
+/** What a hand can be put to: a door or a shutter. How far it is, in meters */
 export interface DoorHandle {
 	door: Door;
 	isShutter: boolean;
@@ -98,9 +98,6 @@ export function createDoor(
 	};
 }
 
-/** The small door is in its place: no shutter around it, or that one is down */
-export const isDoorThere = ({shutter}: Door): boolean => !shutter || shutter.hasDoor && !isMoving(shutter);
-
 /** Of a point in the coordinates of the tile, in meters: along the front from the middle of the shutter, to the right as seen from the street, and into the house */
 export function getShutterPlace({x, z, alongX, alongZ, inX, inZ, scale}: Door, px: number, pz: number): {along: number; depth: number} {
 	const width = Math.hypot(alongX, alongZ) * scale;
@@ -120,22 +117,16 @@ export function getShutterPose({x, z, alongX, alongZ}: Door): {x: number; z: num
 	return {x: x + alongX * share, z: z + alongZ * share, turn: Math.atan2(-alongZ, alongX)};
 }
 
-/** The nearer of the small door and the shutter, from a point in the coordinates of the tile */
+/** The door, or the shutter of the whole front: from a point in the coordinates of the tile */
 export function getHandle(door: Door, x: number, z: number): DoorHandle {
-	const toDoor = Math.hypot(door.x - x, door.z - z) / door.scale;
-
 	if (!door.shutter) {
-		return {door, isShutter: false, distance: toDoor};
+		return {door, isShutter: false, distance: Math.hypot(door.x - x, door.z - z) / door.scale};
 	}
 
 	const {along, depth} = getShutterPlace(door, x, z);
-	const isThere = isDoorThere(door);
-	// Beside the small door there is one place to take hold of it, otherwise the whole width
-	const reach = isThere ? 0 : ShutterHalf - 0.3;
-	const middle = isThere ? ShutterHandle : 0;
-	const toShutter = Math.hypot(Math.max(0, Math.abs(along - middle) - reach), depth);
 
-	return isThere && toDoor <= toShutter ? {door, isShutter: false, distance: toDoor} : {door, isShutter: true, distance: toShutter};
+	// Taken hold of anywhere along it
+	return {door, isShutter: true, distance: Math.hypot(Math.max(0, Math.abs(along) - (ShutterHalf - 0.3)), depth)};
 }
 
 /** A person at this point would have the shutter on the head */
@@ -146,7 +137,7 @@ export function isUnderShutter(door: Door, x: number, z: number): boolean {
 }
 
 /** One can go in or out without touching a handle */
-export const isWayOpen = ({state, shutter}: Door): boolean => (shutter ? isRaised(shutter) : false) || state.isOpen;
+export const isWayOpen = ({state, shutter}: Door): boolean => shutter ? isRaised(shutter) : state.isOpen;
 
 /** Presses the handle: opens a door, shuts an open one, or finds it locked */
 export function useDoor(state: DoorState): void {
@@ -163,8 +154,8 @@ export function useDoor(state: DoorState): void {
 export const LockedBashes = 3;
 
 /** Shut, so there is something to throw oneself against */
-export const canBash = ({door: {state, shutter}, isShutter, door}: DoorHandle): boolean => (
-	isShutter ? !shutter.isOpen && !isRaised(shutter) : !state.isOpen && isDoorThere(door)
+export const canBash = ({door: {state, shutter}, isShutter}: DoorHandle): boolean => (
+	isShutter ? !shutter.isOpen && !isRaised(shutter) : !state.isOpen
 );
 
 /** One of the dead throws itself against it: it shakes, and in the end it is open for good. True when this blow did that. `isForced`: the player's own blow (#858) */

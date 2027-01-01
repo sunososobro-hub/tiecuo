@@ -49,10 +49,10 @@ function at({door, floorHeight}: Room, depth: number, seconds: number = 0.1): Vi
 }
 
 const reset = ({leaf: {state, shutter}}: Room): void => {
-	Object.assign(state, {isLocked: false, isOpen: !shutter || shutter.hasDoor, swing: 1});
+	Object.assign(state, {isLocked: false, isOpen: !shutter, swing: 1});
 
-	if (shutter && !shutter.hasDoor) {
-		Object.assign(shutter, {isOpen: true, lift: 1});
+	if (shutter) {
+		Object.assign(shutter, {isOpen: true, lift: 1, rest: 0});
 	}
 };
 
@@ -103,7 +103,7 @@ describe('somebody at home', () => {
 
 	it('minds nobody who leaves in time, and none in an empty house, their own, or while held', async () => {
 		const town = await buildTown(0.7, 0.03, 2);
-		const room = listRooms(town).find(({leaf}) => leaf.kind === 'part' && leaf.shutter.hasDoor);
+		const room = listRooms(town).find(({leaf}) => leaf.kind === 'part');
 		const stay = (over: Partial<Neighbourhood>, visitor: Partial<Visitor> = {}): Log => {
 			reset(room);
 			const street = makeStreet(town, over);
@@ -129,28 +129,31 @@ describe('somebody at home', () => {
 		}
 
 		expect(said).toHaveLength(1);
-		// in the doorway the door is not shut on anybody
+		// in the doorway the shutter is not pulled down on anybody
 		householder.update(at(room, 0), around);
-		expect(room.leaf.state.isOpen).toBe(true);
+		expect(room.leaf.shutter.isOpen).toBe(true);
 
 		householder.update(at(room, -2), around);
 		expect(room.leaf.state).toMatchObject({isOpen: false, isLocked: true});
+		expect(room.leaf.shutter.isOpen).toBe(false);
 		expect(out).toHaveLength(0);
 
 		// shut: nobody is to be seen any more
 		room.leaf.state.swing = 0;
+		room.leaf.shutter.lift = 0;
 		householder.update(at(room, -2), around);
 		expect(householder.shown).toBeNull();
 	}, 600000);
 
 	it('is seen as soon as the door opens, not before', async () => {
 		const town = await buildTown(0, 0, 1);
-		const room = listRooms(town).find(({leaf}) => leaf.kind === 'part' && leaf.shutter.hasDoor);
+		const room = listRooms(town).find(({leaf}) => leaf.kind === 'part');
 		const {around, said} = makeStreet(town);
 		const householder = new Householder();
 		const {state, shutter} = room.leaf;
 
 		Object.assign(state, {isOpen: false, isLocked: false, swing: 0});
+		Object.assign(shutter, {isOpen: false, lift: 0});
 		expect(isMoving(shutter) || isRaised(shutter)).toBe(false);
 
 		for (let i = 0; i < 20; i++) {
@@ -158,7 +161,7 @@ describe('somebody at home', () => {
 		}
 
 		expect(householder.shown).toBeNull();
-		state.isOpen = true;
+		Object.assign(shutter, {isOpen: true, lift: 1});
 
 		for (let i = 0; i < 5; i++) {
 			householder.update(at(room, -1.2), around);

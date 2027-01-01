@@ -22,6 +22,7 @@
 | `tile3d/materialNumbers`、`shoreNumbers`、`groundMaterials`、`textures` | 材質代號對哪張貼圖；著色器要在 mapmoor 載完前就用的記號 |
 | `earthworks/grid`、`coast` | 同樣是載完前就要用的數字，`mapmoor.test.ts` 比對 |
 | `tile3d/armourOnTile` | 消波塊的模型、數值和數量 |
+| `tile3d/shoreGravel` | 海邊礫石的高度條件（規則在 mapmoor，高度和哪裡是海只有遊戲知道） |
 | `tile3d/judgedLines`、`trenches`、`handlers/PartHandler`、`toBox`、`providers/Tile3DFromVectorProvider` | 接線：抓鄰居圖磚、把 mapmoor 做的東西放進圖磚 |
 | `vector/providers/fetchVectorTile`、`vectorReader`、`fuji` | 讀哪些檔、快取名 |
 | `vector/providers/pbf/vector_tile.js` | 製圖流程的 `tools/map/check.mjs` 還在用（sunososobro-hub/mapmoor#8） |
@@ -31,6 +32,5 @@
 
 | 檔案 | 單 |
 |---|---|
-| `tile3d/shoreGravel`、`handlers/ShoreGravelHandler`（路到海之間的礫石） | sunososobro-hub/mapmoor#66 |
 | `tile3d/bridges`、`roadBridges`、`footbridges`、`suspension`（橋的幾何和走上去的高度） | sunososobro-hub/mapmoor#67 |
 | `tile3d/forestRoom`（樹林裡哪裡長得下樹） | sunososobro-hub/mapmoor#68 |

@@ -3,7 +3,7 @@ import {
 	DoorHeight, DoorWidth, isOnFloor, isStep, Obstacle, openBuildingInSteps, OpenedBuilding, Vertex
 } from "~/app/world/interiors/openBuilding";
 import {
-	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace, isDoorThere
+	createDoor, createDoorState, Door, DoorHandle, DoorReach, DoorState, getHandle, getShutterPlace
 } from "~/app/world/interiors/doors";
 import {createShutterState, isRaised, ShutterBox, ShutterHalf, ShutterState} from "~/app/world/interiors/shutters";
 import {furnishInSteps} from "~/app/world/interiors/furnish";
@@ -301,7 +301,8 @@ function addInteriorLater(grid: CollisionGrid, interior: OpenedBuilding): void {
 function addDoor(grid: CollisionGrid, door: Door): void {
 	const {state, shutter, hingeX: ax, hingeZ: az, alongX, alongZ, inX, inZ, floorHeight, scale} = door;
 
-	if (shutter && !shutter.hasDoor) {
+	// a shutter is all there is in its front (#1203): addShutter
+	if (shutter) {
 		return;
 	}
 
@@ -311,14 +312,14 @@ function addDoor(grid: CollisionGrid, door: Door): void {
 		// From the feet of somebody who still stands on the lower ground outside
 		grid.addWall({
 			ax, az, bx, bz, bottom: -Infinity, top: floorHeight + 2 * scale,
-			isThere: () => state.isOpen === whenOpen && isDoorThere(door)
+			isThere: () => state.isOpen === whenOpen
 		});
 	}
 }
 
 /** Whatever goes up with it has to be walked around until there is room below it */
 function addShutter(grid: CollisionGrid, shutter: ShutterState, [x, y, z, scale, rotation]: number[]): void {
-	for (const [ax, az, bx, bz] of getShutterWalls(x, z, scale, rotation, shutter.hasDoor)) {
+	for (const [ax, az, bx, bz] of getShutterWalls(x, z, scale, rotation)) {
 		grid.addWall({
 			ax, az, bx, bz, bottom: -Infinity, top: y + ShutterBox * scale, isThere: () => !isRaised(shutter)
 		});

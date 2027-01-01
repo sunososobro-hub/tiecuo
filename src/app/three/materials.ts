@@ -40,7 +40,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {PavedBlock} from "~/app/three/pavedBlocks";
-import {getFinerJoints} from "~/app/three/slabJoints";
+import {YardJoints} from "~/app/three/grassLand";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
 import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
@@ -395,7 +395,7 @@ export default class MapMaterials {
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
-				block: PavedBlock, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
+				block: PavedBlock, joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
 			}, {groundHash, groundNoise, groundTexture, groundYard});
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
@@ -672,9 +672,9 @@ export default class MapMaterials {
 
 			// Concrete before houses: slabs with joints, stains and weeds, as the ground around it (createTerrain)
 			If(id.equal(ProjectedTextures.Concrete), () => {
-				const yard = groundYard(at, float(0.5), place.pixel);
+				const yard = groundYard(at, float(0.5), place.pixel, YardJoints);
 
-				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)).mul(getFinerJoints(at, place.pixel)));
+				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
 			});
 
 			return light({

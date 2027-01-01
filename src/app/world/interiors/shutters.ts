@@ -1,7 +1,7 @@
 import type {DoorState} from "./doors";
 
-// The roll-up shutters of the townhouses made of parts (#223): the whole front of the ground floor opens. The small
-// door in most of them goes up with the shutter it sits in, so it is shut before the shutter moves. Sizes in meters
+// The roll-up shutters of the townhouses made of parts (#223): the whole front of the ground floor opens, and it is
+// the only way in (#1203: no small door in a shutter). Sizes in meters
 
 /** Half the width of the opening */
 export const ShutterHalf = 1.85;
@@ -9,8 +9,6 @@ export const ShutterHalf = 1.85;
 export const ShutterRise = 2.35;
 /** Above this nothing of the curtain is seen: it is in its box. Meters over the floor */
 export const ShutterBox = 2.62;
-/** Along the front, from the middle: where the hand is put to a shutter with a door in it */
-export const ShutterHandle = 0.65;
 /** From this much on a person fits under it */
 export const PassLift = 0.76;
 /** The shutter of a shop that somebody left half open */
@@ -25,22 +23,20 @@ export interface ShutterState {
 	lift: number;
 	/** Seconds that a locked one goes on shaking */
 	rattle: number;
-	/** There is a small door in it */
-	hasDoor: boolean;
 	/** Where it hangs while nobody has touched it: only the half open one is not down */
 	rest: number;
 	/** sRGB, 0xRRGGBB */
 	color: number;
 }
 
-/** @param isHalf left half open: nobody locked it, and there is no small door in it */
+/** @param isHalf left half open: nobody locked it */
 export function createShutterState(isHalf: boolean, color: number): ShutterState {
 	const rest = isHalf ? HalfLift : 0;
 
-	return {isOpen: false, lift: rest, rattle: 0, hasDoor: !isHalf, rest, color};
+	return {isOpen: false, lift: rest, rattle: 0, rest, color};
 }
 
-/** Of a corner of the curtain or its small door, meters over the floor: above the box there is nothing of it, it has rolled up in there */
+/** Of a corner of the curtain, meters over the floor: above the box there is nothing of it, it has rolled up in there */
 export const liftCorner = (y: number, lift: number): number => Math.min(ShutterBox, y + lift * ShutterRise);
 
 /** Shaking moves it by a finger's width */
@@ -49,7 +45,7 @@ export const getShownLift = ({lift, rattle}: ShutterState): number => lift + (ra
 /** High enough to walk through */
 export const isRaised = ({lift}: ShutterState): boolean => lift >= PassLift;
 
-/** Off the ground: the small door cannot be used, it is up there too */
+/** Off the ground, or on its way */
 export const isMoving = ({lift, isOpen}: ShutterState): boolean => lift > 0 || isOpen;
 
 /** Pulls it up or down, or finds it locked. Says what it sounds like */
@@ -64,7 +60,6 @@ export function useShutter(shutter: ShutterState, door: DoorState): 'roll' | 'ra
 
 	shutter.isOpen = !shutter.isOpen;
 	shutter.rest = 0;
-	// it takes the small door along
 	door.isOpen = false;
 
 	return 'roll';

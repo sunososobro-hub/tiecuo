@@ -25,6 +25,8 @@ export interface StreetProp extends Pile {
 /** Somebody sits in it: drawn by StreetSystem with the traffic */
 export interface Driven extends Placed {
 	vehicle: Vehicle;
+	/** Metres the others keep off before and behind it, beside the usual */
+	room: number;
 }
 
 export interface StreetLifePlace {
@@ -136,7 +138,11 @@ export default class StreetLife {
 	public get driven(): Driven[] {
 		const car = this.theft && getTheft(this.theft.scene, this.theft.time).car;
 
-		return [...this.passes.map(pass => ({vehicle: pass.vehicle, ...placePass(pass)})), ...(car ? [{vehicle: this.theft.scene.vehicle, ...car}] : [])];
+		return [
+			...this.passes.map(pass => ({vehicle: pass.vehicle, room: 0, ...placePass(pass)})),
+			// nobody drives up to where they pull somebody out
+			...(car ? [{vehicle: this.theft.scene.vehicle, room: this.theft.time < TheftTimes.goes ? 7 : 0, ...car}] : [])
+		];
 	}
 
 	public get props(): StreetProp[] {

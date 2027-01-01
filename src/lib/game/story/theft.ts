@@ -11,6 +11,10 @@ export interface Theft {
 	isForward: boolean;
 	/** Metres driven from where the car comes from to where it stops */
 	stop: number;
+	/** Metres driven to where it is gone from sight: the end of the street, or something in its way far down it */
+	end: number;
+	/** In its own half of the road, or 0 in the middle */
+	lane: number;
 	vehicle: Vehicle;
 }
 
@@ -23,7 +27,13 @@ export interface Actor extends Placed {
 /** Seconds from the start at which each thing happens */
 export const TheftTimes = {stops: 5, there: 8.5, out: 11, inside: 15, goes: 16, leaves: 27, over: 60};
 /** So far back the car comes from, metres */
-const Approach = 42;
+const Approach = 34;
+/** Farther than this from the player it may appear in plain sight, metres */
+const Unseen = 42;
+/** And at least so far it has to get away, metres */
+const Away = 48;
+/** Metres before the player at which it stops, or past them; what is tried first comes first */
+const Stops = [16, -14, 20, -18, 24, 12, -22, 28];
 const Reach = 1.15;
 
 const bodyOf = (name: string): number => CarKinds.findIndex(({body}) => body === name);
@@ -34,33 +44,42 @@ export function planTheft(street: StreetPath, blocks: readonly Footprint[], draw
 	const {length, paints} = CarKinds[kind];
 	const vehicle: Vehicle = {type: 'car', kind, paint: Math.floor(draw * 7919) % paints.length, rider: 0, length, s: 0, forward: true, left: false, askew: 0};
 
-	for (const [isForward, before] of [[true, 16], [false, 16], [true, -14], [false, -14], [true, 22], [false, 22]] as [boolean, number][]) {
-		const theft: Theft = {street, isForward, stop: (isForward ? street.at : street.length - street.at) - before, vehicle};
-		const spot = placeCar(theft, theft.stop);
+	for (const before of Stops) {
+		for (const [isForward, lane] of [[true, 1], [false, 1], [true, 0], [false, 0]] as [boolean, number][]) {
+			const stop = (isForward ? street.at : street.length - street.at) - before;
+			const theft: Theft = {street, isForward, stop, end: street.length, lane, vehicle};
 
-		if (theft.stop < Approach + 2 || street.length - theft.stop < 60 || !isInView(spot)) {
-			continue;
-		}
+			if (stop < Approach + 1 || street.length - stop < Away || !isInView(placeCar(theft, stop))) {
+				continue;
+			}
 
-		let isClear = true;
+			// not out of thin air: from far off, or from behind the player
+			if (before + Approach < Unseen && isInView(placeCar(theft, stop - Approach))) {
+				continue;
+			}
 
-		for (let run = theft.stop - Approach; isClear && run < street.length; run += 2) {
-			const own = getFootprint(vehicle, placeCar(theft, run));
-			isClear = !blocks.some(block => isOverlapping(own, block, street.scale, 0.2));
-		}
+			for (let run = stop - Approach; run < street.length; run += 2) {
+				const own = getFootprint(vehicle, placeCar(theft, run));
 
-		if (isClear) {
-			return theft;
+				if (blocks.some(block => isOverlapping(own, block, street.scale, 0.2))) {
+					theft.end = run - 3;
+					break;
+				}
+			}
+
+			if (theft.end >= stop + Away) {
+				return theft;
+			}
 		}
 	}
 
 	return null;
 }
 
-function getLane({street, vehicle}: Theft, s: number): number {
+function getLane({street, vehicle, lane}: Theft, s: number): number {
 	const half = getHalf(street, s);
 
-	return Math.min(half / 2, Math.max(0, half - CarKinds[vehicle.kind].width / 2 - 0.3));
+	return lane * Math.min(half / 2, Math.max(0, half - CarKinds[vehicle.kind].width / 2 - 0.3));
 }
 
 function placeCar(theft: Theft, run: number): Placed {
@@ -70,7 +89,7 @@ function placeCar(theft: Theft, run: number): Placed {
 }
 
 /** Metres the car has driven at `t`, or null once it is out of the street */
-function getRun({street, stop}: Theft, t: number): number | null {
+function getRun({end, stop}: Theft, t: number): number | null {
 	const {stops, goes} = TheftTimes;
 
 	if (t < stops) {
@@ -80,7 +99,7 @@ function getRun({street, stop}: Theft, t: number): number | null {
 
 	const run = stop + (t > goes ? Math.min(3.2 * (t - goes) ** 2, 30 + 17 * (t - goes - 3)) : 0);
 
-	return run < street.length ? run : null;
+	return run < end ? run : null;
 }
 
 /** Everything of it at `t` seconds: the car, and who is to be seen */

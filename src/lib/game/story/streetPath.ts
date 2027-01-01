@@ -22,8 +22,8 @@ export interface StreetPath {
 
 /** Two ends nearer than this are one junction, metres */
 const Joint = 2;
-/** A road goes on in another one that does not turn farther than about 70 degrees */
-const Straight = 0.35;
+/** A road goes on in the straightest one there is, round a corner when it has to, but never back: about 105 degrees */
+const Straight = -0.25;
 const MostRoads = 12;
 /** 估：half as wide as this is an alley nobody has to drive through, metres */
 export const NarrowHalf = 1.9;

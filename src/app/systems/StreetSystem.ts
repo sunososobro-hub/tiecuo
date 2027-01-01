@@ -348,8 +348,10 @@ export default class StreetSystem extends System {
 		}
 
 		// those who come down the street in the survival story, and its roadblock: the traffic waits behind them too
-		for (const {vehicle, ...at} of visible ? people.survival?.life.driven ?? [] : []) {
-			this.shown.push({vehicle, ...getFootprint(vehicle, at)});
+		for (const {vehicle, room, ...at} of visible ? people.survival?.life.driven ?? [] : []) {
+			const own = getFootprint(vehicle, at);
+
+			this.shown.push({vehicle, ...own, length: own.length + room * 2});
 
 			if (vehicle.type === 'car') {
 				this.addCar(vehicle, at, scale);

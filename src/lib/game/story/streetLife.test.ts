@@ -237,6 +237,14 @@ describe('the roadblock', () => {
 describe('a car is taken', () => {
 	const scene = planTheft(street(), [], 0.3, () => true);
 
+	test('the car comes from far off or from behind, never out of thin air', () => {
+		const far = ({x, z}: {x: number; z: number}): number => Math.hypot(x - 200, z - 10);
+		expect(far(getTheft(scene, 0).car)).toBeGreaterThan(42);
+		// who looks north sees nothing of what is behind them
+		const north = planTheft(street(), [], 0.3, ({x}) => x > 200);
+		expect(getTheft(north, TheftTimes.stops).car.x).toBeGreaterThan(200);
+	});
+
 	test('it stops, they pull the driver out, get in and drive off; the driver is left behind', () => {
 		const who = (t: number): string[] => getTheft(scene, t).people.map(({id}) => id).sort();
 		const stood = getTheft(scene, TheftTimes.stops).car;

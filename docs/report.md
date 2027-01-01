@@ -7,8 +7,8 @@
 - 伺服器：`functions/api/report.js`，規則是 partmoor 的 `server/report`。D1 `tin-board`（綁定 `BOARD`，只有正式站有）的 `pm_report` 表。
   沒有讀取網址、不存 IP（只在記憶體裡數次數）。
 - 上限：每台瀏覽器一天 10 次；同一位址 10 分鐘 5 次；全站一天 200 件、最多留 2000 件；一件文字 8 KB、截圖 150 KB。
-- 三個接口（排行榜、統計、回報）前面另有 partmoor 的 `guard`（partmoor `docs/quota.md`），全站一天：`board` 5000 次、`ev` 8000 次、
-  `report` 1000 次（UTC 換日）；超過回 429。排行榜滿了遊戲照玩，只是沒有排行榜（`online`）。
+- 四個接口（排行榜、統計、回報、天氣）前面另有 partmoor 的 `guard`（partmoor `docs/quota.md`），全站一天：`board` 5000 次、`ev` 8000 次、
+  `report` 1000 次、`weather` 5000 次（UTC 換日）；超過回 429。排行榜滿了遊戲照玩，只是沒有排行榜（`online`）。
 - 60 天後刪：伺服器沒有定時器，有新回報進來或跑下面的腳本時刪。
 
 ## 截圖回報

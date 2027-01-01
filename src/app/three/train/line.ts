@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import RideSystem from "~/app/systems/RideSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
-import ResourceLoader from "~/app/world/ResourceLoader";
 import TrainLine from "~/app/world/train/TrainLine";
 import TrainSounds from "~/app/world/train/TrainSounds";
 import type {TrainHandle} from "~/app/world/train/TrainHandle";
@@ -12,9 +11,9 @@ import MathUtils from "~/lib/math/MathUtils";
 import {getAskedStart, LineData, TrainConfig, TrainSegment} from "~/lib/scenery/train";
 import createCars from "~/app/three/train/cars";
 import createTracks from "~/app/three/train/tracks";
-import createSurface from "~/app/three/train/surfaces";
 import {Alignment} from "~/lib/scenery/trainGround";
-import {layWall} from "~/lib/scenery/trainTracks";
+import createLayer, {createLook} from "~/app/three/train/looks";
+import createFittings from "~/app/three/train/fittings";
 import TrainSegments, {findChunk, findSwitches, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
@@ -77,54 +76,6 @@ async function fetchRows(file: string): Promise<Int16Array> {
 	return new Int16Array(data);
 }
 
-function createMaterial({texture, color, opacity}: LineData['materials'][number]): any {
-	const material = new THREE.MeshStandardNodeMaterial({color, roughness: 0.9, side: THREE.DoubleSide});
-
-	if (opacity !== undefined) {
-		material.transparent = true;
-		material.opacity = opacity;
-		material.depthWrite = false;
-	}
-
-	if (texture) {
-		const map = new THREE.Texture(ResourceLoader.get(texture) as any);
-		map.colorSpace = THREE.SRGBColorSpace;
-		map.wrapS = map.wrapT = THREE.RepeatWrapping;
-		map.anisotropy = 4;
-		map.needsUpdate = true;
-		material.map = map;
-		ResourceLoader.request(texture);
-		ResourceLoader.onImageLoad(texture, image => {
-			map.dispose();
-			map.image = image;
-			map.needsUpdate = true;
-		});
-	}
-
-	return material;
-}
-
-/** Pictures laid on by the side a triangle faces most, `tile` meters to one */
-function layPictures(shape: Float32Array, tile: number): Float32Array {
-	const uv = new Float32Array(shape.length / 3 * 2);
-	const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-
-	for (let i = 0; i + 9 <= shape.length; i += 9) {
-		a.fromArray(shape, i);
-		b.fromArray(shape, i + 3).sub(a);
-		c.fromArray(shape, i + 6).sub(a);
-		const n = b.cross(c);
-		const [u, v] = Math.abs(n.y) > Math.max(Math.abs(n.x), Math.abs(n.z)) ? [0, 2] : Math.abs(n.x) > Math.abs(n.z) ? [2, 1] : [0, 1];
-
-		for (let k = 0; k < 3; k++) {
-			uv[i / 9 * 6 + k * 2] = shape[i + k * 3 + u] / tile;
-			uv[i / 9 * 6 + k * 2 + 1] = shape[i + k * 3 + v] / tile;
-		}
-	}
-
-	return uv;
-}
-
 export default async function createLine(context: ThreeContext): Promise<ThreePart> {
 	const {systemManager} = context;
 	// only the path, the stations and what there is: the shapes come by segments
@@ -137,12 +88,13 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 	const toMap = (x: number, z: number): {x: number; z: number} => ({x: origin.x + x * scale, z: origin.y + z * scale});
 	const toLine = (x: number, z: number): {x: number; z: number} => ({x: (x - origin.x) / scale, z: (z - origin.y) / scale});
 
-	const looks = line.materials.map(look => look.surface ?
-		createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined});
+	const looks = line.materials.map(createLook);
 	const tracks = createTracks();
 	const alignment = new Alignment(line.path, 30);
 	/** Meters along the line of the switches one has come near */
 	const switches: Set<number> = new Set();
+	const layPiece = createLayer(line);
+	const fittings = createFittings(context.world, line, settings, train, toMap, scale);
 
 	const makeChunks = (segment: TrainSegment, rows: Int16Array): Chunk[] => segment.chunks.map(chunk => {
 		findSwitches(chunk, rows, segment.base, alignment).forEach(at => switches.add(at));
@@ -155,9 +107,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			const {shape, along} = unpackShape(rows, first, count, segment.base);
 			const geometry = new THREE.BufferGeometry();
 			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			geometry.setAttribute('uv', new THREE.BufferAttribute(line.materials[key].key === 'parapet' ?
-				layWall(shape, (x, z) => alignment.find(chunk.x + x, chunk.z + z)?.d ?? 0) :
-				layPictures(shape, line.materials[key].tile ?? 1), 2));
+			geometry.setAttribute('uv', new THREE.BufferAttribute(layPiece(line.materials[key], shape, chunk), 2));
 			looks[key].request();
 
 			return {mesh: new THREE.Mesh(geometry, looks[key].material), shape, along};
@@ -474,6 +424,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			}
 
 			placeShades();
+			fittings.update(here, isTrackThere, deltaTime);
 			cars.update(drawn > 0, isAboard);
 			sounds.update(train, {isAboard, away: getAway(here)}, switches, deltaTime);
 		}

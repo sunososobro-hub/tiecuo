@@ -34,6 +34,7 @@ import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
+import createRain from "~/app/three/rain";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
@@ -135,6 +136,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['列車', createTrain],
 	['霧', createMist],
 	['雪', createSnow],
+	['雨', createRain],
 	['行車效果', createDriveEffects],
 	['玻璃', createGlass],
 	['舌頭', createTongue],

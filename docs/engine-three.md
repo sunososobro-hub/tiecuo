@@ -88,7 +88,7 @@
 - **材質不用管環境光**：用 `MeshStandardNodeMaterial` 就會吃到天光、地面反上來的光、霧。`fog: false` 的自己負責。不要再加環境光、半球光；`context.skyLight` 不在場景裡，只給自己有場景的東西（手）抄顏色。
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。
-- 星空使用 Partmoor `naturalStars`（預設啟用），`?naturalstars=0` 可以同機位切回原始星點；只影響可見天空，不改光照、霧或地形。離線副本來源記錄在 `partmoor/outdoor.VERSION`。
+- 星空使用 Partmoor `naturalStars`（預設啟用），`?naturalstars=0` 可以同機位切回原始星點；只影響可見天空，不改光照、霧或地形。離線副本來源記錄在 `partmoor/VERSION`。
 - 夜晚比 partmoor 預設暗（#296）：`lightTable.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
 - 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
 - 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
@@ -158,7 +158,8 @@
 | `bodycam.ts`、`bodycamMotion.ts` | 第一人稱的密錄器鏡頭：魚眼、邊緣色差、暗角（#401）、曝光延遲、胸掛晃動、噪點銳化、時間戳 REC、麥克風感（#403），設定裡可關 |
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 | `mist.ts` | 霧和飄動的霧粒子（#489），濃度在齒輪的設定（#693，預設濃）；網址 `?mist=` 優先：`0` 關（遠景霧氣也一起關，#694），`1`、`2`、`3` 是淡、中、濃，`4` 遠景（天候空氣散射的 1.8 倍，2.5 公里外幾乎不再變濃，所以近的山一層比一層淡、遠山還在；原本的四分之一在 2 公里外只差 4%，看不出來，#1207；不畫近地霧與粒子，第一個 100 m 照舊清楚），`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
-| `mistWood.ts`、`mistWoodNodes.ts` | 飄霧片碰到樹林怎麼辦（#1005）：林內和林邊約 9 公尺不放（平面片切進樹冠，葉子像懸空），再外到約 27 公尺壓低成貼地薄霧，不蓋到樹冠；空曠處照舊。頂點階段查 `BuiltUpLand` 的樹林圖，逐像素不多查。規則在 `mistWood.ts`（有測試），節點在 `mistWoodNodes.ts`，兩邊共用同一組數字。改前改後 `docs/shots/1005-mist.jpg` |
+| `rain.ts`（狀態在 `app/world/weather/Weather.ts`，規則在 `lib/game/weather.ts`） | 下雨（#1298）：雨滴、雲量、霧、風、濕路面都讀同一份 `weather.state`（partmoor `weatherstate`），不要各算各的。雨是 partmoor `rain`，一次繪製；沒下過雨就不建、不編著色器。車內（第一人稱）、屋頂下、水裡、離地 500 公尺以上不畫。濕路面怎麼畫在 `materials.ts`，之後搬去 partmoor#101 |
+| `mistWood.ts`、`mistWoodNodes.ts` | 飄霧片碰到樹林怎麼辦（#1005）：林內和林邊約 9 公尺不放（平面片切進樹冠，葉子像懸空），再外到約 27 公尺壓低成貼地薄霧，不蓋到樹冠；空曠處照舊。頂點階段查 `BuiltUpLand` 的樹林圖，逐像素不多查。規則在 `mistWood.ts`（有測試），節點在 `mistWoodNodes.ts`，兩邊共用同一組數字。改前改後 `docs/shots/1005-mist.jpg`、夜間 `1005-mist-night.jpg` |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
 ## 路挖進地裡（#290，程式在 mapmoor `src/earthworks`，`src/lib/earthworks` 只留畫面端要的數字）
@@ -208,6 +209,8 @@
 列車車廂（#1327）：`three/train/cars.ts` 畫三節（車頭、中間、車頭）和連通道。同一節沒有貼圖的零件合成兩次繪製（實心、玻璃），粗糙度、燈、車門要滑多遠跟著頂點走（`lib/scenery/trainCar.ts`）；轉向架、輪軸、連通道整列各畫一次。近級約 40 公尺內、配車內，自己坐的車頭那節用近級車內。車門在 `lib/scenery/trainDoors.ts`：停著、而且一側九個門都有月台才開那一側；門口座標問 `TrainLine.getDoorways(side)`。座位和車頭的眼睛用模型的掛點，名字在 `config.json` 的 `train.seat`、`train.front`。一列最多三節：明德到奇岩的月台只到停車點前 42 公尺。聲音在 `world/train/TrainSounds.ts`。
 
 列車軌道（#1282）：`three/train/tracks.ts` 沿軌道中線鋪道床（一張 3.6 公尺）、放兩條鋼軌，形狀在 `lib/scenery/trainTracks.ts`；250 公尺外只畫軌頭。貼圖在 `three/train/surfaces.ts`，用到那段才抓，記憶體少的手機只抓顏色圖。中線由 `tools/train/tracks.py` 從轉換結果算出，不用手改。
+
+列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
 
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。

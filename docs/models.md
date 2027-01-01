@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 244 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 250 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -98,6 +98,12 @@
 | `fishSergeant` | 條紋豆娘魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_sergeant.glb` |
 | `fishParrot` | 綠鸚哥魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_parrot.glb` |
 | `fishIdol` | 角蝶魚（浮潛，#1314） | `styles/taiwan/realistic/nature/fish_idol.glb` |
+| `coralBranch` | 分枝珊瑚（浮潛，#1314） | `styles/taiwan/realistic/nature/coral_branch.glb` |
+| `coralTable` | 桌形珊瑚（浮潛，#1314） | `styles/taiwan/realistic/nature/coral_table.glb` |
+| `coralBrain` | 腦紋珊瑚（浮潛，#1314） | `styles/taiwan/realistic/nature/coral_brain.glb` |
+| `coralSoft` | 軟珊瑚（浮潛，#1314） | `styles/taiwan/realistic/nature/coral_soft.glb` |
+| `seagrass` | 泰來藻（海草）（浮潛，#1314） | `styles/taiwan/realistic/nature/seagrass.glb` |
+| `sargassum` | 馬尾藻（浮潛，#1314） | `styles/taiwan/realistic/nature/sargassum.glb` |
 | `statueSmall` | 小石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |
@@ -144,6 +150,11 @@
 | `bank` | 銀行 | `styles/taiwan/lowpoly/civic/bank.glb` |
 | `trainStation` | 火車站 | `styles/taiwan/lowpoly/civic/train_station.glb` |
 | `metroEntrance` | 捷運出入口 | `styles/taiwan/lowpoly/civic/metro_entrance.glb` |
+| `platform_gate` | 車站月台門（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/platform_gate.glb` |
+| `station_beam_red` | 車站紅橫樑（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/interiors/structure/station_beam_red.glb` |
+| `window_octagon` | 車站八角窗（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/window_octagon.glb` |
+| `platform_bench` | 車站長椅（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/furniture/leisure/platform_bench.glb` |
+| `info_board_frame` | 車站資訊牌外框（列車車站，遊戲用 `_mid`、`_far`） | `styles/modern/realistic/fittings/info_board_frame.glb` |
 | `policeStation` | 派出所 | `styles/taiwan/lowpoly/civic/police_station.glb` |
 | `fireStation` | 消防隊 | `styles/taiwan/lowpoly/civic/fire_station.glb` |
 | `doorMap` | 寬木門 | `styles/taiwan/lowpoly/doors/door_wood_wide.glb` |

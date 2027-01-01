@@ -50,6 +50,8 @@ export interface Tile3DProviderParams {
 	footbridges?: FootbridgeRules;
 	/** Trees along roads are smaller ones, with their leaves above people's heads (#1301). Without it all trees are alike */
 	streetTrees?: StreetTreeRules;
+	/** Windows, cages and tanks on the plain blocks of the map (#1330); null or left out for none */
+	fittings?: FittingRules | null;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -62,6 +64,7 @@ import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
+import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
@@ -368,11 +371,52 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
+		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+
+		collection.roads = hooks.packRoads?.(carriageways);
+		// The rules of its lanes are those of Taiwan, as the paint is
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
 		collection.earthworks = earthworks?.getBuffers();
+		collection.fittings = isTaiwan && this.params.fittings ?
+			await this.getFittings(collection, vectorTile.areas.filter(area => !extruded.includes(area)), heightPromise, this.params.fittings) : null;
 		collection.bridges = bridges;
 
 		return collection;
+	}
+
+	/** What hangs on the buildings of the map and stands on their roofs (#1330). `others`: areas that are not drawn, like those of the townhouses */
+	private async getFittings(
+		{x, y, zoom, extruded, instances}: Tile3DFeatureCollection, others: VectorArea[],
+		getHeights: Tile3DProviderParams['heightPromise'], rules: FittingRules
+	): Promise<TileFittings> {
+		const [northWest, southEast] = [MathUtils.tile2degrees(x, y, zoom), MathUtils.tile2degrees(x + 1, y + 1, zoom)];
+
+		if (!isFitted(rules, {south: southEast.lat, north: northWest.lat, west: northWest.lon, east: southEast.lon})) {
+			return null;
+		}
+
+		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
+		const {boardBottom, boardTop} = SignShape;
+		const places = await getMapmoor().findWallPlaces({
+			pieces: extruded, scale, isWindow: isWindowPicture, getHeights,
+			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
+				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
+			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
+				x: sign.x, y: sign.y + boardBottom * sign.scale, z: sign.z,
+				width: HouseSize.width * sign.scale / scale, height: (boardTop - boardBottom) * sign.scale / scale
+			}))
+		});
+		const isNear = ({x: px, z: pz}: {x: number; z: number}): boolean => {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+			const {lat, lon} = MathUtils.meters2degrees(px + offset.x, pz + offset.y);
+
+			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
+		};
+
+		return packFittings(chooseFittings(
+			rules.where ? {windows: places.windows.filter(isNear), roofs: places.roofs.filter(isNear)} : places,
+			extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged})), rules, scale
+		));
 	}
 
 	/** Height of the untouched land, in Mercator meters */
@@ -539,7 +583,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				points: line.nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (line.descriptor.width || 6) / 2 * scale,
 				oneway: line.descriptor.lanesBackward === 0 || line.descriptor.lanesForward === 0,
-				isBridge: isRaised(line)
+				isBridge: isRaised(line),
+				material: line.descriptor.pathMaterial
 			}));
 	}
 

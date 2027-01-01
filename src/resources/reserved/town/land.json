@@ -1,9 +1,23 @@
 {
-	"note": "街區的地面：每 step 公尺一格的高度（公分，int16）。x 東、z 南；由北到南一列一列，每列由西到東。tools/scenery/land.mjs 產生",
-	"file": "land.bin",
-	"x0": -86,
-	"z0": -106,
-	"step": 1,
-	"columns": 191,
-	"rows": 277
+	"note": "街區和登山步道的地面：每 step 公尺一格的高度（int16，一單位 unit 公尺）。x 東、z 南；由北到南一列一列，每列由西到東；兩份都有的地方用前面那份。tools/scenery/land.mjs 產生",
+	"lands": [
+		{
+			"file": "land.bin",
+			"x0": -86,
+			"z0": -106,
+			"step": 1,
+			"columns": 191,
+			"rows": 277,
+			"unit": 0.01
+		},
+		{
+			"file": "hill.bin",
+			"x0": -343.8590767739889,
+			"z0": -1309.8888672727267,
+			"step": 2.2090584100191575,
+			"columns": 314,
+			"rows": 584,
+			"unit": 0.025
+		}
+	]
 }

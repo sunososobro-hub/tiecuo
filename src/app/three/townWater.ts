@@ -20,7 +20,7 @@ const Life = 4;
 const Rise = 3.2;
 
 /** In the meters of the island. `flow` is the way it runs on the map, x to the north and z to the east */
-function buildRiver({line}: TownWater): any {
+function buildRiver({line, still}: TownWater): any {
 	const position: number[] = [];
 	const shore: number[] = [];
 	const flow: number[] = [];
@@ -36,7 +36,7 @@ function buildRiver({line}: TownWater): any {
 
 			position.push(x + dz * out, level, z - dx * out);
 			shore.push(half - Math.abs(out) + 0.05);
-			flow.push(-dz * 0.7, dx * 0.7);
+			flow.push(...still ? [0, 0] : [-dz * 0.7, dx * 0.7]);
 
 			if (i > 0 && k > 0) {
 				const last = position.length / 3 - 1;

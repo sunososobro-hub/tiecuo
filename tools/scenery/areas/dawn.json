@@ -1,0 +1,40 @@
+{
+	"note": "東面：藥師佛前廣場、羅漢、北東肩。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [110, -1085, 325, -780],
+	"lift": 4,
+	"small": 1.6,
+	"pixels": 110,
+	"error": {
+		"far": 0.03,
+		"near": 0.018
+	},
+	"thin": 0.07,
+	"middle": [180, 500, -930],
+	"top": 640,
+	"slots": {
+		"bench": "townBench"
+	},
+	"wood": [
+		"townCedar",
+		"townBroadleaf",
+		"townPineFar",
+		"townFern"
+	],
+	"rooted": [
+		"townCedar",
+		"townBroadleaf",
+		"townPineFar",
+		"townFern"
+	],
+	"low": [
+		"townFern"
+	],
+	"water": {
+		"line": [
+			[168.5, -984, 4.5, 504.22],
+			[168.5, -956, 4.5, 504.22]
+		],
+		"falls": [],
+		"still": true
+	}
+}

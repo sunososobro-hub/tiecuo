@@ -3,12 +3,11 @@ import WalkCollision from "./WalkCollision";
 import addTownGround from "./townGround";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
-import {Area, AreaNames, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, LandFiles, readLands, setPaving} from "~/lib/scenery/town";
 
 const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
-const file = fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`);
-const getLand = readLand(new Uint8Array(file).buffer);
+const getLand = readLands(LandFiles.map(name => new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}`)).buffer));
 const collision = new WalkCollision(() => [], 611.5);
 
 Areas.forEach(area => {
@@ -161,5 +160,39 @@ describe('walking in the town', () => {
 		expect(walk([2.5, -46], [-4.8, -55.5], [-4.8, -64]).z).toBeGreaterThan(toIsland(altar.x, altar.z).z);
 		expect(walk([20, -20], [45, -20]).x).toBeLessThan(34);
 		expect(walk([25, -35], [25, -60]).z).toBeGreaterThan(-50);
+	});
+
+	/** The middle of the trail, as its areas have it, one after another */
+	const followWays = (names: string[], which: (line: number[][]) => boolean = (): boolean => true): [number, number][] => names.flatMap(name => (
+		Areas[AreaNames.indexOf(name)].ways.map(({line}) => line).filter(which).flatMap(line => line.map(([x, z]) => [x, z] as [number, number]))
+	));
+
+	it('goes up the mountain by the trail: from behind the temple past the monastery and through the clouds to the terrace on the top', () => {
+		const up = followWays(['south', 'ridge', 'zen', 'mist', 'dawn', 'top'], line => line[0][0] !== 178);
+		const top = walk([0, -70], ...up, [60, -950]);
+
+		expect(top.x).toBeCloseTo(60, 0);
+		expect(top.z).toBeCloseTo(-950, 0);
+		expect(top.height).toBeCloseTo(677.9, 0);
+	});
+
+	it('comes down again on the other side, to the road round the island', () => {
+		const down = [...followWays(['dawn'], line => line[0][0] === 178), ...followWays(['descent', 'creek'])];
+		const foot = walk([180, -908], ...down, [64, -84]);
+
+		expect(foot.x).toBeCloseTo(64, 0);
+		expect(foot.height).toBeLessThan(5);
+	});
+
+	it('goes in to the monastery by its gate and up both flights of stairs', () => {
+		// along its front and into the slope, from the middle of its gate
+		const at = (along: number, up: number): [number, number] => [-273.5 + along * 0.4085 + up * 0.9128, -937 + along * 0.9128 - up * 0.4085];
+		const lower = walk(at(-2.6, -5), at(-2.6, 0), at(-2.6, 3), at(0, 4.4), at(15.6, 4.4), at(16.8, 5.6), at(15.6, 6.8), at(1.5, 6.8), at(0.3, 7), at(0.3, 12));
+
+		expect(lower.height).toBeCloseTo(363.3 + 4 + 22, 0);
+
+		const upper = walk(at(0.3, 12), at(0.3, 23.5), at(43.5, 23.5), at(43.5, 26.8), at(6.5, 26.8), at(3, 26.8), at(3, 31));
+
+		expect(upper.height).toBeCloseTo(363.3 + 4 + 44, 0);
 	});
 });

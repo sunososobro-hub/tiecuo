@@ -1,4 +1,4 @@
-import * as land from "~/resources/reserved/town/land.json";
+import * as lands from "~/resources/reserved/town/land.json";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 
 // The town of the island (#1194), one area after another: what stands in it, what of it can be stood on and what is in the
@@ -13,6 +13,14 @@ export interface Floor {
 	y: number;
 	y1?: number;
 	along?: string;
+	/** It is the circle that fits in there, not all of it */
+	round?: boolean;
+}
+
+/** A long path: its middle, each point x, z and its height, and half its width */
+export interface Way {
+	half: number;
+	line: number[][];
 }
 
 /** Water that stands above the sea */
@@ -23,13 +31,19 @@ export interface TownWater {
 	falls: {x: number; z: number; top: number; bottom: number; wide: number[]; turn: number}[];
 	/** Where a road crosses it: the land goes on under the deck, sloping from `y0` at `z0` to `y1` */
 	dams?: {x0: number; x1: number; z0: number; z1: number; y0: number; y1: number}[];
+	/** A basin: it does not run */
+	still?: boolean;
 }
 
 export interface Area {
 	/** What it takes up: x0, z0, x1, z1 */
 	box: number[];
 	/** `far`: what is seen from afar. `near`: what is small or inside */
-	files: {far: string; near: string};
+	files: {far: string; near?: string};
+	/** How high above the sea it reaches, if that is above the town. Meters */
+	top?: number;
+	/** From how far what is in `files.far` is seen, if it is more than a house. Meters */
+	seen?: number;
 	/**
 	 * Things of the library by their name in `modelSlots.json`, each one x, y, z, turn, scale and, if they are others, the scale of
 	 * its width and of its depth
@@ -38,13 +52,21 @@ export interface Area {
 	/** Those of them which are as big as a house: they are seen from afar, with `files.far` */
 	big?: string[];
 	/** Trees: a file of their places (`readWood`), so many of each kind */
-	wood?: {file: string; kinds: Record<string, number>};
+	wood?: {
+		file: string;
+		kinds: Record<string, number>;
+		/** Those of them which are seen from close by only */
+		low?: string[];
+		/** Where the places in the file are measured from: x, y, z */
+		middle?: number[];
+	};
 	water?: TownWater;
 	/** Parts of a model which are not drawn: by its name, a pattern for the names of its nodes */
 	leaveOut?: Record<string, string>;
 	floors: Floor[];
 	/** Where the ground is paved unevenly: a file of heights in centimeters (int16), rows from north to south */
-	paved?: {file: string; x0: number; z0: number; step: number; columns: number; rows: number};
+	paved?: {file: string; x0: number; z0: number; step: number; columns: number; rows: number; /** Meters */ base?: number};
+	ways?: Way[];
 	/**
 	 * What is in the way, upright, each one from a height (second to last) to another (last): x0, z0, x1, z1; or for a round one
 	 * x, z, radius; or for a turned one its four corners
@@ -53,7 +75,11 @@ export interface Area {
 }
 
 /** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
-export const AreaNames = ['summit', 'street', 'river', 'harbor'];
+export const AreaNames = [
+	'summit', 'street', 'river', 'harbor',
+	// the trail up the mountain, and the two great figures in its cliffs
+	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'top', 'descent', 'cliffs'
+];
 
 const Corners = 8;
 /** Mercator meters around the world */
@@ -83,7 +109,7 @@ function getPaved(area: Area, x: number, z: number): number | null {
 		return null;
 	}
 
-	const {x0, z0, step, columns, rows} = area.paved;
+	const {x0, z0, step, columns, rows, base = 0} = area.paved;
 	const [column, row] = [(x - x0) / step, (z - z0) / step];
 	const [i, j] = [Math.floor(column), Math.floor(row)];
 	const [u, v] = [column - i, row - j];
@@ -105,11 +131,70 @@ function getPaved(area: Area, x: number, z: number): number | null {
 		}
 	}
 
-	return sum / weights / 100;
+	return sum / weights / 100 + base;
+}
+
+/** Meters: the ways are looked up by squares this wide */
+const WayCell = 8;
+
+/** From a place on the ground to the nearest way */
+interface NearWay {
+	/** Beyond its edge, below 0 on it. Meters */
+	edge: number;
+	y: number;
+}
+
+type WayPiece = [from: number[], to: number[], half: number];
+
+const wayCells: WeakMap<Area, Map<string, WayPiece[]>> = new WeakMap();
+
+/** The pieces of the ways of an area within a square's width of each square */
+function getWayCells(area: Area): Map<string, WayPiece[]> {
+	let cells = wayCells.get(area);
+
+	if (!cells) {
+		cells = new Map();
+
+		for (const {half, line} of area.ways) {
+			line.slice(1).forEach((to, i) => {
+				const from = line[i];
+				const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min(from[k], to[k]) - WayCell / 2, Math.max(from[k], to[k]) + WayCell / 2].map(v => Math.floor(v / WayCell)));
+
+				for (let x = x0; x <= x1; x++) {
+					for (let z = z0; z <= z1; z++) {
+						const key = `${x},${z}`;
+
+						cells.set(key, [...cells.get(key) ?? [], [from, to, half]]);
+					}
+				}
+			});
+		}
+
+		wayCells.set(area, cells);
+	}
+
+	return cells;
+}
+
+/** Null where none is near (`WayCell` / 2) */
+function getNearWay(area: Area, x: number, z: number): NearWay | null {
+	let found: NearWay = null;
+
+	for (const [[ax, az, ay], [bx, bz, by], half] of getWayCells(area).get(`${Math.floor(x / WayCell)},${Math.floor(z / WayCell)}`) ?? []) {
+		const [dx, dz] = [bx - ax, bz - az];
+		const along = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+		const edge = Math.hypot(x - ax - dx * along, z - az - dz * along) - half;
+
+		if (!found || edge < found.edge) {
+			found = {edge, y: ay + (by - ay) * along};
+		}
+	}
+
+	return found;
 }
 
 /** From the file of `area.wood`: the places of each kind, as in `props` */
-export function readWood({wood: {kinds}}: Area, file: ArrayBuffer): Record<string, number[][]> {
+export function readWood({wood: {kinds, middle: [x0, y0, z0] = [0, 0, 0]}}: Area, file: ArrayBuffer): Record<string, number[][]> {
 	const numbers = new Int16Array(file);
 	const found: Record<string, number[][]> = {};
 	let at = 0;
@@ -118,7 +203,7 @@ export function readWood({wood: {kinds}}: Area, file: ArrayBuffer): Record<strin
 		found[slot] = Array.from({length: count}, () => {
 			const [x, y, z, turn, wide, tall] = numbers.subarray(at, at += 6);
 
-			return [x / 100, y / 100, z / 100, turn / 10000, tall / 1000, wide / 1000];
+			return [x / 100 + x0, y / 100 + y0, z / 100 + z0, turn / 10000, tall / 1000, wide / 1000];
 		});
 	}
 
@@ -137,11 +222,16 @@ export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number)
 /** The highest floor at a place, or null */
 export function getFloor(area: Area, x: number, z: number): number | null {
 	let found = area.paved ? getPaved(area, x, z) : null;
+	const way = area.ways ? getNearWay(area, x, z) : null;
+
+	if (way && way.edge <= 0) {
+		found = Math.max(found ?? -Infinity, way.y);
+	}
 
 	for (const floor of area.floors) {
-		const {x0, x1, z0, z1, y, y1, along} = floor;
+		const {x0, x1, z0, z1, y, y1, along, round} = floor;
 
-		if (x < x0 || x > x1 || z < z0 || z > z1) {
+		if (x < x0 || x > x1 || z < z0 || z > z1 || round && Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) > (x1 - x0) / 2) {
 			continue;
 		}
 
@@ -181,14 +271,21 @@ export function getShore({line}: TownWater, x: number, z: number): number {
 /** Nothing but reeds grows closer to a river. Meters */
 const ShoreMargin = 0.8;
 
-/** Whether something of an area is built at a place, or right beside it: grass and trees would stand in it */
-export function isBuilt(area: Area, x: number, z: number): boolean {
+/**
+ * Whether something of an area is built at a place, or right beside it: grass and trees would stand in it. `room`: a tree needs so
+ * much more beside a path, whose view it would fill. Meters
+ */
+export function isBuilt(area: Area, x: number, z: number, room: number = 0): boolean {
 	if (area.water && getShore(area.water, x, z) < ShoreMargin) {
 		return true;
 	}
 
 	if (getDistance(area, x, z) > HouseReach) {
 		return false;
+	}
+
+	if (room && area.ways && getNearWay(area, x, z)?.edge < room) {
+		return true;
 	}
 
 	return [[0, 0], [-FloorMargin, 0], [FloorMargin, 0], [0, -FloorMargin], [0, FloorMargin]].some(([dx, dz]) => getFloor(area, x + dx, z + dz) !== null) ||
@@ -219,10 +316,13 @@ export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 	return positions;
 }
 
-export const LandFile = land.file;
+/** What lies over the heights of the island, finer than they are: the town and the mountain. Where both are, the first one */
+const Lands = lands.lands;
 
-/** Whether a tile of zoom 16 has some of the land */
-export function isLandOnTile(x: number, y: number): boolean {
+export const LandFiles = Lands.map(({file}) => file);
+
+/** Whether a tile of zoom 16 has some of a land */
+function isLandOnTile(land: typeof Lands[0], x: number, y: number): boolean {
 	const size = World / 2 ** 16;
 	const [west, north] = [x * size - World / 2, World / 2 - y * size];
 	const first = toMap(land.x0, land.z0);
@@ -231,29 +331,44 @@ export function isLandOnTile(x: number, y: number): boolean {
 	return west + size > first.z && west < last.z && north > last.x && north - size < first.x;
 }
 
-/** From the file of the land: centimeters, rows from north to south. Gives the height under a place of the map, or null beyond it */
-export function readLand(file: ArrayBuffer): (x: number, z: number) => number | null {
-	const heights = new Int16Array(file);
-	const {x0, z0, step, columns, rows} = land;
+/** Of the files of the lands those a tile of zoom 16 needs, null in the place of the others. Undefined if it needs none */
+export function pickLands(files: ArrayBuffer[], x: number, y: number): (ArrayBuffer | null)[] | undefined {
+	const picked = files.map((file, i) => isLandOnTile(Lands[i], x, y) ? file : null);
 
-	if (heights.length !== columns * rows) {
-		throw new Error(`The land has ${heights.length} heights instead of ${columns * rows}`);
-	}
+	return picked.some(Boolean) ? picked : undefined;
+}
+
+/** From the files of the lands, null for one that is not wanted. Gives the height under a place of the map in meters, or null beyond them */
+export function readLands(files: (ArrayBuffer | null)[]): (x: number, z: number) => number | null {
+	const read = Lands.map((land, i) => {
+		const heights = files[i] && new Int16Array(files[i]);
+
+		if (heights && heights.length !== land.columns * land.rows) {
+			throw new Error(`${land.file} has ${heights.length} heights instead of ${land.columns * land.rows}`);
+		}
+
+		return {...land, heights};
+	}).filter(({heights}) => heights);
 
 	return (mapX, mapZ) => {
 		const at = toIsland(mapX, mapZ);
-		const [column, row] = [(at.x - x0) / step, (at.z - z0) / step];
 
-		if (!(column >= 0 && row >= 0 && column < columns - 1 && row < rows - 1)) {
-			return null;
+		for (const {x0, z0, step, columns, rows, unit, heights} of read) {
+			const [column, row] = [(at.x - x0) / step, (at.z - z0) / step];
+
+			if (!(column >= 0 && row >= 0 && column < columns - 1 && row < rows - 1)) {
+				continue;
+			}
+
+			const [i, j] = [Math.floor(column), Math.floor(row)];
+			const [u, v] = [column - i, row - j];
+			const first = j * columns + i;
+			const north = heights[first] * (1 - u) + heights[first + 1] * u;
+			const south = heights[first + columns] * (1 - u) + heights[first + columns + 1] * u;
+
+			return (north * (1 - v) + south * v) * unit;
 		}
 
-		const [i, j] = [Math.floor(column), Math.floor(row)];
-		const [u, v] = [column - i, row - j];
-		const first = j * columns + i;
-		const north = heights[first] * (1 - u) + heights[first + 1] * u;
-		const south = heights[first + columns] * (1 - u) + heights[first + columns + 1] * u;
-
-		return (north * (1 - v) + south * v) / 100;
+		return null;
 	};
 }

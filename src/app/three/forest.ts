@@ -33,6 +33,9 @@ const FarAway = 1000;
 /** To both sides of a place, for how steep a hill is. Meters */
 const HillStep = 20;
 
+/** No trunk stands closer to the mountain trail of the island: one walks there for the view. Meters */
+const PathRoom = 3.5;
+
 /** The woods of the map (#250): dense, down to the ferns, in two draw calls. Where they stand comes with the tiles (`forestRoom.ts`) */
 export default function createForest(context: ThreeContext): ThreePart {
 	const {heights, occupied, systemManager} = context;
@@ -43,7 +46,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 	const getRoom = (x: number, z: number): number => {
 		const tile = getTile(x, z);
 
-		return tile?.forestRoom && !heights.isCleared(x, z) ?
+		return tile?.forestRoom && !heights.isCleared(x, z, PathRoom) ?
 			getMapmoor().readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {

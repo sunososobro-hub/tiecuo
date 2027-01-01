@@ -1,6 +1,7 @@
-// The ground of the town of the island (#1194): node tools/scenery/land.mjs   after a change to the floors of an area
-//   heights.bin (meters of the scene it came from, x -80 to 70, z -110 to 170, one each meter, centimeters as int16) and the floors of
-//   src/resources/reserved/town/*.json, and their files of paving -> land.bin and land.json there. Runs into the heights of the island (tools/map/island) at its edges.
+// The ground of the town and of the mountain trail of the island (#1194): node tools/scenery/land.mjs   after a change to the floors of an area
+//   heights.bin (meters of the scene it came from, x -80 to 70, z -110 to 170, one each meter, centimeters as int16), hill.bin (the mountain, in
+//   the squares the ground is drawn in, see `Hill`), and the floors and ways of src/resources/reserved/town/*.json, and their files of paving
+//   -> land.bin, hill.bin and land.json there. Both run into the heights of the island (tools/map/island) at their edges.
 //   The rivers of an area (`water`) are dug, and what is rooted in the ground (`wood.rooted`) is set down on it: its heights in the area's file of trees are written anew.
 // The ground is drawn in squares of 2.2 m: their corners are lowered until none of it covers a floor, and no more than that.
 import fs from 'node:fs';
@@ -10,13 +11,15 @@ const {PMTiles} = createRequire(import.meta.url)('pmtiles');
 const root = new URL('../../', import.meta.url);
 const town = new URL('src/resources/reserved/town/', root);
 const Lift = 4;
+const readNumbers = url => new Int16Array(new Uint8Array(fs.readFileSync(url)).buffer);
 const Given = {x0: -80, z0: -110, columns: 151, rows: 281};
 const Out = {x0: -86, z0: -106, columns: 191, rows: 277};
-const given = new Int16Array(new Uint8Array(fs.readFileSync(new URL('heights.bin', import.meta.url))).buffer);
+const given = readNumbers(new URL('heights.bin', import.meta.url));
 const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json');
 const areas = names.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
 const floors = areas.flatMap(area => area.floors);
-const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, heights: new Int16Array(new Uint8Array(fs.readFileSync(new URL(paved.file, town))).buffer)}));
+const ways = areas.flatMap(area => area.ways ?? []);
+const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, base: paved.base ?? 0, heights: readNumbers(new URL(paved.file, town))}));
 const waters = areas.filter(area => area.water).map(area => area.water);
 
 const mapmoor = new Function(`${fs.readFileSync(new URL('mapmoor/mapmoor.js', root), 'utf8')};return Mapmoor`)();
@@ -29,9 +32,40 @@ await island.loadFine();
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const smooth = t => clamp(t, 0, 1) ** 2 * (3 - 2 * clamp(t, 0, 1));
+const getIsland = (x, z) => {
+	const on = island.toMap(x, z);
+	return island.getLand(on.x, on.z) ?? 0;
+};
+
+// The ground as it is drawn: corners every 256th of a tile of zoom 16, two triangles between four of them. Here in meters of the island
+const first = island.toMap(0, 0), scale = island.toMap(1, 0).z - first.z;
+const Cell = 40075016.68 / 65536 / 256 / scale, [cornerX, cornerZ] = [-(first.z / scale % Cell), first.x / scale % Cell];
+
+/** The mountain lies in these squares, from the corner `i0`, `j0` on. Its heights are in 1/40 of a meter: an int16 of centimeters ends at 327 m */
+const Hill = {i0: -155, j0: -593, columns: 314, rows: 584, unit: 0.025};
+/** Meters over which the mountain runs into the heights of the island at its west, east, north and south edge */
+const HillEase = [25, 25, 25, 14];
+const hillGiven = readNumbers(new URL('hill.bin', import.meta.url));
+const hillX = i => cornerX + (Hill.i0 + i) * Cell, hillZ = j => cornerZ + (Hill.j0 + j) * Cell;
+const hill = new Float64Array(Hill.columns * Hill.rows);
+for (let j = 0, at = 0; j < Hill.rows; j++) for (let i = 0; i < Hill.columns; i++, at++) {
+	const [x, z] = [hillX(i), hillZ(j)], now = getIsland(x, z);
+	const share = [i, Hill.columns - 1 - i, j, Hill.rows - 1 - j].reduce((share, cells, side) => share * smooth(cells * Cell / HillEase[side]), 1);
+	// where the map has the sea its ground stays at 0
+	hill[at] = now < 0.05 ? now : now + (hillGiven[at] * Hill.unit + Lift - now) * share;
+}
+/** The land around the town: the mountain, where it is, or the island */
+function getAround(x, z) {
+	const [u, v] = [(x - hillX(0)) / Cell, (z - hillZ(0)) / Cell], [i, j] = [Math.floor(u), Math.floor(v)];
+	if (i < 0 || j < 0 || i > Hill.columns - 2 || j > Hill.rows - 2) return getIsland(x, z);
+	const at = j * Hill.columns + i;
+	return (hill[at] * (1 - u + i) + hill[at + 1] * (u - i)) * (1 - v + j) + (hill[at + Hill.columns] * (1 - u + i) + hill[at + Hill.columns + 1] * (u - i)) * (v - j);
+}
+
 /** Beyond the seawall the ground is the island's own, which the map's beach and sea were cut from */
 const getGiven = (x, z) => given[clamp(z - Given.z0, 0, Given.rows - 1) * Given.columns + clamp(Math.round(clamp(x, -80, 64)) - Given.x0, 0, Given.columns - 1)] / 100 + Lift;
-const getShare = (x, z) => smooth((x + 80) / 30) * (1 - smooth((x - 52) / 12)) * smooth((z + 104) / 16) * (1 - smooth((z - 142) / 10));
+/** To the north the yard of the temple ends, and the trail leaves it: from there on the mountain has the say */
+const getShare = (x, z) => smooth((x + 80) / 30) * (1 - smooth((x - 52) / 12)) * smooth((z + 88) / 12) * (1 - smooth((z - 142) / 10));
 
 /** Meters: how deep a river is, and how far beyond its edge its bed goes on, under the walls */
 const Deep = 1.4, Beyond = 0.5;
@@ -54,32 +88,38 @@ function getRiver(x, z) {
 const getDam = (x, z) => waters.flatMap(({dams = []}) => dams).reduce((found, {x0, x1, z0, z1, y0, y1}) => (
 	x < x0 || x > x1 || z < z0 || z > z1 ? found : y0 + (y1 - y0) * (z - z0) / (z1 - z0)), null);
 
+/** The land at a place with the bed of the river in it. `isLand`: the map has land there, not the sea, whose ground stays at 0 */
+function dig(land, x, z, isLand) {
+	const river = getRiver(x, z), dam = getDam(x, z);
+	if (river && isLand) {
+		const bed = river.level - Deep;
+		if (river.edge < Beyond) land = Math.min(land, bed);
+		else if (river.edge < Beyond + river.bank) land = Math.min(land, bed + (land - bed) * smooth((river.edge - Beyond) / river.bank));
+	}
+	return dam ?? land;
+}
+
+for (let j = 0, at = 0; j < Hill.rows; j++) for (let i = 0; i < Hill.columns; i++, at++) hill[at] = dig(hill[at], hillX(i), hillZ(j), getIsland(hillX(i), hillZ(j)) > 0.05);
 const land = new Float64Array(Out.columns * Out.rows);
 for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++, at++) {
-	const [x, z] = [Out.x0 + i, Out.z0 + j], on = island.toMap(x, z), now = island.getLand(on.x, on.z) ?? 0;
-	land[at] = now + (getGiven(x, z) - now) * getShare(x, z);
-	const river = getRiver(x, z), dam = getDam(x, z);
-	// where the map has the sea its ground stays at 0
-	if (river && (now > 0.05 || x < 60)) {
-		const bed = river.level - Deep;
-		if (river.edge < Beyond) land[at] = Math.min(land[at], bed);
-		else if (river.edge < Beyond + river.bank) land[at] = Math.min(land[at], bed + (land[at] - bed) * smooth((river.edge - Beyond) / river.bank));
-	}
-	if (dam !== null) land[at] = dam;
+	const [x, z] = [Out.x0 + i, Out.z0 + j], now = getAround(x, z);
+	land[at] = dig(now + (getGiven(x, z) - now) * getShare(x, z), x, z, getIsland(x, z) > 0.05 || x < 60);
 }
 const out = Int16Array.from(land, height => Math.round(height * 100));
 
-// The ground as it is drawn: corners every 256th of a tile of zoom 16, two triangles between four of them. Here in meters of the island
-const first = island.toMap(0, 0), scale = island.toMap(1, 0).z - first.z;
-const Cell = 40075016.68 / 65536 / 256 / scale, [cornerX, cornerZ] = [-(first.z / scale % Cell), first.x / scale % Cell];
 const readDug = (x, z) => {
 	const [i, j] = [clamp(Math.floor(x - Out.x0), 0, Out.columns - 2), clamp(Math.floor(z - Out.z0), 0, Out.rows - 2)], [u, v] = [x - Out.x0 - i, z - Out.z0 - j], at = j * Out.columns + i;
 	return ((out[at] * (1 - u) + out[at + 1] * u) * (1 - v) + (out[at + Out.columns] * (1 - u) + out[at + Out.columns + 1] * u) * v) / 100;
 };
+/** The game reads the town's file where it has one (src/lib/scenery/town.ts `readLand`), then the mountain's */
+const isInTown = (x, z) => x >= Out.x0 && z >= Out.z0 && x < Out.x0 + Out.columns - 1 && z < Out.z0 + Out.rows - 1;
 const corners = new Map();
 const getCorner = (i, j) => {
-	const key = `${i},${j}`;
-	if (!corners.has(key)) corners.set(key, {x: cornerX + i * Cell, z: cornerZ + j * Cell, height: readDug(cornerX + i * Cell, cornerZ + j * Cell)});
+	const key = i * 65536 + j;
+	if (!corners.has(key)) {
+		const [x, z] = [cornerX + i * Cell, cornerZ + j * Cell];
+		corners.set(key, {i, j, x, z, height: isInTown(x, z) ? readDug(x, z) : getAround(x, z)});
+	}
 	return corners.get(key);
 };
 /** The corners around a place with their shares, for both ways the square between them may be cut */
@@ -96,22 +136,39 @@ function keepBelow(x, z, most) {
 		if (over > under) for (const [corner] of around) if (corner.height > most) corner.height = most + (corner.height - most) * under / over - 0.005;
 	}
 }
-/** Below paving and below water, for the corners of the drawn ground. Meters */
-const Clear = 0.14;
-for (let round = 0; round < 3; round++) {
-	for (const {x0, z0, step, columns, rows, heights} of pavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 - Clear));
-	for (const {x0, x1, z0, z1, y, y1 = y, along} of floors) for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) keepBelow(x, z, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)) - Clear);
-	for (let z = Out.z0 + 3; z < Out.z0 + Out.rows - 3; z += 0.5) for (let x = 0; x < Out.x0 + Out.columns - 3; x += 0.5) {
-		const river = getRiver(x, z);
-		if (river && river.edge < 0.1 && getDam(x, z) === null && getDam(x - 1.4, z) === null && getDam(x + 1.4, z) === null) {
-			const now = island.toMap(x, z);
-			if ((island.getLand(now.x, now.z) ?? 0) > 0.05) keepBelow(x, z, river.level - Clear);
+/** Every half meter of a way, `side` of them to both sides of its middle */
+function* walkWay({half, line}) {
+	for (let i = 1; i < line.length; i++) {
+		const [ax, az, ay] = line[i - 1], [bx, bz, by] = line[i], length = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.ceil(length * 2));
+		for (let k = 0; k <= steps; k++) for (let side = -half; side <= half + 0.01; side += half / 3) {
+			const t = k / steps;
+			yield [ax + (bx - ax) * t - (bz - az) / length * side, az + (bz - az) * t + (bx - ax) / length * side, ay + (by - ay) * t];
 		}
 	}
 }
-for (const {x, z, height} of corners.values()) {
+const isOn = ({x0, x1, z0, z1, round}, x, z) => !round || Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) <= (x1 - x0) / 2;
+/** Below paving and below water, for the corners of the drawn ground. Meters */
+const Clear = 0.14;
+for (let round = 0; round < 3; round++) {
+	for (const {x0, z0, step, columns, heights, base} of pavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 + base - Clear));
+	for (const floor of floors) {
+		const {x0, x1, z0, z1, y, y1 = y, along} = floor;
+		for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) if (isOn(floor, x, z)) keepBelow(x, z, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)) - Clear);
+	}
+	for (const way of ways) for (const [x, z, y] of walkWay(way)) keepBelow(x, z, y - Clear);
+	for (const {line} of waters) {
+		const [x0, x1, z0, z1] = [0, 1].flatMap(k => [Math.min, Math.max].map((pick, side) => Math.round(pick(...line.map(point => point[k] + (side ? 1 : -1) * (point[2] + 1)))))) ;
+		for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) {
+			const river = getRiver(x, z);
+			if (river && river.edge < 0.1 && getDam(x, z) === null && getDam(x - 1.4, z) === null && getDam(x + 1.4, z) === null && getIsland(x, z) > 0.05) keepBelow(x, z, river.level - Clear);
+		}
+	}
+}
+for (const {i: column, j: row, x, z, height} of corners.values()) {
+	const [hi, hj] = [column - Hill.i0, row - Hill.j0];
+	if (hi >= 0 && hj >= 0 && hi < Hill.columns && hj < Hill.rows) hill[hj * Hill.columns + hi] = Math.min(hill[hj * Hill.columns + hi], height);
 	const [i, j] = [Math.floor(x - Out.x0), Math.floor(z - Out.z0)], [u, v] = [x - Out.x0 - i, z - Out.z0 - j], most = height * 100 - 1;
-	if (readDug(x, z) - height < 0.005 || i < 0 || j < 0 || i > Out.columns - 2 || j > Out.rows - 2) continue;
+	if (!isInTown(x, z) || readDug(x, z) - height < 0.005) continue;
 	const cells = [[0, (1 - u) * (1 - v)], [1, u * (1 - v)], [Out.columns, (1 - u) * v], [Out.columns + 1, u * v]].map(([at, share]) => [j * Out.columns + i + at, share]);
 	const over = cells.reduce((sum, [at, share]) => sum + Math.max(0, out[at] - most) * share, 0), under = cells.reduce((sum, [at, share]) => sum + Math.max(0, most - out[at]) * share, 0);
 	for (const [at] of cells) if (out[at] > most) out[at] = Math.floor(most + (out[at] - most) * under / over);
@@ -121,17 +178,20 @@ corners.clear();
 // What grows out of the ground stands on it, a little in it
 for (const {wood} of areas) {
 	if (!wood) continue;
-	const numbers = new Int16Array(new Uint8Array(fs.readFileSync(new URL(wood.file, town))).buffer);
+	const numbers = readNumbers(new URL(wood.file, town)), [x0, y0, z0] = wood.middle ?? [0, 0, 0];
 	let at = 0;
 	for (const [slot, count] of Object.entries(wood.kinds)) for (let i = 0; i < count; i++, at += 6) {
 		if (!wood.rooted.includes(slot)) continue;
-		const [x, z] = [numbers[at] / 100, numbers[at + 2] / 100], on = island.toMap(x, z);
-		const isIn = x > Out.x0 + 3 && z > Out.z0 + 3 && x < Out.x0 + Out.columns - 4 && z < Out.z0 + Out.rows - 4;
-		numbers[at + 1] = Math.round(((isIn ? Math.min(...getDrawn(x, z)) : island.getLand(on.x, on.z) ?? 0) - 0.12) * 100);
+		numbers[at + 1] = Math.round((Math.min(...getDrawn(x0 + numbers[at] / 100, z0 + numbers[at + 2] / 100)) - 0.12 - y0) * 100);
 	}
 	fs.writeFileSync(new URL(wood.file, town), Buffer.from(numbers.buffer));
 }
 fs.writeFileSync(new URL('land.bin', town), Buffer.from(out.buffer));
-fs.writeFileSync(new URL('land.json', town), JSON.stringify({note: '街區的地面：每 step 公尺一格的高度（公分，int16）。x 東、z 南；由北到南一列一列，每列由西到東。tools/scenery/land.mjs 產生',
-	file: 'land.bin', x0: Out.x0, z0: Out.z0, step: 1, columns: Out.columns, rows: Out.rows}, null, '\t') + '\n');
-console.log(`land.bin: ${Out.columns} x ${Out.rows}, ${floors.length} floors and ${pavings.length} paved areas, ${Math.min(...out) / 100} to ${Math.max(...out) / 100} m`);
+fs.writeFileSync(new URL('hill.bin', town), Buffer.from(Int16Array.from(hill, height => Math.floor(height / Hill.unit)).buffer));
+fs.writeFileSync(new URL('land.json', town), JSON.stringify({note: '街區和登山步道的地面：每 step 公尺一格的高度（int16，一單位 unit 公尺）。x 東、z 南；由北到南一列一列，每列由西到東；兩份都有的地方用前面那份。tools/scenery/land.mjs 產生',
+	lands: [
+		{file: 'land.bin', x0: Out.x0, z0: Out.z0, step: 1, columns: Out.columns, rows: Out.rows, unit: 0.01},
+		{file: 'hill.bin', x0: hillX(0), z0: hillZ(0), step: Cell, columns: Hill.columns, rows: Hill.rows, unit: Hill.unit}
+	]}, null, '\t') + '\n');
+console.log(`land.bin: ${Out.columns} x ${Out.rows}, ${Math.min(...out) / 100} to ${Math.max(...out) / 100} m; hill.bin: ${Hill.columns} x ${Hill.rows}, to ${hill.reduce((a, b) => Math.max(a, b)).toFixed(1)} m; ` +
+	`${floors.length} floors, ${ways.length} ways and ${pavings.length} paved areas`);

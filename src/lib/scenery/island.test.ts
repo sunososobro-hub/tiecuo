@@ -13,7 +13,7 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {Area, AreaNames, getFloor, LandFile, readLand, setPaving} from "./town";
+import {Area, AreaNames, getFloor, LandFiles, readLands, setPaving} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
 const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
@@ -156,7 +156,7 @@ describe('the ground of the game', () => {
 	const heights = new TerrainHeightProvider(12, 13, {
 		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false
 	});
-	const town = readLand(new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`)).buffer);
+	const town = readLands(LandFiles.map(name => new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}`)).buffer));
 	/** The grid of 38 m */
 	const getCoarse = (x: number, z: number): number => heights.getLandHeight(x, z, false);
 

@@ -513,6 +513,12 @@ interface PartmoorDrivePad {
 }
 
 declare const Partmoor: {
+	/** How far the last start got (`startlog`), see app/startRecord.ts */
+	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
+		readonly last: any; readonly fails: number; readonly safe: boolean; readonly seconds: number; readonly note: string;
+		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
+		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
+	};
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;

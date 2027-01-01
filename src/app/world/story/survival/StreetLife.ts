@@ -265,6 +265,7 @@ export default class StreetLife {
 		// what the last truck still comes for does not lie there before it has gone
 		if (begun.garbageStops === undefined || this.passes.some(({kind}) => kind === 'garbage')) {
 			this.heaps = [];
+			this.isFresh = false;
 			return;
 		}
 

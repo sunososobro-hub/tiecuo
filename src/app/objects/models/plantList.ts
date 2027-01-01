@@ -21,13 +21,6 @@ export default {
 	/** Between town houses; a name twice comes up twice as often */
 	weeds: ['forest/weed_flower', 'forest/weed_flower', 'forest/fern_clump'],
 	pots: ['pots/pot_clay', 'pots/pot_plastic', 'pots/foam_box'],
-	/** What is grown, by the names the map tiles have it under. Far palms and acacias are pictures (flatPlants.ts): made anew when these change */
-	farm: {
-		betelPalm: ['farm/betel_palm'],
-		rice: ['farm/rice_patch'],
-		acacia: ['farm/acacia'],
-		banana: ['farm/banana']
-	},
 	/** What covers the slopes beside roads (three/bank.ts), by its names in partmoor's `bankRules`. All but shrubs, ferns and silvergrass lie in bank/ */
 	bank: {
 		plants: ['bank_grass_a', 'bank_grass_b', 'bank_grass_c', 'bank_sweep', 'shrub_wild', 'fern_clump', 'weed_flower', 'silvergrass'],

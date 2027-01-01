@@ -10,8 +10,17 @@ const Folder = 'styles/modern/realistic/nature/';
 
 /** Each picture is sent to the graphics card once, whoever draws with it: the trees of the map too (Plants.ts) */
 async function getPicture(path: string, isColor: boolean): Promise<any> {
-	// repeated: rock on steep slopes goes on and on
-	return getBitmapTexture(await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
+	const picture = getBitmapTexture(
+		await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
+	);
+
+	// rock on steep slopes goes on and on
+	if (picture.wrapS !== THREE.RepeatWrapping) {
+		picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
+		picture.needsUpdate = true;
+	}
+
+	return picture;
 }
 
 /**

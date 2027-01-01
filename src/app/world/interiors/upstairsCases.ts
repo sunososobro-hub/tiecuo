@@ -39,6 +39,9 @@ function explore({collision, tile, getGround}: Town, start: number[], reach: num
 	return places;
 }
 
+/** A block has as many rooms as a row of houses */
+const BlockSample = 3;
+
 const Towns = [[0, 0, 1], [0.03, 40, 2], [0.08, 75, 3]];
 
 /** `block`: cut into flats (blockPlan.ts), which are among those of the map too */
@@ -59,7 +62,7 @@ export default (index: number, kind: Kind, [part, parts]: [number, number] = [0,
 
 			const all = tile.interiors as OpenedBuilding[];
 
-			const chosen = all.filter(o => isOfKind(o, kind)).slice(0, Sample).filter((_, i) => i % parts === part);
+			const chosen = all.filter(o => isOfKind(o, kind)).slice(0, kind === 'block' ? Math.min(Sample, BlockSample) : Sample).filter((_, i) => i % parts === part);
 
 			// Before anybody walks, and not where the game has done it while the town was opened: both lots would be in the way (#1104)
 			chosen.filter(({house}) => house?.storeys.some((storey, i) => i > 0 && !storey.furniture))
@@ -118,7 +121,9 @@ export default (index: number, kind: Kind, [part, parts]: [number, number] = [0,
 
 			process.stdout.write(`${JSON.stringify(counts)}\n`);
 			expect(failures).toEqual([]);
-			expect(counts.stairs).toBeGreaterThan(Math.min(Sample, 40) * 0.75 / parts);
+			// there are only a few blocks in a town, and all have stairs
+			expect(counts.stairs).toBeGreaterThan(kind === 'block' ? counts.map - 1 : Math.min(Sample, 40) * 0.75 / parts);
+			expect(counts.stairs).toBeGreaterThan(0);
 		}, 600000);
 	}
 });

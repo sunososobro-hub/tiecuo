@@ -1,5 +1,7 @@
 import Config from "~/app/Config";
 import {isDebugAddress, skyStart} from "~/lib/game/debug";
+import {isIslandShown} from "~/lib/scenery/island";
+import {ScenerySky} from "~/lib/scenery/start";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
@@ -24,7 +26,10 @@ const TimeModeKey = 'skyMode';
 
 export default class UISystem extends System {
 	private ui: UI;
-	private readonly sky = skyStart(location.search, Date.now());
+	// the scenery mode opens at the hour it looks its best, and stays there (#1236); the test game keeps its own
+	private readonly isScenery: boolean = isIslandShown() && !isDebugAddress(location.search);
+	private readonly sky = this.isScenery ?
+		{mode: 0, time: ScenerySky.time, multiplier: 0} : skyStart(location.search, Date.now());
 	private state: UISystemState = {
 		activeFeature: null,
 		fps: 0,
@@ -54,8 +59,8 @@ export default class UISystem extends System {
 			this.ui.addStateFieldListener('mapTimeMode', value => {
 				system.setState(value);
 
-				// the test game leaves the choice of the real one alone
-				if (!isDebugAddress(location.search)) {
+				// the test game and the scenery leave the choice of the real one alone
+				if (!isDebugAddress(location.search) && !this.isScenery) {
 					localStorage.setItem(TimeModeKey, value.toString());
 				}
 			});
@@ -245,7 +250,7 @@ export default class UISystem extends System {
 	}
 
 	private getMapTimeMode(): number {
-		const saved = isDebugAddress(location.search) ? null : localStorage.getItem(TimeModeKey);
+		const saved = isDebugAddress(location.search) || this.isScenery ? null : localStorage.getItem(TimeModeKey);
 
 		return saved !== null ? parseInt(saved) : this.sky.mode;
 	}

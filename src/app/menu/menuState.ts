@@ -8,7 +8,7 @@ import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
 import {getTrainStart} from "../../lib/scenery/train";
-import {islandSearch, isIslandShown, IslandStart, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
+import {islandSearch, isIslandShown, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 import {diveSearch, wantsDive} from "../../lib/scenery/sea";
 import {SnorkelConfig} from "../../lib/scenery/snorkel";
 
@@ -48,8 +48,8 @@ export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: 
  */
 export function getWaitingPlace(open: boolean, mode: GameMode): {lat: number; lon: number} | null {
 	if (!open && mode === 'relax' && isIslandShown()) {
-		// straight to the island by its address (#1031)
-		return IslandStart;
+		// straight to the scenery by its address (#1031)
+		return StartPlaces.relax;
 	}
 
 	if (!open && mode === 'relax' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('train')) {
@@ -195,7 +195,7 @@ class Menu {
 				this.open = false;
 				this.mode = 'relax';
 			} else {
-				this.close({who: defaultPlayer(), place: IslandStart, mode: 'relax'});
+				this.close({who: defaultPlayer(), place: StartPlaces.relax, mode: 'relax'});
 			}
 		} else if (typeof location !== 'undefined' && wantsDive(location.search)) {
 			// the beach of 綠島, or the place in the address (#1208)

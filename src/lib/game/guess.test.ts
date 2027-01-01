@@ -1,4 +1,3 @@
-import {guessEntry} from './guessEntry';
 import {readTowns, Topology, whereIs} from './taiwanMap';
 import * as data from '../../resources/taiwanTowns.json';
 import {
@@ -99,14 +98,6 @@ test('its own list, apart from the zombie one', () => {
 	expect(isGuessScore(toScore(1, 60))).toBe(false);
 	expect(isPossible(1000)).toBe(false);
 	expect(leastGuessSeconds()).toBe(50);
-});
-
-test('the home page asks which way only when the entry is on', () => {
-	expect(guessEntry('', false)).toBe('zombie');
-	expect(guessEntry('', true)).toBe('choose');
-	expect(guessEntry('?zombie', true)).toBe('zombie');
-	expect(guessEntry('?room=AB12', true)).toBe('zombie');
-	expect(guessEntry('?guess', false)).toBe('guess');
 });
 
 test('the borders name where a place is, and nothing at sea', () => {

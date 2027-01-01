@@ -514,7 +514,8 @@ export default class PeopleSystem extends System {
 			findNeighbour: (x, z) => this.findNeighbour(x, z),
 			// the dead in the street (W5)
 			hasRoom: (x, z, metres) => this.hasRoom(x, z, metres),
-			isOpen: (x, z, metres) => this.hasRoom(x, z, metres) && this.settlement.allows(x, z) && controls.collision.findRoom(x, z) === null,
+			// the player's house stands alone: the country around it is as good as a town
+			isOpen: (x, z, metres) => this.hasRoom(x, z, metres) && (this.settlement.allows(x, z) || this.survival.isHomeLand(x, z)) && controls.collision.findRoom(x, z) === null,
 			isInView: (x, z) => this.isSeenAt(x, z, Infinity),
 			isShaded: (x, z): boolean => {
 				const ground = this.getFeet({x, z});

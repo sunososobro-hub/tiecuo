@@ -6,7 +6,7 @@ import {getFootprint, Lane, Placed, place as placeVehicle, RoadLine, Shown, Vehi
 import {share} from "../../../../lib/game/ledger";
 import {getDue, movePass, Pass, PassKind, placePass, planPass} from "../../../../lib/game/story/passes";
 import {planRoadblock, Roadblock} from "../../../../lib/game/story/roadblock";
-import {getHeapSize, getHeapSpots, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
+import {getHeapSize, getHeapSpots, getNewPiles, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
 import type {LinePerson} from "../../../../lib/game/story/shopLine";
 import {findStreets} from "../../../../lib/game/story/streetPath";
 import {getTheft, planTheft, Theft, TheftTimes} from "../../../../lib/game/story/theft";
@@ -86,6 +86,8 @@ const HeapsNear = 110;
 /** From the door of a shop, metres: nobody puts bags there */
 const DoorFree = 3.5;
 const LookEvery = 1;
+/** Metres: nearer than this one sees bags come out of nothing (W7) */
+const HeapSeen = 75;
 /** So near it is seen how the roadblock comes to be: then it waits, metres */
 const BuiltUnseen = 45;
 const RoadsAround = 330;
@@ -113,6 +115,10 @@ export default class StreetLife {
 	private wait: number = 0;
 	private readonly spots: Map<string, {spots: HeapSpot[]; isSettled: boolean}> = new Map();
 	private heaps: Pile[] = [];
+	/** Piles that have only just come and wait until nobody looks; not for whoever has just got here */
+	private readonly held: Set<string> = new Set();
+	private readonly shown: Set<string> = new Set();
+	private isFresh: boolean = true;
 	private asked: {question: number; isAway: boolean} = {question: 0, isAway: true};
 	private theft: {scene: Theft; time: number} = null;
 	private actors: LinePerson[] = [];
@@ -165,6 +171,9 @@ export default class StreetLife {
 		this.passes = [];
 		this.due = [];
 		this.heaps = [];
+		this.held.clear();
+		this.shown.clear();
+		this.isFresh = true;
 		this.actors = [];
 		this.guards = [];
 		this.theft = null;
@@ -255,7 +264,8 @@ export default class StreetLife {
 	private keepHeaps({x, z, scale, day, begun, seed, isPhone}: StreetLifeNow): void {
 		const {rubbish} = this.numbers;
 
-		if (begun.garbageStops === undefined) {
+		// what the last truck still comes for does not lie there before it has gone
+		if (begun.garbageStops === undefined || this.passes.some(({kind}) => kind === 'garbage')) {
 			this.heaps = [];
 			return;
 		}
@@ -280,8 +290,28 @@ export default class StreetLife {
 				!fronts.some(({x: fx, z: fz, rotation, door, scale: s}) => Math.hypot(fx + Math.sin(rotation) * (door + s) - spot.x, fz + Math.cos(rotation) * (door + s) - spot.z) < DoorFree * s) &&
 				!(this.roadblock?.guards ?? []).some(guard => Math.hypot(guard.x - spot.x, guard.z - spot.z) < 3 * scale))
 			.sort((a, b) => away(a) - away(b))
-			.flatMap(spot => getPiles(spot, getHeapSize(this.numbers, begun, day, spot.draw), scale))
+			.flatMap(spot => getPiles(spot, getHeapSize(this.numbers, begun, day, spot.draw), scale)
+				.filter((_, i) => !this.isHeld(spot, i, getNewPiles(this.numbers, begun, day, spot.draw), away(spot) < HeapSeen * scale)))
 			.slice(0, isPhone ? rubbish.phoneMost : rubbish.most);
+		this.isFresh = false;
+	}
+
+	/** The `i`th pile of a heap has come just now, before the eyes of the player: it waits until they look away */
+	private isHeld(spot: HeapSpot, i: number, newFrom: number, isNear: boolean): boolean {
+		const key = `${spot.x},${spot.z},${i}`;
+
+		if (this.isFresh || !isNear || !this.place.isInView(spot.x, spot.z) || i < newFrom && !this.held.has(key)) {
+			this.held.delete(key);
+			this.shown.add(key);
+
+			return false;
+		}
+
+		if (!this.shown.has(key)) {
+			this.held.add(key);
+		}
+
+		return this.held.has(key);
 	}
 
 	/** Put there while nobody looks, and always in the same place */

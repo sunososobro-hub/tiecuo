@@ -79,6 +79,11 @@ export function getWayIn(frame: HouseFrame, from: {x: number; z: number}, isOpen
 	return Math.abs(right - DoorAlong) < 0.3 ? at(PastDoor, DoorAlong) : at(AtDoor + 0.1, DoorAlong);
 }
 
+/** A place so many metres from the front in one of the directions of `from` */
+export const placeTowards = ({x, z, scale}: HouseFrame, way: number, metres: number): {x: number; z: number} => (
+	{x: x + Math.cos(MathUtils.toRad(way)) * metres * scale, z: z + Math.sin(MathUtils.toRad(way)) * metres * scale}
+);
+
 /** The middle of the ground floor: what is `HomeRange` (stash.ts) from here is the house */
 export const getHouseMiddle = (frame: HouseFrame): {x: number; z: number} => placeAtHouse(frame, -(ArcadeDepth + HouseDepth) / 2 + 1);
 

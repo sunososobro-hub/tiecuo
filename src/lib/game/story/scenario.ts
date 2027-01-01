@@ -69,7 +69,10 @@ export interface Yard {
 export interface Outbreak {
 	start: Spot;
 	/** The player's house: the middle of its front, the way that looks (degrees from north, clockwise), and which house it is */
-	home: Spot & {facing: number; lot: number} & Yard;
+	home: Spot & {facing: number; lot: number} & Yard & {
+		/** Where people come from along the road, and the dead: degrees from north, clockwise, as seen from the front (W7) */
+		from: number[];
+	};
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
 	/** Hours */
@@ -206,12 +209,19 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 
 	for (const [part, ranges] of Object.entries(OutbreakRanges)) {
 		const named = part === 'start' || part === 'home';
-		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : []]);
+		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : [], ...part === 'home' ? ['from'] : []]);
 		Object.entries(ranges).forEach(([key, range]) => number(`outbreak.${part}.${key}`, outbreak?.[part]?.[key], range));
 
 		if (named) {
 			text(`outbreak.${part}.name`, outbreak?.[part]?.name);
 		}
+	}
+
+	const ways = list(outbreak?.home?.from);
+
+	// whoever comes walks straight to the front: not through the house
+	if (!ways.length || !ways.every(way => typeof way === 'number' && Math.cos((way - outbreak.home.facing) * Math.PI / 180) > 0.05)) {
+		found.push('outbreak.home.from：至少一個方位（度），而且都要在大門那一面');
 	}
 
 	number('outbreak.people', outbreak?.people, [1000, 1e9]);

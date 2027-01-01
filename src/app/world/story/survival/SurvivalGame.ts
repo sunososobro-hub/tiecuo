@@ -73,6 +73,8 @@ const LampNear = 16;
 /** From the player: farther off nobody sees whether the dead go round a car, metres */
 const BlockReach = 90;
 
+/** Metres: farther than the dead come from, and than the player is from the house meanwhile */
+const HomeLand = 140;
 /** Before and behind the roadblock no car is left standing, metres */
 const ClearedRoad = 16;
 /** Seconds between two looks at which cars stand around */
@@ -304,6 +306,13 @@ export default class SurvivalGame {
 				this.caption.say(text, {wait: true});
 			}
 		}
+	}
+
+	/** Around the player's house: there they come from open country too (W7) */
+	public isHomeLand(x: number, z: number): boolean {
+		const {middle, scene: {frame}} = this.home;
+
+		return Math.hypot(x - middle.x, z - middle.z) < HomeLand * frame.scale;
 	}
 
 	/** The lamp of the house, where it hangs; null until the house is there. `isNear`: the rooms one sees are its own */

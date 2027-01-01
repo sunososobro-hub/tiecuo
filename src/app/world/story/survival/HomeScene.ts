@@ -4,9 +4,10 @@ import type WalkCollision from "~/app/controls/WalkCollision";
 import type {InnerDoor, Room} from "~/app/controls/WalkCollision";
 import type {Dead} from "~/lib/game/dead";
 import type {Hurt} from "~/lib/game/inspect";
-import {DoorAlong, findAtHouse, getHouseFrame, getHouseMiddle, getWayIn, HouseFrame, placeAtHouse} from "~/lib/game/story/house";
+import {DoorAlong, findAtHouse, getHouseFrame, getHouseMiddle, getWayIn, HouseFrame, placeAtHouse, placeTowards} from "~/lib/game/story/house";
 import {Guest, getArms, getPerson, getWho, isBehindDoor} from "~/lib/game/story/knocks";
 import type {Scenario} from "~/lib/game/story/scenario";
+import {share} from "~/lib/game/ledger";
 import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
 import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {woodBursts} from "~/lib/game/woodBursts";
@@ -27,11 +28,18 @@ const Clear = 0.75;
 const LookEvery = 0.5;
 /** Farther from the house than this nobody of it is there, metres */
 const Near = 60;
+/** Seconds: one has only just come home */
+const JustHere = 2;
 /** 估：變了的人隔幾秒撞一次門 */
 const BangEvery = [1.6, 3.4];
 const Lodgers = 6;
 /** 估：撞破的鐵捲門吊在這麼高，人和牠們都鑽得過去（`PassLift` 以上） */
 export const TornLift = 0.8;
+/** Metres from the front: there somebody who comes along the road is first seen, and nobody looks after who has gone that far (W7) */
+const ComesFrom = 27;
+const GoesTo = 45;
+/** From the front door they are seen from here on, metres: round the posts of the arcade */
+const Porch = 2.6;
 /** So near one turns to the player, metres */
 const Heeds = 4.5;
 
@@ -46,6 +54,8 @@ export interface HomePlace {
 	rise(x: number, z: number, look: number, heading: number): Dead;
 	/** Still on its feet, or gone out of sight */
 	isUp(dead: Dead): boolean;
+	/** The player would see somebody appear there */
+	isInView?(x: number, z: number): boolean;
 }
 
 /** Drawn by PeopleSystem: a person, or one of the dead */
@@ -110,6 +120,8 @@ export default class HomeScene {
 	/** Those who have turned and are out of the room: of the herd, wherever they go */
 	private readonly loose: Map<string, Dead> = new Map();
 	private wait: number = 0;
+	/** Seconds the house has been there: whoever is at the door when one comes home stands there already (W7) */
+	private seen: number = 0;
 	/** The front door is hit from outside: those who live here hold it (W5) */
 	public isBraced: boolean = false;
 	/** Of the dead in the house: where they go, and seconds until that is looked at again */
@@ -189,6 +201,7 @@ export default class HomeScene {
 
 		if (!collision || !isNear) {
 			this.room = this.layout = null;
+			this.seen = 0;
 			this.walkers.clear();
 
 			return felled;
@@ -205,6 +218,7 @@ export default class HomeScene {
 			return felled;
 		}
 
+		this.seen += seconds;
 		this.keepShut(guests.some(isBehindDoor));
 
 		for (const guest of guests) {
@@ -377,9 +391,31 @@ export default class HomeScene {
 			goal, way: [], isRunning: false
 		};
 
+		if (goal === 'door' && this.seen > JustHere) {
+			this.comeAlong(walker);
+		}
+
 		this.walkers.set(guest.id, walker);
 
 		return walker;
+	}
+
+	/** Along the road to the door, from a side where nobody sees them come out of nothing, if there is one (W7) */
+	private comeAlong(walker: Walker): void {
+		const {from} = this.scenario.outbreak.home;
+		const first = Math.floor(share(`${walker.id} way`) * from.length);
+		const spots = from.map((_, i) => placeTowards(this.frame, from[(first + i) % from.length], ComesFrom));
+		const start = spots.find(({x, z}) => !this.place.isInView?.(x, z)) ?? spots[0];
+
+		walker.way = [placeAtHouse(this.frame, Porch, DoorAlong), this.doorstep];
+		Object.assign(walker, start, {heading: Math.atan2(walker.way[0].x - start.x, walker.way[0].z - start.z), y: this.place.getGround(start.x, start.z) ?? walker.y});
+	}
+
+	/** At the door, and not still on the way there */
+	public isAtDoor(id: string): boolean {
+		const walker = this.walkers.get(id);
+
+		return walker?.goal === 'door' && walker.way.length === 0;
 	}
 
 	/** A place in the room that nobody has */
@@ -420,9 +456,16 @@ export default class HomeScene {
 			default:
 				return [
 					...isOutside ? [] : [...toFront, ...front(from, entry), {...this.doorstep, opens: 'front' as const, ...(isFleeing ? {} : {shuts: 'front' as const})}],
-					out(2.6, DoorAlong), out(4.6, 9), out(5, 45)
+					out(Porch, DoorAlong), this.getWayOff(walker.id)
 				];
 		}
+	}
+
+	/** Off along the road, to one side or the other */
+	private getWayOff(id: string): Corner {
+		const {from} = this.scenario.outbreak.home;
+
+		return placeTowards(this.frame, from[Math.floor(share(`${id} off`) * from.length)], GoesTo);
 	}
 
 	private setDoor(which: 'front' | 'inner', isOpen: boolean): void {

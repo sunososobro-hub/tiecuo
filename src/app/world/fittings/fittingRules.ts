@@ -12,9 +12,10 @@ export interface FittingSettings extends FittingRules {
  * What hangs on the plain blocks of the map (#1330), or null for nothing: `fittings` of config.json.
  * `?fittings=0` in the address leaves them plain, `?fittings=all` takes all of Taiwan
  */
-export default function getFittingRules(search: string): FittingSettings | null {
+export default function getFittingRules(
+	search: string, {on, ...rules}: FittingSettings & {on: boolean} = config.fittings
+): FittingSettings | null {
 	const asked = new URLSearchParams(search).get('fittings');
-	const {on, ...rules} = config.fittings;
 
 	if (asked === '0' || !on && asked !== 'all') {
 		return null;

@@ -3,11 +3,11 @@ import SceneSystem from "./SceneSystem";
 import TileSystem from "./TileSystem";
 import Tile from "../objects/Tile";
 import StretchedInstancedObject from "../objects/StretchedInstancedObject";
-import {DoorHeight, DoorWidth, FrameWidth, OpenedBuilding} from "../world/interiors/openBuilding";
+import isInDoorway from "../world/fittings/isInDoorway";
 import getFittingRules, {FittingSettings} from "../world/fittings/fittingRules";
 import loadFitting from "../world/fittings/fittingModels";
 import {device} from "../device";
-import {FittingKind, FittingKinds, FittingNumbers, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
+import {FittingKind, FittingKinds, FittingNumbers} from "~/lib/tile-processing/tile3d/fittings";
 import MathUtils from "~/lib/math/MathUtils";
 
 /** Meters the camera moves before the nearest ones are looked for again */
@@ -18,23 +18,6 @@ const LookEvery = 250;
 const CollectEvery = 2000;
 const Levels = ['near', 'far'] as const;
 type Level = typeof Levels[number];
-
-/** Is the window where this door was cut into the wall (openBuilding.ts paints the painted one over, #943) */
-export function isInDoorway(
-	window: {kind: FittingKind; x: number; y: number; z: number; wider: number}, {door, floorHeight}: Pick<OpenedBuilding, 'door' | 'floorHeight'>, scale: number
-): boolean {
-	const size = WindowSizes[window.kind.replace('Caged', '') as keyof typeof WindowSizes];
-
-	if (!door || !size || window.y > floorHeight + (DoorHeight + FrameWidth) * scale) {
-		return false;
-	}
-
-	const [dx, dz] = [window.x - door.x, window.z - door.z];
-	const along = Math.abs(dx * door.inZ - dz * door.inX);
-	const off = Math.abs(dx * door.inX + dz * door.inZ);
-
-	return off < 0.4 * scale && along < (DoorWidth / 2 + FrameWidth + size[0] * window.wider / 2) * scale;
-}
 
 /** Hangs windows, cages, air conditioners and water tanks on the plain blocks near the camera (#1330). What goes where comes with the tile */
 export default class FittingsSystem extends System {

@@ -14,7 +14,7 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {Areas, getFloor, LandFile, readLand, setPaving} from "./town";
+import {Areas, getFloor, LandFile, readLand} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
 const Folder = `${__dirname}/../../../tools/map/island`;
@@ -149,8 +149,6 @@ test('the finer heights: the peak, the sea floor, nothing beyond', () => {
 });
 
 describe('the ground of the game', () => {
-	Areas.filter(area => area.paved).forEach(area => setPaving(area, new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${area.paved.file}`)).buffer));
-
 	const map = getMapmoor().createEarthworksMap();
 	const heights = new TerrainHeightProvider(12, 13, {
 		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false

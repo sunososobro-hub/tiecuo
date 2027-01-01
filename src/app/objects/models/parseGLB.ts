@@ -36,10 +36,6 @@ export interface GLBPart {
 	image?: GLBImage;
 	/** Or the picture is a file beside the model: its path from there */
 	imageURI?: string;
-	/** How the file lays the picture (`KHR_texture_transform`): moved by u and v, repeated so many times across and down */
-	uvTransform?: number[];
-	/** The file wants its picture unsmoothed */
-	isNearest?: boolean;
 	material: GLBMaterial;
 }
 
@@ -61,7 +57,6 @@ export interface GLBGeometry {
 
 const JSONHeaderOffset = 12;
 const ChunkHeaderSize = 8;
-const Nearest = 9728;
 const ComponentCounts: Record<string, number> = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
 
 const readComponent: Record<number, {size: number; max: number; read: (view: DataView, offset: number) => number}> = {
@@ -221,15 +216,11 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 
 		const primitiveIndices = primitive.indices !== undefined ?
 			readAccessor(primitive.indices).values : Array.from({length: vertexCount}, (_, i) => i);
-		const map = gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture;
-		const laid = map?.extensions?.KHR_texture_transform;
 
 		parts.push({node, pivot: [m[12], m[13], m[14]], name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
 			start: indices.length, count: primitiveIndices.length,
 			image: readImage(readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)),
-			imageURI: readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)?.uri,
-			uvTransform: laid && [...laid.offset ?? [0, 0], ...laid.scale ?? [1, 1]],
-			isNearest: gltf.samplers?.[gltf.textures?.[map?.index]?.sampler]?.magFilter === Nearest || undefined});
+			imageURI: readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)?.uri});
 
 		for (const index of primitiveIndices) {
 			indices.push(firstVertex + index);

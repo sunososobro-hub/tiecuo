@@ -136,8 +136,11 @@ function keepBelow(x, z, most) {
 		if (over > under) for (const [corner] of around) if (corner.height > most) corner.height = most + (corner.height - most) * under / over - 0.005;
 	}
 }
+/** A deck ends in a rim or a step that wants to be seen too: so much further the land stays below it. Meters */
+const Rim = {way: 0.35, round: 1.3};
 /** Every half meter of a way, `side` of them to both sides of its middle */
-function* walkWay({half, line}) {
+function* walkWay({half: own, line}) {
+	const half = own + Rim.way;
 	for (let i = 1; i < line.length; i++) {
 		const [ax, az, ay] = line[i - 1], [bx, bz, by] = line[i], length = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.ceil(length * 2));
 		for (let k = 0; k <= steps; k++) for (let side = -half; side <= half + 0.01; side += half / 3) {
@@ -146,14 +149,13 @@ function* walkWay({half, line}) {
 		}
 	}
 }
-const isOn = ({x0, x1, z0, z1, round}, x, z) => !round || Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) <= (x1 - x0) / 2;
 /** Below paving and below water, for the corners of the drawn ground. Meters */
 const Clear = 0.14;
 for (let round = 0; round < 3; round++) {
 	for (const {x0, z0, step, columns, heights, base} of pavings) heights.forEach((h, at) => h !== -32768 && keepBelow(x0 + at % columns * step, z0 + Math.floor(at / columns) * step, h / 100 + base - Clear));
-	for (const floor of floors) {
-		const {x0, x1, z0, z1, y, y1 = y, along} = floor;
-		for (let z = z0; z <= z1; z += 0.5) for (let x = x0; x <= x1; x += 0.5) if (isOn(floor, x, z)) keepBelow(x, z, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)) - Clear);
+	for (const {x0, x1, z0, z1, y, y1 = y, along, round} of floors) {
+		const wide = round ? Rim.round : 0;
+		for (let z = z0 - wide; z <= z1 + wide; z += 0.5) for (let x = x0 - wide; x <= x1 + wide; x += 0.5) if (!round || Math.hypot(x - (x0 + x1) / 2, z - (z0 + z1) / 2) <= (x1 - x0) / 2 + wide) keepBelow(x, z, y + (y1 - y) * (along === 'x' ? (x - x0) / (x1 - x0) : (z - z0) / (z1 - z0)) - Clear);
 	}
 	for (const way of ways) for (const [x, z, y] of walkWay(way)) keepBelow(x, z, y - Clear);
 	for (const {line} of waters) {

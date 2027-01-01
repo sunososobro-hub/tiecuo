@@ -15,7 +15,7 @@ import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import vectorReader from "~/lib/tile-processing/vector/providers/vectorReader";
 import {Area, AreaNames, getFloor, LandFiles, readLands, setPaving} from "./town";
-import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
+import {hasIslandMap, Island, IslandRise, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
 
 const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
@@ -86,6 +86,12 @@ test('its own meters and those of the map, there and back', () => {
 
 	expect(toDegrees(60, -950).lat).toBeCloseTo(22.36, 8);
 	expect(toDegrees(60, -950).lon).toBeCloseTo(120.44, 8);
+});
+
+test('what stands on the mountain is as high as the ground there is drawn', () => {
+	for (const [x, z] of [[60, -950], [0, -50], [-300, -1000], [150, -1180]]) {
+		expect(IslandRise).toBeCloseTo(MathUtils.getMercatorScaleFactorForTile(...getTileAt(x, z, 12), 12), 10);
+	}
 });
 
 test('only the scenery mode has it, and only its own tiles', () => {

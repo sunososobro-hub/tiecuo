@@ -1,5 +1,5 @@
 import type WalkCollision from "./WalkCollision";
-import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
+import {IslandRise, toIsland, toMap} from "~/lib/scenery/island";
 import {Area, getFloor, getWalls} from "~/lib/scenery/town";
 
 /** One floor lies nowhere over another there, and whoever got off a high edge has to come up again and not walk on under the paving. Meters */
@@ -15,7 +15,7 @@ export default function addTownGround(collision: WalkCollision, area: Area, tile
 		const at = toIsland(x, z);
 		const floor = getFloor(area, at.x, at.z);
 
-		return floor === null ? null : floor * IslandScale;
+		return floor === null ? null : floor * IslandRise;
 	};
 
 	getHeight.reach = Reach;

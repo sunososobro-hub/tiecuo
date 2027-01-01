@@ -11,7 +11,7 @@ import {placeIslandGround} from "~/app/three/islandGround";
 import buildTownWater from "~/app/three/townWater";
 import {buildClouds, townMist} from "~/app/three/townMist";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
+import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {Area, AreaNames, getDistance, getMistAt, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
@@ -207,7 +207,7 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 	for (const {group} of [far, near]) {
 		group.position.set(origin.x, 0, origin.z);
 		group.rotation.y = Turn;
-		group.scale.setScalar(IslandScale);
+		group.scale.set(IslandScale, IslandRise, IslandScale);
 	}
 
 	const clearGround = (): void => context.heights.addClearing((x, z, room) => {
@@ -322,7 +322,7 @@ export default function createTown(context: ThreeContext): ThreePart {
 			}
 
 			townMist.share = 0;
-			areas.forEach(update => update(x, z, camera.y / IslandScale, deltaTime));
+			areas.forEach(update => update(x, z, camera.y / IslandRise, deltaTime));
 		}
 	};
 }

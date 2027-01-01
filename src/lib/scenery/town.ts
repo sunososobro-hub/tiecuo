@@ -1,5 +1,5 @@
 import * as lands from "~/resources/reserved/town/land.json";
-import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
+import {IslandRise, toIsland, toMap} from "~/lib/scenery/island";
 
 // The town of the island (#1194), one area after another: what stands in it, what of it can be stood on and what is in the
 // way. All numbers are in src/resources/reserved/town, in the island's own meters: x to the east, y above the sea, z to the south
@@ -42,6 +42,8 @@ export interface Area {
 	files: {far: string; near?: string};
 	/** How high above the sea it reaches, if that is above the town. Meters */
 	top?: number;
+	/** Ground without trees: x0, z0, x1, z1 each */
+	open?: number[][];
 	/** From how far what is in `files.far` is seen, if it is more than a house. Meters */
 	seen?: number;
 	/**
@@ -306,7 +308,9 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 		return false;
 	}
 
-	if (room && area.ways && getNearWay(area, x, z)?.edge < room) {
+	if (room && (
+		area.ways && getNearWay(area, x, z)?.edge < room || area.open?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
+	)) {
 		return true;
 	}
 
@@ -319,7 +323,7 @@ export function getWalls(area: Area, center: {x: number; z: number}): number[] {
 	const positions: number[] = [];
 
 	for (const solid of area.solids) {
-		const [bottom, top] = solid.slice(-2).map(height => height * IslandScale);
+		const [bottom, top] = solid.slice(-2).map(height => height * IslandRise);
 		const [x0, z0, x1, z1] = solid;
 		const ring = (solid.length === 10 ? [0, 2, 4, 6].map(i => [solid[i], solid[i + 1]]) : solid.length === 5 ?
 			Array.from({length: Corners}, (_, i) => [

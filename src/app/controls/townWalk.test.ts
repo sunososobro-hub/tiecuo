@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import WalkCollision from "./WalkCollision";
 import addTownGround from "./townGround";
-import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
+import {IslandRise, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
 import {Area, AreaNames, LandFiles, readLands, setPaving} from "~/lib/scenery/town";
 
@@ -23,7 +23,7 @@ interface Stand {x: number; z: number; height: number}
 /** Walks from one place to the next as three/town.ts has the walking person do. Meters of the island */
 function walk(...way: [number, number][]): Stand {
 	let at = toMap(...way[0]);
-	let feet = getLand(at.x, at.z) * IslandScale;
+	let feet = getLand(at.x, at.z) * IslandRise;
 
 	feet = Math.max(feet, collision.getFloorHeight(at.x, at.z, feet) ?? -Infinity);
 
@@ -39,7 +39,7 @@ function walk(...way: [number, number][]): Stand {
 
 			at = collision.push(at.x + (to.x - at.x) / left * 0.1, at.z + (to.z - at.z) / left * 0.1, feet, 0.3) as typeof at;
 
-			const ground = getLand(at.x, at.z) * IslandScale;
+			const ground = getLand(at.x, at.z) * IslandRise;
 			const floor = collision.getFloorHeight(at.x, at.z, feet);
 
 			// nobody gets through the ground, nor up a step that is too high
@@ -47,7 +47,7 @@ function walk(...way: [number, number][]): Stand {
 		}
 	}
 
-	return {...toIsland(at.x, at.z), height: feet / IslandScale};
+	return {...toIsland(at.x, at.z), height: feet / IslandRise};
 }
 
 /** From the road round the island up the street, by the stairs and through the gate */

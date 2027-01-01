@@ -25,6 +25,7 @@
    - 離 (0, 0) 遠或高的區要寫 `middle`（`[x, y, z]`）：樹的位置和鋪面高度是 int16 公分，超過 327 公尺放不下，改成從那裡量起；`top` 是這區最高到哪（沒寫當 60 公尺，人在更高的地方就算離開）
    - `seen`：大件從多遠就看得到（沒寫是 600 公尺）；`without: ["near"]`：沒有近看檔
    - `clouds` 山腰的一圈雲 `[x, y, z, 半寬, 濃度]`；`mist` 走進雲裡的範圍和高度
+   - `open`：不長樹的空地（廣場、營地）`[x0, z0, x1, z1]`
    - `low`：`wood` 裡只在近處畫的（蕨）
    - `wood`：樹和竹子，位置另存 `<區>_wood.bin`，一種一次畫、遠遠就看得到；`rooted` 裡的由 `land.mjs` 放到地面上
 3. **轉檔**（都要 `pip install numpy scipy pillow meshoptimizer`）：

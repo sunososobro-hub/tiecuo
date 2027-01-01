@@ -19,8 +19,9 @@ export const MistLevels = [
 	{haze: 1 / 380, count: 170, alpha: 0.16},
 	{haze: 1 / 170, count: 260, alpha: 0.22}
 ];
-/** In the clouds of the island one sees so many meters */
+/** In the clouds of the island one sees so many meters, and the puffs are thicker than in any fog */
 const CloudHaze = 1 / 45;
+const CloudAlpha = 0.36;
 /** The puffs live in a square this wide around the camera, and are found again at its other side. Metres */
 const Box = 90;
 /** Metres per second, x and z */
@@ -134,7 +135,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 				THREE.MathUtils.euclideanModulo(time * Wind[1] - z, Box)
 			);
 			middle.value.set(context.camera.position.x, ground, context.camera.position.z);
-			strength.value = Math.max((level?.alpha ?? 0) * share, thickest.alpha * cloud);
+			strength.value = Math.max((level?.alpha ?? 0) * share, CloudAlpha * cloud);
 			shown = level !== null && share > 0 || cloud > 0;
 
 			if (mesh) {

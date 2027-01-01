@@ -65,6 +65,25 @@ describe('openBuilding', () => {
 		expect(opened.floorHeight).toBeLessThan(0.5);
 	});
 
+	it('puts the floor where the map says it is (mapmoor#69), and tells the land above it to go', () => {
+		const sunk = house(-2);
+		const ground = (x: number, z: number): number => (z - 100) * 0.3;
+		const given = {...sunk.buffers, offsetBuffer: new Uint32Array([0]), floorBuffer: new Float32Array([0.2])};
+		const opened = openBuilding(given, 0, sunk.size, ground);
+
+		expect(opened.floorHeight).toBeCloseTo(0.26, 5);
+		expect(opened.landAbove).toBe(true);
+
+		const highest = openBuilding(sunk.buffers, 0, sunk.size, ground);
+
+		expect(highest.floorHeight).toBeGreaterThan(1.8);
+		expect(highest.landAbove).toBeUndefined();
+
+		const unsaid = openBuilding({...given, floorBuffer: new Float32Array([NaN])}, 0, sunk.size, ground);
+
+		expect(unsaid.floorHeight).toBe(highest.floorHeight);
+	});
+
 	// The outside has the levels of the map, or those made up for it, 3.3 m each; untagged houses of the map data 4 m
 	it.each([[6.6, 2], [9.9, 3], [13.2, 4], [8, 2], [12, 3]])('has as many storeys inside as a house %s m high shows', (height, storeys) => {
 		const tall = house(0, height);

@@ -10,7 +10,8 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 		super(x, y, zoom);
 	}
 
-	public async loadFromHeightLoader(heightLoader: HeightLoader, level: number): Promise<void> {
+	/** Keeps the tile of the height loader there; the heights are read from that */
+	public async loadFromHeightLoader(heightLoader: HeightLoader): Promise<void> {
 		const tile = await heightLoader.getOrLoadTile(this.x, this.y, this.zoom, this);
 
 		if (this.deleted) {
@@ -19,7 +20,6 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 		}
 
 		this.heightLoaderTile = tile;
-		this.data = tile.getLevel(level)?.data ?? null;
 	}
 
 	public async load(): Promise<void> {

@@ -4,12 +4,10 @@ import MathUtils from "~/lib/math/MathUtils";
 import Vec2 from "~/lib/math/Vec2";
 import Config from "../Config";
 import HeightTileSource from "../terrain/tile-source/HeightTileSource";
-import WaterTileSource from "../terrain/tile-source/WaterTileSource";
 import TileAreaLoader from "../terrain/TileAreaLoader";
 import Terrain from "~/app/objects/Terrain";
 import Object3D from "~/lib/core/Object3D";
 import TerrainHeightProvider from "~/app/terrain/TerrainHeightProvider";
-import WaterTileSourceFactory from "~/app/terrain/tile-source/factory/WaterTileSourceFactory";
 import HeightReusedTileSourceFactory from "~/app/terrain/tile-source/factory/HeightReusedTileSourceFactory";
 import HeightTileSourceFactory from "~/app/terrain/tile-source/factory/HeightTileSourceFactory";
 import ControlsSystem, {NavigationMode} from "~/app/systems/ControlsSystem";
@@ -20,20 +18,19 @@ import {addIsland} from "~/app/terrain/islandLand";
 import showTerrainNotice from "~/app/terrain/TerrainNotice";
 
 export interface TerrainAreaLoaders {
-	water0: TileAreaLoader<WaterTileSource>;
-	water1: TileAreaLoader<WaterTileSource>;
 	height0: TileAreaLoader<HeightTileSource>;
 	height1: TileAreaLoader<HeightTileSource>;
 }
 
 export default class TerrainSystem extends System {
 	private readonly elevation = new OwnElevationFetcher(`${Config.OwnMapEndpoint}/${Config.OwnHeightFile}`, addIsland);
+	/** First tile of the square around the camera that `three/BuiltUpLand.ts` knows the built-up land of */
 	public maskOrigin: Vec2 = new Vec2();
 	public areaLoaders: Readonly<TerrainAreaLoaders>;
 	public readonly terrainHeightProvider: TerrainHeightProvider = new TerrainHeightProvider(12, 13, {
 		fetchHeights: this.elevation.fetch,
-		// only the ground of the old engine is drawn from the full size
-		keepsFullSize: !savesMemory
+		// the ground is drawn from the half size
+		keepsFullSize: false
 	});
 	private loadTerrainHeight: boolean = true;
 
@@ -48,24 +45,8 @@ export default class TerrainSystem extends System {
 		const heightTiles = savesMemory ? 20 : 100;
 
 		this.areaLoaders = {
-			water0: new TileAreaLoader({
-				sourceFactory: new WaterTileSourceFactory(),
-				zoom: 13,
-				maxStoredTiles: 100,
-				viewportSize: 4,
-				bufferSize: 1,
-				maxConcurrentRequests: 1
-			}),
-			water1: new TileAreaLoader({
-				sourceFactory: new WaterTileSourceFactory(),
-				zoom: 9,
-				maxStoredTiles: 100,
-				viewportSize: 4,
-				bufferSize: 1,
-				maxConcurrentRequests: 1
-			}),
 			height0: new TileAreaLoader({
-				sourceFactory: new HeightReusedTileSourceFactory(this.terrainHeightProvider, 0),
+				sourceFactory: new HeightReusedTileSourceFactory(this.terrainHeightProvider),
 				zoom: 12,
 				maxStoredTiles: heightTiles,
 				viewportSize: 4,
@@ -108,14 +89,11 @@ export default class TerrainSystem extends System {
 
 		if (!slippyMode) {
 			this.updateRingPositions(terrain, camera);
-			this.updateRingAreaTransforms(terrain);
-			this.updateRingMaskTransforms(terrain, camera);
+			this.updateMaskOrigin(camera);
 		}
 	}
 
 	private updateAreaLoaders(camera: Object3D): void {
-		this.updateWaterLoaders(camera);
-
 		if (this.loadTerrainHeight) {
 			this.updateHeightLoaders(camera);
 		}
@@ -128,18 +106,8 @@ export default class TerrainSystem extends System {
 		this.areaLoaders.height1.update(cameraPosition2D);
 	}
 
-	private updateWaterLoaders(camera: Object3D): void {
-		const cameraPosition2D = new Vec2(camera.position.x, camera.position.z);
-
-		this.areaLoaders.water0.update(cameraPosition2D);
-		this.areaLoaders.water1.update(cameraPosition2D);
-	}
-
 	private updateRingPositions(terrain: Terrain, camera: Object3D): void {
-		let currentStepX: number, currentStepY: number;
-
-		for (let i = 0; i < terrain.children.length; i++) {
-			const ring = terrain.children[i];
+		for (const ring of terrain.children) {
 			const stepSize = ring.size / ring.segmentCount;
 
 			ring.position.set(
@@ -148,70 +116,14 @@ export default class TerrainSystem extends System {
 				camera.position.z - MathUtils.mod(camera.position.z, -stepSize)
 			);
 			ring.updateMatrix();
-
-			if (i === 0) {
-				currentStepX = Math.floor(camera.position.x / stepSize);
-				currentStepY = Math.floor(camera.position.z / stepSize);
-			}
-
-			ring.morphOffset[0] = currentStepX % 2 === 0 ? 0 : 2;
-			ring.morphOffset[1] = currentStepY % 2 === 0 ? 0 : -2;
-
-			if (i === terrain.children.length - 1) {
-				ring.isLastRing = true;
-			}
-
-			currentStepX = Math.floor(currentStepX / 2);
-			currentStepY = Math.floor(currentStepY / 2);
 		}
 	}
 
-	private updateRingAreaTransforms(terrain: Terrain): void {
-		for (const ring of terrain.children) {
-			this.areaLoaders.water0.transformToArray(
-				ring.position.x - ring.size / 2,
-				ring.position.z - ring.size / 2,
-				ring.size,
-				ring.waterTextureTransform0
-			);
-			this.areaLoaders.water1.transformToArray(
-				ring.position.x - ring.size / 2,
-				ring.position.z - ring.size / 2,
-				ring.size,
-				ring.waterTextureTransform1
-			);
-			this.areaLoaders.height0.transformToArray(
-				ring.position.x - ring.size / 2,
-				ring.position.z - ring.size / 2,
-				ring.size,
-				ring.heightTextureTransform0
-			);
-			this.areaLoaders.height1.transformToArray(
-				ring.position.x - ring.size / 2,
-				ring.position.z - ring.size / 2,
-				ring.size,
-				ring.heightTextureTransform1
-			);
-		}
-	}
-
-	private updateRingMaskTransforms(terrain: Terrain, camera: Object3D): void {
+	private updateMaskOrigin(camera: Object3D): void {
 		const cameraTilePosition = MathUtils.meters2tile(camera.position.x, camera.position.z);
 		const startX = Math.floor(cameraTilePosition.x) - Math.floor(Config.TerrainMaskResolution / 2);
 		const startY = Math.floor(cameraTilePosition.y) - Math.floor(Config.TerrainMaskResolution / 2);
-		const startMeters = MathUtils.tile2meters(startX, startY + Config.TerrainMaskResolution);
 
 		this.maskOrigin.set(startX, startY);
-
-		for (const ring of terrain.children) {
-			const maskWorldSize = Config.TileSize * Config.TerrainMaskResolution;
-			const maskScale = ring.size / maskWorldSize;
-			const maskOffsetX = (ring.position.x - ring.size / 2 - startMeters.x) / maskWorldSize;
-			const maskOffsetY = (ring.position.z - ring.size / 2 - startMeters.y) / maskWorldSize;
-
-			ring.maskTextureTransform[0] = maskOffsetX;
-			ring.maskTextureTransform[1] = maskOffsetY;
-			ring.maskTextureTransform[2] = maskScale;
-		}
 	}
 }

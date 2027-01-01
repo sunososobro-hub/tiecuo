@@ -9,8 +9,11 @@ is paved unevenly, grid {x0, z0, step, columns, rows} with paved: a height in ce
 areas/summit.json): box, lift, slots {id: name in modelSlots.json, or [name, meters tall]; an id which is such a name needs none}, big [names, or patterns for them: what
 is as big as a house and seen from afar],
 props (more of them, in the meters of the scene), floors (the same), leaveOut {pattern for names: which parts of
-such a model are not drawn, a pattern for the names of its nodes}."""
-import json, re, sys
+such a model are not drawn, a pattern for the names of its nodes}. Handed on as it is: water (src/lib/scenery/town.ts says what
+it is). wood [names]: trees, drawn a kind at a time and seen from afar; their places are many and go into a file of their own,
+<area>_wood.bin, six int16 for each: x, y, z in centimeters, turn in 1/10000, width and height in 1/1000. rooted [those which grow out
+of the ground: land.mjs sets them down on it]."""
+import json, math, re, sys
 from array import array
 
 # No height, in a file of heights
@@ -63,6 +66,16 @@ def main(source, options, folder, area):
 	leftOut = {slot: pattern for slot in props for key, pattern in opt.get('leaveOut', {}).items() if re.fullmatch(key, slot)}
 	if leftOut:
 		more.append('\t"leaveOut": ' + json.dumps(leftOut))
+	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('water',) if key in opt]
+	if 'wood' in opt:
+		numbers = array('h')
+		for slot in opt['wood']:
+			for x, y, z, turn, scale, *wide in props[slot]:
+				wide = wide[0] if wide else scale
+				numbers.extend(round(v) for v in (x * 100, y * 100, z * 100, (turn + math.pi) % (2 * math.pi) * 10000 - 10000 * math.pi, wide * 1000, scale * 1000))
+		if sys.byteorder == 'big': numbers.byteswap()
+		open(f'{folder}/{area}_wood.bin', 'wb').write(numbers.tobytes())
+		more.append('\t"wood": ' + json.dumps({'file': f'{area}_wood.bin', 'kinds': {slot: len(props.pop(slot)) for slot in opt['wood']}, 'rooted': opt.get('rooted', [])}))
 	solids = []
 	for s in taken['solids']:
 		if 'quad' in s:

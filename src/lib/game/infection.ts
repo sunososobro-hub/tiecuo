@@ -48,7 +48,7 @@ export interface Human extends Point {
 	heading: number;
 	look: number;
 	walking: boolean;
-	/** Fraction of the current motion, for the still pictures of the old engine */
+	/** Fraction of the current motion */
 	phase: number;
 	mood: Mood;
 	/** Seconds until the legs follow the fright; 0 when there is none */

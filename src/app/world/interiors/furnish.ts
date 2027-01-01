@@ -122,7 +122,9 @@ export default function furnish(interior: OpenedBuilding, seed: number, scale: n
 export function *furnishInSteps(
 	interior: OpenedBuilding, seed: number, scale: number, rooms: string[] = GroundRooms, extra: string[] = [],
 	// map units in one real meter, only for telling a big room
-	meter: number = scale
+	meter: number = scale,
+	// nothing but the extra: the room is furnished already, and what stands in it is in `taken`
+	isOnlyExtra: boolean = false
 ): Generator<void, Furniture[]> {
 	const random = createRandom(seed);
 	const pick = <T>(list: T[]): T => list[Math.floor(random() * list.length)];
@@ -132,7 +134,7 @@ export function *furnishInSteps(
 		sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
 	), 0) / meter ** 2;
 	const optional = area > BigRoom ? [...may, ...may] : may;
-	const wanted = [...must, ...optional.filter(() => random() < MayChance), ...extra];
+	const wanted = isOnlyExtra ? extra : [...must, ...optional.filter(() => random() < MayChance), ...extra];
 	const firstExtra = wanted.length - extra.length;
 	const {door} = interior;
 	const entrance = door && rectangle(door.x, door.z, door.inX, door.inZ, EntranceHalfWidth * scale, EntranceDepth * scale);
@@ -193,7 +195,7 @@ export function *furnishInSteps(
 
 		let isPlaced = false;
 
-		for (let attempt = 0; attempt < Tries && !isPlaced; attempt++) {
+		for (let attempt = isOnlyExtra ? Tries : 0; attempt < Tries && !isPlaced; attempt++) {
 			let at = random() * total;
 			const wall = interior.walls.find(w => (at -= wallLength(w)) < 0) ?? interior.walls[0];
 			const length = wallLength(wall);

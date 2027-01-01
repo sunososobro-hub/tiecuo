@@ -29,11 +29,11 @@ const readRows = (file: string): Int16Array => {
 
 	return new Int16Array(data.buffer, data.byteOffset, data.length / 2);
 };
-/** Every run of vertices of the line: of which material (-1: the rails), in meters from the origin, and d of each */
+/** Every run of vertices of the line: of which material (-1: the middle of a track), in meters from the origin, and d of each */
 const runs = line.segments.flatMap(segment => {
 	const rows = readRows(segment.file);
 
-	return segment.chunks.flatMap(chunk => [...chunk.groups, ...(chunk.lines ? [[-1, ...chunk.lines]] : [])].map(([key, first, count]) => {
+	return segment.chunks.flatMap(chunk => [...chunk.groups, ...chunk.tracks.map(([, first, count]) => [-1, first, count])].map(([key, first, count]) => {
 		const {shape, along} = unpackShape(rows, first, count, segment.base);
 
 		for (let i = 0; i < count; i++) {

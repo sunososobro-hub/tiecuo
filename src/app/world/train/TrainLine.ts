@@ -16,11 +16,18 @@ const Open = 40;
 const Reach = 2.5;
 /** Meters up from the feet a platform is stepped onto */
 const Step = 2.2;
+/** Meters the nose is ahead of the `distance` of `rail` (`front` of its cars) */
+const Nose = 0.95;
 
 export interface Spot {x: number; z: number; y: number}
 
 export default class TrainLine {
-	public readonly state: ReturnType<typeof createRailState>;
+	/** The newest one: three/train/line.ts makes it, and #1282 is rebuilding that file while world/train/passenger.ts has to find it */
+	public static newest: TrainLine = null;
+	/** As `rail` has it: along `path`, which runs the way the train faces */
+	private rail: ReturnType<typeof createRailState>;
+	/** 1 towards the far end of the line; -1 after turning round at it (#1283): `rail` drives backwards at a crawl only */
+	public facing: 1 | -1 = 1;
 	private readonly land: (number | null)[];
 	private profile: Profile;
 	private path: RailPath;
@@ -37,7 +44,25 @@ export default class TrainLine {
 		this.rebuild();
 		// the middle of the train at the station begun at
 		const start = line.stations.find(s => s.name === startName) ?? line.stations[0];
-		this.state = createRailState({distance: start.distance + this.length / 2});
+		this.rail = createRailState({distance: start.distance + this.length / 2});
+		TrainLine.newest = this;
+	}
+
+	/** Meters along the line of the end of the train towards its far end, and m/s, under 0 towards the near one */
+	public get state(): ReturnType<typeof createRailState> {
+		return this.facing > 0 ? this.rail : {...this.rail, distance: this.mirror(this.rail.distance), speed: -this.rail.speed};
+	}
+
+	/** From the distance of a train facing one way to that of the same train facing the other, and back */
+	private mirror(distance: number): number {
+		return this.line.from + this.line.to - distance + this.length - 2 * Nose;
+	}
+
+	/** The driver walks to the other end: the train stays where it is and faces the other way */
+	public turnRound(): void {
+		this.rail = createRailState({distance: this.mirror(this.rail.distance)});
+		this.facing = -this.facing as 1 | -1;
+		this.layPath();
 	}
 
 	public get spec(): RailSpec {
@@ -283,26 +308,61 @@ export default class TrainLine {
 
 	private rebuild(): void {
 		this.profile = buildProfile(this.line, this.land, this.settings.lift, this.settings.portal);
-		this.path = createRailPath(this.THREE, this.line.path.map(([d, x, z, y]) => ({x, z, y: this.profile.at(d) + y, distance: d})));
+		this.layPath();
 		this.version++;
 	}
 
-	/** One frame of driving */
+	private layPath(): void {
+		const {path, from, to} = this.line;
+		const points = path.map(([d, x, z, y]) => ({x, z, y: this.profile.at(d) + y, distance: this.facing > 0 ? d : from + to - d}));
+
+		this.path = createRailPath(this.THREE, this.facing > 0 ? points : points.reverse());
+	}
+
+	/** One frame of driving; `throttle` 1 is towards the far end of the line */
 	public step(throttle: number, handbrake: boolean, seconds: number): void {
-		stepRail(this.state, getTrainInput(throttle, handbrake, this.state.speed), this.path, this.spec, seconds);
+		stepRail(this.rail, getTrainInput(throttle * this.facing, handbrake, this.rail.speed), this.path, this.spec, seconds);
 	}
 
 	public stop(): void {
-		this.state.speed = 0;
+		this.rail.speed = 0;
 	}
 
 	public moveTo(d: number): void {
-		this.state.distance = fitRail(this.path, d, this.spec);
-		this.state.speed = 0;
+		this.rail.distance = fitRail(this.path, this.facing > 0 ? d : this.mirror(d), this.spec);
+		this.rail.speed = 0;
 	}
 
+	/** Car 0 is the one the train goes with first */
 	public placeCar(car: number): ReturnType<typeof placeRail> {
-		return placeRail(this.path, this.state.distance, this.spec, car);
+		return placeRail(this.path, this.rail.distance, this.spec, car);
+	}
+
+	/**
+	 * The eyes of somebody at a window, and the way their seat faces: it stays as it is when the train turns round. In
+	 * the car nearest the far end of the line, `seat` from its middle
+	 */
+	public getSeat(): Spot & {heading: number} {
+		const {cars, seat} = this.settings;
+		const at = this.placeCar(this.facing > 0 ? 0 : cars - 1);
+		const heading = this.facing > 0 ? at.heading : at.heading + Math.PI;
+		const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+
+		return {
+			x: at.x + cos * seat.left + sin * seat.forward, z: at.z - sin * seat.left + cos * seat.forward,
+			y: at.y + seat.up, heading
+		};
+	}
+
+	/** The eyes just ahead of the nose, the way it goes */
+	public getFront(): Spot & {heading: number} {
+		const {length, front} = this.settings;
+		const at = this.placeCar(0);
+		const ahead = length / 2 + front.ahead;
+
+		return {
+			x: at.x + Math.sin(at.heading) * ahead, z: at.z + Math.cos(at.heading) * ahead, y: at.y + front.up, heading: at.heading
+		};
 	}
 
 	/** d at the middle of the train */
@@ -310,9 +370,11 @@ export default class TrainLine {
 		return this.state.distance - this.length / 2;
 	}
 
-	/** The middle of the train and the way it faces */
+	/** The middle of the train, and the way the line goes there */
 	public get pose(): {x: number; y: number; z: number; heading: number} {
-		return this.path.at(this.middle);
+		const at = this.path.at(this.facing > 0 ? this.middle : this.line.from + this.line.to - this.middle);
+
+		return this.facing > 0 ? at : {...at, heading: at.heading + Math.PI};
 	}
 
 	public get station(): string | null {

@@ -4,6 +4,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
 import '../../../partmoor/smooth/sendless.js';
 import '../../../partmoor/smooth/keepshaders.js';
+import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
@@ -336,6 +337,8 @@ export default class ThreeRenderSystem extends System {
 		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		// before `installDrawAlike`, which keeps the function that draws one mesh: what is left for the next frame leads nobody
+		spreadShaders(this.renderer);
 		installDrawAlike(this.renderer);
 		Partmoor.keepShaders(this.renderer);
 		Partmoor.sendChangedAttributes(this.renderer.backend);

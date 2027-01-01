@@ -1,5 +1,3 @@
-import * as summit from "~/resources/reserved/town/summit.json";
-import * as street from "~/resources/reserved/town/street.json";
 import * as land from "~/resources/reserved/town/land.json";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 
@@ -17,6 +15,16 @@ export interface Floor {
 	along?: string;
 }
 
+/** Water that stands above the sea */
+export interface TownWater {
+	/** From its spring down to the sea, each one x, z, half its width, its level and, where no wall holds it, how far its bank slopes */
+	line: number[][];
+	/** Sheets of water: `wide` at the top and at the bottom, `turn` 0 falls towards the south */
+	falls: {x: number; z: number; top: number; bottom: number; wide: number[]; turn: number}[];
+	/** Where a road crosses it: the land goes on under the deck, sloping from `y0` at `z0` to `y1` */
+	dams?: {x0: number; x1: number; z0: number; z1: number; y0: number; y1: number}[];
+}
+
 export interface Area {
 	/** What it takes up: x0, z0, x1, z1 */
 	box: number[];
@@ -29,6 +37,9 @@ export interface Area {
 	props: Record<string, number[][]>;
 	/** Those of them which are as big as a house: they are seen from afar, with `files.far` */
 	big?: string[];
+	/** Trees: a file of their places (`readWood`), so many of each kind */
+	wood?: {file: string; kinds: Record<string, number>};
+	water?: TownWater;
 	/** Parts of a model which are not drawn: by its name, a pattern for the names of its nodes */
 	leaveOut?: Record<string, string>;
 	floors: Floor[];
@@ -41,7 +52,8 @@ export interface Area {
 	solids: number[][];
 }
 
-export const Areas: Area[] = [summit as unknown as Area, street as unknown as Area];
+/** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
+export const AreaNames = ['summit', 'street', 'river', 'harbor'];
 
 const Corners = 8;
 /** Mercator meters around the world */
@@ -96,6 +108,27 @@ function getPaved(area: Area, x: number, z: number): number | null {
 	return sum / weights / 100;
 }
 
+/** From the file of `area.wood`: the places of each kind, as in `props` */
+export function readWood({wood: {kinds}}: Area, file: ArrayBuffer): Record<string, number[][]> {
+	const numbers = new Int16Array(file);
+	const found: Record<string, number[][]> = {};
+	let at = 0;
+
+	for (const [slot, count] of Object.entries(kinds)) {
+		found[slot] = Array.from({length: count}, () => {
+			const [x, y, z, turn, wide, tall] = numbers.subarray(at, at += 6);
+
+			return [x / 100, y / 100, z / 100, turn / 10000, tall / 1000, wide / 1000];
+		});
+	}
+
+	if (at !== numbers.length) {
+		throw new Error(`There are ${numbers.length / 6} trees instead of ${at / 6}`);
+	}
+
+	return found;
+}
+
 /** How far a place is from the box of an area, along the ground. Meters, 0 in it */
 export const getDistance = ({box: [x0, z0, x1, z1]}: Area, x: number, z: number): number => (
 	Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1))
@@ -124,8 +157,36 @@ export function getFloor(area: Area, x: number, z: number): number | null {
 /** How far from what can be stood on, and from the middle of a house or a stall, nothing grows. Meters */
 const [FloorMargin, HouseReach] = [0.6, 3.5];
 
+/** How far the edge of a river is, below 0 in it. Infinity beyond its ends */
+export function getShore({line}: TownWater, x: number, z: number): number {
+	let found = Infinity;
+
+	for (let i = 1; i < line.length; i++) {
+		const [ax, az, aHalf] = line[i - 1];
+		const [bx, bz, bHalf] = line[i];
+		const along = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2);
+
+		if (along < 0 && i === 1 || along > 1 && i === line.length - 1) {
+			continue;
+		}
+
+		const share = Math.min(1, Math.max(0, along));
+
+		found = Math.min(found, Math.hypot(x - ax - (bx - ax) * share, z - az - (bz - az) * share) - aHalf - (bHalf - aHalf) * share);
+	}
+
+	return found;
+}
+
+/** Nothing but reeds grows closer to a river. Meters */
+const ShoreMargin = 0.8;
+
 /** Whether something of an area is built at a place, or right beside it: grass and trees would stand in it */
 export function isBuilt(area: Area, x: number, z: number): boolean {
+	if (area.water && getShore(area.water, x, z) < ShoreMargin) {
+		return true;
+	}
+
 	if (getDistance(area, x, z) > HouseReach) {
 		return false;
 	}

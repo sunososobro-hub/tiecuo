@@ -11,6 +11,9 @@ for page in 1 2 3 4 5; do
   all=$(jq -n --slurpfile a <(echo "$all") --slurpfile b <(echo "$one") '$a[0] + $b[0]')
   [ "$(echo "$one" | jq length)" -lt 100 ] && break
 done
+# main 有 dev 沒有的 commit（直達正式之後沒併回，#1228）：dev 會升不上去
+behind=$(gh api "repos/$R/compare/dev...main" --jq .ahead_by) || behind=0
+[ "$behind" = 0 ] || echo "注意：main 有 $behind 個 commit 沒併回 dev，先開 main → dev 的 PR（docs/dev-line.md「直達正式」）" >&2
 echo "$all" | jq -r --argjson sw "$SWITCH" --arg role "$ROLE" '
   def has($l): any(.labels[]; .name == $l);
   def mine: .user.login == "sunososobro-hub";

@@ -113,6 +113,7 @@ jobs:
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/promote.yml
     with:
       passed: ${{ needs.lint-and-typecheck.result == 'success' && needs.test-site.result == 'success' }}

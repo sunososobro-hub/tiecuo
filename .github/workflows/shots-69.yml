@@ -1,4 +1,5 @@
-# TEMPORARY (mapmoor#69, section 5): before/after pictures on real terrain. Lives only on the throwaway branch shots/69-ci; delete with it.
+# TEMPORARY (mapmoor#69): before/after pictures on real terrain. Lives only on the throwaway branch shots/69-ci; delete with it.
+# Section 6: one job per build, side by side; pictures taken so far are kept even when a later one fails.
 name: shots-69
 on:
   push:
@@ -9,59 +10,72 @@ jobs:
   shoot:
     if: github.ref == 'refs/heads/shots/69-ci' && !contains(github.event.head_commit.message, 'pictures of')
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 110
     permissions: {contents: read}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # before = dev; after = dev + #1195 + #1197; r1195 / r1197 = dev + one of them, to see which one moves what
+          - {name: before, merge: '', views: 'w wide f1 f2 f3 f3b', walks: 'in1 in2'}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops', views: 'w wide f1 f2 f3 f3b', walks: 'in1 in2'}
+          - {name: r1195, merge: 'item/mapmoor-69', views: 'w wide', walks: ''}
+          - {name: r1197, merge: 'item/mapmoor-69-shops', views: 'w wide', walks: ''}
     env:
-      VIEWS: >-
-        nl-e=22.66650,121.46990,14,90,45
-        nl-w=22.66650,121.47050,14,270,45
-        nl-n=22.66600,121.47020,14,0,45
-        nl-s=22.66720,121.46980,14,180,45
-        nl-air=22.66660,121.47000,35,60,180
-        nl2-e=22.66780,121.46900,14,90,45
-        nl2-air=22.66780,121.46900,35,240,160
-      HOMES: >-
-        in1=22.66650,121.47000,0,600
-        in2=22.66780,121.46900,0,600
+      # name=lat,lon,pitch,yaw,distance; yaw 0 looks north, 90 east. The shops of Nanliao stand on the hill side of the
+      # street, which runs north-north-west: their fronts are seen looking east-north-east (57), low and 25 m off
+      w: 22.66650,121.47050,14,270,45
+      wide: 22.66650,121.47050,30,270,110
+      f1: 22.66600,121.47028,8,57,25
+      f2: 22.66580,121.47055,8,57,25
+      f3: 22.66660,121.47005,8,57,25
+      f3b: 22.66655,121.46990,8,237,25
+      # on foot, a few metres in front of a shop door, walking on into it
+      in1: 22.66598,121.47022,10,57,12
+      in2: 22.66577,121.47048,10,57,12
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - name: before = dev, after = dev + #1195 + #1197 (merged here only, never pushed)
+      - name: the build (merged here only, never pushed)
         run: |
           git fetch -q origin dev item/mapmoor-69 item/mapmoor-69-shops
-          git worktree add -q "$RUNNER_TEMP/before" origin/dev
-          git worktree add -q "$RUNNER_TEMP/after" origin/dev
-          cd "$RUNNER_TEMP/after"
-          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit -X theirs origin/item/mapmoor-69  # its mapmoor copy ac70094 is newer than dev's ca15f44 and contains it
-          git diff --stat origin/dev HEAD | tail -3
-          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/item/mapmoor-69-shops
-          for w in before after; do cp "$GITHUB_WORKSPACE/tools/preview.mjs" "$RUNNER_TEMP/$w/tools/preview.mjs"; echo "$w $(git -C $RUNNER_TEMP/$w rev-parse HEAD)"; done
+          git worktree add -q "$RUNNER_TEMP/w" origin/dev
+          cd "$RUNNER_TEMP/w"
+          for b in ${{ matrix.merge }}; do
+            # #1195's mapmoor copy (ac70094) is newer than dev's and contains it
+            x=''; [ "$b" = item/mapmoor-69 ] && x='-X theirs'
+            git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit $x origin/$b
+          done
+          git log --oneline -1; git diff --stat origin/dev HEAD | tail -1
+          cp "$GITHUB_WORKSPACE/tools/preview.mjs" tools/preview.mjs
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: for w in before after; do (cd "$RUNNER_TEMP/$w" && npm ci --no-audit --no-fund && npm run build) || exit 1; done
+      - run: cd "$RUNNER_TEMP/w" && npm ci --no-audit --no-fund && npm run build
       - run: |
           npm install --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
           "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
           sudo apt-get install -yq fonts-noto-cjk
       - name: pictures
         run: |
-          export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three WAIT=90000 QUERY='nostats=1&mapmoor=local' CLEAN=1
-          for w in before after; do
-            (cd "$RUNNER_TEMP/$w" && node tools/preview.mjs "$RUNNER_TEMP/out/$w" $VIEWS) || echo "$w views failed"
-            (cd "$RUNNER_TEMP/$w" && HOME_VIEWS=1 FIRST=1 node tools/preview.mjs "$RUNNER_TEMP/out/$w" $HOMES) || echo "$w homes failed"
-          done
-          ls -la "$RUNNER_TEMP/out"/*
-      - uses: actions/upload-artifact@v4
-        with: {name: shots, path: '${{ runner.temp }}/out', retention-days: 3}
+          export PLAYWRIGHT="$RUNNER_TEMP/pw/node_modules/playwright" REAL=1 REAL_HEIGHTS=1 LIBRARY=1 ENGINE=three QUERY='nostats=1&mapmoor=local' CLEAN=1
+          out="$RUNNER_TEMP/out/${{ matrix.name }}"; mkdir -p "$out"; cd "$RUNNER_TEMP/w"
+          # one view at a time, with long waits: shops, grass and poles are all in before the picture
+          for v in ${{ matrix.views }}; do WAIT=150000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          for v in ${{ matrix.walks }}; do WAIT=150000 WALK=forward FIRST=1 WALKWAIT=3000 timeout 900 node tools/preview.mjs "$out" "$v=${!v}" || echo "$v failed"; done
+          ls -la "$out"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'shots-${{ matrix.name }}', path: '${{ runner.temp }}/out', retention-days: 3}
   push:
     needs: shoot
+    if: always() && github.ref == 'refs/heads/shots/69-ci' && !contains(github.event.head_commit.message, 'pictures of')
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: {name: shots, path: shots/69}
+        with: {pattern: 'shots-*', merge-multiple: true, path: shots/69/s6}
       - run: |
-          git add shots/69
+          git add shots/69/s6
           git -c user.name=shots -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] pictures of ${GITHUB_SHA::7}"
           git push -q origin HEAD:shots/69-ci

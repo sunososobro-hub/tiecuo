@@ -1,10 +1,12 @@
 // 「猜地點」(#1100): look about for a few seconds, then point at Taiwan. The rules only: no DOM, no drawing.
-// Not on the home page yet; the numbers are "guess" of src/resources/config.json.
+// The numbers are "guess" of src/resources/config.json.
 
 import {Counties} from './counties';
 import type {Lane, Placed} from './traffic';
 
 export interface GuessRules {
+	/** 猜地點 is asked for on the home page, beside 殭屍 */
+	entry: boolean;
 	rounds: number;
 	/** Standing and looking round, seconds */
 	lookSeconds: number;
@@ -22,7 +24,7 @@ export interface GuessRules {
 }
 
 export const DefaultGuessRules: Readonly<GuessRules> = {
-	rounds: 5, lookSeconds: 10, canWalk: false, walkSeconds: 60, fullKm: 0.5, halfKm: 10, spreadKm: 3, apartKm: 2
+	entry: false, rounds: 5, lookSeconds: 10, canWalk: false, walkSeconds: 60, fullKm: 0.5, halfKm: 10, spreadKm: 3, apartKm: 2
 };
 
 export const GuessRules: GuessRules = {...DefaultGuessRules};
@@ -42,6 +44,22 @@ export function applyGuess(raw?: unknown): void {
 	}
 
 	GuessRules.rounds = Math.max(1, Math.round(GuessRules.rounds));
+
+	for (const listener of entryListeners) {
+		listener(GuessRules.entry);
+	}
+}
+
+const entryListeners: Set<(isOn: boolean) => void> = new Set();
+
+/** Told at once and again when config.json has come */
+export function listenGuessEntry(listener: (isOn: boolean) => void): () => void {
+	entryListeners.add(listener);
+	listener(GuessRules.entry);
+
+	return () => {
+		entryListeners.delete(listener);
+	};
 }
 
 export interface LatLon {lat: number; lon: number}

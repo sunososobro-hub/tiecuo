@@ -2,7 +2,6 @@
 // instance is measured against the roads here, apart from the code under test. Tiles: our own map of 2026-12-26,
 // © OpenStreetMap contributors (ODbL), buildings also from Overture (CC BY 4.0). Add a tile with the z16 x_y in its name
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {

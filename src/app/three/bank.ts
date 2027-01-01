@@ -176,7 +176,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 					occupied.prepare(tile);
 					yield;
 
-					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
+					const cells = yield *drawLand(tile.builtUpLand, entry.ground);
 
 					if (tiles.get(tile) === entry) {
 						land.setTile(north, east, tile.localId, cells);

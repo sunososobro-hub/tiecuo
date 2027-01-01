@@ -39,7 +39,9 @@ export const Buttons = [
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
 	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',
 	// not buttons: which game a visit got into, got its first bite in, and played a minute of (#968)
-	'in-infect', 'in-survival', 'in-duel', 'bite-infect', 'minute-infect', 'minute-survival', 'minute-duel'
+	'in-infect', 'in-survival', 'in-duel', 'bite-infect', 'minute-infect', 'minute-survival', 'minute-duel',
+	// not buttons: how far a visit of 當殭屍 got before its first bite (#1295)
+	'first-coach', 'first-nocoach', 'first-walk', 'first-near', 'first-miss', 'first-refill'
 ] as const;
 export type Button = typeof Buttons[number];
 
@@ -147,6 +149,11 @@ function countMinute(): void {
 	if (mode && ++playedSeconds === 60) {
 		pressed(`minute-${mode}`);
 	}
+}
+
+/** Has this visit been to that step */
+export function hasReached(name: Step): boolean {
+	return reached.has(name);
 }
 
 /** Once a page each; sent at once, a phone may close the page without a word */

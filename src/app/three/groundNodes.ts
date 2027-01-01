@@ -37,7 +37,7 @@ export const groundYard = (at: any, concreteShare: any, pixel: any, joints?: obj
 /** Distance in metres to a painted line, turned into its share of the pixel */
 export const paintLine = (distance: any, halfWidth: number, pixelSize: any): any => kit().paintLine(distance, halfWidth, pixelSize);
 
-/** The pictures and all the mixing are in sRGB, as in the old engine; light is not */
+/** The pictures and all the mixing are in sRGB; light is not */
 export const toLinear = (color: any): any => sRGBTransferEOTF(color);
 
 export {Discard, If, vec4};

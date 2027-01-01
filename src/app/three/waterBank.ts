@@ -1,8 +1,8 @@
 import {float, mix, smoothstep, step, vec3} from 'three/tsl';
 import {getGroundPlace, groundNoise, groundTexture} from './groundNodes';
 
-// The land side of rivers, streams and ponds in the new engine (#1085): wet mud, pebbles, weeds; a concrete wall in town.
-// bank.glsl of the old engine, with the pictures of LandPictures
+// The land side of rivers, streams and ponds (#1085): wet mud, pebbles, weeds; a concrete wall in town.
+// With the pictures of LandPictures
 
 /** Layers of LandPictures */
 const Concrete = 0;

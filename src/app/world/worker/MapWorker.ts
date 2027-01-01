@@ -8,7 +8,7 @@ import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 export interface TileRequestParams {
 	overpassEndpoint: string;
 	isTerrainHeightEnabled: boolean;
-	/** Roads are cut into the land, which only the new engine draws */
+	/** Roads are cut into the land */
 	hasEarthworks: boolean;
 	isForestDense: boolean;
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */

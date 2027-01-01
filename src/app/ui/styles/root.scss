@@ -63,7 +63,7 @@
 :global(html.minimal-hud .game-details),
 :global(html.minimal-hud .walk-mute),
 :global(html.minimal-hud .walk-stamp),
-:global(html.minimal-hud [data-ride]),
+:global(html.minimal-hud [data-ride='']),
 :global(html.minimal-hud [data-dock='computer']) {
 	display: none !important;
 }

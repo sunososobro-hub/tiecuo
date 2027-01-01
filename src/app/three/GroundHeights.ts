@@ -183,7 +183,7 @@ export default class GroundHeights {
 		this.hasWalls[ring] = hasWalls;
 	}
 
-	/** The ring a tile lies on, as in `Terrain.getTileParams`; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
+	/** The ring a tile lies on; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
 	public getRing(centerX: number, centerZ: number, tileSize: number): number {
 		for (let ring = FineRings; ring < this.origins.length - 1; ring++) {
 			const {x, z} = this.origins[ring];

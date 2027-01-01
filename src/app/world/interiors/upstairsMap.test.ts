@@ -1,6 +1,4 @@
-import {jest} from "@jest/globals";
 
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 import testUpstairs from "./upstairsCases";
 
 testUpstairs(0, 'map');

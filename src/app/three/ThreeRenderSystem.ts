@@ -4,6 +4,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
 import '../../../partmoor/smooth/sendless.js';
 import '../../../partmoor/smooth/keepshaders.js';
+import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
@@ -24,9 +25,7 @@ import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
-import {ExtrudedLayers} from "~/app/render/textures/createExtrudedMeshTexture";
-import {ProjectedLayers} from "~/app/render/textures/createProjectedMeshTexture";
-import {TreePictures} from "~/app/render/textures/createTreeTexture";
+import {ExtrudedLayers, ProjectedLayers, TreePictures} from "~/app/surfaces/pictureLayers";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -78,6 +77,7 @@ import startRecord from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
+import getBitmapTexture from "~/app/three/bitmapTexture";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
 import {findTriangle, findVertex, groundKindAt} from "~/app/three/groundSample";
 import {
@@ -104,7 +104,7 @@ const ViewMargin = 120;
 /** Seconds to change to the lens of a person on foot, and back */
 const LongLensSeconds = 0.5;
 
-/** A new engine that has not started by then, or fails before then, hands over to the old one. Milliseconds */
+/** An engine that has not started by then, or fails before then, hands over to the light picture (`giveUp`). Milliseconds */
 const StartTime = 30000;
 /** A phone builds shaders more slowly, and slow is not broken */
 const PhoneStartTime = 90000;
@@ -205,7 +205,7 @@ interface InstanceMesh {
 	standSorted: SortedInstances;
 }
 
-/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. Takes the place of RenderSystem, see docs/engine-three.md */
+/** Draws the map with three.js, on WebGPU or, where there is none, WebGL2. See docs/engine-three.md */
 export default class ThreeRenderSystem extends System {
 	public renderer: any;
 	private isReady: boolean = false;
@@ -268,7 +268,6 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
-	private readonly instancePictures: Map<ImageBitmap, any> = new Map();
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -338,6 +337,8 @@ export default class ThreeRenderSystem extends System {
 		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		// before `installDrawAlike`, which keeps the function that draws one mesh: what is left for the next frame leads nobody
+		spreadShaders(this.renderer);
 		installDrawAlike(this.renderer);
 		Partmoor.keepShaders(this.renderer);
 		Partmoor.sendChangedAttributes(this.renderer.backend);
@@ -711,7 +712,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private resize(): void {
-		// The old engine draws one pixel for each pixel of the page; a phone has three, half of them is a fair middle
+		// A phone has three, half of them is a fair middle
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
@@ -1563,21 +1564,10 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private getInstancePicture(object: InstancedObject): any {
-		const picture = object instanceof GenericInstancedObject ? object.picture : null;
+		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
 
-		if (!picture) {
-			return null;
-		}
-
-		if (!this.instancePictures.has(picture)) {
-			const texture = new THREE.Texture(picture);
-
-			texture.flipY = false;
-			texture.needsUpdate = true;
-			this.instancePictures.set(picture, texture);
-		}
-
-		return this.instancePictures.get(picture);
+		// leaves are sRGB for the graphics card, as in the woods, which have the same pictures
+		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace);
 	}
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */

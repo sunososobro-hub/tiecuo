@@ -1,19 +1,11 @@
-import {isThreeEngine} from "~/app/three/engineChoice";
 import System from '../System';
 import Object3D from '~/lib/core/Object3D';
 import PerspectiveCamera from '~/lib/core/PerspectiveCamera';
-import Skybox from '../objects/Skybox';
-import RenderableObject3D from '../objects/RenderableObject3D';
 import Vec2 from '~/lib/math/Vec2';
 import TileSystem from './TileSystem';
-import CSM from "../render/CSM";
-import MapTimeSystem from "./MapTimeSystem";
-import Vec3 from "~/lib/math/Vec3";
-import Labels from "../objects/Labels";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import HouseModels from "~/app/objects/models/HouseModels";
 import ModelManager from "../objects/models/ModelManager";
-import InstancedAircraftPart from "../objects/InstancedAircraftPart";
 import Terrain from "../objects/Terrain";
 import Tile from "~/app/objects/Tile";
 import SettingsSystem from "~/app/systems/SettingsSystem";
@@ -29,7 +21,6 @@ import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import AABB3D from "~/lib/math/AABB3D";
 import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
-import {AircraftPartType} from "~/app/vehicles/aircraft/Aircraft";
 import {FlatBorder, FlatPlants, loadFlatPlant} from "~/app/objects/models/flatPlants";
 import Plants, {TileInstances} from "~/app/objects/Plants";
 import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
@@ -37,13 +28,9 @@ import {PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 interface SceneObjects {
 	wrapper: Object3D;
 	camera: PerspectiveCamera;
-	skybox: Skybox;
 	tiles: Tile[];
-	csm: CSM;
-	labels: Labels;
 	terrain: Terrain;
 	instancedObjects: Map<string, InstancedObject>;
-	instancedAircraftParts: Map<AircraftPartType, InstancedAircraftPart>;
 	/** The player's own, empty when they are not seen */
 	hands: HandPart[];
 }
@@ -64,11 +51,10 @@ export default class SceneSystem extends System {
 	public houseReach: number = 1;
 	/** The same for the detailed ones, with thousands of triangles each. Phones only */
 	public nearReach: number = 1;
-	private readonly isThree: boolean = isThreeEngine(location.search);
 	private readonly waitingModels: Map<string, () => Promise<void>> = new Map();
 	private plants: Plants = null;
-	/** Null in the old engine, and with ?flatplants=0, to compare */
-	public readonly flat: FlatBorder = this.isThree && !/[?&]flatplants=0\b/.test(location.search) ? new FlatBorder() : null;
+	/** Null with ?flatplants=0, to compare */
+	public readonly flat: FlatBorder = !/[?&]flatplants=0\b/.test(location.search) ? new FlatBorder() : null;
 
 	public postInit(): void {
 		this.initScene();
@@ -86,30 +72,15 @@ export default class SceneSystem extends System {
 			far: 100000,
 			aspect: window.innerWidth / window.innerHeight
 		});
-		const skybox = new Skybox();
 		const tiles = new Object3D();
-		const csm = new CSM({
-			camera,
-			near: camera.near,
-			far: 4000,
-			resolution: 2048,
-			cascades: 3,
-			shadowBias: -0.003,
-			shadowNormalBias: 0.002,
-		});
-		const labels = new Labels();
 		const terrain = new Terrain();
 
 		this.objects = {
 			wrapper,
 			camera,
-			skybox,
 			tiles: [],
-			csm,
-			labels,
 			terrain,
 			instancedObjects: new Map(),
-			instancedAircraftParts: new Map(),
 			hands: []
 		};
 
@@ -142,17 +113,14 @@ export default class SceneSystem extends System {
 			}
 		}
 
-		// Litter brings its own picture (loadLitter.ts). The old engine gets the empty model: nothing to see, but the tiles know the name
+		// Litter brings its own picture (loadLitter.ts)
 		for (const name of LitterNames) {
 			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
 
 			// flat on the ground: only the bags throw a shadow
 			object.castsShadow = name === 'trash_bags';
 			this.objects.instancedObjects.set(name, object);
-
-			if (this.isThree) {
-				this.waitingModels.set(name, () => loadLitter(name, object).catch(e => console.error(e)));
-			}
+			this.waitingModels.set(name, () => loadLitter(name, object).catch(e => console.error(e)));
 		}
 
 		// Like the litter; they stand or hang where they are put
@@ -160,10 +128,7 @@ export default class SceneSystem extends System {
 			const object = new GenericInstancedObject(ModelManager.getEmptyModel(name));
 
 			this.objects.instancedObjects.set(name, object);
-
-			if (this.isThree) {
-				this.waitingModels.set(name, () => loadLitter(name, object, 0).catch(e => console.error(e)));
-			}
+			this.waitingModels.set(name, () => loadLitter(name, object, 0).catch(e => console.error(e)));
 		}
 
 		this.objects.instancedObjects.set('wire', new AdvancedInstancedObject(ModelManager.getEmptyModel('wire')));
@@ -172,14 +137,13 @@ export default class SceneSystem extends System {
 
 		this.scene.add(wrapper);
 		wrapper.add(
-			camera, csm, skybox, tiles, labels, terrain,
-			...this.objects.instancedObjects.values(),
-			...this.objects.instancedAircraftParts.values()
+			camera, tiles, terrain,
+			...this.objects.instancedObjects.values()
 		);
 	}
 
 	private loadModels(): void {
-		HouseModels.loadDetailedModels(isThreeEngine(location.search))
+		HouseModels.loadDetailedModels()
 			.then(models => {
 				for (const {name, model} of models) {
 					this.objects.instancedObjects.get(name).setModel(model);
@@ -293,23 +257,6 @@ export default class SceneSystem extends System {
 
 		this.objects.camera.aspect = width / height;
 		this.objects.camera.updateProjectionMatrix();
-	}
-
-	public getObjectsToUpdateMesh(): RenderableObject3D[] {
-		const objects: Object3D[] = [this.scene];
-		const result: RenderableObject3D[] = [];
-
-		while (objects.length > 0) {
-			const object = objects.shift();
-
-			objects.push(...object.children);
-
-			if (object instanceof RenderableObject3D && !object.isMeshReady()) {
-				result.push(object);
-			}
-		}
-
-		return result;
 	}
 
 	private updateTiles(): void {
@@ -474,11 +421,6 @@ export default class SceneSystem extends System {
 	 * those of the two hundred kinds of instances or of what lies in a tile, only for the tiles, the camera and the names (#598)
 	 */
 	private updateMatrices(): void {
-		if (!this.isThree) {
-			this.scene.updateMatrixWorldRecursively();
-			return;
-		}
-
 		this.scene.updateMatrixWorldFromParent();
 		this.objects.wrapper.updateMatrixWorldFromParent();
 
@@ -500,16 +442,6 @@ export default class SceneSystem extends System {
 		this.objects.wrapper.position.x = -cameraPos.x;
 		this.objects.wrapper.position.z = -cameraPos.z;
 		this.objects.wrapper.updateMatrix();
-
-		this.objects.skybox.position.set(cameraPos.x, cameraPos.y, cameraPos.z);
-		this.objects.skybox.updateMatrix();
-
-		const lightDirection = this.systemManager.getSystem(MapTimeSystem).lightDirection;
-		const lightIntensity = this.systemManager.getSystem(MapTimeSystem).lightIntensity;
-
-		this.objects.csm.direction = Vec3.clone(lightDirection);
-		this.objects.csm.intensity = lightIntensity;
-		this.objects.csm.update();
 
 		this.updateTiles();
 

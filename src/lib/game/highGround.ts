@@ -1,6 +1,6 @@
 // Above the woods (#1292): where snow lies in which month and where the trees give way to rock. The numbers are `highGround`
 // in src/resources/config.json, docs/tuning.md says what they are and where they come from
-import config from "~/resources/config.json";
+import * as config from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
 
 export interface HighGround {
@@ -16,7 +16,7 @@ export interface HighGround {
 	summit: [lat: number, lon: number];
 }
 
-export const Regions: Record<'taiwan' | 'fuji', HighGround> = config.highGround.regions as any;
+export const Regions: Record<'taiwan' | 'fuji', HighGround> = config.highGround.regions as unknown as Record<"taiwan" | "fuji", HighGround>;
 
 /** North of this lies Japan. Mercator meters */
 const JapanFrom = MathUtils.degrees2meters(30, 130).x;

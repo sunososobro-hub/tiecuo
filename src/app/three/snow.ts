@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {property} from 'three/tsl';
+import {If, property, smoothstep} from 'three/tsl';
 import {isPhone} from "~/app/three/engineChoice";
-import type {GroundPlace} from "~/app/three/groundNodes";
+import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {updateRock} from "~/app/three/rock";
 import type SnowCover from "~/app/three/SnowCover";
@@ -14,10 +14,22 @@ import {getMonth} from "~/lib/game/highGround";
 /** The colors are in sRGB, as all the ground is mixed */
 const Look = {
 	fresh: [0.89, 0.905, 0.925], packed: [0.74, 0.79, 0.87], windFrom: 270, north: [1, 0],
-	// Where little lies it lies in patches, large enough to be seen from the next mountain
-	ragged: 1, raggedSize: 24
+	// The edges of the patches, near by
+	ragged: 1, raggedSize: 2.6
 };
+/** Where little lies it lies in patches: how large, meters, and how much of them there is */
+const Patches = [[70, 0.9], [19, 0.7], [6.5, 0.5]];
 const getLook = (): object => ({...Look, quality: isPhone() ? 'low' : 'high'});
+
+/** What is smaller than a pixel fades to its average, or the slopes far away glitter */
+function getPatches(amount: any, {at, pixel}: GroundPlace): any {
+	const ragged = Patches.map(([size, share], i) =>
+		groundNoise(at.div(size).add(i * 29 + 11)).sub(0.5).mul(share).mul(smoothstep(size * 0.3, size * 0.8, pixel).oneMinus())
+	).reduce((sum, patch) => sum.add(patch));
+
+	// Nothing where there is none, and no holes where it lies thick
+	return amount.add(ragged.mul(amount.min(amount.oneMinus())).mul(2.4)).clamp(0, 1);
+}
 
 export interface SnowSurface {
 	amount: any;
@@ -41,7 +53,13 @@ export function layOnSnow(material: any, cover: SnowCover): (place: any, height:
 	});
 
 	return (place, height, normal, ground) => {
-		const snow = Partmoor.snowNodes(TSL, look).surface({at: ground.at, amount: cover.getAmountNode(place, height), pixel: ground.pixel, normal});
+		const lying = cover.getAmountNode(place, height).toVar();
+
+		If(lying.greaterThan(0).and(lying.lessThan(1)), () => {
+			lying.assign(getPatches(lying, ground));
+		});
+
+		const snow = Partmoor.snowNodes(TSL, look).surface({at: ground.at, amount: lying, pixel: ground.pixel, normal});
 
 		amount.assign(snow.amount);
 		pixel.assign(ground.pixel);

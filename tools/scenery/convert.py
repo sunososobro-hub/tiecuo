@@ -188,7 +188,10 @@ def main(source, folder, area, options=None):
 		near = lie_in(low, high, opt.get('inside', [])) | (np.linalg.norm(high - low, axis=1) < opt.get('small', 1.6))
 		kind = 'plain' if image is None else 'sheet' if once else f'tile{image}'
 		metal = image is None and m['metalness'] > 0.2
-		look = (kind, 'glow' if lit and image is None else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
+		# a picture on something carved, whose corners are smoothed, and not on a wall
+		face = np.cross(position[1::3] - position[::3], position[2::3] - position[::3]); face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)
+		carved = image is not None and not m['flat'] and not lit and np.abs((face * normal[::3]).sum(1)).mean() < 0.97
+		look = (kind, 'glow' if lit and image is None else 'round' if carved else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
 		for where, mask in (('far', ~near & ~gone), ('near', near & ~gone)):
 			keep = np.repeat(mask[part], 3)
 			if keep.any():

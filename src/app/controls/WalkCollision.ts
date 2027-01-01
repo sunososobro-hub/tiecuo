@@ -452,7 +452,7 @@ export default class WalkCollision {
 	public readonly solids: CollisionTile[] = [];
 
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
-	public readonly floors: ((x: number, z: number) => number | null)[] = [];
+	public readonly floors: (((x: number, z: number) => number | null) & {reach?: number})[] = [];
 	/** The same for what lies below the ground, where that is open: the beds of ditches (#1156) */
 	public readonly beds: ((x: number, z: number) => number | null)[] = [];
 
@@ -1067,7 +1067,7 @@ export default class WalkCollision {
 		for (const floor of [...this.floors, ...this.beds]) {
 			const height = floor(x, z);
 
-			if (height !== null && Math.abs(height - feet) < FloorReach) {
+			if (height !== null && Math.abs(height - feet) < ((floor as WalkCollision['floors'][0]).reach ?? FloorReach)) {
 				heights.push(height);
 			}
 		}

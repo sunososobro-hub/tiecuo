@@ -1,4 +1,4 @@
-import type {EarthworksBuffers} from "../../../../../mapmoor/earthworks";
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import type {GroundSource} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FarGeometry} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 
@@ -79,10 +79,8 @@ export default interface Tile3DBuffers {
 	forestRoom: Uint8Array | null;
 	/** See `trenches.ts` */
 	trenches: Float32Array | null;
-	/** See mapmoor's `getWaterMap` */
+	/** See `waterMap.ts` */
 	water: Uint8Array | null;
-	/** See `lib/scenery/sea.ts` */
-	sea?: Uint8Array | null;
 	/** See `bridges.ts` */
 	bridges: Float32Array | null;
 }

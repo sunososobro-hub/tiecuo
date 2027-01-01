@@ -2,7 +2,7 @@ import TileSource from "./TileSource";
 import AbstractTexture2D from "~/lib/renderer/abstract-renderer/AbstractTexture2D";
 import {RendererTypes} from "~/lib/renderer/RendererTypes";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import type {HeightLoader, HeightLoaderTile} from "../../../../mapmoor/terrain";
+import TerrainHeightLoader, {HeightLoaderTile} from "~/app/terrain/TerrainHeightLoader";
 import type {FetchHeights} from "~/app/terrain/OwnElevationFetcher";
 
 export default class HeightTileSource extends TileSource<Float32Array> {
@@ -14,7 +14,7 @@ export default class HeightTileSource extends TileSource<Float32Array> {
 		super(x, y, zoom);
 	}
 
-	public async loadFromHeightLoader(heightLoader: HeightLoader, level: number): Promise<void> {
+	public async loadFromHeightLoader(heightLoader: TerrainHeightLoader, level: number): Promise<void> {
 		const tile = await heightLoader.getOrLoadTile(this.x, this.y, this.zoom, this);
 
 		if (this.deleted) {

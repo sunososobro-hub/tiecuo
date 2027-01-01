@@ -1,14 +1,10 @@
 import {BridgeSegment, buildDecks, DeckIndex, getEdge, PieceFlags} from "~/lib/tile-processing/tile3d/bridges";
 import getFootbridges, {getRailSpan} from "~/lib/tile-processing/tile3d/footbridges";
-import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
+import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
 import {ZIndexMap} from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import WalkCollision from "./WalkCollision";
-import getMapmoor from "~/lib/mapmoor";
-
-const getWaterMap = (projected: any[], isBelowWall?: (x: number, z: number) => boolean): Uint8Array =>
-	getMapmoor().getWaterMap({projected, isBelowWall, materialNumbers: ShoreNumbers});
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('../../resources/config.json')}));
 

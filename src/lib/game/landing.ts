@@ -1,28 +1,14 @@
 import MathUtils from "~/lib/math/MathUtils";
 import {isInFuji} from "~/lib/tile-processing/vector/providers/fuji";
+import {isInsidePolygon} from "~/lib/tile-processing/tile3d/taiwan/geometry";
 import fetchVectorTile, {getOwnMapInfo} from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import type {TilePoint} from "../../../mapmoor/vector";
-import getMapmoor from "~/lib/mapmoor";
+import PBFGeometryParser, {PBFPolygon} from "~/lib/tile-processing/vector/providers/pbf/PBFGeometryParser";
 
 // Where somebody who typed coordinates comes down (#542): in Taiwan or around Mount Fuji (#668), on dry land, or not at all
 
+import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 const Zoom = 16;
 const PolygonType = 3;
-
-function isInsidePolygon(x: number, z: number, polygon: [number, number][]): boolean {
-	let inside = false;
-
-	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-		const [xi, zi] = polygon[i];
-		const [xj, zj] = polygon[j];
-
-		if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) {
-			inside = !inside;
-		}
-	}
-
-	return inside;
-}
 
 /** [south, west, north, east]. The map file is a box that also holds the coast of Fujian, with nothing on it */
 const Regions: [number, number, number, number][] = [
@@ -60,21 +46,21 @@ export function isInTaiwan(lat: number, lon: number): boolean {
 }
 
 /** The water of a tile, with the tile as 1 x 1. Null where the map has nothing at all: nobody can stand there */
-async function readWater(x: number, y: number): Promise<TilePoint[][][] | null> {
+async function readWater(x: number, y: number): Promise<PBFPolygon[] | null> {
 	const data = await fetchVectorTile(x, y, Zoom);
 
 	if (!data) {
 		return null;
 	}
 
-	return getMapmoor().readVectorTileLayers(data).layers.flatMap(({name, keys, values, features, extent}: any) => {
+	return readLayers(data).layers.flatMap(({name, keys, values, features, extent}: any) => {
 		const key = keys.indexOf('type');
 		const isWater = (tags: number[]): boolean => name === 'water' ||
 			tags.some((tag, i) => i % 2 === 0 && tag === key && values[tags[i + 1]].string_value === 'water');
 
 		return features
 			.filter(({type, tags}: any) => type === PolygonType && isWater(tags))
-			.map(({geometry}: any) => getMapmoor().convertCommandsToPolygon(geometry, extent, 1));
+			.map(({geometry}: any) => PBFGeometryParser.convertCommandsToPolygon(geometry, extent, 1));
 	});
 }
 
@@ -88,7 +74,7 @@ export default async function findLanding(lat: number, lon: number): Promise<Lan
 		return LandingErrors.offline;
 	}
 
-	const tiles: Map<string, TilePoint[][][] | null> = new Map();
+	const tiles: Map<string, PBFPolygon[] | null> = new Map();
 	const load = async (x: number, z: number): Promise<void> => {
 		const {x: tx, y: ty} = MathUtils.meters2tile(x, z, Zoom);
 		const key = `${Math.floor(tx)}/${Math.floor(ty)}`;

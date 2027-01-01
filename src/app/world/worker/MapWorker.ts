@@ -12,8 +12,6 @@ export interface TileRequestParams {
 	isForestDense: boolean;
 	/** The scenery mode: there is an island east of 小琉球 (#1031) */
 	hasIsland: boolean;
-	/** The ground of its town, for the tiles that have it (#1194) */
-	townLand?: ArrayBuffer;
 	/** The scenery train is asked for: its stations take the place of the map's buildings there (#1163) */
 	hasTrain?: boolean;
 	/** Address of the line of the scenery train, where it is driven: the map's rail along it is left out (#1163) */

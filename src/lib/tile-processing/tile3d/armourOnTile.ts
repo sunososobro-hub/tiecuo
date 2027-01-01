@@ -1,7 +1,7 @@
-import type {Coast} from "../../../../mapmoor/earthworks";
-import type {ArmourFootprint, ArmourMound, ArmourRules, ArmourShape, BarrierOnTile, ShoreOnTile} from "../../../../mapmoor/shore";
-import {QuayTop} from "~/lib/earthworks/coast";
+import type {ArmourFootprint, ArmourMound, ArmourRules, ArmourShape} from "../../../../mapmoor/shore";
+import Coast, {QuayTop} from "~/lib/earthworks/coast";
 import getMapmoor from "~/lib/mapmoor";
+import {BarrierOnTile, ShoreOnTile} from "~/lib/tile-processing/tile3d/coastSource";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
 // The tetrapods on the breakwaters of this game (#1069): which models, how many, and how big. Where they lie is the

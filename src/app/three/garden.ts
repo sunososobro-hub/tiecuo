@@ -172,15 +172,12 @@ export default function createGarden(context: ThreeContext): ThreePart {
 
 	return {
 		update: (deltaTime: number): void => {
-			// the garden is that of the east reef; elsewhere in the sea there is the water of reef/reef.ts (#1208)
-			const {x, z} = controls.personPosition;
-			const isOnReef = controls.isSwimming && isSnorkelPlace(x, z);
-			const isUnder = isOnReef && context.camera.position.y < 0 && context.mapShare < 1;
+			const isUnder = controls.isSwimming && context.camera.position.y < 0 && context.mapShare < 1;
 
 			sinceLook += deltaTime;
 
 			if (door) {
-				if (isOnReef && context.mapShare < 1) {
+				if (controls.isSwimming && context.mapShare < 1) {
 					// wading in: a few seconds before the eyes are under
 					dryFor = 0;
 					door.prepare();

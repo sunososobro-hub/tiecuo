@@ -1,13 +1,11 @@
 import {fillFineRing, fillWalls, FineRings, RingCells, RingCorners} from "~/app/three/ringGrid";
-import getMapmoor from "~/lib/mapmoor";
-import type {Coast, CoastSource} from "../../../mapmoor/earthworks";
+import Coast from "~/lib/earthworks/coast";
+import Earthworks from "~/lib/earthworks/Earthworks";
+import EarthworksMap from "~/lib/earthworks/EarthworksMap";
 import {CellSize, LevelSquares, TileCells} from "~/lib/earthworks/grid";
+import getRoadStrips from "~/lib/earthworks/roadStrips";
 
 // The rings of the ground on what the map code changes about the land
-
-const {createEarthworks, createEarthworksMap, getRoadStrips} = getMapmoor();
-// The game makes its coast from a tile (`createTileCoast`); here one is laid out by hand
-const {createCoast} = getMapmoor() as unknown as {createCoast(source: CoastSource): Coast};
 
 type Height = (x: number, z: number) => number;
 
@@ -15,8 +13,8 @@ const Size = CellSize * TileCells;
 
 test('the fine rings go over into each other and into the land', () => {
 	const hillside: Height = (x, z) => x * 0.6 + z * 0.05;
-	const works = createEarthworks({strips: getRoadStrips([{points: [[300, 0], [330, 200], [290, 611]], halfWidth: 3}], Size, hillside), getNatural: hillside});
-	const map = createEarthworksMap();
+	const works = new Earthworks(getRoadStrips([{points: [[300, 0], [330, 200], [290, 611]], halfWidth: 3}], Size, hillside), hillside);
+	const map = new EarthworksMap();
 	// A tile whose first cell is 0, 0
 	const landAt: Height = (x, z) => hillside(x * CellSize, z * CellSize);
 
@@ -47,13 +45,13 @@ test('the fine rings go over into each other and into the land', () => {
 test('the drawn ground stays below the water, also where a ring takes the shape of the next one', () => {
 	// The sea in the south, a basin cut 120 m into the land, and a survey that knows of neither
 	const hill = (x: number): number => Math.max(0, x - 180) * 0.025 * 1.1;
-	const coast = createCoast({
+	const coast = Coast.create({
 		water: [[[-Size, -Size], [250, -Size], [250, 200], [370, 200], [370, 330], [250, 330], [250, 2 * Size], [-Size, 2 * Size]]],
 		basins: [[[190, 200], [370, 200], [370, 330], [190, 330]]], ports: [], decks: [], getNatural: hill, scale: 1.1
 	});
-	const works = createEarthworksMap();
+	const works = new EarthworksMap();
 
-	works.add(createEarthworks({strips: [], getNatural: hill, coast}).getBuffers(), 0, 0);
+	works.add(new Earthworks([], hill, null, coast).getBuffers(), 0, 0);
 
 	for (const level of [0, 1]) {
 		const [originX, originZ] = [300, 300].map(v => Math.round(v / CellSize * LevelSquares[level]) - 64 >> 1 << 1);

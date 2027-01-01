@@ -1,5 +1,5 @@
 import {describe, expect, it} from "@jest/globals";
-import {getCover, getGrowth, getStraw, getTuft, getWeeds, GroundIndex, groundHash, groundNoise, YardJoints} from "~/app/three/grassLand";
+import {getCover, getGrowth, getJointDistance, getStraw, getWeeds, GroundIndex, groundHash, groundNoise} from "~/app/three/grassLand";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
@@ -47,7 +47,7 @@ describe('where the blades grow', () => {
 		expect(getGrowth(0, 0, ManicuredGrass, 0, never).scale).toBeLessThan(getGrowth(0, 0, Grass, 0, never).scale / 2);
 	});
 
-	it('is thin beside houses, and stands in tufts and along walls on the concrete', () => {
+	it('is thin beside houses, and stands in the joints and along walls on the concrete', () => {
 		const inYard = mean((x, z) => getGrowth(x, z, -1, 1, never).density);
 		const alongWalls = mean((x, z) => getGrowth(x, z, -1, 1, () => true).density);
 
@@ -57,29 +57,21 @@ describe('where the blades grow', () => {
 
 		for (const [x, z] of Places) {
 			if (getGrowth(x, z, Concrete, 1, never).density > 0) {
-				expect(getTuft(x, z)).toBeGreaterThan(0);
+				expect(getJointDistance(x, z)).toBeLessThan(0.1);
 				expect(getWeeds(x, z)).toBeGreaterThan(0.5);
 			}
 		}
 	});
 });
 
-it('draws no lines on the concrete, only a few cracks (partmoor#153)', () => {
-	// every joint is missing all along, and no slab differs from the next
-	expect(YardJoints).toMatchObject({gaps: 1, shade: 0});
-	expect(YardJoints.cracks).toBeGreaterThan(0);
-	expect(YardJoints.dark).toBeGreaterThan(0);
-});
-
-it('has the weeds of the concrete in tufts, in no line', () => {
-	const across = (z: number): number => Array.from({length: 2000}, (_, i) => getTuft(i * 0.11, z)).filter(t => t > 0.5).length / 2000;
-	// where the joints used to be, and in the middle of what were slabs: about as many
-	const rows = [0, 3.6, 7.2, 1.8, 5.4, 9].map(across);
-
-	for (const share of rows) {
-		expect(share).toBeGreaterThan(0.01);
-		expect(share).toBeLessThan(0.3);
+it('has a joint in the concrete every 1.8 meters, both ways (#1016)', () => {
+	for (const at of [0, 1.8, 3.6, -5.4]) {
+		expect(getJointDistance(at, 0.9)).toBeCloseTo(0);
+		expect(getJointDistance(0.9, at)).toBeCloseTo(0);
 	}
+
+	expect(getJointDistance(0.9, 0.9)).toBeCloseTo(0.9);
+	expect(getJointDistance(2.7, -0.9)).toBeCloseTo(0.9);
 });
 
 describe('what the map has at a place', () => {

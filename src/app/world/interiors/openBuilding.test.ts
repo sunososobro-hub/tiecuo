@@ -5,7 +5,7 @@ import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 
 /** A box house 8 x 6 m and 7 m high on flat ground, as the map builds it */
-function house(bottom: number = 0, top: number = 7): {buffers: any; size: number} {
+function house(bottom: number = 0): {buffers: any; size: number} {
 	const corners = [[100, 100], [100, 106], [108, 106], [108, 100]];
 	const position: number[] = [], normal: number[] = [];
 
@@ -20,11 +20,11 @@ function house(bottom: number = 0, top: number = 7): {buffers: any; size: number
 		const [bx, bz] = corners[(i + 1) % 4];
 		const n = [-(bz - az) / Math.hypot(bx - ax, bz - az), 0, (bx - ax) / Math.hypot(bx - ax, bz - az)];
 
-		triangle([[ax, bottom, az], [bx, bottom, bz], [bx, top, bz]], n);
-		triangle([[ax, bottom, az], [bx, top, bz], [ax, top, az]], n);
+		triangle([[ax, bottom, az], [bx, bottom, bz], [bx, 7, bz]], n);
+		triangle([[ax, bottom, az], [bx, 7, bz], [ax, 7, az]], n);
 	});
 
-	const [a, b, c, d] = corners.map(([x, z]) => [x, top, z]);
+	const [a, b, c, d] = corners.map(([x, z]) => [x, 7, z]);
 	triangle([a, b, c], [0, 1, 0]);
 	triangle([a, c, d], [0, 1, 0]);
 
@@ -63,13 +63,6 @@ describe('openBuilding', () => {
 
 		expect(opened.floorHeight).toBeGreaterThan(0.4);
 		expect(opened.floorHeight).toBeLessThan(0.5);
-	});
-
-	// The outside has the levels of the map, or those made up for it, 3.3 m each; untagged houses of the map data 4 m
-	it.each([[6.6, 2], [9.9, 3], [13.2, 4], [8, 2], [12, 3]])('has as many storeys inside as a house %s m high shows', (height, storeys) => {
-		const tall = house(0, height);
-
-		expect(openBuilding(tall.buffers, 0, tall.size, () => 0, [], [], 1, true).house.storeys).toHaveLength(storeys);
 	});
 
 	it('stays shut when the ground is too far above the street', () => {

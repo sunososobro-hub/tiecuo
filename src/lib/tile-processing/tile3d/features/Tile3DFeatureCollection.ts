@@ -1,4 +1,4 @@
-import type {EarthworksBuffers} from "../../../../../mapmoor/earthworks";
+import {EarthworksBuffers} from "~/lib/earthworks/Earthworks";
 import Tile3DExtrudedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DExtrudedGeometry";
 import Tile3DProjectedGeometry from "~/lib/tile-processing/tile3d/features/Tile3DProjectedGeometry";
 import Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -24,10 +24,8 @@ export default interface Tile3DFeatureCollection {
 	forestRoom?: Uint8Array;
 	/** Where a ditch opens the land, see `trenches.ts`. Null without any */
 	trenches?: Float32Array;
-	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */
+	/** Where water is seen, see `waterMap.ts`. Null without any */
 	water?: Uint8Array;
-	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */
-	sea?: Uint8Array;
 	/** The roadway bridges, see `bridges.ts` */
 	bridges?: Float32Array;
 }

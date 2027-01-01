@@ -19,8 +19,6 @@ export namespace WorkerMessage {
 		trainLine?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
-		/** The ground of its town (`readLand`), for the tiles that have it (#1194) */
-		townLand?: ArrayBuffer;
 		groundChoices?: GroundChoices;
 		roadBridges?: BridgeRules;
 		footbridges?: FootbridgeRules;

@@ -10,7 +10,7 @@ const Folder = 'styles/modern/realistic/street/';
 /** The paving lies a little above the ground the data gives. Metres */
 const Lift = 0.12;
 
-/** Fixed to the edge of quays (#915, mapmoor's `getQuayFittings`): from the same folder, with the same picture */
+/** Fixed to the edge of quays (#915, quayFittings.ts): from the same folder, with the same picture */
 export const QuayFittingNames = ['bollard', 'tyreFender'];
 
 export default async function loadLitter(name: string, object: GenericInstancedObject, lift: number = Lift): Promise<void> {

@@ -1,6 +1,7 @@
 import {describe, expect, it} from "@jest/globals";
 import MathUtils from "~/lib/math/MathUtils";
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
+import {useDoor} from "~/app/world/interiors/doors";
 import {createShutterState, moveShutter, PassLift, useShutter} from "~/app/world/interiors/shutters";
 import {ArcadeDepth, HouseDepth, HouseDoorway, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
@@ -55,11 +56,10 @@ describe('a townhouse made of parts', () => {
 		return {x, z};
 	};
 	const doorX = doorMiddle;
-	const openDoors = (): void => collision.getDoors(tile).forEach(({shutter}) => Object.assign(shutter, {isOpen: true, lift: 1}));
+	const openDoors = (): void => collision.getDoors(tile).forEach(({state}) => state.isOpen = true);
 
-	it('is shut until its shutter is up, and again after it is down', () => {
-		const {state, shutter} = collision.findDoor(...toWorld(0, doorX, -ArcadeDepth + 0.8));
-		const move = (): void => moveShutter(shutter, state, 10, false);
+	it('is shut until its door is opened, and again after it is shut', () => {
+		const {state} = collision.findDoor(...toWorld(0, doorX, -ArcadeDepth + 0.8));
 		const [x, z] = toWorld(0, doorX, -ArcadeDepth - 2);
 		const getDistance = (): number => {
 			const end = walk(0, [doorX, 1], [doorX, -ArcadeDepth - 2]);
@@ -70,15 +70,13 @@ describe('a townhouse made of parts', () => {
 		expect(collision.findDoor(...toWorld(0, doorX, 2))).toBeNull();
 		expect(getDistance()).toBeGreaterThan(1.8);
 		state.isLocked = false;
-		useShutter(shutter, state);
-		move();
+		useDoor(state);
 		expect(getDistance()).toBeLessThan(0.6);
-		useShutter(shutter, state);
-		move();
+		useDoor(state);
 		expect(getDistance()).toBeGreaterThan(1.8);
 	});
 
-	it('is walked into under its shutter, in every house', () => {
+	it('is walked into through its door, in every house', () => {
 		openDoors();
 
 		for (let i = 0; i < Count; i++) {
@@ -96,9 +94,7 @@ describe('a townhouse made of parts', () => {
 		expect(collision.getFloorHeight(x, z, Ground - 2.5)).toBeCloseTo(Ground + 0.15 * Scale);
 	});
 
-	it('is shut in front while its shutter is down, and at the back', () => {
-		collision.getDoors(tile).forEach(({shutter}) => Object.assign(shutter, {isOpen: false, lift: 0}));
-
+	it('is shut beside the door, and at the back', () => {
 		for (const [from, to, line] of [
 			[[1, 1], [1, -8], -ArcadeDepth], [[0, -HouseDepth - 3], [0, -8], -HouseDepth]
 		] as [[number, number], [number, number], number][]) {
@@ -140,7 +136,7 @@ describe('the roll-up shutter', () => {
 	const {collision, tile, toWorld} = world;
 	const [door] = collision.getDoors(tile);
 	const {shutter, state} = door;
-	/** Where somebody ends up who walks in right of the middle */
+	/** Where somebody ends up who walks in to the right of the small door */
 	const walkIn = (): number => {
 		let [x, z] = toWorld(0, 0.8, -ArcadeDepth + 1.5);
 		const [endX, endZ] = toWorld(0, 0.8, -ArcadeDepth - 0.9);
@@ -157,11 +153,10 @@ describe('the roll-up shutter', () => {
 		}
 	};
 
-	it('is taken hold of anywhere along it, from both sides: there is no small door in it', () => {
+	it('is taken hold of beside its small door, from both sides', () => {
 		for (const side of [0.8, -0.8]) {
-			for (const along of [0.9, 0, doorMiddle]) {
-				expect(collision.findHandle(...toWorld(0, along, -ArcadeDepth + side))).toMatchObject({door, isShutter: true});
-			}
+			expect(collision.findHandle(...toWorld(0, 0.9, -ArcadeDepth + side))).toMatchObject({door, isShutter: true});
+			expect(collision.findHandle(...toWorld(0, doorMiddle, -ArcadeDepth + side))).toMatchObject({door, isShutter: false});
 		}
 
 		expect(collision.findHandle(...toWorld(0, 0.9, 1))).toBeNull();
@@ -175,9 +170,15 @@ describe('the roll-up shutter', () => {
 		expect(walkIn()).toBeGreaterThan(0.5);
 	});
 
-	it('goes up, and one walks in and out below it', () => {
+	it('goes up with its small door, and one walks in below it', () => {
 		state.isLocked = false;
+		state.isOpen = true;
+		state.swing = 1;
 		expect(useShutter(shutter, state)).toBe('roll');
+		// The small door has to be shut before
+		move(1);
+		expect([shutter.lift, state.isOpen]).toEqual([0, false]);
+		state.swing = 0;
 		move(1);
 		expect(walkIn()).toBeGreaterThan(0.5);
 		move(3);

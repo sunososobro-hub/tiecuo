@@ -16,7 +16,6 @@ import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
 import createSnorkel, {Snorkel} from "../controls/snorkel";
-import type SeaFloor from "../controls/seaFloor";
 import getActionDock from "../world/story/ActionDock";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
@@ -146,7 +145,7 @@ export default class ControlsSystem extends System {
 		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
-		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));
+		this.snorkel = createSnorkel();
 		this.freeNavigator.swimmer = this.snorkel;
 		this.walkSounds = new WalkSounds(() => this.personPosition, this.collision, terrainHeightProvider);
 		this.slippyNavigator = new SlippyControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
@@ -520,11 +519,6 @@ export default class ControlsSystem extends System {
 		if (this.freeNavigator) {
 			this.freeNavigator.mover = mover;
 		}
-	}
-
-	/** The bottom of the sea (#1208), null where nobody snorkels */
-	public get seaFloor(): SeaFloor | null {
-		return this.snorkel?.bottom ?? null;
 	}
 
 	public get isSwimming(): boolean {

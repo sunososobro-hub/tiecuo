@@ -12,7 +12,9 @@ import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DIn
 import {
 	ArcadeDepth,
 	getHouseHeight,
+	HouseCurb,
 	HouseDepth,
+	HouseDoorway,
 	HouseGroundFloor,
 	HouseRecipe,
 	HouseRecipes,
@@ -40,6 +42,7 @@ const Glass = 0x33454B;
 const Shade = 0x8E8A80;
 const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
+const DoorWood = 0x7A5638;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
 /** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
@@ -340,6 +343,11 @@ export default class HouseModels {
 		builder.addBox([-Half, 0, -HouseDepth], [Half, HouseGroundFloor, -ArcadeDepth], Cement, DirtBrightness, 'tdf');
 		builder.addQuad([[-Half, 0, -ArcadeDepth], [Half, 0, -ArcadeDepth], [Half, HouseGroundFloor, -ArcadeDepth], [-Half, HouseGroundFloor, -ArcadeDepth]], house.wall, 0.6);
 		builder.addQuad([[-1.8, 0.15, -3.15], [1.8, 0.15, -3.15], [1.8, 2.9, -3.15], [-1.8, 2.9, -3.15]], house.shutterColor, 0.75);
+
+		const {left, right, top: doorTop} = HouseDoorway;
+		builder.addQuad([
+			[left, HouseCurb, -3.13], [right, HouseCurb, -3.13], [right, HouseCurb + doorTop, -3.13], [left, HouseCurb + doorTop, -3.13]
+		], DoorWood, 0.8);
 
 		// Upper floors
 		builder.addBox([-Half, HouseGroundFloor, -HouseDepth], [Half, top + 1.06, 0], Cement, DirtBrightness, 'tdf');

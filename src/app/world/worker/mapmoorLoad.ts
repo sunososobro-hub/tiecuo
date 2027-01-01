@@ -2,7 +2,7 @@ import {loadMapmoor, ReleaseRef, WorkerLike} from "../../../../mapmoor/loader.js
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 
 /** Tried with this game; used online when the version list names none or cannot be read. The same release as the copy in mapmoor/ */
-export const MapmoorPin: ReleaseRef = {commit: 'ccfe3b4f7775704f929217ea28d15e9e355ce864', build: 'a2852d9361fbf083'};
+export const MapmoorPin: ReleaseRef = {commit: 'd2e60ffc58a06e4988794cd8fdb7f38c5e6cfbfc', build: '171c5ff7ea83fc95'};
 
 /** The text of the bundled copy, see webpack.config.js */
 const local: string = require('../../../../mapmoor/mapmoor.js');

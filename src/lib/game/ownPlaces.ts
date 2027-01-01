@@ -7,7 +7,7 @@ import type {CellKind} from "./ledger";
 // The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
 // building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
 
-import getMapmoor from "~/lib/mapmoor";
+import decodeLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 const Zoom = 14;
 const MaxPlaces = 300;
 const MetresPerDegree = 111320;
@@ -24,7 +24,7 @@ async function readLayers(x: number, y: number): Promise<any[] | null> {
 	const key = `${x}/${y}`;
 
 	if (!recent.has(key)) {
-		const asked = fetchVectorTile(x, y, Zoom).then(data => data ? getMapmoor().readVectorTileLayers(data).layers : null);
+		const asked = fetchVectorTile(x, y, Zoom).then(data => data ? decodeLayers(data).layers : null);
 
 		// Nothing also comes back when the answer took too long: the next one asks again
 		asked.then(layers => layers || recent.delete(key), () => recent.delete(key));

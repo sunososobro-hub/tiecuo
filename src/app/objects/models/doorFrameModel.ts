@@ -7,7 +7,7 @@ import {toLinear} from "~/app/objects/models/HouseModels";
 
 // The frame that stands still around the front door of a building of the map (#988): `door_frame` of the library, made
 // for a doorway of DoorWidth x DoorHeight. Its origin is the middle of the doorway on the floor, +z to the street.
-// The townhouses have none: their way in is the whole roll-up shutter (#1203)
+// The townhouses have theirs in the curtain of the shutter (shutter_curtain_door)
 
 /** Dark painted steel: it stands out from tiles and plaster, and goes with both leaves */
 const FrameColor = 0x4c4640;

@@ -34,5 +34,4 @@ import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
 import '../../partmoor/pause.js';
 import '../../partmoor/menu.js';
-import '../../partmoor/modelist/modelist.js';
 import '../../partmoor/cables/cables.js';

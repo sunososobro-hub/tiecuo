@@ -496,6 +496,7 @@ export default class ThreeRenderSystem extends System {
 
 	private createPictures(): void {
 		if (isDebugMode) {
+			pickMode.isOn = true;
 			pickMode.renderer = this;
 		}
 

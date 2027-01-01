@@ -3,8 +3,8 @@ import TileSource from "./TileSource";
 import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
 import WaterMask from "../../objects/WaterMask";
 import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
-import type {TilePoint} from "../../../../mapmoor/vector";
-import getMapmoor from "~/lib/mapmoor";
+import PBFGeometryParser, {PBFPolygon, PBFRing} from "~/lib/tile-processing/vector/providers/pbf/PBFGeometryParser";
+import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 
 export default class WaterTileSource extends TileSource<Float32Array> {
@@ -14,20 +14,20 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 		super(x, y, zoom);
 	}
 
-	private async fetchTile(x: number, y: number, zoom: number, scale: number): Promise<TilePoint[][][]> {
-		const polygons: TilePoint[][][] = [];
+	private async fetchTile(x: number, y: number, zoom: number, scale: number): Promise<PBFPolygon[]> {
+		const polygons: PBFPolygon[] = [];
 		const data = await fetchVectorTile(x, y, zoom);
 
 		if (!data) {
 			return polygons;
 		}
 
-		const obj = getMapmoor().readVectorTileLayers(data);
+		const obj = readLayers(data);
 
 		for (const layer of obj.layers) {
 			if (layer.name === 'water') {
 				for (const feature of layer.features) {
-					const polygon = getMapmoor().convertCommandsToPolygon(feature.geometry, layer.extent, scale);
+					const polygon = PBFGeometryParser.convertCommandsToPolygon(feature.geometry, layer.extent, scale);
 
 					polygons.push(polygon);
 				}
@@ -43,7 +43,7 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 		this.data = new Float32Array(tris);
 	}
 
-	private polygonsToTriangles(polygons: TilePoint[][][], offsetX: number, offsetY: number): number[] {
+	private polygonsToTriangles(polygons: PBFPolygon[], offsetX: number, offsetY: number): number[] {
 		const vertices: number[] = [];
 
 		for (const polygon of polygons) {
@@ -98,7 +98,7 @@ export default class WaterTileSource extends TileSource<Float32Array> {
 		return this.mask.mesh;
 	}
 
-	private static isRingClockwise(ring: TilePoint[]): boolean {
+	private static isRingClockwise(ring: PBFRing): boolean {
 		let sum = 0;
 
 		for (let i = 0; i < ring.length; i++) {

@@ -52,7 +52,7 @@ export interface VectorAreaDescriptor {
 	type: 'building' | 'buildingPart' | 'asphalt' | 'roadwayIntersection' | 'pavement' | 'water' | 'farmland' |
 		'grass' | 'sand' | 'rock' | 'pitch' | 'manicuredGrass' | 'helipad' | 'forest' | 'garden' | 'construction' |
 		'buildingConstruction' | 'shrubbery' | 'roadwayArea' |
-		/** As the map has it, and the ground made from it: mapmoor's `layQuays` */
+		/** As the map has it, and the ground made from it: `quays.ts` */
 		'harbour' | 'quay' |
 		/** Ground the map says nothing about, by its neighbours: `judgedLines.ts` */
 		'ground' |

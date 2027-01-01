@@ -1,13 +1,11 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import Config from "~/app/Config";
-import MathUtils from "~/lib/math/MathUtils";
 import Tile from "~/app/objects/Tile";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import plants from "~/app/objects/models/plantList";
 import BankFaces from "~/app/three/bankFaces";
 import BankGrowth from "~/app/three/bankGrowth";
-import DitchClear from "~/app/three/ditchClear";
 import {isPhone} from "~/app/three/engineChoice";
 import ForestParts, {AroundForest, BankLayers} from "~/app/three/forestParts";
 import LandCover, {drawLand} from "~/app/three/landCover";
@@ -172,10 +170,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 			if (!entry.isDrawn && distance < LandReach) {
 				entry.isDrawn = true;
 				work.add(function *() {
-					const {position} = tile;
-					const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
-					const ditches = DitchClear.from(tile.trenches, entry.ground, scale);
-					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground, ditches);
+					const cells = yield *drawLand(tile.terrainMaskMesh.vertices, entry.ground);
 
 					if (tiles.get(tile) === entry) {
 						land.setTile(north, east, tile.localId, cells);

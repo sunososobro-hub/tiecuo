@@ -24,8 +24,6 @@ const WireRoom = 1.8;
 const TowerHalf = 4;
 /** On a trail the crowns meet overhead: the trees come this much closer than to a road */
 const TrailCloseness = 2.2;
-/** Beside a ditch lies its concrete rim, and ferns reach over it (mapmoor#82). Meters */
-const DitchBeside = 0.6;
 
 type Point = [number, number];
 
@@ -120,7 +118,7 @@ function keepAway(room: Float32Array, a: Point, b: Point, reach: number, limit: 
 	}
 }
 
-function getLimit({type, pathType, width = 2, judged}: VectorPolylineDescriptor, scale: number): {
+function getLimit({type, pathType, width = 2, waterwayType}: VectorPolylineDescriptor & {waterwayType?: string}, scale: number): {
 	reach: number;
 	limit: (distance: number) => number;
 } | null {
@@ -132,11 +130,8 @@ function getLimit({type, pathType, width = 2, judged}: VectorPolylineDescriptor,
 				reach: WireHalf * scale + RoomReach,
 				limit: distance => Math.max(WireRoom * scale, distance - WireHalf * scale)
 			};
-		case 'waterway': {
-			const side = judged?.type === 'ditch' ? half + DitchBeside * scale : half;
-
-			return {reach: side + RoomReach, limit: distance => (distance - side) * TrailCloseness};
-		}
+		case 'waterway':
+			return {reach: half + RoomReach, limit: distance => (distance - half) * TrailCloseness};
 		case 'path': {
 			const isTrail = pathType === 'footway' || pathType === 'cycleway';
 			// Sleepers and gravel are wider than the rails

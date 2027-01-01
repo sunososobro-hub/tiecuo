@@ -88,7 +88,6 @@ const InfoModalPanel: React.FC<{
 							className={styles.anchor}
 							href={RepositoryURL}
 							target={'_blank'}
-							rel={'noopener noreferrer'}
 						>
 							<ModalButton
 								text={'GitHub repository'}
@@ -99,7 +98,6 @@ const InfoModalPanel: React.FC<{
 							className={styles.anchor}
 							href={OriginalURL}
 							target={'_blank'}
-							rel={'noopener noreferrer'}
 						>
 							<ModalButton
 								text={'Based on Streets GL (MIT)'}

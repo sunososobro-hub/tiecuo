@@ -32,9 +32,10 @@ describe('the home page over a bright picture', () => {
 	const white = [255, 255, 255];
 
 	test.each([
-		['the modes, the loading line, the credit', 'word', 'shade'],
-		['the chosen mode, on its block', 'word', 'solid'],
-		['開發中, 測試中', 'tag', 'shade']
+		['the words under the main button, the loading line, the credit', 'word', 'shade'],
+		['當殭屍', 'word', 'solid'],
+		['打殭屍', 'word', 'plate'],
+		['開發中', 'tag', 'plate']
 	])('%s: at least 4.5:1', (_, text, back) => {
 		expect(contrast(colorOf(text), over(colorOf(back), white))).toBeGreaterThanOrEqual(4.5);
 	});

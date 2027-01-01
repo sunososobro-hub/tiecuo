@@ -1,9 +1,0 @@
-{
-	"note": "街區的地面：每 step 公尺一格的高度（公分，int16）。x 東、z 南；由北到南一列一列，每列由西到東。tools/scenery/land.mjs 產生",
-	"file": "land.bin",
-	"x0": -86,
-	"z0": -106,
-	"step": 1,
-	"columns": 149,
-	"rows": 261
-}

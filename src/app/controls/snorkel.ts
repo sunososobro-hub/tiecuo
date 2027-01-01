@@ -3,11 +3,11 @@ import {createUnderwater} from '../../../partmoor/underwater/av/underwater.js';
 import type {SoundGraph} from "~/app/controls/DriveSounds";
 import type {Swimmer} from "~/app/controls/FreeControlsNavigator";
 import type {ActionDock} from "~/app/world/story/ActionDock";
-import SeaFloor, {SeaTiles} from "~/app/controls/seaFloor";
-import {isSeaOpen, SeaMap} from "~/lib/scenery/sea";
-import {SnorkelConfig} from "~/lib/scenery/snorkel";
+import {getIslandFloor} from "~/app/terrain/islandLand";
+import {isIslandShown} from "~/lib/scenery/island";
+import {isSnorkelPlace, SnorkelConfig} from "~/lib/scenery/snorkel";
 
-// Snorkelling, in the scenery, in any sea of the map (#1032, #1208). The body is partmoor's `swim` and what is heard under water its
+// Snorkelling off the east reef of the island (#1032). The body is partmoor's `swim` and what is heard under water its
 // `underwater`; here is only where it happens and its button. Walking into the sea there, one wades, floats, and walks
 // out again
 
@@ -29,11 +29,7 @@ export class Snorkel implements Swimmer {
 
 	public constructor(
 		private readonly getFloor: (x: number, z: number) => number | null,
-		private readonly isOpen: (x: number, z: number) => boolean,
-		/** Dry land, where walking has its say */
-		private readonly isLand: (x: number, z: number) => boolean = (x, z): boolean => getFloor(x, z) >= 0,
-		/** The bottom, where it is the game's to work out */
-		public readonly bottom: SeaFloor = null
+		private readonly isOpen: (x: number, z: number) => boolean
 	) {}
 
 	/** Meters of water over the bottom; null on land, and where one may not swim */
@@ -57,7 +53,7 @@ export class Snorkel implements Swimmer {
 			return {x, z};
 		}
 
-		if (!this.state?.afloat || this.isLand(x, z)) {
+		if (!this.state?.afloat || this.getFloor(x, z) >= 0) {
 			return null;
 		}
 
@@ -67,10 +63,6 @@ export class Snorkel implements Swimmer {
 	/** `yaw` and `keys` are of the walking person: what is swum along the look, and E up, Q or Space down (#1122) */
 	public update(x: number, z: number, pitch: number, seconds: number, isOnFloor: boolean,
 		yaw: number = 0, keys: ReadonlySet<string> = NoKeys): number | null {
-		if (this.bottom && this.getFloor(x, z) !== null) {
-			this.bottom.follow(x, z);
-		}
-
 		const depth = isOnFloor ? null : this.getDepth(x, z);
 
 		if (this.last && Math.hypot(x - this.last.x, z - this.last.z) > Jump) {
@@ -142,13 +134,7 @@ export class Snorkel implements Swimmer {
 	}
 }
 
-/** Null outside the scenery: walking in every other game is as it was */
-export default function createSnorkel(tiles: SeaTiles, getLand: SeaMap['getLand']): Snorkel | null {
-	if (!isSeaOpen()) {
-		return null;
-	}
-
-	const bottom = new SeaFloor(tiles, getLand);
-
-	return new Snorkel((x, z) => bottom.get(x, z), () => true, (x, z) => bottom.isLand(x, z), bottom);
+/** Null without the island: walking in every other game is as it was */
+export default function createSnorkel(): Snorkel | null {
+	return isIslandShown() ? new Snorkel(getIslandFloor, isSnorkelPlace) : null;
 }

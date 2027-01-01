@@ -315,18 +315,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 
 			return top === null ? null : {x, z, feet: top};
 		},
-		floor,
-		// a station under the ground: the feet go below the land, and no farther than the platform does
-		isSunk: (x, z): boolean => {
-			const at = toLine(x, z);
-
-			return train.isUnderground(at.x, at.z);
-		},
-		blocks: (x, z, feet): boolean => {
-			const {x: nowX, z: nowZ} = systemManager.getSystem(ControlsSystem).personPosition;
-
-			return mover.isSunk(nowX, nowZ) && floor(x, z, feet) === null;
-		}
+		floor, blocks: (): boolean => false
 	};
 
 	/** How fast the train may go the way it goes, or would go */
@@ -379,7 +368,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			return ride;
 		},
 		get canLeave(): boolean {
-			return Math.abs(train.state.speed) < 0.5 && train.canGetOut;
+			return Math.abs(train.state.speed) < 0.5 && !train.isInTunnel;
 		},
 		exit: (): {x: number; z: number} | null => {
 			const {collision} = systemManager.getSystem(ControlsSystem);

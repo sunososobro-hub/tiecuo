@@ -1,4 +1,4 @@
-import type {WallBuffers} from "../../../../mapmoor/earthworks";
+import type {WallBuffers} from "~/lib/earthworks/coast";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 
 /**

@@ -89,6 +89,7 @@ const playPhone = (script, env = {}) => {
 	const told = played.split('\n').find(l => l.startsWith('MEMORY '));
 	if (!told) throw new Error(`memory: nothing measured (${script})\n${played.slice(-3000)}`);
 	console.log(told);
+	console.log(played.split('\n').filter(l => l.startsWith('TOP ')).join('\n'));
 	const memory = JSON.parse(told.slice(7));
 	if (memory.engine !== 'WebGPU' || memory.lost) throw new Error(`memory: not the game on WebGPU: ${told}`);
 	if (memory.partmoor !== expected) throw new Error(`memory: the game ran partmoor ${memory.partmoor}, not ${expected}: the release does not load`);

@@ -1,4 +1,4 @@
-import type {VectorReader} from "~/lib/tile-processing/vector/providers/vectorReader";
+import CombinedVectorFeatureProvider from "~/lib/tile-processing/vector/providers/CombinedVectorFeatureProvider";
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
@@ -11,14 +11,11 @@ import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 // `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
 
 /** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
-const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron'];
+const RuleNames = ['waterway', 'path', 'wharfRoad', 'wharf'];
 /** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
 const ShoreRuleName = 'shore';
 /** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */
-const RuleNumbers: RuleChanges = {
-	// No beach ends on a line: where its shingle gives way to grass wanders by so many meters (mapmoor#87)
-	shore: {rough: 12}
-};
+const RuleNumbers: RuleChanges = {};
 
 type Surroundings = ReturnType<ReturnType<typeof getMapmoor>['getSurroundings']>;
 
@@ -54,7 +51,7 @@ export interface JudgedTile {
  * @param toWorld moves the nodes of a tile as it comes to where the tile being built has them
  */
 export default async function judgeTile(
-	map: VectorFeatureCollection, provider: Pick<VectorReader, 'getFeaturesOfTypes'>,
+	map: VectorFeatureCollection, provider: Pick<CombinedVectorFeatureProvider, 'getFeaturesOfTypes'>,
 	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
 ): Promise<JudgedTile> {
 	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
@@ -97,5 +94,5 @@ export default async function judgeTile(
 	};
 }
 
-/** A stream that runs in concrete, drawn by `createDitches` and not as water with a bank */
+/** A stream that runs in concrete, drawn by `DitchHandler` and not as water with a bank */
 export const isDitch = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'ditch';

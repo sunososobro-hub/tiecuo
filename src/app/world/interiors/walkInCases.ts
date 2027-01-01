@@ -74,8 +74,8 @@ export default (...slopes: number[]): void => describe('every open door', () => 
 					Object.assign(door.shutter, {isOpen: true, lift: 1});
 				});
 
-				// With the shutter up one comes in through the middle of the front too
-				expect(parts.flatMap(door => getFailures(town, door, true))).toEqual([]);
+				// With the shutter up one comes in where the small door was, and through the middle
+				expect(parts.flatMap(door => [...getFailures(town, door), ...getFailures(town, door, true)])).toEqual([]);
 			});
 		}
 	}

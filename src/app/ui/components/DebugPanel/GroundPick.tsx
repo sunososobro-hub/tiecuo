@@ -8,14 +8,11 @@ const Choices = {object: '這個物件自己指定的（config）', surface: 'su
 /** How far a finger or the mouse may move and still be a click. Pixels */
 const Slop = 8;
 
-/**
- * ?debug (#458): click or tap the ground to see its material, and all ground of it lights up in pink. Off until asked for (#1207): on from the
- * start, any tap while testing left the roads pink, which looked like a missing picture
- */
+/** ?debug (#458): click or tap the ground to see its material, and all ground of it lights up */
 const GroundPick: React.FC<{isShown: boolean}> = ({isShown}) => {
 	const actions = useContext(ActionsContext);
 	const [info, setInfo] = useState<GroundInfo>(null);
-	const [isOn, setIsOn] = useState(false);
+	const [isOn, setIsOn] = useState(true);
 	const press = useRef<{id: number; x: number; y: number}>(null);
 
 	useEffect(() => {

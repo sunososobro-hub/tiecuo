@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
-import {buildProfile, getLineTown, getTrainInput, isInside, isOnStation, LineData, ProfileStep, TrainConfig, wantsTrain} from "~/lib/scenery/train";
+import {buildProfile, getTrainInput, isInside, isOnStation, LineData, ProfileStep, TrainConfig, wantsTrain} from "~/lib/scenery/train";
 import TrainLine from "~/app/world/train/TrainLine";
 import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import {getTrainStart, TrainSegment} from "~/lib/scenery/train";
@@ -73,20 +73,15 @@ describe('the scenery train (#1163)', () => {
 		expect(rules.commit).toBe(line.source.commit);
 		expect(pin).toContain(line.source.commit);
 		expect(line.objects).toEqual({
-			'scene.txt': 73, '民權西路站.txt': 951, '圓山站.txt': 123, '劍潭站.txt': 993, '士林站.txt': 123, '芝山站.txt': 137,
-			'明德站.txt': 131, '石牌站.txt': 128, '唭哩岸站.txt': 126, '奇岩站_校正.txt': 126,
-			'北投機廠立體交叉.txt': 475, '北投站.txt': 264, '山_關渡.txt': 110, '復興崗站.txt': 232, '忠義站.txt': 247,
+			'北投機廠立體交叉.txt': 818, '北投站.txt': 264, '山_關渡.txt': 110, '復興崗站.txt': 232, '忠義站.txt': 247,
 			'淡水站.txt': 171, '竹圍站.txt': 504, '竹圍站天橋.txt': 185, '紅樹林站.txt': 495, '路基_北投至淡水.txt': 1798,
-			'軌旁_北投至淡水.txt': 866, '近軌_民權西路至淡水_校正.txt': 8260, '道岔橋面.txt': 266, '關渡站.txt': 251,
-			'高架橋_民權西路至北投_校正.txt': 3991
+			'軌旁_北投至淡水.txt': 866, '近軌_民權西路至淡水_校正.txt': 3346, '道岔橋面.txt': 266, '關渡站.txt': 251,
+			'高架橋_民權西路至北投_校正.txt': 287
 		});
-		expect(line.trackLength).toBeCloseTo(19306.2, 0);
-		expect(line.stations.map(s => s.name)).toEqual([
-			'民權西路站', '圓山站', '劍潭站', '士林站', '芝山站', '明德站', '石牌站', '唭哩岸站', '奇岩站', '北投站', '復興崗站', '忠義站', '關渡站', '竹圍站', '紅樹林站', '淡水站'
-		]);
-		// the one the line begins in has no mouth there
-		expect(line.tunnels).toEqual([[0, 395.9], [13305.4, 13490.7]]);
-		expect(line.mouths).toEqual([[0, 395.9], [13341.4, 13460.7]]);
+		expect(line.trackLength).toBeCloseTo(10304.8, 0);
+		expect(line.stations.map(s => s.name)).toEqual(['北投站', '復興崗站', '忠義站', '關渡站', '竹圍站', '紅樹林站', '淡水站']);
+		expect(line.tunnels).toHaveLength(1);
+		expect(line.mouths).toEqual([[13341.4, 13460.7]]);
 
 		for (const segment of line.segments) {
 			expect(readRows(segment.file).length).toBe(segment.vertices * 4);
@@ -163,7 +158,7 @@ describe('the scenery train (#1163)', () => {
 		}
 
 		expect(line.stations.map(({distance}) => line.platforms.filter(p => Math.abs(p.d - distance) < 120).length))
-			.toEqual([8, 1, 7, 1, 1, 3, 2, 1, 1, 3, 4, 4, 4, 31, 26, 5]);
+			.toEqual([3, 4, 4, 4, 31, 26, 5]);
 	});
 
 	test('?train=<station> begins on that platform, a bare ?train at 關渡', () => {
@@ -230,14 +225,13 @@ describe('the scenery train (#1163)', () => {
 		expect(dropped.length).toBeGreaterThan(0);
 		expect(segments.get(findChunk(line, station('關渡站').distance).segment)).toBeNull();
 
-		// what is downloaded to begin with, at any station, stays under 0.65 MB
+		// what is downloaded to begin with is no more than the one file of stage 1 was
 		for (const name of line.stations.map(s => s.name)) {
 			const [x, z] = where(name);
 			const bytes = line.segments.filter(s => s.chunks.some(c => Math.hypot(c.x - x, c.z - z) < 1200))
 				.reduce((sum, s) => sum + fs.statSync(path.join(Root, 'src/resources/train', s.file)).size, 0);
 
-			// line.json goes over the wire packed, the .gz files are what they are
-			expect(bytes + zlib.gzipSync(fs.readFileSync(path.join(Root, 'src/resources/train/line.json'))).length).toBeLessThan(650000);
+			expect(bytes + fs.statSync(path.join(Root, 'src/resources/train/line.json')).size).toBeLessThan(603925 + 46811);
 		}
 	});
 
@@ -373,7 +367,7 @@ describe('the scenery train (#1163)', () => {
 
 	test('the height goes straight through a hill and is level at a station', () => {
 		const count = Math.floor((line.to - line.from) / ProfileStep) + 1;
-		const [from, to] = line.tunnels[1];
+		const [from, to] = line.tunnels[0];
 		const land = Array.from({length: count}, (_, i) => {
 			const d = line.from + i * ProfileStep;
 
@@ -448,7 +442,7 @@ describe('the scenery train (#1163)', () => {
 
 	// real land rises just outside the mouths, and the track that goes straight under it was buried (#1163)
 	describe('before the mouths of the tunnel', () => {
-		const [a, b] = line.mouths[1];
+		const [a, b] = line.mouths[0];
 		/** 8 m of hill from 20 m outside each mouth on, over the tunnel too */
 		const rise = (d: number): number => 2 + 8 * Math.max(0, Math.min(1, (Math.min(d - (a - 90), b + 90 - d)) / 60));
 		/** d and the meters beside the path at a place */
@@ -579,9 +573,8 @@ describe('the scenery train (#1163)', () => {
 		const train = new TrainLine(THREE, line, TrainConfig);
 		train.refresh(flat);
 		const shades = train.getShades();
-		const [[, south], [a, b]] = line.mouths;
-		// none at the end of the line
-		expect(shades.map(s => s.mouth)).toEqual([south, a, b]);
+		const [a, b] = line.mouths[0];
+		expect(shades.map(s => s.mouth)).toEqual([a, b]);
 
 		shades.forEach(({mouth, corners}, i) => {
 			const beside = new Alignment(line.path, 30);
@@ -590,7 +583,7 @@ describe('the scenery train (#1163)', () => {
 			const [u, v] = [q.map((c, k) => c - p[k]), r.map((c, k) => c - p[k])];
 			const normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
 			const at = beside.find(p[0], p[2]);
-			const outward = i === 1 ? -1 : 1;
+			const outward = i === 0 ? -1 : 1;
 
 			expect((normal[0] * at.north + normal[2] * at.east) * outward).toBeGreaterThan(0);
 
@@ -603,95 +596,6 @@ describe('the scenery train (#1163)', () => {
 				expect(y).toBeLessThan(train.base(mouth) + 7);
 			}
 		});
-	});
-
-	// the line begins under 民權西路: one mouth, nothing south of the start to wait for
-	test('the tunnel with one mouth is cut there, by the land that is there', () => {
-		const [, mouth] = line.mouths[0];
-		const beside = new Alignment(line.path, 150);
-		const train = new TrainLine(THREE, line, TrainConfig, '民權西路站');
-		// land from the start to 600 m: nothing of the other tunnel
-		train.refresh((x, z) => {
-			const at = beside.find(x, z);
-
-			return !at || at.d < 600 ? 2 : null;
-		});
-		const cuttings = train.getCuttings([line.mouths[0]]);
-		expect(cuttings.map(c => c.mouth)).toEqual([mouth]);
-		expect(cuttings[0].open).toBeGreaterThan(mouth);
-		const row = line.path.find(p => p[0] >= mouth + 20);
-		const {cut} = train.getGroundCut({x: 0, y: 0}, 1);
-		expect(cut.top(row[1], row[2], 2.4)).toBeLessThan(train.base(mouth + 20) + row[3]);
-		// the street over the station stays, with what grows on it
-		const station = line.path.find(p => p[0] >= 90);
-		expect(cut.top(station[1], station[2], 2.4)).toBe(Infinity);
-		expect(cut.isCleared(station[1], station[2])).toBe(false);
-	});
-
-	test('under 民權西路 one gets out onto the platform, below the land', () => {
-		const train = new TrainLine(THREE, line, TrainConfig, '民權西路站');
-		train.refresh(flat);
-		expect(train.station).toBe('民權西路站');
-		expect(train.isInTunnel).toBe(true);
-		expect(train.canGetOut).toBe(true);
-		const spot = train.exitSpot(() => false);
-		expect(spot.y).toBeLessThan(flat() - 3);
-		expect(train.isUnderground(spot.x, spot.z)).toBe(true);
-		expect(train.isBeside(spot.x, spot.z, spot.y)).toBe(true);
-		// in the middle of the other tunnel there is nowhere to go
-		train.moveTo(13400);
-		expect(train.canGetOut).toBe(false);
-		const guandu = new TrainLine(THREE, line, TrainConfig);
-		guandu.refresh(flat);
-		const out = guandu.exitSpot(() => false);
-		expect(guandu.isUnderground(out.x, out.z)).toBe(false);
-	});
-
-	test('from 民權西路 to 北投 and back', () => {
-		const train = new TrainLine(THREE, line, TrainConfig, '民權西路站');
-		train.refresh(flat);
-		drive(train, t => t.middle > station('北投站').distance - 100, 1);
-		drive(train, t => t.state.speed < 0.1, -1);
-		expect(train.station).toBe('北投站');
-		drive(train, t => t.middle < station('民權西路站').distance + 100, -1);
-		drive(train, t => t.state.speed > -0.1, 1);
-		expect(train.station).toBe('民權西路站');
-	});
-
-	// over the whole line: no house of the map stands where a train goes, and no plant on its track
-	test('a house whose walls are in the way of a train is not made, and no plant stands on the track', () => {
-		const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
-		const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
-		const town = getLineTown(line);
-		/** The place `right` meters beside the path at d, Mercator meters */
-		const place = (d: number, right: number): [number, number] => {
-			const i = line.path.findIndex(row => row[0] > d);
-			const [[from, ax, az], [to, bx, bz]] = [line.path[i - 1], line.path[i]];
-			const [share, length] = [(d - from) / (to - from), Math.hypot(bx - ax, bz - az)];
-			const north = ax + (bx - ax) * share - (bz - az) / length * right;
-			const east = az + (bz - az) * share + (bx - ax) / length * right;
-
-			return [origin.x + north * scale, origin.y + east * scale];
-		};
-		const house = (d: number, from: number, to: number): number[][] =>
-			[place(d - 5, from), place(d + 5, from), place(d + 5, to), place(d - 5, to)];
-
-		// between stations, on either track or over both; also the roof the map has over the mouth by 民權西路
-		for (const d of [390, 3200, 12426, 17245, 18902]) {
-			expect(town.isCrossed(house(d, -2, 10))).toBe(true);
-			expect(town.isCrossed(house(d, -15, -5))).toBe(true);
-			expect(town.isCrossed(house(d, -30, 30))).toBe(true);
-			expect(town.isCrossed(house(d, 3, 15))).toBe(false);
-			expect(town.isCrossed(house(d, -25, -10))).toBe(false);
-		}
-
-		// the street over the station under ground
-		expect(town.isCrossed(house(200, -30, 30))).toBe(false);
-		expect(town.isBare(...place(200, 0))).toBe(false);
-		expect(town.isBare(...place(3200, -4))).toBe(true);
-		expect(town.isBare(...place(3200, 20))).toBe(false);
-		expect(getGameParams(false, true).hooks.isCrossed).toBeUndefined();
-		expect(getGameParams(false, true, line).hooks.isCrossed).toBeDefined();
 	});
 
 	test('the map\'s rail is left out along the line only, and only where the train is driven', () => {

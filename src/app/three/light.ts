@@ -66,7 +66,7 @@ export default class MapLight {
 		const params = new URLSearchParams(location.search);
 		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
-			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film, layered: true,
+			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film,
 			naturalStars: params.get('naturalstars') !== '0'
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);

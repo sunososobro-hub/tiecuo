@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-// temporary temple assets (#1033): temple.json is the only place that names them. The building is in ../town (town.test.ts)
+// temporary temple assets (#1033): temple.json is the only place that names them
 const Folder = path.join(__dirname, '../../resources/reserved/temple');
 const slots = JSON.parse(fs.readFileSync(path.join(Folder, '../../modelSlots.json'), 'utf8')).models;
 const config = JSON.parse(fs.readFileSync(path.join(Folder, 'temple.json'), 'utf8'));

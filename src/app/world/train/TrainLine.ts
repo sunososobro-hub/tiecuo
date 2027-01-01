@@ -1,7 +1,7 @@
 import {createRailPath, createRailState, fitRail, placeRail, RailPath, RailSpec, stepRail} from '../../../../partmoor/rail/src/people/ride/rail.js';
 import Cutting, {Alignment, isInCorridor} from "~/lib/scenery/trainGround";
 import type {GroundCut} from "~/app/three/ringGrid";
-import {buildProfile, getStation, getTrainInput, isInside, isUnderStreet, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
+import {buildProfile, getStation, getTrainInput, isInside, LineData, Profile, ProfileStep, TrainSettings} from "~/lib/scenery/train";
 
 // Where the train of the line is and where one may stand (#1163). No picture here: three/train/line.ts draws what this
 // says. Meters north and east of the line's origin, heights in meters; the game's map units are the caller's business
@@ -120,11 +120,6 @@ export default class TrainLine {
 		return low === null || high === null ? null : low + (high - low) * (at - Math.floor(at));
 	}
 
-	/** Where a mouth is an end of the line there is none: the tunnel goes on past what is driven */
-	private isMouth(d: number): boolean {
-		return d > this.line.from && d < this.line.to;
-	}
-
 	/**
 	 * Before each mouth of a tunnel, as far out as the land covers the track: what is to be cut down. The track stays
 	 * where it is, so the floor goes by it
@@ -133,7 +128,7 @@ export default class TrainLine {
 		const {cutting, corridor, portal} = this.settings;
 		const floorAt = (d: number): number => this.profile.at(d) + this.along(d).theirY - cutting.depth;
 
-		return mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].filter(([mouth]) => this.isMouth(mouth)).map(([mouth, way]) => {
+		return mouths.flatMap(([a, b]) => [[a, -1], [b, 1]].map(([mouth, way]) => {
 			let reach = portal;
 
 			for (let away = ProfileStep, gap = 0; away <= cutting.most && gap <= Open; away += ProfileStep) {
@@ -164,7 +159,7 @@ export default class TrainLine {
 	public getShades(): {mouth: number; corners: number[]}[] {
 		const {left, right, height, inset} = this.settings.shade;
 
-		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].filter(([mouth]) => this.isMouth(mouth)).map(([mouth, inward]) => {
+		return this.line.mouths.flatMap(([a, b]) => [[a, 1], [b, -1]].map(([mouth, inward]) => {
 			const d = mouth + inward * inset;
 			const [here, before, after] = [this.along(d), this.along(d - 1), this.along(d + 1)];
 			const length = Math.hypot(after.x - before.x, after.z - before.z);
@@ -187,8 +182,7 @@ export default class TrainLine {
 	 */
 	public getGroundCut(origin: {x: number; y: number}, scale: number): {cut: GroundCut; shape: string} {
 		// only by land that is there: a floor from a guess would take the hill away. Each tunnel by its own land
-		const cuttings = this.getCuttings(this.line.mouths.filter(([a, b]) =>
-			this.isKnown((this.isMouth(a) ? a : b) - 100, (this.isMouth(b) ? b : a) + 100)));
+		const cuttings = this.getCuttings(this.line.mouths.filter(([a, b]) => this.isKnown(a - 100, b + 100)));
 		const boxes = cuttings.map(({box}) => box);
 		const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
 
@@ -217,7 +211,7 @@ export default class TrainLine {
 				isCleared: (x, z): boolean => {
 					const beside = this.track.find(...toLine(x, z));
 
-					return !!beside && isInCorridor(beside, this.settings.corridor, 1) && !isUnderStreet(this.line, beside.d);
+					return !!beside && isInCorridor(beside, this.settings.corridor, 1);
 				}
 			}
 		};
@@ -282,22 +276,6 @@ export default class TrainLine {
 		}
 
 		return false;
-	}
-
-	/** Is (x, z) on a platform under a roof of a tunnel: the land is over it */
-	public isUnderground(x: number, z: number): boolean {
-		return this.line.platforms.some(({d, corners}) => this.line.mouths.some(([a, b]) => d >= a && d <= b) && isInside(x, z, corners));
-	}
-
-	/** May one get out here: anywhere in the open, and in a tunnel only onto a platform */
-	public get canGetOut(): boolean {
-		if (!this.isInTunnel) {
-			return true;
-		}
-
-		const spot = this.exitSpot(() => false);
-
-		return !!spot;
 	}
 
 	/** The top of the platform under (x, z) that somebody with feet at `y` stands on or steps up to, or null */

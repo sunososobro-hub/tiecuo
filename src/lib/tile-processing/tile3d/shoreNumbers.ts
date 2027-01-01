@@ -5,13 +5,3 @@ import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 export const ShoreNumbers: ShoreMaterialNumbers = {
 	water: ProjectedTextures.Water, shore: ProjectedTextures.Shore, concrete: ProjectedTextures.Concrete
 };
-
-// What mapmoor marks and the shaders read (`getShoreMarks`). The shaders are made before the map code comes, so the numbers
-// are written here as well: shoreNumbers.test.ts
-
-/** Added to the V of the top of a curb with a road beside it; materials.ts paints it */
-export const StripeMark = 64;
-/** The sea has a height of its own (#780): this much is added to it, so that the shader can tell it from what lies on the ground */
-export const SeaLevelFlag = 10000;
-/** In V, where other water has 0 to 1 for how much of a town it is: `waterBank.ts` draws a ditch from here on */
-export const DitchFlag = 2;

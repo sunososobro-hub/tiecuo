@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {cameraViewMatrix, mix, normalView, positionGeometry, positionViewDirection, reflect, smoothstep, vec4} from 'three/tsl';
+import {cameraViewMatrix, mix, normalView, positionGeometry, positionViewDirection, reflect, smoothstep, vec3, vec4} from 'three/tsl';
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
@@ -58,11 +58,11 @@ function createMirror({sky}: ThreeContext): any {
 	const back = vec4(reflect(positionViewDirection.negate(), normalView), 0).mul(cameraViewMatrix).y;
 	const height = back.add(Mirror.up).add(positionGeometry.y.sub(Mirror.middle).div(Mirror.half).mul(Mirror.round)).toVar();
 	const above = mix(sky.horizon, sky.zenith, height.max(0).sqrt());
-	const land = sky.horizon.mul(0.2);
+	const land = sky.horizon.mul(vec3(0.07, 0.09, 0.05));
 	// the road is lighter far off, where it is seen flat
-	const road = sky.ground.mul(mix(0.5, 1, smoothstep(-0.3, 0, height)));
+	const road = sky.ground.mul(vec3(0.4, 0.42, 0.45)).mul(mix(0.55, 1, smoothstep(-0.3, 0, height)));
 
-	material.colorNode = mix(road, mix(land, above, smoothstep(0.045, 0.065, height)), smoothstep(-0.012, 0.004, height)).mul(0.85);
+	material.colorNode = mix(road, mix(land, above, smoothstep(0.045, 0.065, height)), smoothstep(-0.012, 0.004, height)).mul(0.7);
 
 	return material;
 }
@@ -75,8 +75,7 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const dials: Map<string, any> = new Map();
 	const painted: {look: any; own: any; which: number}[] = [];
 	let paint = -1;
-	let state: 'nothing' | 'asked' | 'loaded' | 'ready' = 'nothing';
-	let building: Promise<void> = null;
+	let state: 'nothing' | 'asked' | 'loaded' | 'building' | 'ready' = 'nothing';
 	let time = 0;
 	// its own picture over the town's, as the car's inside has
 	const scene = new THREE.Scene();
@@ -144,6 +143,29 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		}
 
 		state = 'loaded';
+	};
+
+	/** One piece in a frame: to write all the shaders in the same one would stop a phone for a second */
+	const build = async (target: any): Promise<void> => {
+		const {renderer} = context;
+		const meshes: any[] = [];
+
+		holder.traverse((object: any) => object.isMesh && meshes.push(object));
+
+		for (const mesh of meshes) {
+			const before = renderer.getRenderTarget();
+			let done: Promise<void>;
+
+			renderer.setRenderTarget(target);
+
+			try {
+				done = renderer.compileAsync(mesh, camera, scene);
+			} finally {
+				renderer.setRenderTarget(before);
+			}
+
+			await done;
+		}
 	};
 
 	const showSpeed = (speed: number): void => {
@@ -216,7 +238,7 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		},
 
 		draw(): void {
-			if (!holder.visible || context.mapShare === 1 || state === 'nothing' || state === 'asked') {
+			if (!holder.visible || context.mapShare === 1 || ['nothing', 'asked', 'building'].includes(state)) {
 				return;
 			}
 
@@ -238,11 +260,10 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 
 			if (state === 'loaded') {
 				// its shaders are built for the place it is drawn into: from here. Until the last one is there nothing is shown
-				if (!building) {
-					building = context.renderer.compileAsync(scene, camera)
-						.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
-						.then(() => state = 'ready');
-				}
+				state = 'building';
+				build(context.renderer.getRenderTarget())
+					.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
+					.then(() => state = 'ready');
 
 				return;
 			}

@@ -7,6 +7,9 @@ import TrainDriver from "~/lib/scenery/trainDriver";
 // One sits in the scenery train and it goes by itself (#1283): between RideSystem and what three/train/line.ts gives it,
 // with a driver (lib/scenery/trainDriver.ts) in the place of the keys and two places to look from in that of the camera
 
+/** Meters from the eyes behind the windscreen to the lamps on the nose */
+const LampAhead = 2;
+
 /** What getting in, driving and getting out already do; here only who drives, where the eyes are and what is written */
 export default function carryPassenger(handle: TrainHandle, train: TrainLine, isTouch: () => boolean): TrainHandle {
 	const {line, settings} = train;
@@ -36,7 +39,8 @@ export default function carryPassenger(handle: TrainHandle, train: TrainLine, is
 			change: (): void => {
 				isInFront = !isInFront;
 			},
-			other: (): string => isInFront ? '看窗外' : '看車頭'
+			other: (): string => isInFront ? '看窗外' : '看車頭',
+			lamp: (): number => isInFront ? LampAhead : 0
 		}
 	});
 

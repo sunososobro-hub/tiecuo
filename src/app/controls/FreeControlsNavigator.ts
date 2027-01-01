@@ -124,6 +124,8 @@ export interface Seat {
 	change(): void;
 	/** What the other view is called */
 	other(): string;
+	/** Meters ahead of the eyes where the vehicle's own lamp begins, past the glass; 0 where nothing is lit from the seat (#1327) */
+	lamp(): number;
 }
 
 /** A vehicle being driven */

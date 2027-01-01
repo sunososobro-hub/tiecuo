@@ -386,8 +386,10 @@ export default function createCars(
 			const moved = (pose: any, x: number, y: number, z: number): any => pose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z));
 			const closest = Math.min(...levels) as Level;
 			const bogie = getBogie(closest) ?? getBogie(Level.Far);
+			// not before there is something on them
+			const isThere = shown.every(({size}) => size > 0);
 
-			if (bogie) {
+			if (bogie && isThere) {
 				const frames = places.flatMap((at, car) => at.bogies.map((heading, i) =>
 					moved(poses[car], 0, 0, (i ? -1 : 1) * TrainConfig.spacing / 2).multiply(new THREE.Matrix4().makeRotationY(heading - at.heading))));
 				const roll = new THREE.Matrix4().makeRotationX(train.state.distance / WheelRadius % (2 * Math.PI));
@@ -402,7 +404,7 @@ export default function createCars(
 				bogies.axles.place(root, bogie.axles.flatMap(([x, y, z]) => frames.map(frame => moved(frame, x, y, z).multiply(roll))));
 			}
 
-			const passage = closest === Level.Far ? null : getModel('metro_gangway');
+			const passage = closest === Level.Far || !isThere ? null : getModel('metro_gangway');
 
 			gangway.forEach(({name, copies}, i) => {
 				if (passage) {

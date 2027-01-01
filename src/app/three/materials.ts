@@ -28,7 +28,8 @@ import {getSnow} from './snow';
 import {getFujiGround} from './fujiGround';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
-import {getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -209,6 +210,11 @@ export class GroundShape {
 		return {xz, shape};
 	}
 
+	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293) */
+	public getSeaRoom(xz: any, ring: any): any {
+		return getSeaRoom(xz, this.view.camera, this.cells.element(ring));
+	}
+
 	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
 	public getSeaHeight(level: any, xz: any, ground: any): any {
 		const away = xz.sub(this.view.camera).abs();
@@ -350,13 +356,32 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** The sea that rises (`seaWaves.ts`). `at`: x, z of a corner where the water lies still, from the pivot */
+	public createSea(at: any, waves: any, depth: any, shore: any): any {
+		const material = new THREE.MeshStandardNodeMaterial({polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+		const vAt = varying(at);
+
+		material.positionNode = vec3(at.x, 0, at.y).add(waves.offset);
+
+		setSurface(material, () => {
+			// nearer to the land, and far out, is the sea of the tiles
+			Discard(depth(vAt).lessThanEqual(0));
+
+			return getSeaSurface(
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves
+			);
+		}, MaterialScale.water, true);
+
+		return material;
+	}
+
 	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
 	public get landPosition(): any {
 		return Fn(() => {
 			const corner = positionGeometry.toVar();
 			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
 
-			return vec3(xz.x, shape.x, xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
 		})();
 	}
 
@@ -376,7 +401,7 @@ export default class MapMaterials {
 			vPlace.assign(xz);
 			vHeight.assign(shape.x);
 
-			return vec3(xz.x, shape.x, xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
 		})();
 
 
@@ -430,7 +455,7 @@ export default class MapMaterials {
 			color.assign(mix(color, alpine.color, alpine.amount));
 			bump.assign(mix(bump, soilBump, alpine.amount));
 
-						const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
 			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
@@ -644,13 +669,19 @@ export default class MapMaterials {
 			switch (kind) {
 				case 'road':
 					return light(this.getRoad(at, id, up));
-				case 'water':
+				case 'water': {
 					Discard(this.isMadeGround(at, vNormal.x));
 					// The flat strip of a ditch, where one looks into the trench instead
 					Discard(id.equal(ProjectedTextures.Shore).and(uv().y.greaterThan(1.5)).and(uv().y.lessThan(TrenchFlag - 0.5))
 						.and(isLandOpen(view.opening, vPlace, true)));
 					// Corners of a coast tile say how high the sea lies there, see positionNode
-					return light(this.getWater(at, id, step(SeaLevelFlag / 2, varying(positionGeometry.y)), up));
+					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
+
+					// The waves are drawn there instead (`seaWaves.ts`)
+					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));
+
+					return light(this.getWater(at, id, isSea, up));
+				}
 				case 'paint':
 					return light(this.getPaint(at, id, up));
 			}

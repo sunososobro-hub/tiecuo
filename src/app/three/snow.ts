@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {If, property, smoothstep} from 'three/tsl';
+import {float, If, property, smoothstep, vec3} from 'three/tsl';
 import {isPhone} from "~/app/three/engineChoice";
 import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -56,18 +56,27 @@ export function layOnSnow(
 
 	return (place, height, normal, ground, wood) => {
 		const lying = cover.getAmountNode(place, height, wood).toVar();
+		const color = vec3(0).toVar();
+		const roughness = float(1).toVar();
+		const facing = vec3(normal).toVar();
 
-		If(lying.greaterThan(0).and(lying.lessThan(1)), () => {
-			lying.assign(getPatches(lying, ground));
+		// Nearly all of the map has none, and pays for a comparison
+		amount.assign(0);
+
+		If(lying.greaterThan(0), () => {
+			const snow = Partmoor.snowNodes(TSL, look).surface({
+				at: ground.at, amount: getPatches(lying, ground), pixel: ground.pixel, normal
+			});
+
+			amount.assign(snow.amount);
+			pixel.assign(ground.pixel);
+			at.assign(ground.at);
+			color.assign(snow.color);
+			roughness.assign(snow.roughness);
+			facing.assign(snow.normal);
 		});
 
-		const snow = Partmoor.snowNodes(TSL, look).surface({at: ground.at, amount: lying, pixel: ground.pixel, normal});
-
-		amount.assign(snow.amount);
-		pixel.assign(ground.pixel);
-		at.assign(ground.at);
-
-		return snow;
+		return {amount, color, roughness, normal: facing};
 	};
 }
 

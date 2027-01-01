@@ -19,6 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readWallWater, readWaterMap} from "~/lib/tile-processing/tile3d/waterMap";
+import {readSeaCells} from "~/lib/scenery/sea";
 import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
@@ -99,6 +100,7 @@ export interface CollisionTile {
 	instanceBuffers: Map<string, {rawLOD0: Float32Array}>;
 	/** Where water is seen, see `waterMap.ts` */
 	water?: Uint8Array;
+	sea?: Uint8Array;
 }
 
 interface MapBuilding {
@@ -1553,6 +1555,17 @@ export default class WalkCollision {
 		const {water, position} = this.waterTile ?? {};
 
 		return Boolean(water) && readWaterMap(water, x - position.x, z - position.z);
+	}
+
+	/** Whether the water there is the sea (#1208), null where nothing is loaded yet */
+	public isSea(x: number, z: number): boolean | null {
+		if (!this.isWet(x, z)) {
+			return this.waterTile ? false : null;
+		}
+
+		const {sea, position} = this.waterTile;
+
+		return Boolean(sea) && readSeaCells(sea, x - position.x, z - position.z, this.tileSize);
 	}
 
 	private readonly asksWet = (x: number, z: number): boolean => this.isWet(x, z);

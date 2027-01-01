@@ -1,11 +1,15 @@
 import * as config from "~/resources/config.json";
 import {toIsland} from "~/lib/scenery/island";
 
-// Where one may snorkel on the island (#1032): along the reef of its east side, over the shallow platform. All numbers are
+// The numbers of snorkelling (#1032, #1208), and where the east reef of the island is, with its garden (#1118). All are
 // in `scenery.snorkel` of src/resources/config.json; the reef line is in the island's own meters
 
 export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	reef: number[][]; reach: number; wadePace: number; swimPace: number; swim: Record<string, number | boolean>;
+	/** Where one comes to the beach of 綠島 (#1208) */
+	start: {lat: number; lon: number; yaw: number};
+	/** The sea of the rest of the map (lib/scenery/sea.ts): meters of water by meters from the land, and the deepest with a reef */
+	sea: {profile: number[][]; reefDepth: number};
 	/** The model of each kind of life under water, a name of `models`; empty: the stand-in of three/reef/standIns.ts, and for the turtle none */
 	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string>;
 	/** The world under water where there is WebGPU (abyssal-garden/, #1118): where one comes in and the point looked at, in its own meters; seconds to wait for it;

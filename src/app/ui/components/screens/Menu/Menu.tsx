@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {
-	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+	getStartPlace, goToDive, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
 } from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
@@ -20,7 +20,8 @@ import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSceneryTag, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
-import {isIslandShown, offIslandSearch} from "../../../../../lib/scenery/island";
+import {offIslandSearch} from "../../../../../lib/scenery/island";
+import {isSeaOpen} from "../../../../../lib/scenery/sea";
 import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -334,8 +335,8 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island does not go away without a fresh load
-		if (isIslandShown()) {
+		// the island and the beach do not go away without a fresh load
+		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
 			return;
@@ -415,6 +416,7 @@ const MenuScreen: React.FC = () => {
 					}}>繼續</button>}
 					{HasRace && <button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>}
 					<button data-stat='home-relax' className={classes.word} onClick={goToIsland}>風景{sceneryTag && <small>{sceneryTag}</small>}</button>
+					<button data-stat='home-dive' className={classes.word} onClick={goToDive}>浮潛<small>綠島</small></button>
 					{hasDuel && <button className={classes.word} onClick={(): void => {
 						// a game is going on in this page: a room starts from a fresh load
 						if (Menu.started) {

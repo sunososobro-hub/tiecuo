@@ -1,0 +1,59 @@
+# TEMPORARY (mapmoor#69): every building of 綠島 on real terrain, before and after (tools/scan69). Lives only on the throwaway
+# branch shots/69-ci; runs only for a commit whose message has [scan]. No secrets, no deploy; only the last step writes.
+name: scan-69
+on:
+  push:
+    branches: [shots/69-ci]
+concurrency: {group: 'scan-69-${{ github.sha }}'}
+permissions: {contents: read}
+jobs:
+  scan:
+    if: github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[scan]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions: {contents: read}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: before, merge: ''}
+          - {name: after, merge: 'item/mapmoor-69 item/mapmoor-69-shops'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: the build (merged here only, never pushed)
+        run: |
+          git fetch -q origin dev item/mapmoor-69 item/mapmoor-69-shops
+          git worktree add -q "$RUNNER_TEMP/w" origin/dev
+          cd "$RUNNER_TEMP/w"
+          for b in ${{ matrix.merge }}; do git -c user.name=scan -c user.email=actions@github.com merge -q --no-edit origin/$b; done
+          head -1 mapmoor/VERSION; git log --oneline -1
+          # the map code of dev's copy with the __scan69 notes only (tools/scan69/mapmoor-365ba19.patch)
+          test "$(head -1 mapmoor/VERSION)" = 365ba192e021bc2985bd21602862f17bdc00e322
+          cp "$GITHUB_WORKSPACE/tools/scan69/mapmoor.js" mapmoor/mapmoor.js
+          mkdir -p tools/scan69 && cp "$GITHUB_WORKSPACE/tools/scan69/scan69.test.ts" tools/scan69/
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: cd "$RUNNER_TEMP/w" && npm ci --no-audit --no-fund && npm i --no-save --no-audit --no-fund pngjs@7
+      - name: scan
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; cd "$RUNNER_TEMP/w"
+          SCAN_OUT="$RUNNER_TEMP/out/${{ matrix.name }}.jsonl" npx jest tools/scan69 2>&1 | grep -v '^\s*at ' | grep -E '^tile|scanned|PASS|FAIL|✕|Error' | tail -200
+          wc -l "$RUNNER_TEMP/out/${{ matrix.name }}.jsonl"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: 'scan-${{ matrix.name }}', path: '${{ runner.temp }}/out', retention-days: 3}
+  push:
+    needs: scan
+    if: always() && github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[scan]')
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'scan-*', merge-multiple: true, path: shots/69/s7/scan}
+      - run: |
+          node tools/scan69/summary.mjs shots/69/s7/scan/before.jsonl shots/69/s7/scan/after.jsonl > shots/69/s7/scan/summary.md || true
+          git add shots/69/s7/scan
+          git -c user.name=scan -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] scan of ${GITHUB_SHA::7}"
+          git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

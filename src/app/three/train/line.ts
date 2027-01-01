@@ -14,6 +14,8 @@ import createTracks from "~/app/three/train/tracks";
 import createSurface from "~/app/three/train/surfaces";
 import {Alignment} from "~/lib/scenery/trainGround";
 import {layWall} from "~/lib/scenery/trainTracks";
+import {findFrame, getStationFrames, layFaces} from "~/lib/scenery/trainStations";
+import createFittings from "~/app/three/train/fittings";
 import TrainSegments, {findChunk, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
@@ -168,6 +170,13 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 		createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined});
 	const tracks = createTracks();
 	const alignment = new Alignment(line.path, 30);
+	const frames = getStationFrames(line);
+	const fittings = createFittings(context.world, line, settings, train, toMap, scale);
+
+	/** Where the picture of a material lies on a piece of a chunk */
+	const layPiece = ({key, lay, tile = 1}: LineData['materials'][number], shape: Float32Array, {x: north, z: east, from}: TrainSegment['chunks'][number]): Float32Array =>
+		key === 'parapet' ? layWall(shape, (x, z) => alignment.find(north + x, east + z)?.d ?? 0) :
+			lay ? layFaces(shape, north, east, lay, tile, findFrame(frames, from + 100)) : layPictures(shape, tile);
 
 	const makeChunks = (segment: TrainSegment, rows: Int16Array): Chunk[] => segment.chunks.map(chunk => {
 		const group = new THREE.Group();
@@ -179,9 +188,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			const {shape, along} = unpackShape(rows, first, count, segment.base);
 			const geometry = new THREE.BufferGeometry();
 			geometry.setAttribute('position', new THREE.BufferAttribute(shape.slice(), 3));
-			geometry.setAttribute('uv', new THREE.BufferAttribute(line.materials[key].key === 'parapet' ?
-				layWall(shape, (x, z) => alignment.find(chunk.x + x, chunk.z + z)?.d ?? 0) :
-				layPictures(shape, line.materials[key].tile ?? 1), 2));
+			geometry.setAttribute('uv', new THREE.BufferAttribute(layPiece(line.materials[key], shape, chunk), 2));
 			looks[key].request();
 
 			return {mesh: new THREE.Mesh(geometry, looks[key].material), shape, along};
@@ -507,6 +514,7 @@ export default async function createLine(context: ThreeContext): Promise<ThreePa
 			}
 
 			placeShades();
+			fittings.update(here, isTrackThere, deltaTime);
 			placeCars();
 			cars.forEach(car => car.visible = drawn > 0);
 		}

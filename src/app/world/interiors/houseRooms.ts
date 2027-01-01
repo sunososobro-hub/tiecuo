@@ -2,12 +2,14 @@ import {OpenedBuilding, WallThickness} from "./openBuilding";
 import {finish} from "~/lib/steps";
 import {BackRooms, Furniture, furnishInSteps, GroundRooms, UpperRooms} from "./furnish";
 import {StepsSlack} from "./houseWalls";
-import planRooms, {isHome} from "./roomPlan";
-import {coverFloor, Flight, getCorners, getStairArea, getStrip, House, isInRing, Landing, Partition, Point, Side} from "./housePlan";
+import planRooms, {isHome, planFlatRooms} from "./roomPlan";
+import {coverFloor, Flight, getCorners, getStairArea, getStrip, House, isInRing, Landing, Partition, PartitionThickness, Point, Side} from "./housePlan";
 
 // Fills the rooms of a planned house (housePlan.ts) with furniture, every room by itself
 
 const StairEnd = 1.5;
+/** The model of the lift's door is that of a grand hotel: made smaller it is as high and as wide as in a block of flats */
+const [LiftDoorSize, LiftDoor] = [0.66, [1.6, 0.15, 3.4]];
 
 /** A home has this many places to hide in on its upper floors, whatever is downstairs (#1189) */
 export const LeastHidingPlaces = 3;
@@ -40,6 +42,9 @@ function getThreshold({ax, az, bx, bz, from, to}: Partition, unit: number): Poin
 	return [at(from, -clear), at(to, -clear), at(to, clear), at(from, clear)];
 }
 
+/** Of the walls with a doorway */
+const getThresholds = (partitions: Partition[], unit: number): Point[][] => partitions.filter(p => !p.isSolid).map(p => getThreshold(p, unit));
+
 /** More room at the ends of the stairs than a wall has to leave: one comes up there and turns round */
 const getStairEnds = (flight: Flight, unit: number): Point[] => (
 	getStrip(flight, -StairEnd * unit, flight.run + StairEnd * unit, -flight.width / 2, flight.width / 2)
@@ -59,7 +64,7 @@ function getRoom({storeys, flights, unit}: House, level: number, index: number, 
 			return {ax: ax - inX * back, az: az - inZ * back, bx: bx - inX * back, bz: bz - inZ * back, inX, inZ};
 		}),
 		floor: coverFloor(getCorners(sides)),
-		taken: [...partitions.map(p => getThreshold(p, unit)), ...steps.flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
+		taken: [...getThresholds(partitions, unit), ...steps.flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
 		avoided, vertices: [], floorHeight, ceilingHeight, door
 	};
 }
@@ -279,9 +284,21 @@ const isFrontRoom = ({storeys}: House, level: number, sides: Side[], door: Door)
 
 /** What each room of a floor is for, null where that is left to chance */
 function planStorey(house: House, level: number, door: Door): string[] | null {
-	const {rooms} = house.storeys[level];
+	const {rooms, flats} = house.storeys[level];
 	const meter = house.meter ?? house.unit;
 	const areas = rooms.map(sides => getArea(sides, meter));
+
+	if (flats) {
+		// what belongs to nobody is the hall and a store room behind the stairs
+		const types = rooms.map(() => '儲藏室');
+
+		for (const flat of flats) {
+			planFlatRooms(flat.rooms.map(i => areas[i]), 0).forEach((type, i) => types[flat.rooms[i]] = type);
+		}
+
+		return types;
+	}
+
 	const ground = house.storeys[0].rooms.reduce((sum, sides) => sum + getArea(sides, meter), 0);
 	const [flight] = level > 0 ? house.flights : [];
 	const middle = flight && getStrip(flight, flight.run / 2, flight.run / 2, 0, 0)[0];
@@ -308,7 +325,7 @@ function *addHidingPlace(
 	const stops = getStops(house, level, sides, own);
 	const spare = !stops.length || (yield* isPassable(house, sides, furniture, stops)) ? Spare : 0;
 	// not downstairs: that is furnished for every house one comes near to, and has to be quick
-	const without = furniture.filter(f => level > 0 && TheRest.includes(f.model)).map(f => furniture.filter(o => o !== f));
+	const without = furniture.filter(f => (level > 0 || house.storeys[level].flats) && TheRest.includes(f.model)).map(f => furniture.filter(o => o !== f));
 
 	for (const left of [furniture, ...without]) {
 		for (const model of models) {
@@ -404,13 +421,76 @@ function *addHidingPlaces(house: House, seed: number, door: Door, floors: Furnit
 	}
 }
 
+/** What stands in the hall of a block of flats: nothing but the door of the lift, so that nobody has to squeeze by */
+function furnishHall({storeys, unit}: House, level: number): Furniture[] {
+	const {lift} = storeys[level];
+
+	if (!lift) {
+		return [];
+	}
+
+	const [width, depth, height] = LiftDoor.map(v => v * LiftDoorSize * unit);
+	const {inX, inZ} = lift;
+	const back = PartitionThickness / 2 * unit;
+	const [x, z] = [lift.x + inX * back, lift.z + inZ * back];
+	const at = (along: number, out: number): number[] => [x + inZ * along + inX * out, z - inX * along + inZ * out];
+
+	return [{
+		model: 'elevator_door', room: '門廳', x: x + inX * depth / 2, z: z + inZ * depth / 2, heading: Math.atan2(inX, inZ), height,
+		corners: [at(-width / 2, 0), at(width / 2, 0), at(width / 2, depth), at(-width / 2, depth)], size: LiftDoorSize
+	}];
+}
+
+/** The flats on one floor of a block, and its hall above the ground floor. Every flat has places to hide in of its own */
+export function *furnishFlatsInSteps(house: House, level: number, seed: number, door: Door): Generator<void, Furniture[]> {
+	const {rooms, flats} = house.storeys[level];
+	const planned = planStorey(house, level, door);
+	const all: Furniture[][] = [level ? furnishHall(house, level) : []];
+
+	for (let i = 1; i < rooms.length; i++) {
+		all.push(yield* furnishRoom(house, level, i, seed, door, [], planned));
+	}
+
+	for (const flat of flats) {
+		const count = (): number => countHidingPlaces(flat.rooms.flatMap(i => all[i]));
+
+		for (const i of flat.rooms.filter(n => planned[n] !== '浴室')) {
+			while (count() < LeastHidingPlaces) {
+				const models = planned[i] === '廚房' ? DiningPlaces : NarrowHidingPlaces;
+				const furniture = yield* addHidingPlace(house, level, i, seed, door, [], planned, all[i], models);
+
+				if (!furniture) {
+					break;
+				}
+
+				all[i] = furniture;
+			}
+		}
+	}
+
+	return all.flat();
+}
+
 /** @param avoided where there should be nothing if there is room elsewhere: behind the shutter */
 export function *furnishGroundInSteps(house: House, seed: number, door: Door, avoided?: number[][][]): Generator<void, Furniture[]> {
+	// the flats of a block come later (furnishFlatsInSteps): there are many rooms, and only the hall is seen from the door
+	if (house.storeys[0].flats) {
+		return furnishHall(house, 0);
+	}
+
 	return (yield* furnishStorey(house, 0, seed, door, avoided)).flat();
 }
 
 /** Only for a house that somebody goes into: there are many, and nobody looks into them from the street */
 export function *furnishUpstairsInSteps(house: House, seed: number, door: Door): Generator<void> {
+	if (house.storeys[0].flats) {
+		for (let level = 1; level < house.storeys.length; level++) {
+			house.storeys[level].furniture ??= yield* furnishFlatsInSteps(house, level, seed, door);
+		}
+
+		return;
+	}
+
 	const floors: Furniture[][][] = [];
 
 	for (let level = 1; level < house.storeys.length; level++) {

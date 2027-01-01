@@ -32,7 +32,8 @@ jobs:
           git worktree add -q "$RUNNER_TEMP/before" origin/dev
           git worktree add -q "$RUNNER_TEMP/after" origin/dev
           cd "$RUNNER_TEMP/after"
-          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/item/mapmoor-69
+          git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit -X theirs origin/item/mapmoor-69  # its mapmoor copy ac70094 is newer than dev's ca15f44 and contains it
+          git diff --stat origin/dev HEAD | tail -3
           git -c user.name=shots -c user.email=actions@github.com merge -q --no-edit origin/item/mapmoor-69-shops
           for w in before after; do cp "$GITHUB_WORKSPACE/tools/preview.mjs" "$RUNNER_TEMP/$w/tools/preview.mjs"; echo "$w $(git -C $RUNNER_TEMP/$w rev-parse HEAD)"; done
       - uses: actions/setup-node@v4

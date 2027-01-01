@@ -57,6 +57,7 @@ export interface Tile3DProviderParams {
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -75,6 +76,9 @@ const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = n
 const MaxWaterOfTiles = 100;
 /** The eight tiles around one */
 const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+
+/** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
+const WireLength = 50;
 
 export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DFeatureCollection> {
 	private readonly vectorProvider: VectorReader;
@@ -282,6 +286,21 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				!Plants.includes(instanceType) || !hooks.isBare(px + offset.x, pz + offset.y));
 		}
 
+		if (hooks.isStrungAcross) {
+			const offset = MathUtils.tile2meters(x, y + 1, zoom);
+
+			collection.instances = collection.instances.filter(({instanceType, x: px, z: pz, scaleX, rotationY}) => {
+				if (instanceType !== 'wire') {
+					return true;
+				}
+
+				// from its middle half of its length to both ends
+				const [dx, dz] = [-Math.cos(rotationY) * scaleX * WireLength / 2, Math.sin(rotationY) * scaleX * WireLength / 2];
+
+				return !hooks.isStrungAcross(px - dx + offset.x, pz - dz + offset.y, px + dx + offset.x, pz + dz + offset.y);
+			});
+		}
+
 		collection.forestRoom = isForestDense ?
 			map.getForestRoom({map: woods, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom), laid: collection.projected}) : null;
 
@@ -325,10 +344,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
-		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md)
-		collection.instances = getMapmoor().keepWeedsOffDitches(
-			collection.instances, vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		);
+		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md). The ditches are still lines here
+		const occupied = map.createOccupied({
+			scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom),
+			pieces: collection.projected.map(({positionBuffer, textureIdBuffer}) => ({position: positionBuffer, pictures: textureIdBuffer})),
+			getOccupant: ({pictures}, i) => getOccupant(pictures[i]),
+			sources: [map.createDitchLines(vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom))]
+		});
+
+		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
 		collection.earthworks = earthworks?.getBuffers();

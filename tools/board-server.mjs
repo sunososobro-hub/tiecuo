@@ -50,6 +50,26 @@ assert.equal((await list()).total, 4, 'one line a device');
 assert.equal((await post({do: 'name', player: player(4), name: '<img src=x>'})).me.name, '<img src=x', 'kept as text, cut at 10');
 assert.equal((await post({do: 'name', player: player(4), name: 'fuck'})).status, 400);
 assert.equal((await onRequest({env: {}, request: new Request('https://t.test/api/board?game=tiecuo-infect-mine')})).status, 503, 'no database');
+// 「猜地點」 (#1100) has a list of its own: neither shows in the other
+const guess = {game: 'tiecuo-guess'};
+const guessed = async (ago, n, score) => {
+	const {run} = await post({do: 'run', ...guess});
+	exec(`UPDATE pm_run SET t0=t0-${ago * 1000} WHERE id='${run}'`, []);
+	return post({do: 'score', run, player: player(n), score, ...guess});
+};
+assert.equal((await guessed(20, 1, 900)).status, 409, 'five questions take longer');
+assert.equal((await guessed(100, 1, 1001)).status, 400);
+assert.equal((await guessed(100, 1, 87.5)).status, 400);
+assert.equal((await guessed(100, 1, toScore(100, 600))).status, 400, 'a zombie score');
+assert.equal((await guessed(100, 1, 0)).rank, 1, 'nothing hit is a game too');
+assert.equal((await guessed(100, 2, 875)).rank, 1);
+assert.equal((await guessed(100, 2, 300)).me.score, 875, 'the best one stays');
+assert.equal((await post({do: 'score', run: await begun(1e4), player: player(6), score: 500, ...guess})).status, 409, 'a round of the other list');
+assert.equal((await send(await begun(1e4), 6, 0, 500)).status, 400, 'a guess score on the zombie list');
+const guesses = await (await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-guess')})).json();
+assert.deepEqual(guesses.top.map(one => one.score), [875, 0]);
+assert.equal((await list()).total, 4, 'the zombie list is as it was');
+assert.equal((await post({do: 'run', game: 'toString'})).status, 404);
 // too often from one address: the guard in front answers, the list is left alone
 let last;
 for (let i = 0; i < 61; i++) last = await onRequest({env, request: new Request('https://t.test/api/board?game=tiecuo-infect-mine', {headers: {'cf-connecting-ip': '9.9.9.9'}})});

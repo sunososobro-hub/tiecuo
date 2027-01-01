@@ -14,7 +14,7 @@ import {setHelp} from "~/app/helpChoice";
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
 import {setFireOnly} from "~/app/phoneChoice";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import ReportSetting from "~/app/ui/components/SettingsModalPanel/ReportSetting";
 import RadioSetting, {resetRadioVolume} from "~/app/ui/components/SettingsModalPanel/RadioSetting";
 import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
@@ -87,7 +87,7 @@ const SettingsModalPanel: React.FC<{
 					}
 					<HelpSetting key={`help${volumeResets}`}/>
 					<TurnSetting/>
-					{sideways.isRefused() && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
+					{sideways.fullscreenRefused && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						加入主畫面就沒有網址列
 					</p>}
 					<FireSetting key={`fire${volumeResets}`}/>

@@ -12,7 +12,7 @@
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
-// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|飆車|放鬆, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
+// MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
 //   AT=lat,lon is where the made-up town lies; PLAY=<file> is run in the game after that (without MENU too, once one stands there); use MESHMOOR=<checkout> for the people
 // Without MESHMOOR the model library cannot be reached and the bundled copies are drawn. MESHMOOR=<checkout> NO_COPIES=1: the library alone, the copies are gone.
 //   After a change to what is loaded take both: the picture has to be complete each time (#270)
@@ -158,7 +158,7 @@ if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;wind
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
-await c.route(/^https:/,r=>{const u=r.request().url();
+await c.route(/^https:/,async r=>{const u=r.request().url();
  // PARTMOOR=<checkout> answers for partmoor as released: PARTMOOR_SHA is what its versions.json names, the parts come from dist/ of the checkout (issue #744)
  if(process.env.PARTMOOR){if(u.startsWith('https://raw.githubusercontent.com/sunososobro-hub/partmoor/'))return r.fulfill({json:{tiecuo:process.env.PARTMOOR_SHA},headers:h});if(u.startsWith('https://cdn.jsdelivr.net/combine/')){const files=u.slice(33).split(',').map(f=>path.join(process.env.PARTMOOR,f.slice(f.indexOf('/dist/')+1)));return files.every(f=>fs.existsSync(f))?r.fulfill({body:files.map(f=>fs.readFileSync(f,'utf8')).join('\n'),contentType:'text/javascript',headers:h}):r.fulfill({status:404,headers:h})}}
  // MAPMOOR=<checkout> answers for mapmoor as released: its versions.json, and dist/mapmoor.js of the commit asked for (docs/mapmoor-release.md)
@@ -170,7 +170,10 @@ await c.route(/^https:/,r=>{const u=r.request().url();
  // MESHMOOR=<checkout> answers for the model library with the files of that checkout (real people and hands)
  if(process.env.MESHMOOR&&u.startsWith('https://models.jovenven.com/')){const q=decodeURIComponent(u.slice(28).split('?')[0]);if(q.startsWith('o/')){const f=path.join(process.env.MESHMOOR,q.slice(2));return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),headers:h}):r.fulfill({status:404,headers:h})}if(q.startsWith('v/')&&q.endsWith('version.json'))return r.fulfill({json:{ref:'0'.repeat(40)},headers:h});const files=Object.fromEntries(execFileSync('git',['-C',process.env.MESHMOOR,'ls-files'],{maxBuffer:1e8}).toString().split('\n').map(f=>[f,f]));return r.fulfill({json:{files},headers:h})}
  // LIBRARY=1 reads the model library as it is online (issue #883: the memory the models of the live site take). Fetched here, so CORS is no matter
- if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/'))return r.fetch({timeout:60000}).then(a=>r.fulfill({response:a,headers:{...a.headers(),...h}}),()=>r.abort());
+ if(process.env.LIBRARY&&u.startsWith('https://models.jovenven.com/')){
+  // One of four hundred files lost on the way turned whole runs red (#1268). A file that is not there is no accident and still fails
+  for(let i=0;;i++){const a=await r.fetch({timeout:60000}).catch(()=>null);if(a&&a.status()<500||i===2)return a?r.fulfill({response:a,headers:{...a.headers(),...h}}):r.abort();await new Promise(f=>setTimeout(f,2000))}
+ }
  // the flat map's tiles (2D, far up): a made-up picture, redder to the south and greener to the east, with a dark edge at the north and west
  if(u.startsWith('https://tile.openstreetmap.org/'))return r.fulfill({body:flatTile(),headers:h});
  if(u.endsWith('/v/map.json'))return r.fulfill({json:{file:'t/made-up.pmtiles',area:'made-up',timestamp:''},headers:h});
@@ -178,10 +181,12 @@ await c.route(/^https:/,r=>{const u=r.request().url();
 const query='?'+[process.env.WALK==='link'?'':'fly',process.env.ENGINE&&`engine=${process.env.ENGINE}`,process.env.GPU&&`gpu=${process.env.GPU}`,process.env.STORES&&'stores',process.env.QUERY].filter(Boolean).join('&');
 if(process.env.MENU){const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|ERR_/.test(m.text()))console.log(m.text().slice(0,300))});
  const shot=n=>p.screenshot({path:`${out}/${n}.png`,timeout:300000}),button=t=>p.getByRole('button',{name:t}).first().click({timeout:300000}),mode=process.env.MODE||'打殭屍';
- const home=query.replace(/fly&?/,''),hidden=mode==='打殭屍'?(home.includes('?')?'&':'?')+'survival':'';
+ const home=query.replace(/fly&?/,''),hidden=/[?&](guess|room|duel)\b/.test(home)?'':(/[?&]$/.test(home)?'':'&')+(mode==='打殭屍'?'survival':'zombie');
  await p.goto(`http://127.0.0.1:${s.address().port}/${home}${hidden}`,{waitUntil:'commit',timeout:120000});await p.getByText(/載入中/).first().waitFor({state:'attached',timeout:300000}).catch(()=>{});await p.getByText(/載入中/).first().waitFor({state:'hidden',timeout:600000});if(!process.env.NO_SHOTS){await p.waitForTimeout(2000);await shot('home')}
  // ENTER=<file> does the pressing itself and times it (tools/entergate.play.js, #1053); nothing after it runs
  if(process.env.ENTER){await (new (Object.getPrototypeOf(async()=>{}).constructor)('p','button','mode',fs.readFileSync(process.env.ENTER,'utf8')))(p,button,mode);await b.close();s.close();process.exit(0)}
+ // in the group that is closed at first (#1284)
+ if(mode==='浮潛')await button('放鬆模式');
  await button(mode);
  if(mode==='打殭屍'){if(await p.getByRole('dialog').count())await button(/換掉/)}
  await p.waitForFunction(()=>document.body.classList.contains('walking'),null,{timeout:600000}).catch(()=>console.log('did not get to the ground'));await p.waitForTimeout(1500);await shot('entering');await p.locator('.pm-load').waitFor({state:'detached',timeout:600000});await p.waitForTimeout(+(process.env.WAIT||45000));await shot('game-'+(process.env.NAME||'mode'));

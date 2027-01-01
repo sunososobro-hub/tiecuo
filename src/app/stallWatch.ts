@@ -26,7 +26,7 @@ export function showStall(reload = (): void => location.reload()): void {
 	button.style.cssText = 'min-width:160px;min-height:48px;border:0;border-radius:8px;background:#fff;color:#14161a;font:700 16px sans-serif';
 	button.onclick = reload;
 	box.append(text, button);
-	// beside <body>, not in it: a phone's body lies on its side (sideways/turn.ts), this is read as the phone is held
+	// beside <body>, not in it: a phone's body lies on its side (app/sideways.ts), this is read as the phone is held
 	document.documentElement.append(box);
 }
 

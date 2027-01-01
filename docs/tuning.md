@@ -317,14 +317,30 @@
 
 `url` 是房間伺服器，見 [`multiplayer.md`](multiplayer.md)。
 
+## 首頁 `home`（#1284）
+
+在 `config.json` 最外層：首頁放什麼、順序、名稱、顏色都在這裡，增刪、排序、改名不用改程式。畫的是 partmoor 的 `homepage`（每一格怎麼寫見 partmoor `docs/control.md`「首頁版型」）。
+
+| 名字 | 做什麼 |
+|---|---|
+| `modes` | 由上到下的清單。有 `items` 的是一組（殭屍模式、放鬆模式），點組名展開，同時只開一組 |
+| `modes` 的一列 | `id` 代號（做什麼）、`label` 名稱、`sub` 副字、`color` 選中時的顏色、`stat` 統計鍵、`hidden: true` 先不顯示 |
+| `selected` | 一開始亮哪一列；它在的那組先展開 |
+| `background`、`title`、`tagline`、`foot`、`corners`、`colors` | 背景圖（保留素材的檔名，橫的、直的各看哪裡）、招牌、直拿手機的標語、左下、角落、顏色；整段拿掉就不顯示 |
+
+- 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
+- 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
+- 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。
+- 改前改後：`docs/shots/1284-home.jpg`。
+
 ## 打殭屍的入口 `survival`（#792）
 
 在 `config.json` 最外層。首頁的主按鈕一直是「當殭屍」；舊存檔不管怎麼設都留著。
 
 | 值 | 首頁 |
 |---|---|
-| `"trial"`（現在） | 首頁那一欄下面（署名上面）放小一號、顏色淡的「打殭屍　開發中」，第一次按先提醒還在做；有舊存檔時旁邊是「繼續　打殭屍的進度」 |
-| `"full"` | 同一個位置，一般按鈕，不提醒 |
+| `"trial"`（現在） | 「殭屍模式」裡的「打殭屍　測試中」，第一次按先提醒還在做；有舊存檔時先問繼續還是重新開始 |
+| `"full"` | 同一個位置，沒有副字，不提醒 |
 | `"hidden"` | 不放。缺了、寫錯、還沒載到都當這個 |
 
 網址加 `?survival` 一律當 `full`。

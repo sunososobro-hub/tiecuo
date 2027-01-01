@@ -1,0 +1,223 @@
+{
+  "sky_time": "11:00",
+  "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&mapmoor=local&partmoor=local&cloud=0.65&mist=4&look=default&gpu=webgl#24.91370,121.14570,5,0,20",
+  "tin_commit": "68abd8da899568d0fbe12566d856f33a2a2c5f71",
+  "browser": "156.0.8078.79",
+  "states": {
+    "shutter": {
+      "door": {
+        "key": "54821,28082|259.896655370406|537.0121916345322",
+        "tileId": "54821,28082",
+        "x": 2865119.7163849855,
+        "z": 13485863.288498398,
+        "lat": 24.913466873512416,
+        "lon": 121.14557111604461,
+        "distance": 29.116998298064985,
+        "inX": 0.09807099590007608,
+        "inZ": -0.9951794208901064,
+        "scale": 1.102628231048584,
+        "floor": 170.12244074344636,
+        "kind": "part",
+        "closed": true,
+        "lift": 0,
+        "rest": 0
+      },
+      "placement": {
+        "x": 2865121.7644610023,
+        "z": 13485869.016969802,
+        "ground": 169.93111829692066,
+        "eyeHeight": 1.7,
+        "yaw": -1.9141598023894684,
+        "pitch": 0.03410748105624643
+      },
+      "render": {
+        "hash": "#24.91370,121.14570,5,0,20",
+        "pose": {
+          "x": 2865125.241793977,
+          "y": 171.61907344216505,
+          "z": 13485868.666969802
+        },
+        "pitch": -0.22769190674290296,
+        "yaw": 4.369025504790118,
+        "walking": true,
+        "thirdPerson": false,
+        "scene": {
+          "tiles": 8,
+          "walking": true,
+          "buffers": 450
+        },
+        "curtain": {
+          "nearby": [
+            {
+              "x": 2865120.9782948485,
+              "z": 13485863.412854623,
+              "floor": 170.12244074344636,
+              "scale": 1.102628231048584,
+              "turn": -0.0982288867235184,
+              "lift": 0
+            }
+          ],
+          "hasCurtainModel": true,
+          "lowestCurtainVertex": 0,
+          "terrainAtDoor": 169.98351908857057
+        },
+        "canvas": [
+          576,
+          324
+        ],
+        "entry": [
+          "https://tiecuo.pages.dev/js/index.f49186035aa752755a46.js",
+          "https://game.jovenven.com/count.js"
+        ]
+      }
+    },
+    "shutter-opposite": {
+      "door": {
+        "key": "54821,28082|259.896655370406|537.0121916345322",
+        "tileId": "54821,28082",
+        "x": 2865119.7163849855,
+        "z": 13485863.288498398,
+        "lat": 24.913466873512416,
+        "lon": 121.14557111604461,
+        "distance": 29.116998298064985,
+        "inX": 0.09807099590007608,
+        "inZ": -0.9951794208901064,
+        "scale": 1.102628231048584,
+        "floor": 170.12244074344636,
+        "kind": "part",
+        "closed": true,
+        "lift": 0,
+        "rest": 0
+      },
+      "placement": {
+        "x": 2865115.675699282,
+        "z": 13485869.622759132,
+        "ground": 169.9596883703397,
+        "eyeHeight": 1.7,
+        "yaw": -1.002967520413446,
+        "pitch": 0.03142000510284475
+      },
+      "render": {
+        "hash": "#24.91370,121.14570,5,0,20",
+        "pose": {
+          "x": 2865115.675699282,
+          "y": 171.66241231333814,
+          "z": 13485869.622759132
+        },
+        "pitch": 0.03142000510284475,
+        "yaw": 5.280217786766141,
+        "walking": true,
+        "thirdPerson": false,
+        "scene": {
+          "tiles": 11,
+          "walking": true,
+          "buffers": 459
+        },
+        "curtain": {
+          "nearby": [
+            {
+              "x": 2865120.9782948485,
+              "z": 13485863.412854623,
+              "floor": 170.12244074344636,
+              "scale": 1.102628231048584,
+              "turn": -0.0982288867235184,
+              "lift": 0
+            }
+          ],
+          "hasCurtainModel": true,
+          "lowestCurtainVertex": 0,
+          "terrainAtDoor": 169.98351908857057
+        },
+        "canvas": [
+          576,
+          324
+        ],
+        "entry": [
+          "https://tiecuo.pages.dev/js/index.f49186035aa752755a46.js",
+          "https://game.jovenven.com/count.js"
+        ]
+      }
+    },
+    "shutter-framed": {
+      "door": {
+        "key": "54821,28082|259.896655370406|537.0121916345322",
+        "tileId": "54821,28082",
+        "x": 2865119.7163849855,
+        "z": 13485863.288498398,
+        "lat": 24.913466873512416,
+        "lon": 121.14557111604461,
+        "distance": 29.116998298064985,
+        "inX": 0.09807099590007608,
+        "inZ": -0.9951794208901064,
+        "scale": 1.102628231048584,
+        "floor": 170.12244074344636,
+        "kind": "part",
+        "closed": true,
+        "lift": 0,
+        "rest": 0
+      },
+      "placement": {
+        "x": 2865121.9860049784,
+        "z": 13485870.847521158,
+        "ground": 169.91671555196734,
+        "eyeHeight": 1.7,
+        "yaw": -1.8624853040493439,
+        "pitch": 0.02447099748166162
+      },
+      "render": {
+        "hash": "#24.91370,121.14570,5,0,20",
+        "pose": {
+          "x": 2865121.9860049784,
+          "y": 171.61943949496577,
+          "z": 13485870.847521158
+        },
+        "pitch": 0.02447099748166162,
+        "yaw": 4.420700003130243,
+        "walking": true,
+        "thirdPerson": false,
+        "scene": {
+          "tiles": 14,
+          "walking": true,
+          "buffers": 459
+        },
+        "curtain": {
+          "nearby": [
+            {
+              "x": 2865120.9782948485,
+              "z": 13485863.412854623,
+              "floor": 170.12244074344636,
+              "scale": 1.102628231048584,
+              "turn": -0.0982288867235184,
+              "lift": 0
+            }
+          ],
+          "hasCurtainModel": true,
+          "lowestCurtainVertex": 0,
+          "terrainAtDoor": 169.98351908857057
+        },
+        "canvas": [
+          576,
+          324
+        ],
+        "entry": [
+          "https://tiecuo.pages.dev/js/index.f49186035aa752755a46.js",
+          "https://game.jovenven.com/count.js"
+        ]
+      }
+    }
+  },
+  "map_archives": [
+    "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+    "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+  ],
+  "selected": "shutter-framed",
+  "selected_capture_metrics": {
+    "horizontal_camera_distance_in_model_metres": 6.80433265436853,
+    "view_offset_from_front_normal_degrees": 13.347048915154135,
+    "threshold_minus_sampled_terrain_world_units": 0.13892165487578723,
+    "meshmoor_asset_ref": "e89f9f3b71b39f5d59fa54ce821745c124125c8c",
+    "tinted_slat_front_z_model_metres": -0.096,
+    "metal_guide_front_z_model_metres": -0.06,
+    "tinted_slat_setback_model_metres": 0.036
+  }
+}

@@ -78,6 +78,8 @@ export default interface Tile3DBuffers {
 	roads: Float32Array;
 	/** See `packLanes` in hooks.ts */
 	lanes?: Float32Array | null;
+	/** See `packParking` in hooks.ts */
+	parking?: Float32Array | null;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */
@@ -88,6 +90,8 @@ export default interface Tile3DBuffers {
 	water: Uint8Array | null;
 	/** See `lib/scenery/sea.ts` */
 	sea?: Uint8Array | null;
+	/** See `solidWalls.ts` */
+	seaWalls?: Float32Array | null;
 	/** See mapmoor's bridges.d.ts */
 	bridges: Float32Array | null;
 	/** See `fittings.ts` */

@@ -20,11 +20,11 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328）。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
-- 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄在 `base/textures/railway/`，CC0）。
+- 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄、車站在 `base/textures/railway/`，地磚在 `base/textures/paving/`，CC0）。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
 
@@ -50,6 +50,8 @@
 | `tamsui` | 淡水 |
 
 怎麼坐（#1283）：上車就是乘客，車自己開，每站停 `train.dwell` 秒，到終點折返；V（手機按鈕）換車窗／車頭。站著等人的車不會自己開走。要自己開：`config.json` 的 `train.drive` 改 `true`，或網址加 `drive`（例如 `?train=shipai&drive`）。
+
+車廂和聲音（#1327）：都是 meshmoor 的（CC0），沒有用參考專案的車、圖或錄音。車廂 `vehicles/rail/metro_*`，聲音 `base/sfx/vehicle/rail_*`（程式合成）；多大聲、多高照 partmoor `rail`。
 
 形狀分段下載（約 1.4 公里一個檔），開到附近才抓、走遠放掉；前面的軌道還沒到就停在原地。
 

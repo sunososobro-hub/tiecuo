@@ -199,6 +199,19 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
+## 海堤（mapmoor#119）
+
+全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：[綠島南寮](shots/mapmoor-119/nanliao.jpg)、[公館、白沙、台中港](shots/mapmoor-119/harbours.jpg)、[出生點](shots/mapmoor-119/spawn.jpg)。
+
+| 規則 | 現在的值 |
+|---|---|
+| 多高 | 有 `height` 照標籤。沒有時面向開闊外海的 4 公尺，其他（碼頭邊、港內）1.3 公尺，站著看得到海。起始值，不是量測值，要改在 `Tile3DFromVectorProvider` 的 `SeaWallOptions` 加 `sizes` |
+| 形狀 | 頂寬 0.8 公尺，往下每公尺兩側各寬 0.15 |
+| 缺口 | 車道、步道穿過的地方留路寬加兩側各 0.6 公尺；圖上本來就斷開的不接起來 |
+| 圖上沒畫的 | `extend`：牆的端點在窄堤的水邊、堤還往前，就沿外海側接到堤頭。推論出來的，不要就拿掉這個開關 |
+| 碰撞 | 2 公尺以上的擋人、殭屍、車、子彈和視線（`tile3d/solidWalls.ts` → `WalkCollision`），不能爬。矮的跟其他圍牆一樣只有畫面（#950） |
+| 貼圖 | 跟水泥圍牆同一張；要跟圍牆分開就在 `materialNumbers.ts` 給 `sea_wall` 編號 |
+
 ## 防波堤的消波塊（#1069）
 
 全台同一套規則，不寫地點。堆法是 mapmoor 的 `stackArmour`（`src/tile3d/shore/breakwaterArmour.ts`，數字全由參數傳入）；這款遊戲的模型和數值在 `tile3d/armourOnTile.ts` 的 `ArmourOfTaiwan`。模型：meshmoor `nature/tetrapod.glb`、`nature/sea_rock_mid`／`_far`。改前改後（左 `dev`、右改後，真圖磚）：`docs/shots/1069/`，安平外堤 22.98336,120.14538 近 30、中 120、高 220 公尺；台北港北堤 25.1717,121.374 從外海側看；烏石南側線狀防波堤 24.8645,121.8440、北側突堤 24.8680,121.8435（俯 45、150 公尺，`wushi-line.jpg`、`wushi-groyne.jpg`）。
@@ -354,6 +367,10 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **樓梯和樓上**（#14，新引擎）：走近的房子照種子排好每一層：樓梯靠牆、每層同一個位置，大於 26 平方公尺的房間再隔開，每道隔間都有門洞，內門不開在大門門扇旁，走道離樓梯至少一人寬。零件透天厝走到頂樓，地圖房子最多四層；一樓排不下樓梯的就只有一層。家具擋到路就少擺幾件。樓上的牆、地板、家具只在離門 7 公尺內或人在屋裡時才蓋，離開 16 公尺拿掉。殭屍不上樓，在樓上牠們看不到也抓不到你，刀和槍都不穿過樓板；牆上的窗目前也擋子彈。地圖房子樓上的窗是不透明的天空色，零件透天厝的看得到街上。規劃 `interiors/housePlan.ts`、碰撞 `houseWalls.ts`、畫面 `three/upstairs.ts`。檢查：`upstairs.test.ts` 從大門走到每一層每一間再走回街上（`UPSTAIRS_ALL=1` 走整個假鎮，約半小時）。圖：`shots/14-upstairs.jpg`。
 
+**公寓、大樓的樓層**（#1189）：住戶帳本（`lib/game/households.ts`）算成公寓或大樓、三層以上、一層 1,500 平方公尺以內的地圖房子，不再是一間間隨機房。大門進來是門廳，接走廊和樓梯；六層以上樓梯旁多一扇電梯門（還不會動）。房子夠深走廊兩側都是住戶，不夠深就靠正面一側；兩頭的住戶跨滿整個深度。走廊、樓梯每層同位置。每戶一扇門，戶內切房、房型、家具、藏身點用透天那一套（客廳、廚房、臥室、衛浴，小的是套房）。隔牆優先讓開窗戶，讓不開的窗只畫在外面。圖上標成學校、工廠、廟的不分戶；太大、太斜、排不下的照舊隨機隔房。目前走得到四樓，更高的還沒做。
+
+家具和樓上畫面只做人所在的上下各一層；一樓住戶的家具等附近的房子都開好才補。規劃 `interiors/blockPlan.ts`，檢查 `blockPlan.test.ts`（大小、缺角、藏身點）、`blocks.test.ts`（從大門走到每戶每房再走回街上）。圖 `shots/1189-s1-plans.png`、`shots/1189-s1.jpg`。
+
 ## 廟
 
 圖上標 `building=temple`、沒標高度屋頂顏色的，蓋成虛構的廟：紅牆 4.2 公尺、橘色瓦的雙坡屋頂、兩頭翹起分叉的燕尾脊。最長的那面牆（兩面差不多就取朝南的，不一定朝路）加雙扇大門、門前台基和石柱（牆短於 5 公尺不加）。先只在[試作區](test-area.md)。數字在 `taiwan/temple.ts`。
@@ -379,7 +396,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 遠山（#1207）：南方澳往山上看 `24.58300,121.86650,3,270,150` 加 `?fly&mist=4`，上改前、下改後：`docs/shots/1207/hills.jpg`。碼頭背後是山：`docs/shots/1207/quay.jpg`（綠島南寮漁港的真圖磚，背後用 `HILL` 墊 30 公尺假山腳）。
 
-**圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。用這份資料一定要標出處（授權頁、畫面角落）。
+**圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
 ## 路旁的坡
 

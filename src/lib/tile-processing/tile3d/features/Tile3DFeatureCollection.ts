@@ -21,6 +21,8 @@ export default interface Tile3DFeatureCollection {
 	roads?: Float32Array;
 	/** What `packLanes` of the game made of the lanes. Null without any */
 	lanes?: Float32Array;
+	/** What `packParking` of the game made of the parking lots. Null without any */
+	parking?: Float32Array;
 	/** How roads change the land; not there where they do not */
 	earthworks?: EarthworksBuffers;
 	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */
@@ -31,6 +33,8 @@ export default interface Tile3DFeatureCollection {
 	water?: Uint8Array;
 	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */
 	sea?: Uint8Array;
+	/** See `solidWalls.ts` */
+	seaWalls?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
 	/** What hangs on the plain blocks, see `fittings.ts`. Null where nothing does */

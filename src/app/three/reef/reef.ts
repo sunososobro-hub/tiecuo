@@ -8,6 +8,7 @@ import {buildStandIn, Detail, Kind} from "~/app/three/reef/standIns";
 import {growClump, keepClear, pickLook, Plant, ReefCell, ReefKind, ReefKinds} from "~/app/three/reef/scatter";
 import type {ThreeContext} from "~/app/three/parts";
 import {toIsland, toMap} from "~/lib/scenery/island";
+import {getSeaLift} from "~/lib/scenery/seaLift";
 import {getLife, isOldSeaLife, LifeModel, SnorkelConfig} from "~/lib/scenery/snorkel";
 
 // The water of the sea one snorkels in (#1032, #1208): its colour, the light on the bottom and the surface from below are partmoor's
@@ -341,7 +342,8 @@ export default async function createReef(context: ThreeContext, getFloor: (x: nu
 		apply: <T>(material: T): T => view.apply(material),
 
 		update(deltaTime: number, ground: any, position: {x: number; z: number}): void {
-			view.set({sun: context.view.sun.value.toArray()});
+			// in the trough of a wave the eyes are still above the water (#1293)
+			view.set({sun: context.view.sun.value.toArray(), level: getSeaLift()});
 
 			const under = view.update(context.renderer, context.camera, deltaTime) > 0;
 			const here = toIsland(position.x, position.z);

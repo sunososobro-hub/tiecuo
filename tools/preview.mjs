@@ -35,6 +35,7 @@
 // STORES=1 adds ?stores: one building of each kind around the start of the game
 // FUJI=1 raises a made-up cone as high and as wide as Mount Fuji where it really is (#694): the real heights come from a server many places cannot reach. With REAL=1 for the roads and houses around it
 // LOW_WALLS=1 puts walls of 1.0, 1.5 and 2.0 m side by side into the meadow of the river country (#950): 24.72303,121.29140 to 121.29240, seen from the south.
+// COAST=1 with AT=lat,lon: a made-up shore in the place of the town (#1293). Open sea in the west; at AT a sandy beach, 200 m north of it a harbour: a basin of 120 x 90 m cut into the land, and a breakwater of 160 m out into the sea
 // The made-up town is a street grid of 7 x 7 tiles around Yangmei, open country outside; see tile() to add areas or other roads.
 import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import zlib from 'node:zlib';import {createRequire} from 'node:module';
 const R=createRequire(new URL('../package.json',import.meta.url)),{chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT||'/opt/npm-tools/node_modules/playwright');const Pbf=R('pbf');
@@ -66,13 +67,23 @@ const mercatorTile=(x,z)=>[(z/20037508.34+1)/2*n,(1-x/20037508.34)/2*n];
 // The path of the line of the scenery train, in tiles; `right` metres beside it
 const trainLine=process.env.TRAIN_LINE&&JSON.parse(fs.readFileSync(new URL('../src/resources/train/line.json',import.meta.url),'utf8')),beside=(i,right)=>{const{origin,path}=trainLine,[,a,b]=path[i],[,c,d]=path[Math.max(0,i-1)],[,e,f]=path[Math.min(path.length-1,i+1)],l=Math.hypot(e-c,f-d),k=1/Math.cos(origin.lat*Math.PI/180);
  const north=a-(f-d)/l*right,east=b+(e-c)/l*right;return mercatorTile(Math.log(Math.tan((90+origin.lat)*Math.PI/360))*20037508.34/Math.PI+north*k,origin.lon*20037508.34/180+east*k)};
+// East of the line is land; east and south of AT in meters
+const CO=process.env.COAST&&(()=>{const m=40075016.7*Math.cos(lat)/2**16,at=[(AT[1]+180)/360*n,(1-Math.log(Math.tan(lat)+1/Math.cos(lat))/Math.PI)/2*n],to=([e,q])=>[at[0]+e/m,at[1]+q/m],line=q=>-20+30*Math.sin(q/130)+6*Math.sin(q/31);
+ // clockwise, as the map has them
+ const ring=ps=>(ps.reduce((a,[e,q],i)=>{const[f,r]=ps.at(i-1);return a+f*q-e*r},0)>0?ps:[...ps].reverse()).map(to);
+ const shore=[];for(let q=-3000;q<=3000;q+=12){if(q>-300&&q<-180){if(q<=-288)shore.push([line(-300),-300],[100,-300],[100,-180],[line(-180),-180]);continue}shore.push([line(q),q])}
+ const arm=[[line(-330)+10,-322],[-160,-322],[-160,-310],[line(-310)+10,-310]];
+ // the breakwater is no water: the sea goes around it
+ const i=shore.findIndex(p=>p[1]>-322);shore.splice(i,shore[i][1]<-309?2:1,[line(-322),-322],[-160,-322],[-160,-310],[line(-310),-310]);
+ return{m,at,line,sea:ring([...shore,[-9000,3000],[-9000,-3000]]),basin:ring([[line(-240),-300],[100,-300],[100,-180],[line(-240),-180]]),arm:ring(arm),sand:ring([...Array.from({length:30},(_,k)=>[line(-150+k*12)-2,-150+k*12]),...Array.from({length:30},(_,k)=>[line(198-k*12)+28,198-k*12])]),road:[[190,-900],[190,900]].map(to),street:[[190,-240],[108,-240]].map(to)}})();
 function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${x}_${y}.pbf`);if(real&&fs.existsSync(real))return fs.readFileSync(real);const keys=['type','osmId','osmType','pathType','width','buildingType','waterwayType','@poiX','@poiY','@poiR','wallType','height','railwayType'],values=[],features=[];const val=(k,v)=>{values.push({[k]:v,...{}});return values.length-1};
  const zz=v=>(v<<1)^(v>>31);const E=4096;
  const add=(type,tags,pts)=>{const t=[];for(const[k,v]of Object.entries(tags)){t.push(keys.indexOf(k),val(typeof v==='string'?'string_value':k==='width'||k==='height'||k[0]==='@'?'double_value':'sint_value',v))}
   const g=[];let px=0,py=0;pts.forEach(([a,b],i)=>{const X=Math.round(a*E),Y=Math.round(b*E);if(i==0)g.push(9);if(i==1)g.push(((pts.length-1)<<3)|2);g.push(zz(X-px),zz(Y-py));px=X;py=Y});if(type==3)g.push(15);features.push({id:0,type,tags:t,geometry:g})};
  const area=(type,poly)=>{const c=clipArea(poly.map(([a,b])=>[a-x,b-y]));if(c.length>2)add(3,{type,osmId:7000000+(x%100)*100+y%100,osmType:1},c)};
  const far=Math.max(Math.abs(x-cx),Math.abs(y-cy));let id=(x%1000)*100000+(y%1000)*100+1;const road=(c,p)=>add(2,{type:'path',osmId:id++,osmType:1,pathType:c},p);
- if(trainLine){const lay=(tags,a,b)=>{const s=clipLine(a,b,x,y);if(s)add(2,{osmId:id++,osmType:1,...tags},s)};
+ if(CO){area('water',CO.sea);area('sand',CO.sand);area('harbourBasin',CO.basin);area('harbourLand',CO.arm);for(const[c,l]of[['tertiary',CO.road],['service',CO.street]]){const s=clipLine(...l,x,y);if(s)road(c,s)}
+ }else if(trainLine){const lay=(tags,a,b)=>{const s=clipLine(a,b,x,y);if(s)add(2,{osmId:id++,osmType:1,...tags},s)};
   for(const right of[0,-5.6])for(let i=3;i<trainLine.path.length;i+=3)lay({type:'railway',railwayType:'subway'},beside(i-3,right),beside(i,right));
   // over the middle of the tunnel
   const middle=trainLine.path.findIndex(p=>p[0]>(trainLine.tunnels[0][0]+trainLine.tunnels[0][1])/2);lay({type:'path',pathType:'residential'},beside(middle,-120),beside(middle,120))
@@ -118,7 +129,9 @@ const ridge=process.env.RIDGE?.split(',').map(Number),ridgeAt=ridge&&[(ridge[1]-
 const range=(e,n)=>[[2100,300,500],[3600,620,900],[6200,950,1500],[9500,1250,2300]].reduce((h,[at,top,wide],i)=>Math.max(h,top*Math.exp(-(((e-at-260*Math.sin(n/(700+i*330)+i))/wide)**2))*(.72+.2*Math.sin(n/(410+i*170)+i*2)+.08*Math.sin(n/(97+i*31))+.04*Math.sin((n+e)/43))),0);
 const hill=process.env.HILL?.split(',').map(Number),eastNorth=(la,lo)=>{const r=la*Math.PI/180,m=40075016.7*Math.cos(lat)/2**16;return[((lo+180)/360*n-cx-.5)*m,(cy+.5-(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)*m]};
 const mound=(e,k)=>{if(!hill)return 0;const a=eastNorth(hill[0],hill[1]),b=eastNorth(hill[2],hill[3]),dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((e-a[0])*dx+(k-a[1])*dy)/(dx*dx+dy*dy)));return hill[4]*Math.min(1,Math.max(0,(90-Math.hypot(e-a[0]-dx*t,k-a[1]-dy*t))/60))};
-const height=(e,n)=>ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.SEA_LEVEL?0:process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
+// From the shore up to 14 m; e and n are from the middle of the tile of AT
+const coast=(e,k)=>{const E=e-(CO.at[0]-cx-.5)*CO.m,S=-k-(CO.at[1]-cy-.5)*CO.m;return Math.max(0,14*(1-Math.exp(-Math.max(0,E-CO.line(S)-6)/120)))};
+const height=(e,n)=>CO?coast(e,n):ridge&&Math.hypot(e-ridgeAt[0],n-ridgeAt[1])<9000?1900+.55*(n-ridgeAt[1])+20*Math.sin((e-ridgeAt[0])/75)+8*Math.sin((n-ridgeAt[1])/45+(e-ridgeAt[0])/110):process.env.SEA_LEVEL?0:process.env.FLAT_LAND?150:(process.env.MOUNTAINS?range(e,n):0)+150+30*Math.min(1,Math.max(0,(n-120)/80))+40*Math.exp(-((e-260)**2+(n+40)**2)/120**2);
 function chunk(type,data){const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length,0);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,8+data.length)),8+data.length);return b}
 // Height by the meters from the summit, read off the contour lines, with gullies
 const FujiSides=[[0,3560],[250,3600],[380,3740],[600,3520],[1000,3180],[2000,2560],[3000,2130],[5000,1540],[8000,1110],[12000,880],[20000,700],[40000,500]];

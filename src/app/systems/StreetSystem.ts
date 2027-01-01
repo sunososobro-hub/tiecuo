@@ -9,6 +9,7 @@ import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
 import loadRiders, {Riders} from "../world/street/riders";
 import ModelLibrary from "../world/ModelLibrary";
+import {isPhone} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
 import {
@@ -16,6 +17,7 @@ import {
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
+import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
 import {DAY} from "../../street/story";
@@ -50,6 +52,8 @@ export interface CarView {
 	sway: number;
 	/** Nobody sits in it: no lights */
 	isParked: boolean;
+	/** One of many side by side: it may look simpler than one on the road (#1324) */
+	isInLot?: boolean;
 }
 
 export default class StreetSystem extends System {
@@ -59,6 +63,9 @@ export default class StreetSystem extends System {
 	private near: Lane[] = [];
 	/** On the roads whose lanes are known (#1324): all but motorways and what is not paved */
 	private laneTraffic: LaneTraffic = null;
+	/** In the bays of the parking lots of each tile, and the ones around (#1324) */
+	private readonly lots: Map<string, Lane[]> = new Map();
+	private parked: {lane: Lane; view: CarView}[] = [];
 	/** Which places are in the mountains */
 	private readonly mountains: Map<string, boolean> = new Map();
 	private wait: number = 0;
@@ -87,7 +94,7 @@ export default class StreetSystem extends System {
 
 	/** The traffic around: RideSystem takes vehicles out of it (#309) */
 	public get nearTraffic(): readonly Lane[] {
-		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? []];
+		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? [], ...this.parked.map(({lane}) => lane)];
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -157,11 +164,24 @@ export default class StreetSystem extends System {
 		const getHeight = (px: number, pz: number): number | null => heights.getHeightGlobalInterpolated(px, pz, true);
 		this.roads = [];
 
+		const parked: Lane[] = [];
+
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			const {x: tileX, z: tileZ} = tile.position;
 
 			if (!tile.roads || x < tileX - reach || z < tileZ - reach || x > tileX + size + reach || z > tileZ + size + reach) {
 				continue;
+			}
+
+			if (tile.parking && this.isTuned) {
+				const key = `${tileX} ${tileZ}`;
+
+				// kept: what somebody took from there is gone
+				if (!this.lots.has(key)) {
+					this.lots.set(key, createParked(tile.parking, tileX, tileZ, scale));
+				}
+
+				parked.push(...this.lots.get(key));
 			}
 
 			if (tile.lanes) {
@@ -211,6 +231,12 @@ export default class StreetSystem extends System {
 		}
 
 		this.near = near;
+		// they stand still: looking how high the ground is now and then will do
+		this.parked = pickParked(parked, x, z, reach, isPhone() ? MostParkedOnPhone : MostParked).flatMap(lane => {
+			const view = this.getCarView(lane.vehicles[0], place(lane, lane.vehicles[0], scale, true), scale, true);
+
+			return view ? [{lane, view: {...view, isInLot: true}}] : [];
+		});
 
 		if (this.isTuned) {
 			this.laneTraffic ??= new LaneTraffic(getMapmoor());
@@ -335,7 +361,20 @@ export default class StreetSystem extends System {
 			}));
 		}
 
-		for (const lane of visible ? this.nearTraffic : []) {
+		// no road and nobody else gets into their bays, only what somebody has driven there
+		const moved = [...this.shown];
+
+		for (const {lane: {vehicles: [vehicle]}, view} of visible && this.near.length > 0 ? this.parked : []) {
+			if (vehicle) {
+				vehicle.hidden = moved.some(other => isOverlapping(getFootprint(vehicle, view), other, scale, vehicle.hidden ? ShowAgain : 0));
+
+				if (!vehicle.hidden) {
+					this.cars.push(view);
+				}
+			}
+		}
+
+		for (const lane of visible ? [...this.near, ...this.near.length > 0 && this.laneTraffic?.near || []] : []) {
 			if (!broken && lane.length > 0 && lane.road.kerb === undefined) {
 				const isUp = !!lane.road.isBridge;
 
@@ -462,10 +501,19 @@ export default class StreetSystem extends System {
 	}
 
 	/** @param onDeck what a vehicle is followed by onto bridges: those of the player. The traffic goes by its `lane` */
-	private addCar(
+	private addCar(...car: Parameters<StreetSystem['getCarView']>): void {
+		const view = this.getCarView(...car);
+
+		if (view) {
+			this.cars.push(view);
+		}
+	}
+
+	/** Null where the ground is not there yet */
+	private getCarView(
 		car: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean = false, dive: number = 0, sway: number = 0, onDeck: object = null,
 		lane: Lane = null
-	): void {
+	): CarView | null {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
 		const {width} = CarKinds[car.kind];
 		const [front, rear] = getAxleReach(CarKinds[car.kind]);
@@ -483,16 +531,16 @@ export default class StreetSystem extends System {
 		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
 
 		if (a === null || b === null || left === null || right === null) {
-			return;
+			return null;
 		}
 
 		const slope = (a - b) / (front - rear);
 
-		this.cars.push({
+		return {
 			car, x, z, heading, scale, isParked, dive, sway,
 			y: b - slope * rear,
 			pitch: Math.atan(slope / scale),
 			roll: Math.atan((left - right) / (width * scale))
-		});
+		};
 	}
 }

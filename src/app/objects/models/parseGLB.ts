@@ -57,6 +57,8 @@ export interface GLBGeometry {
 	tint: Uint8Array;
 	/** Mounts written in the file (`extras.sockets` of a node), by name: points in the model's metres (#525) */
 	sockets?: Record<string, number[][]>;
+	/** How far its doors go (`extras.slide` of a node), by the name of their node: out, then along, in metres (#1327) */
+	slides?: Record<string, number[][]>;
 }
 
 const JSONHeaderOffset = 12;
@@ -266,6 +268,7 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		uv1: uv1.length === uv.length ? new Float32Array(uv1) : undefined,
 		parts,
 		tint: new Uint8Array(tint),
-		sockets: Object.assign({}, ...(gltf.nodes ?? []).map((node: any) => node.extras?.sockets))
+		sockets: Object.assign({}, ...(gltf.nodes ?? []).map((node: any) => node.extras?.sockets)),
+		slides: Object.assign({}, ...(gltf.nodes ?? []).map((node: any) => node.extras?.slide))
 	};
 }

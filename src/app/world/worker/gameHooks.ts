@@ -5,6 +5,7 @@ import {getRoadRank} from "~/lib/game/cars";
 import {hasLanes, packCarLanes} from "~/lib/game/carLanes";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
+import {packBays} from "~/lib/game/parking";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import getMapmoor from "~/lib/mapmoor";
@@ -59,6 +60,8 @@ export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, 
 			packRoads: packCarRoads,
 			// Which way they turn (#1324)
 			packLanes,
+			// Where they stand off the street
+			packParking: (lots, roads, scale) => packBays(lots, roads, scale, getMapmoor()),
 			// Nobody lives there (#30)
 			flagBuilding: kind => NonHomeKinds.includes(kind),
 			// Houses of 綠島 are low (#1189)

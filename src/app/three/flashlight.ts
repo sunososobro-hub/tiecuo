@@ -4,6 +4,7 @@ import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getFlashlightBeam} from "~/lib/game/flashlightBeam";
 import {isIslandShown} from "~/lib/scenery/island";
+import {isUnderSea} from "~/lib/scenery/seaLift";
 import {Tuning} from "~/lib/game/tuning";
 
 /** Meters the beam reaches */
@@ -26,13 +27,16 @@ export default function createFlashlight(context: ThreeContext): ThreePart {
 			const night = THREE.MathUtils.clamp(-up / 0.07, 0, 1) * (1 - context.mapShare);
 
 			// only the island's sea can be swum into
-			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && context.camera.position.y < 0);
+			const beam = getFlashlightBeam(Tuning.light.flashlightPower, isIslandShown() && isUnderSea(context.camera.position.y));
 
-			light.intensity = night * beam.power;
+			const controls = context.systemManager.getSystem(ControlsSystem);
+			// in a seat nobody holds one: it would only light up the window before it (#1327)
+			const lamp = controls.ride?.seat?.lamp();
+
+			light.intensity = lamp === 0 ? 0 : night * beam.power;
 			context.camera.getWorldDirection(ahead);
 			// Held by the person, not by a camera that follows from behind: that one would light their back white
-			const {cameraDistance} = context.systemManager.getSystem(ControlsSystem);
-			light.position.copy(context.camera.position).addScaledVector(ahead, cameraDistance + beam.ahead);
+			light.position.copy(context.camera.position).addScaledVector(ahead, lamp ?? controls.cameraDistance + beam.ahead);
 			light.target.position.copy(light.position).add(ahead);
 		}
 	};

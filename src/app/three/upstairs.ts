@@ -4,7 +4,7 @@ import getStoreyShells from "~/app/world/interiors/houseShells";
 import type {ViewUniforms} from "~/app/three/materials";
 import type Vec2 from "~/lib/math/Vec2";
 import {isInHouse, isStoreyNear} from "~/app/world/interiors/houseWalls";
-import {isInRing, getCorners} from "~/app/world/interiors/housePlan";
+import {isInRing, isPlanned, getCorners} from "~/app/world/interiors/housePlan";
 import type {RoomShell} from "~/app/world/interiors/roomShell";
 
 // The floors above the ground floor (#14). Nobody sees them from the street, so they are built for the house that one
@@ -101,7 +101,7 @@ export default class Upstairs {
 				this.houses.set(interior, storeys);
 
 				const level = storeys.isBuilding ? -1 : house.storeys.findIndex((storey, i) => (
-					i > 0 && !storeys.floors.has(i) && isStoreyNear(storey, y)
+					i > 0 && !storeys.floors.has(i) && isPlanned(storey) && isStoreyNear(storey, y)
 				));
 
 				if (level > 0) {

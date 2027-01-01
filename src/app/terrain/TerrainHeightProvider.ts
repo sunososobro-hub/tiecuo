@@ -30,6 +30,9 @@ export default class TerrainHeightProvider implements HeightProvider {
 		getChange: () => 0
 	};
 
+	/** No ground is higher than this somewhere, map units: the cuttings of the scenery train (#1163). Not for the untouched land */
+	public lid: (x: number, y: number) => number = null;
+
 	public constructor(requestZoom: number, bitmapZoom: number, loaderParams: HeightLoaderParams) {
 		onMapmoor(mapmoor => {
 			const provider = mapmoor.createHeightProvider(requestZoom, bitmapZoom, loaderParams);
@@ -52,7 +55,9 @@ export default class TerrainHeightProvider implements HeightProvider {
 
 	/** The ground as it is drawn next to the camera, with the roads cut into it. Null where it is not loaded */
 	public getHeightGlobalInterpolated(x: number, y: number, applyMercatorScale: boolean): number {
-		return this.provider ? this.provider.getHeightGlobalInterpolated(x, y, applyMercatorScale) : this.isFallback ? 0 : null;
+		const height = this.provider ? this.provider.getHeightGlobalInterpolated(x, y, applyMercatorScale) : this.isFallback ? 0 : null;
+
+		return this.lid && applyMercatorScale && height !== null ? Math.min(height, this.lid(x, y)) : height;
 	}
 
 	/** The land as the survey has it, without roads */

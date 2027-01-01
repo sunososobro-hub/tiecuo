@@ -8,8 +8,11 @@
 Their own scene_parser.py reads the scene and their own vertex functions (web_export.OBJECT_SPECS) make the shapes; nothing
 of the scene format is read here. Kept: the track, the stations, the viaducts and the walls of the tunnel. None of their
 pictures or sounds; no signs, land, trees, houses or roads.
+One thing is taken out: where a concrete slab lies on the ballast (both at one height on the viaduct before 淡水, dark
+and light by turns in the game), the ballast under it is not drawn.
 
-line.json: the path, the stations, the platforms to stand on and which material each run of vertices has.
+line.json: the path, the stations, the platforms to stand on, where the tunnel has a roof (`mouths`) and which material
+each run of vertices has.
 line.bin.gz: per vertex int16 x, y, z (centimetres from the chunk's origin; y above the rail of the path) and uint16 d
 (quarters of a metre along the line from `from`). The game adds the height of its own land at d (app/world/train/profile.ts).
 """
@@ -30,6 +33,16 @@ WORLD = 20037508.34
 CHUNK = 200.0
 NEAR = 120.0
 PIECE = 20.0
+# the track's ballast and a concrete slab this close in height are one face drawn twice: the slab stays
+LAYERED = 0.15
+# metres over the rail: what of the tunnel lies this high is its roof, and only it, not the walls of the approaches
+ROOF = 5.0
+# metres: ballast is cut no finer to follow the edge of a slab
+EDGE = 1.5
+# metres: a piece longer than this near a slab is looked at in halves
+LOOK = 4.0
+# metres: how far a piece a slab covers in part is let down; more than LAYERED
+SUNK = 0.2
 
 
 def mercator(lat, lon):
@@ -51,6 +64,73 @@ def shorten(triangles):
         m = (a + b) / 2
         todo += [np.array([a, m, c]), np.array([m, b, c])]
     return np.concatenate(done)
+
+
+def under_slabs(ballast, slabs):
+    """The ballast (lists of (vertices, d), three by three) without what a slab covers. Both are of the reference, at the
+    same height on the viaduct before 淡水: drawn together they show dark and light by turns, and flicker from afar."""
+    cell, grid = 8.0, {}
+    for v, _ in slabs:
+        for t in v.reshape(-1, 3, 3):
+            x, z = t[:, 0], t[:, 2]
+            for i in range(int(x.min() // cell), int(x.max() // cell) + 1):
+                for j in range(int(z.min() // cell), int(z.max() // cell) + 1):
+                    grid.setdefault((i, j), []).append(t)
+    grid = {k: np.array(v) for k, v in grid.items()}
+
+    def covered(p):
+        t = grid.get((int(p[0] // cell), int(p[2] // cell)))
+        if t is None:
+            return False
+        a, b, c = t[:, 0], t[:, 1], t[:, 2]
+        ux, uz = b[:, 0] - a[:, 0], b[:, 2] - a[:, 2]
+        vx, vz = c[:, 0] - a[:, 0], c[:, 2] - a[:, 2]
+        den = ux * vz - vx * uz
+        flat = np.abs(den) > 1e-6
+        den = np.where(flat, den, 1)
+        px, pz = p[0] - a[:, 0], p[2] - a[:, 2]
+        s = (px * vz - vx * pz) / den
+        r = (ux * pz - px * uz) / den
+        y = a[:, 1] + s * (b[:, 1] - a[:, 1]) + r * (c[:, 1] - a[:, 1])
+        return bool(np.any(flat & (s >= -1e-4) & (r >= -1e-4) & (s + r <= 1.0001) & (np.abs(y - p[1]) <= LAYERED)))
+
+    def nearby(t):
+        low, high = (t.min(axis=0) // cell).astype(int), (t.max(axis=0) // cell).astype(int)
+        return any((i, j) in grid for i in range(low[0], high[0] + 1) for j in range(low[2], high[2] + 1))
+
+    def cut(t, td):
+        """What is left of one triangle: None when none of it is covered, so that it stays as it was"""
+        centre = t.mean(axis=0)
+        sides = [np.linalg.norm(t[(k + 1) % 3] - t[k]) for k in range(3)]
+        k = int(np.argmax(sides))
+        # a little inside the corners, so that a shared edge does not count
+        hits = [covered(p) for p in [*(t * 0.97 + centre * 0.03), *((t + t[[1, 2, 0]]) / 2 * 0.97 + centre * 0.03), centre]]
+        if all(hits):
+            return []
+        # a long piece can be covered where none of the seven points looks
+        if sides[k] <= (EDGE if any(hits) else LOOK) or not any(hits) and not nearby(t):
+            # covered in part: it goes down under the slab, so that the slab's own straight edge shows and no hole does
+            return [(t - (0, SUNK, 0), td)] if any(hits) else None
+        a, b, c = k, (k + 1) % 3, (k + 2) % 3
+        m, md = (t[a] + t[b]) / 2, (td[a] + td[b]) / 2
+        halves = [(np.array([t[a], m, t[c]]), np.array([td[a], md, td[c]])), (np.array([m, t[b], t[c]]), np.array([md, td[b], td[c]]))]
+        left = [cut(*h) for h in halves]
+        if all(l is None for l in left):
+            return None
+        return [piece for h, l in zip(halves, left) for piece in ([h] if l is None else l)]
+
+    kept = []
+    for v, d in ballast:
+        left_v, left_d = [], []
+        for i in range(0, len(v), 3):
+            t, td = v[i:i + 3], d[i:i + 3]
+            left = cut(t, td)
+            for piece, along in [(t, td)] if left is None else left:
+                left_v.append(piece)
+                left_d.append(along)
+        if left_v:
+            kept.append((np.concatenate(left_v), np.concatenate(left_d)))
+    return kept
 
 
 def main(ref, out):
@@ -109,6 +189,7 @@ def main(ref, out):
     named = {name: i for i, m in enumerate(materials) for name in m['from']}
     plain = [m['key'] for m in materials].index('plain')
     chunks, counts, unmapped, platforms, tunnel = {}, {}, {}, [], []
+    slabs, roof = [], []
 
     for attr, world_vertices, file_index, _ in web_export.OBJECT_SPECS:
         for line_id, data in getattr(scene, attr):
@@ -134,6 +215,8 @@ def main(ref, out):
             counts[source] = counts.get(source, 0) + 1
             chunk = chunk_of(cd)
             chunk['shapes'].setdefault(key, []).append((ours, d))
+            if picture in rules['slabs']:
+                slabs.append((ours, d))
             if picture == '月台地板':
                 top = ours[ours[:, 1] > ours[:, 1].max() - 0.02][:, [0, 2]]
                 top = np.unique(top.round(2), axis=0)
@@ -142,6 +225,9 @@ def main(ref, out):
                     platforms.append({'d': round(float(cd), 1), 'y': round(float(ours[:, 1].max()), 2), 'corners': hull.round(2).tolist()})
             if source == rules['tunnelFile'] and picture == '混凝土長面' and gap < 8:
                 tunnel += [float(d.min()), float(d.max())]
+                for t, td in zip(ours.reshape(-1, 3, 3), d.reshape(-1, 3)):
+                    if t[:, 1].min() > ROOF:
+                        roof += [float(td.min()), float(td.max())]
 
     # the track itself, both directions: ballast triangles and the rails as line pieces
     ballast = [m['key'] for m in materials].index('ballast')
@@ -173,6 +259,12 @@ def main(ref, out):
                     chunk_of(d[i])['lines'].append((ours[i:i + 2], d[i:i + 2]))
                     kept = True
         pieces += kept
+
+    for chunk in chunks.values():
+        if ballast in chunk['shapes']:
+            chunk['shapes'][ballast] = under_slabs(chunk['shapes'][ballast], slabs)
+            if not chunk['shapes'][ballast]:
+                del chunk['shapes'][ballast]
 
     blob, listed, vertices = io.BytesIO(), [], 0
 
@@ -210,6 +302,8 @@ def main(ref, out):
         'plain': dict(sorted(unmapped.items())),
         'stations': stations,
         'tunnels': [[round(min(tunnel), 1), round(max(tunnel), 1)]] if tunnel else [],
+        # from the one mouth to the other, under the roof
+        'mouths': [[round(min(roof), 1), round(max(roof), 1)]] if roof else [],
         # d, metres north, metres east, metres above their flat land
         'path': [[round(float(path[i, 0]), 1), round(float(path[i, 1]), 2), round(float(path[i, 2]), 2), round(float(path[i, 3]), 2)] for i in step],
         'platforms': sorted(platforms, key=lambda p: p['d']),

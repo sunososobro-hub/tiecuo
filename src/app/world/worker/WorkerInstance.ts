@@ -10,10 +10,31 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
+import type {LineData} from "~/lib/scenery/train";
 
 const ctx: Worker = self as any;
 // Before any listener of ours: the page speaks of the map code first (mapmoorLoad.ts)
 const mapCode: Promise<void> = receiveMapmoor({needs: MapmoorNeeds}).then(({api}) => setMapmoor(api));
+
+/** The line of the scenery train (#1163), asked for once; null while it cannot be had, then the map's rail stays */
+let trainLine: Promise<LineData> = null;
+
+function getTrainLine(url: string): Promise<LineData> {
+	trainLine ??= fetch(url).then(response => {
+		if (!response.ok) {
+			throw new Error(`${url}: ${response.status}`);
+		}
+
+		return response.json();
+	}).catch(error => {
+		console.error('train line:', error);
+		trainLine = null;
+
+		return null;
+	});
+
+	return trainLine;
+}
 
 class WorkerInstance {
 	private static TileZoom: number = 16;
@@ -32,6 +53,8 @@ class WorkerInstance {
 			const y = data.tile[1];
 
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
+				const line = data.trainLine ? await getTrainLine(data.trainLine) : null;
+
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
 				showIsland(data.hasIsland);
@@ -44,7 +67,8 @@ class WorkerInstance {
 					data.isForestDense,
 					data.roadBridges,
 					data.footbridges,
-					data.hasTrain
+					data.hasTrain,
+					line
 				);
 			}
 		});
@@ -58,10 +82,11 @@ class WorkerInstance {
 		isForestDense: boolean,
 		roadBridges: BridgeRules,
 		footbridges: FootbridgeRules,
-		hasTrain?: boolean
+		hasTrain?: boolean,
+		line?: LineData
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense, hasTrain),
+			...getGameParams(isForestDense, hasTrain, line),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

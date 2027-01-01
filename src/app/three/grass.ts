@@ -7,9 +7,10 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import MathUtils from "~/lib/math/MathUtils";
-import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
-import DitchClear from "~/app/three/ditchClear";
+import getDitches, {DitchClear} from "~/app/three/ditchClear";
 import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -80,7 +81,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
 				if (pieces.has(tile)) {
-					ditches.set(tile, DitchClear.from(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
+					ditches.set(tile, getDitches(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});
@@ -138,7 +139,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		}
 
 		const [north, east] = [(x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize];
-		const room = tile.forestRoom ? readForestRoom(tile.forestRoom, north, east) : RoomLowest;
+		const room = tile.forestRoom ? getMapmoor().readForestRoom(tile.forestRoom, north, east) : RoomLowest;
 		// Dead leaves lie in the wood, and beside a road through it the shrubs come up to the asphalt: as the ground is drawn
 		const open = 1 - smooth(-0.2, 2.5, room);
 		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));

@@ -3,6 +3,8 @@ import * as TSL from 'three/tsl';
 import {ao} from 'three/addons/tsl/display/GTAONode.js';
 import {bloom} from 'three/addons/tsl/display/BloomNode.js';
 import SystemManager from "~/app/SystemManager";
+import {isIslandShown} from "~/lib/scenery/island";
+import {ScenerySky} from "~/lib/scenery/start";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -82,7 +84,10 @@ export default class MapLight {
 
 		const asked = params.get('cloud');
 
-		this.clouds = asked === null ? null : THREE.MathUtils.clamp(Number(asked) || 0, 0, 1);
+		// the scenery mode has a sky of its own (#1236)
+		const usual = isIslandShown() ? ScenerySky.clouds : null;
+
+		this.clouds = asked === null ? usual : THREE.MathUtils.clamp(Number(asked) || 0, 0, 1);
 	}
 
 	/** The config may come after the start */

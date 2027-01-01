@@ -28,8 +28,4 @@
 | `vector/providers/pbf/vector_tile.js` | 製圖流程的 `tools/map/check.mjs` 還在用（sunososobro-hub/mapmoor#8） |
 
 ## 還沒搬到 mapmoor 的地圖規則
-搬遷期間新加的，各有一張單；搬走前照舊在這裡改。
-
-| 檔案 | 單 |
-|---|---|
-| `tile3d/forestRoom`（樹林裡哪裡長得下樹） | sunososobro-hub/mapmoor#68 |
+沒有了：橋（sunososobro-hub/mapmoor#67）和樹林留白（sunososobro-hub/mapmoor#68）是最後兩項。新的地圖規則直接寫在 mapmoor。

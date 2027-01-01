@@ -25,6 +25,9 @@ const SquareGrowth = 0.034;
 const Coarse = [380, 490];
 const CoarseMore = 22;
 
+/** From here on they get slowly lower, whatever sea it is: a low one loses nothing to less depth until there is hardly any, and ended in a ring */
+const WaneFrom = 250;
+
 const empty = new THREE.DataTexture(new Uint8Array(FieldSide ** 2), FieldSide, FieldSide, THREE.RedFormat);
 
 empty.magFilter = empty.minFilter = THREE.LinearFilter;
@@ -61,6 +64,9 @@ export const getWaveDepth = (xz: any, camera: any): any => {
 
 	return getDepth(getLandDistance(xz).sub(getAside(away)), away).mul(SeaDepth.share);
 };
+
+/** Meters to where the waves end, as if there was a wall, for partmoor's `shore`: over its `width` they die out */
+export const getWayOut = (xz: any, camera: any, width: number): any => xz.distance(camera).sub(WaveReach).mul(-width / (WaveReach - WaneFrom));
 
 /** How far a corner of the ground has to go down. `square`: the size of its squares */
 export const getSeaRoom = (xz: any, camera: any, square: any): any => Fn(() => {

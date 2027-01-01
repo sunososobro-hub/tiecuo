@@ -41,7 +41,7 @@ jest.mock('three/tsl', () => {
 	};
 });
 
-import {getSeaRoom, getWaveDepth, readWaveDepth, SeaDepth, WaveReach} from "./seaDepth";
+import {getSeaRoom, getWaveDepth, getWayOut, readWaveDepth, SeaDepth, WaveReach} from "./seaDepth";
 import {FineRings, RingCells} from "./ringGrid";
 import {CellSize, LevelSquares} from "~/lib/earthworks/grid";
 
@@ -98,6 +98,15 @@ test('nothing moves along the shore, on land and far out', () => {
 	mockShore = (): number => 120;
 	expect(getWaveDepth(place(0), null).value).toBeGreaterThan(8);
 	expect(getWaveDepth(place(WaveReach), null).value).toBe(0);
+});
+
+test('the waves get lower little by little, not at one line', () => {
+	const ways = [0, 250, 650, 1050].map(x => getWayOut(place(x), null, 15).value);
+
+	expect(ways[0]).toBeGreaterThan(15);
+	expect(ways[1]).toBeCloseTo(15);
+	expect(ways[2]).toBeCloseTo(7.5);
+	expect(ways[3]).toBeCloseTo(0);
 });
 
 test('a square of the ground with a corner near the land keeps its shape', () => {

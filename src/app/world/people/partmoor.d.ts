@@ -536,6 +536,7 @@ declare const Partmoor: {
 	};
 	/** The sea that rises (`seawaves`), see three/seaWaves.ts */
 	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]} & PartmoorSeaState): PartmoorSea;
+	SEA_WAVES: {shoreWidth: number};
 	seaSheet(options?: {near?: number; far?: number; around?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	/** The picture it reads: size x size x 4 bytes */
 	rippleNoise(size?: number): Uint8Array;

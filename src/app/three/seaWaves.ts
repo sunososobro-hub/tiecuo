@@ -7,7 +7,7 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import type Tile from "~/app/objects/Tile";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {getLandDistance, getWaveDepth, readWaveDepth, SeaDepth, WaveReach} from "~/app/three/seaDepth";
+import {getLandDistance, getWaveDepth, getWayOut, readWaveDepth, SeaDepth, WaveReach} from "~/app/three/seaDepth";
 import {FieldSide, readSeaField, SeaField, SeaTile, workSeaField} from "~/lib/scenery/seaField";
 import {isUnderSea, setSeaWaves} from "~/lib/scenery/seaLift";
 import {chooseSea, SeaConfig} from "~/lib/scenery/seaState";
@@ -113,7 +113,10 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 		geometry.setIndex(new THREE.BufferAttribute(index, 1));
 
 		const at = TSL.positionGeometry.xz.add(view.camera);
-		const waves = sea.waves({at, waterDepth: getWaveDepth(at, view.camera), spacing: TSL.attribute('spacing', 'float')});
+		const waves = sea.waves({
+			at, waterDepth: getWaveDepth(at, view.camera), shore: getWayOut(at, view.camera, Partmoor.SEA_WAVES.shoreWidth),
+			spacing: TSL.attribute('spacing', 'float')
+		});
 
 		mesh = new THREE.Mesh(geometry, context.materials.createSea(at, waves, (place: any) => getWaveDepth(place, view.camera), getLandDistance));
 		mesh.name = 'sea waves';

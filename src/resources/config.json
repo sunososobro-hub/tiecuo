@@ -563,6 +563,7 @@
 		"bullet_head": {"file": "base/sfx/fight/bullet_head.wav", "zh": "子彈爆頭", "group": "音效", "sub": "槍"},
 		"body_drop_concrete": {"file": "base/sfx/fight/body_drop_concrete.wav", "zh": "倒在水泥地", "group": "音效", "sub": "殭屍"},
 		"door_creak": {"file": "base/sfx/doors/door_creak.wav", "zh": "開門", "group": "音效", "sub": "門"},
+		"grunt_m_1": {"file": "base/sfx/scream/grunt_m_1.wav", "zh": "悶哼（男）", "group": "音效", "sub": "玩家"},
 		"floor_collapse": {"file": "base/sfx/steps/floor_collapse.wav", "zh": "木板撞破", "group": "音效", "sub": "門"},
 		"glass_break": {"file": "base/sfx/doors/glass_break.wav", "zh": "玻璃打破", "group": "音效", "sub": "門"},
 		"door_slam": {"file": "base/sfx/doors/door_slam.wav", "zh": "甩門", "group": "音效", "sub": "門"},

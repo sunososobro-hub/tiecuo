@@ -1,4 +1,4 @@
-// On a phone whose page stays upright the picture is turned (#607, src/app/sideways/turn.ts), and what the browser calls
+// On a phone whose page stays upright the picture is turned (#607, partmoor/sideways), and what the browser calls
 // the width, the height and the notch is then something else. So styles read them from the variables in src/index.html.
 // Written as usual (50vw, 100dvh, env(safe-area-inset-top)), in styles and in strings of the code alike; changed here.
 module.exports = source => source

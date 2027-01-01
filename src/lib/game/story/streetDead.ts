@@ -196,6 +196,11 @@ export function skipStreet(scenario: Scenario, story: Story, area: string): Stre
 /** The way they come from, atan2(dz, dx): each stray has its own, all of a horde the same */
 export const getWay = (seed: number, stray: Stray): number => share(`${seed}/${isOfHorde(stray) ? Horde : stray.id}/way`) * Math.PI * 2;
 
+/** At the player's own house they come along the road, as everybody does (W7): one of the directions of `from` in outbreak.json */
+export const getWayHome = (seed: number, stray: Stray, from: number[]): number => (
+	from[Math.min(from.length - 1, Math.floor(getWay(seed, stray) / (Math.PI * 2) * from.length))] * Math.PI / 180
+);
+
 /** One of them has gone down: who was one of those at the door is remembered, or would come again */
 export function fellStray(kept: StreetKept, stray: Stray): void {
 	stray.isDown = true;

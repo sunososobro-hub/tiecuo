@@ -1,3 +1,4 @@
+import type {Underpass} from "~/app/world/train/clearDecks";
 import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
@@ -37,6 +38,7 @@ import createSnow from "~/app/three/snow";
 import Tile from "~/app/objects/Tile";
 import GroundHeights from "~/app/three/GroundHeights";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import OccupiedGround from "~/app/three/OccupiedGround";
 import createForest from "~/app/three/forest";
 import createBank from "~/app/three/bank";
 import PictureQuality from "~/app/three/PictureQuality";
@@ -76,6 +78,8 @@ export interface ThreeContext {
 	heights: GroundHeights;
 	/** Which land is built up, and which is wood */
 	builtUp: BuiltUpLand;
+	/** What takes up room there: ask `occupied.mayStand` before putting anything on the ground, after `occupied.prepare` for its tile */
+	occupied: OccupiedGround;
 	/** The CSMShadowNode, null without shadows */
 	shadows: any;
 	/** How much a slow graphics card is spared: `quality.onChange` */
@@ -85,6 +89,8 @@ export interface ThreeContext {
 	/** For what comes in the middle of the game: `await warmup.prepare(mesh)`, then into the scene. What `addTile` adds is prepared with the tile */
 	warmup: PartmoorWarmup;
 	systemManager: SystemManager;
+	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
+	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }
 
 /** One kind of thing on the map, in a file of its own. How to add one: docs/engine-three.md */

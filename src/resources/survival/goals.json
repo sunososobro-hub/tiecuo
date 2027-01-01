@@ -1,0 +1,22 @@
+{
+	"goals": [
+		{"id": "phone", "from": {"day": 0}, "to": {"day": 1}, "done": {"phone": true}},
+		{"id": "town", "from": {"day": 0}, "to": {"day": 1}, "done": {"near": 60}, "target": "shop"},
+		{"id": "buy", "from": {"day": 0}, "to": {"day": 1}, "done": {"bought": {"water": 1, "food": 1}}, "target": "shop"},
+		{"id": "back", "from": {"day": 0}, "to": {"day": 1}, "needs": ["buy"], "done": {"home": true}, "target": "home"},
+
+		{"id": "dusk2", "words": "dusk", "from": {"day": 2.55}, "to": {"day": 3}, "done": {"shut": true}, "target": "home"},
+		{"id": "stock", "from": {"day": 1}, "to": {"after": ["panicBuying", 0.3]}, "done": {"have": {"water": 4, "food": 4}}, "target": "shop"},
+		{"id": "fuel", "from": {"after": ["fuelQueue", 0]}, "to": {"after": ["fuelGone", 0]}, "done": {"tank": 0.9}, "target": "station"},
+
+		{"id": "dusk3", "words": "dusk", "from": {"day": 3.55}, "to": {"day": 4}, "done": {"shut": true}, "target": "home"},
+		{"id": "knock", "from": {"after": ["firstKnocks", 0]}, "to": {"after": ["firstKnocks", 1.3]}, "done": {"answered": true}, "target": "home"},
+		{"id": "last", "from": {"day": 3}, "to": {"after": ["policeGone", 0]}, "done": {"have": {"water": 6, "food": 6}}, "target": "shop"},
+
+		{"id": "dusk4", "words": "dusk", "from": {"day": 4.55}, "to": {"day": 5}, "done": {"shut": true}, "target": "home"},
+		{"id": "count", "from": {"day": 4}, "to": {"day": 5}, "done": {"home": true}, "target": "home"},
+
+		{"id": "dawn", "from": {"nightOf": 5}, "to": {"day": 6.1}, "done": {"day": 6}, "target": "home"},
+		{"id": "ready", "from": {"day": 5}, "to": {"nightOf": 5}, "done": {"shut": true}, "target": "home"}
+	]
+}

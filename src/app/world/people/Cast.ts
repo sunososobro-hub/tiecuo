@@ -117,7 +117,7 @@ const DeadTintColors: [number, number, number][] = [
 ];
 
 /**
- * Who is on the street and how they move, for the new engine: every person has bones, posed anew all the time (partmoor's `motion`),
+ * Who is on the street and how they move: every person has bones, posed anew all the time (partmoor's `motion`),
  * instead of a round of still pictures. The rules of the game say who is where; `src/app/three/people.ts` draws `shown`.
  */
 /** The vertex colours under one tint */

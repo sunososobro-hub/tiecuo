@@ -1,11 +1,11 @@
 /**
  * The names and the sharing follow the table of #457.
- * Every material the ground of the new engine is drawn with, for ?debug (#458): its name, the pictures the shaders
+ * Every material the ground is drawn with, for ?debug (#458): its name, the pictures the shaders
  * read for it, and the rules that lay it. No three.js here, so that it can be tested.
  * Change `materials.ts` or a handler that lays ground, and change the line here.
  */
 import {ProjectedTextures as T} from "../../lib/tile-processing/tile3d/textures";
-import {ProjectedLayers} from "../render/textures/createProjectedMeshTexture";
+import {ProjectedLayers} from "../surfaces/pictureLayers";
 
 /** The ground that is drawn under everything, as `createTerrain` tells it apart. The index is that of its highlight */
 export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as const;

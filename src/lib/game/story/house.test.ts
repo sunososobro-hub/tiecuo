@@ -6,11 +6,11 @@ import {planPartHouse} from "../../../app/world/interiors/partHouse";
 import {createInnerDoor} from "../../../app/world/interiors/doors";
 import {getPlaceId} from "../../../app/world/people/Settlement";
 import {HomeRange} from "../stash";
-import {getDoorstep, getHomeLots, getHouseFrame, getHouseMiddle, placeAtHouse} from "./house";
+import {createYard, findAtHouse, getDoorstep, getHomeLots, getHouseFrame, getHouseMiddle, getParking, placeAtHouse} from "./house";
 import {getSurvival} from "./survival";
 
 const {outbreak: {home}} = getSurvival();
-const [TileX, TileY] = [54773, 28127];
+const [TileX, TileY] = [54771, 28131];
 
 /** The thing the map code makes of the lot */
 function build(): {instanceType: string; x: number; z: number; rotation: number} {
@@ -75,6 +75,37 @@ test('all of the house counts as home, and a new game begins before its door', (
 	const at = MathUtils.degrees2meters(start.lat, start.lon);
 	const away = ((at.x - frame.x) * frame.fx + (at.y - frame.z) * frame.fz) / frame.scale;
 
-	expect(away).toBeGreaterThan(1.5);
-	expect(away).toBeLessThan(4);
+	// off the road, and near enough to see what house it is
+	expect(away).toBeGreaterThan(4);
+	expect(away).toBeLessThan(home.drive - 4);
+});
+
+test('no tree of the map stands in the house, close around it or on the way to the road (W7)', () => {
+	const frame = getHouseFrame(home);
+	const isYard = createYard(home);
+	const at = (out: number, right: number): boolean => {
+		const {x, z} = placeAtHouse(frame, out, right);
+
+		return isYard(x, z);
+	};
+
+	for (const right of [-HouseWidth / 2 - 5, 0, HouseWidth / 2 + 5]) {
+		for (const out of [-HouseDepth - 5, -HouseDepth / 2, 0, 5, home.drive - 1]) {
+			expect([right, out, at(out, right)]).toEqual([right, out, true]);
+		}
+	}
+
+	expect([at(-HouseDepth - 30, 0), at(0, 30), at(home.drive + 5, 0)]).toEqual([false, false, false]);
+});
+
+test('the car stands clear of the house and looks away from the door, towards the road', () => {
+	const frame = getHouseFrame(home);
+	const {x, z, heading} = getParking(home);
+	const nose = {x: x + Math.sin(heading) * 2.3 * frame.scale, z: z + Math.cos(heading) * 2.3 * frame.scale};
+	const tail = {x: 2 * x - nose.x, z: 2 * z - nose.z};
+
+	expect(Math.min(findAtHouse(frame, nose).out, findAtHouse(frame, tail).out)).toBeGreaterThan(1.8);
+	expect(findAtHouse(frame, nose).out).toBeGreaterThan(findAtHouse(frame, tail).out);
+	expect(Math.abs(findAtHouse(frame, nose).right)).toBeGreaterThan(Math.abs(findAtHouse(frame, tail).right));
+	expect(Math.abs(findAtHouse(frame, tail).right - -1.15)).toBeGreaterThan(2);
 });

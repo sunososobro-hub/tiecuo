@@ -3,29 +3,12 @@ import MathUtils from "~/lib/math/MathUtils";
 import TileSource from "./tile-source/TileSource";
 import TileSourceFactory from "~/app/terrain/tile-source/factory/TileSourceFactory";
 
-export enum TileAreaLoaderCellStateType {
-	Empty,
-	Clear,
-	WithData
-}
-
-export interface TileAreaLoaderCellState<TileSourceType extends TileSource<any>> {
-	type: TileAreaLoaderCellStateType;
-	lastRenderType: TileAreaLoaderCellStateType;
-	localX: number;
-	localY: number;
-	x: number;
-	y: number;
-	tile: TileSourceType | null;
-}
-
 export default class TileAreaLoader<T extends TileSource<any>> {
 	public readonly zoom: number;
 	public readonly bufferSize: number;
 	public readonly maxStoredTiles: number;
 	public readonly viewportSize: number;
 	public readonly maxConcurrentRequests: number;
-	private readonly states: TileAreaLoaderCellState<T>[] = [];
 	private readonly tiles: Map<string, T> = new Map();
 	private readonly sourceFactory: TileSourceFactory<T>;
 	private tileLoadingCount: number = 0;
@@ -53,28 +36,6 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 		this.maxStoredTiles = maxStoredTiles;
 		this.viewportSize = viewportSize;
 		this.maxConcurrentRequests = maxConcurrentRequests;
-
-		this.initStates();
-	}
-
-	private initStates(): void {
-		for (let y = 0; y < this.viewportSize; y++) {
-			for (let x = 0; x < this.viewportSize; x++) {
-				this.states.push({
-					type: TileAreaLoaderCellStateType.Clear,
-					lastRenderType: TileAreaLoaderCellStateType.Empty,
-					localX: x,
-					localY: y,
-					x: -1,
-					y: -1,
-					tile: null
-				});
-			}
-		}
-	}
-
-	private getState(x: number, y: number): TileAreaLoaderCellState<T> {
-		return this.states[x + y * this.viewportSize];
 	}
 
 	private getTile(x: number, y: number): T {
@@ -132,49 +93,6 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 			const item = queue.shift();
 			this.loadTile(item.x, item.y);
 		}
-
-		this.markDirtyTileStates(min);
-	}
-
-	private markDirtyTileStates(viewportOrigin: Vec2): void {
-		for (let x = 0; x < this.viewportSize; x++) {
-			for (let y = 0; y < this.viewportSize; y++) {
-				const state = this.getState(x, y);
-				const tileX = x + viewportOrigin.x;
-				const tileY = y + viewportOrigin.y;
-				const oldTile = state.tile;
-				const newTile = this.getTile(tileX, tileY);
-
-				if (state.x !== tileX || state.y !== tileY || oldTile !== newTile) {
-					state.x = tileX;
-					state.y = tileY;
-					state.type = TileAreaLoaderCellStateType.Clear;
-					state.tile = this.getTile(tileX, tileY);
-				}
-			}
-		}
-	}
-
-	public getDirtyTileStates(): TileAreaLoaderCellState<T>[] {
-		const result: TileAreaLoaderCellState<T>[] = [];
-
-		for (const state of this.states) {
-			if (
-				state.type === TileAreaLoaderCellStateType.Clear &&
-				state.tile &&
-				state.tile.data !== null
-			) {
-				state.lastRenderType = TileAreaLoaderCellStateType.Empty;
-				state.type = TileAreaLoaderCellStateType.WithData;
-			}
-
-			if (state.type !== state.lastRenderType) {
-				result.push(state);
-				state.lastRenderType = state.type;
-			}
-		}
-
-		return result;
 	}
 
 	private async loadTile(x: number, y: number): Promise<void> {
@@ -207,33 +125,5 @@ export default class TileAreaLoader<T extends TileSource<any>> {
 			cached.delete();
 			this.tiles.delete(leastUsedKey);
 		}
-	}
-
-	public transformToArray(
-		quadOriginX: number,
-		quadOriginY: number,
-		quadSize: number,
-		array: TypedArray
-	): void {
-		const areaSize = this.getSizeInMeters();
-		const scale = quadSize / areaSize;
-		const originState = this.getState(0, 0);
-		const originPosition = MathUtils.tile2meters(originState.x, originState.y + this.viewportSize, this.zoom);
-
-		const transform = {
-			offsetY: (quadOriginX - originPosition.x) / areaSize,
-			offsetX: (quadOriginY - originPosition.y) / areaSize,
-			scaleX: scale,
-			scaleY: scale
-		};
-
-		array[0] = transform.offsetX;
-		array[1] = transform.offsetY;
-		array[2] = transform.scaleX;
-		array[3] = transform.scaleY;
-	}
-
-	public getSizeInMeters(): number {
-		return 40075016.68 / (1 << this.zoom) * this.viewportSize;
 	}
 }

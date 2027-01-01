@@ -5,6 +5,7 @@ import {StepsPerDay} from "./outbreak";
 import {getBelievers, Story} from "./progress";
 import type {Goods} from "../foraging";
 import {Note, Sign, Signs} from "./knocks";
+import type {GoalState} from "./goals";
 import type {Scenario} from "./scenario";
 import type {Level} from "./shopping";
 
@@ -115,6 +116,22 @@ export interface TownWords {
 	thirst: Record<'title' | 'gauge' | 'none', string> & Record<'drink', ButtonWords>;
 }
 
+/** What to do now (W7) */
+export interface GoalWords {
+	/** Once, when a new game begins: who one is and how long it has to be stood */
+	intro: string;
+	now: string;
+	today: string;
+	/** When nothing is left to do */
+	none: string;
+	states: Record<GoalState, string>;
+	/** `{n}` metres, and `{n}` kilometres */
+	distance: [string, string];
+	here: string;
+	/** By the `words` of a goal, or its id: what it says, and how it is done. `{water}` and `{food}` are how far one is */
+	items: Record<string, ButtonWords>;
+}
+
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
 export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
 
@@ -130,6 +147,7 @@ export interface Words {
 	knock: KnockWords;
 	night: NightWords;
 	town: TownWords;
+	goals: GoalWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -263,7 +281,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night, town}: Words, {events}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night, town, goals}: Words, {events, goals: list}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -350,6 +368,19 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	texts('town.theft', town?.theft, ['seen', 'driver'], 2);
 	texts('town.thirst', town?.thirst, ['title', 'gauge', 'none']);
 	texts('town.thirst', town?.thirst, ['drink'], 2);
+
+	texts('goals', goals, ['intro', 'now', 'today', 'none', 'here']);
+	texts('goals.states', goals?.states, ['done', 'missed', 'now', 'open', 'later']);
+	texts('goals', goals, ['distance'], 2);
+	const wanted = new Set(list.map(({id, words}) => words ?? id));
+	texts('goals.items', goals?.items, [...wanted], 2);
+	Object.keys(goals?.items ?? {}).forEach(name => need(wanted.has(name), `goals.items ${name}：沒有這個目標`));
+
+	for (const {id, words, done} of list) {
+		const [text = ''] = goals?.items?.[words ?? id] ?? [];
+		const counted = Object.keys(done?.have ?? done?.bought ?? {});
+		need((text.match(/\{(\w+)\}/g) ?? []).every(mark => counted.includes(mark.slice(1, -1))), `goals.items ${words ?? id}：有一個數字目標裡沒有`);
+	}
 
 	for (const name of ['missed', 'fled', 'turnedOutside', 'bittenOutside', 'takenIn']) {
 		const post = knock?.posts?.[name];

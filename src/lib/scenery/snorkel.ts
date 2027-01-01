@@ -12,7 +12,12 @@ export const SnorkelConfig = (config as unknown as {scenery: {snorkel: {
 	life: Record<'coral' | 'fan' | 'tube' | 'barrel' | 'grass' | 'rock' | 'fish' | 'manta' | 'turtle', string>;
 	/** The world under water where there is WebGPU (abyssal-garden/, #1118): where one comes in and the point looked at, in its own meters; seconds to wait for it;
 	 * meters from the water at which it is made ready and let go of again */
-	garden: {on: boolean; enter: number[]; seconds: number; near: number; far: number};
+	garden: {on: boolean; enter: number[]; seconds: number; near: number; far: number;
+		/** What swims in it (#1314), names of `models`: the fish of its schools in turn, `size` times as big as they are; the turtle, and for each
+		 * of them the middle of its round (x, y, z), its radius, where on it it begins, how fast (radians a second), its size, where in its stroke it begins, meters up and down;
+		 * `near`: meters within which they have their finer shape, `phone`: the share of that on a phone */
+		life: {fish: {model: string; size: number}[]; turtle: string; turtles: number[][]; near: number; phone: number};
+	};
 };};}).scenery.snorkel;
 
 /** The island's own meters from the reef line */

@@ -1,6 +1,6 @@
 import WalkCollision, {CollisionTile} from "~/app/controls/WalkCollision";
 import {createDead, Dead} from "~/lib/game/dead";
-import {getHouseFrame, placeAtHouse} from "~/lib/game/story/house";
+import {getHouseFrame, placeAtHouse, placeTowards} from "~/lib/game/story/house";
 import {choose, Guest, letOut, shutIn} from "~/lib/game/story/knocks";
 import {getSurvival} from "~/lib/game/story/survival";
 import {moveShutter} from "../../interiors/shutters";
@@ -20,6 +20,7 @@ interface World {
 	collision: WalkCollision;
 	herd: Dead[];
 	sounds: string[];
+	isInView(x: number, z: number): boolean;
 	run(seconds: number, guests: Guest[]): Guest[];
 	/** Metres behind the front, and to the right as seen from the street */
 	placeOf(at: {x: number; z: number}): {depth: number; right: number};
@@ -46,7 +47,8 @@ function build(): World {
 			herd.push(createDead(x, z, look, heading));
 			return herd[herd.length - 1];
 		},
-		isUp: (dead): boolean => herd.includes(dead)
+		isUp: (dead): boolean => herd.includes(dead),
+		isInView: (x, z): boolean => world.isInView(x, z)
 	});
 	const placeOf = ({x, z}: {x: number; z: number}): {depth: number; right: number} => ({
 		depth: -((x - frame.x) * frame.fx + (z - frame.z) * frame.fz) / scale,
@@ -59,8 +61,8 @@ function build(): World {
 		collision.openNear(start.x, start.z, () => Ground);
 	}
 
-	return {
-		scene, collision, herd, sounds, placeOf,
+	const world: World = {
+		scene, collision, herd, sounds, placeOf, isInView: () => false,
 		run: (seconds, guests): Guest[] => {
 			const felled: Guest[] = [];
 
@@ -84,6 +86,8 @@ function build(): World {
 			return placeOf(at);
 		}
 	};
+
+	return world;
 }
 
 const guestOf = (state: Guest['state'], id: string = 'a'): Guest => ({id, state, came: 3, since: 3, asked: 1});
@@ -112,6 +116,30 @@ test('somebody stands before the shut door, sent away they walk off down the str
 	world.run(60, [guest]);
 	expect(world.scene.bodies).toEqual([]);
 	expect(world.scene.isFrontShut).toBe(true);
+});
+
+test('who comes while one is at home walks up from the road, on the side one does not see, and only then is at the door (W7)', () => {
+	const {from} = scenario.outbreak.home;
+
+	for (const hidden of [0, 1]) {
+		const world = build();
+		const [seen, other] = [placeTowards(frame, from[1 - hidden], 27), placeTowards(frame, from[hidden], 27)];
+		world.isInView = (x, z): boolean => Math.hypot(x - seen.x, z - seen.z) < 5;
+		const guest = guestOf('waits');
+		world.run(3, []);
+		world.run(0.1, [guest]);
+
+		expect(Math.hypot(only(world).x - other.x, only(world).z - other.z) / scale).toBeLessThan(1);
+		expect(world.scene.isAtDoor(guest.id)).toBe(false);
+		world.run(30, [guest]);
+		expect(world.scene.isAtDoor(guest.id)).toBe(true);
+		expect(world.placeOf(only(world)).depth).toBeGreaterThan(1.5);
+
+		// and off again along the road, in front of the house all the time
+		choose(guest, 'sentAway', 3);
+		world.run(12, [guest]);
+		expect(world.placeOf(only(world)).depth).toBeLessThan(0);
+	}
 });
 
 test('let in they come through the door, never through a wall, and it is shut behind them', () => {

@@ -28,6 +28,8 @@ export default class GroundHeights {
 	public cutVersion: number = 0;
 	/** The cuttings of the scenery train (#1163), when there is one */
 	private cut: GroundCut = null;
+	/** What else is built on the ground: the town of the island (#1194) */
+	private readonly clearings: ((x: number, z: number) => boolean)[] = [];
 	private readonly keys: string[] = [];
 	private readonly corners: {x: number; z: number}[] = [];
 	private tileCount: number = -1;
@@ -80,9 +82,15 @@ export default class GroundHeights {
 		this.hasNewEarthworks = true;
 	}
 
-	/** Is this the ground of the track, where nothing grows. Mercator meters */
+	/** Where something is built, nothing grows. It changes neither the land nor its heights */
+	public addClearing(isCleared: (x: number, z: number) => boolean): void {
+		this.clearings.push(isCleared);
+		this.cutVersion++;
+	}
+
+	/** Is this the ground of the track, or otherwise built on, where nothing grows. Mercator meters */
 	public isCleared(x: number, z: number): boolean {
-		return !!this.cut?.isCleared(x, z);
+		return !!this.cut?.isCleared(x, z) || this.clearings.some(isCleared => isCleared(x, z));
 	}
 
 	/** For single places; the tiles behind it may have changed with every frame */
@@ -175,7 +183,7 @@ export default class GroundHeights {
 		this.hasWalls[ring] = hasWalls;
 	}
 
-	/** The ring a tile lies on, as in `Terrain.getTileParams`; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
+	/** The ring a tile lies on; the fine ones are found by each corner of it. -1 where nothing is drawn on the ground any more */
 	public getRing(centerX: number, centerZ: number, tileSize: number): number {
 		for (let ring = FineRings; ring < this.origins.length - 1; ring++) {
 			const {x, z} = this.origins[ring];

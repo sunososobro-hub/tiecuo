@@ -1,5 +1,6 @@
 import createCover, {Cover, BackStyle, BackText} from "~/app/three/gardenCover";
 import type {GardenRecord} from "~/app/three/gardenRecord";
+import type {GardenLife} from "~/app/three/gardenLife";
 import {createStatus, GardenState, GardenStatus, put} from "~/app/three/gardenStatus";
 import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
@@ -13,6 +14,8 @@ interface Game {
 	comeUp(): void;
 	/** Only on a phone: what is remembered of the garden there. It also has no Esc, so the way back is a button */
 	record?: GardenRecord;
+	/** The fish and turtles of the library for it (gardenLife.ts). Nothing waits for them */
+	loadLife?(): Promise<GardenLife>;
 }
 
 export interface Door {
@@ -21,8 +24,10 @@ export interface Door {
 	/** It can be entered, though one may have to wait for it */
 	readonly isOpen: boolean;
 	readonly status: Readonly<GardenStatus>;
-	/** Starts to make it ready, once */
-	prepare(): void;
+	/** Only what takes little memory is made ready, until `prepare` is called for the whole */
+	readonly isLight: boolean;
+	/** Starts to make it ready, once. `isLight`: the page, the shaders and the big models, not yet the world (#1281) */
+	prepare(isLight?: boolean): void;
 	/** Lets go of the graphics card and the memory, unless one is in */
 	release(): void;
 	/** Goes in as soon as it is ready. Resolves when one is back */
@@ -30,7 +35,7 @@ export interface Door {
 }
 
 /** abyssal-garden/bridge */
-type Garden = Window & {enterGarden?: () => void; parkGarden?: () => void; closeGarden?: () => void; hurryGarden?: () => void};
+type Garden = Window & {enterGarden?: () => void; parkGarden?: () => void; closeGarden?: () => void; hurryGarden?: () => void; growGarden?: () => void; giveLife?: (life: GardenLife) => void};
 
 /** Milliseconds */
 const Fade = 400;
@@ -45,14 +50,37 @@ export default function createDoor(game: Game): Door {
 	const status = createStatus();
 	let began = 0;
 	let isHurried = false;
+	let isLight = false;
+	/** The page was opened for the light part: each time it loads it waits to be told to go on */
+	let isToldToGrow = false;
 	let frame: HTMLIFrameElement = null;
 	let late = 0;
 	/** Lets the one who is in, or waits, out again */
 	let leave: () => void = null;
 	/** Tells the one who waits that it is ready */
 	let arrive: () => void = null;
+	let life: GardenLife = null;
+	let isLifeWanted = false;
 
 	const garden = (): Garden => frame.contentWindow as Garden;
+
+	/** As often as one likes: each page takes the first it gets, and one that loads anew has none */
+	const giveLife = (): void => {
+		if (life && frame) {
+			garden()?.giveLife?.(life);
+		}
+	};
+	const fetchLife = (): void => {
+		if (isLifeWanted || !game.loadLife) {
+			return;
+		}
+
+		isLifeWanted = true;
+		game.loadLife().then(got => {
+			life = got;
+			giveLife();
+		}).catch(error => console.error('garden life:', error));
+	};
 
 	const drop = (next: GardenState): void => {
 		const old = frame;
@@ -83,8 +111,22 @@ export default function createDoor(game: Game): Door {
 	};
 	const expect = (): void => {
 		clearTimeout(late);
+
+		// it stands still until someone wades in
+		if (isLight) {
+			return;
+		}
+
 		// a tab nobody looks at gets on slowly, and that is no fault
 		late = window.setTimeout(() => document.hidden ? expect() : fail('late'), SnorkelConfig.garden.seconds * 1000);
+	};
+	/** From the light part to the whole. What may take the page down is remembered from here on */
+	const grow = (): void => {
+		isLight = false;
+		began = performance.now();
+		game.record?.hold(true);
+		garden()?.growGarden?.();
+		expect();
 	};
 	const start = (): void => {
 		garden().enterGarden();
@@ -112,8 +154,13 @@ export default function createDoor(game: Game): Door {
 		} else if (what === 'step') {
 			status.step = String(e.data.what);
 			status.share = Number(e.data.share) || 0;
+			giveLife();
 
-			// the page may have come after one went under
+			// the page may have come after one waded in, or went under
+			if (isToldToGrow && !isLight) {
+				garden().growGarden?.();
+			}
+
 			if (isHurried) {
 				garden().hurryGarden?.();
 			}
@@ -197,21 +244,35 @@ export default function createDoor(game: Game): Door {
 			return state === 'ready' || state === 'loading';
 		},
 
+		get isLight(): boolean {
+			return state === 'loading' && isLight;
+		},
+
 		get status(): GardenStatus {
 			status.state = state;
 			return status;
 		},
 
-		prepare(): void {
+		prepare(asLight: boolean = false): void {
 			if (state !== 'none') {
+				if (this.isLight && !asLight) {
+					grow();
+				}
+
 				return;
 			}
 
 			state = 'loading';
 			began = performance.now();
 			isHurried = false;
+			fetchLife();
+			isLight = isToldToGrow = asLight;
 			Object.assign(status, createStatus());
-			game.record?.hold(true);
+
+			if (!isLight) {
+				game.record?.hold(true);
+			}
+
 			window.addEventListener('message', onMessage);
 			// not `display: none`, or it would have no size to make its pictures for
 			frame = put('iframe', 'position:fixed;inset:0;z-index:99990;width:100%;height:100%;border:0;background:#03202e;' +
@@ -231,7 +292,7 @@ export default function createDoor(game: Game): Door {
 					fail('page');
 				}
 			};
-			frame.src = `garden/index.html?from=${SnorkelConfig.garden.enter.join(',')}`;
+			frame.src = `garden/index.html?from=${SnorkelConfig.garden.enter.join(',')}${isLight ? '&wait' : ''}`;
 			expect();
 		},
 
@@ -245,6 +306,8 @@ export default function createDoor(game: Game): Door {
 			if (leave || !this.isOpen) {
 				return;
 			}
+
+			this.prepare();
 
 			const since = performance.now();
 			const cover = createCover(!!game.record);

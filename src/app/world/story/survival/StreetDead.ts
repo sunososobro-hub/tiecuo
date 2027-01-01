@@ -8,7 +8,7 @@ import {fleeHome, getWho} from "~/lib/game/story/knocks";
 import {getDay, isDark, Story} from "~/lib/game/story/progress";
 import type {Scenario} from "~/lib/game/story/scenario";
 import {
-	fellStray, getManner, getStepNoise, getWay, isDuskNear, isOfHorde, isStreetUnsafe, passStreet, skipStreet, Stray, StreetKept, wearDoor
+	fellStray, getManner, getStepNoise, getWay, getWayHome, isDuskNear, isOfHorde, isStreetUnsafe, passStreet, skipStreet, Stray, StreetKept, wearDoor
 } from "~/lib/game/story/streetDead";
 import {fillAll, NightWords, Words} from "~/lib/game/story/words";
 import {Tuning} from "~/lib/game/tuning";
@@ -30,6 +30,9 @@ const RoamWide = 14;
 const ShadeReach = 34;
 const ShadeFromHome = 14;
 const ShadeAgain = 20;
+/** Open country: after looking so long, seconds, it stands where it is no trouble, so far from the house, metres (W7) */
+const NoShadeAfter = 6;
+const OpenFromHome = 34;
 /** 估：走了這麼久還在原地附近，就繞路 */
 const StuckAfter = 1.2;
 const DetourTurn = 1.25;
@@ -301,7 +304,7 @@ export default class StreetDead {
 			}
 
 			isLooked = true;
-			const spot = this.findSpot(getWay(story.seed, stray), comeFrom.least, comeFrom.most, isOfHorde(stray));
+			const spot = this.findSpot(this.isNear(this.home.middle, HomeNear) ? getWayHome(story.seed, stray, this.scenario.outbreak.home.from) : getWay(story.seed, stray), comeFrom.least, comeFrom.most, isOfHorde(stray));
 
 			if (spot) {
 				Object.assign(stray, spot);
@@ -419,6 +422,18 @@ export default class StreetDead {
 				dead.haunt = {...spot, isStill: true};
 				body.rest = ShadeAgain;
 				return;
+			}
+		}
+
+		if (body.rest < -NoShadeAfter && !dead.haunt?.isStill) {
+			const {middle} = this.home;
+			const away = Math.atan2(at.z - middle.z, at.x - middle.x) + (Math.random() - 0.5);
+			const reach = Math.max(OpenFromHome * scale, Math.hypot(at.x - middle.x, at.z - middle.z));
+			const spot = {x: middle.x + Math.cos(away) * reach, z: middle.z + Math.sin(away) * reach};
+
+			if (this.isOpen(spot)) {
+				dead.haunt = {...spot, isStill: true};
+				body.rest = ShadeAgain * 3;
 			}
 		}
 	}

@@ -4,6 +4,6 @@ import type ThreeRenderSystem from "./ThreeRenderSystem";
 export const pickMode: {
 	/** A click or a tap on the ground shows its material; while off, a click takes the mouse as always */
 	isOn: boolean;
-	/** The new engine when it draws; the old one has no such thing */
+	/** The engine, once it draws */
 	renderer: ThreeRenderSystem | null;
 } = {isOn: false, renderer: null};

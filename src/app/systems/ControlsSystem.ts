@@ -11,7 +11,7 @@ import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
 import System from "../System";
-import type {DriveInput} from "~/lib/drivepad/drivepad";
+import type {DriveInput} from "../vehicles/drive";
 import SceneSystem from './SceneSystem';
 import Easing from "~/lib/math/Easing";
 import GroundControlsNavigator from "../controls/GroundControlsNavigator";
@@ -34,7 +34,6 @@ const MinMapStartPitch = MathUtils.toRad(35);
 const ClickSlop = 5;
 // A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
 const MaxStreetLinkDistance = 100;
-import {isThreeEngine} from "~/app/three/engineChoice";
 import GardenWalls from "~/app/controls/gardenWalls";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
@@ -143,7 +142,7 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, isThreeEngine(location.search));
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true);
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
 		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));
@@ -443,6 +442,11 @@ export default class ControlsSystem extends System {
 	}
 
 	/** Where the walking person faces, in radians: 0 is towards +x */
+	/** Somebody on foot turns round by so much, radians */
+	public turnWalk(by: number): void {
+		this.freeNavigator.yaw += by;
+	}
+
 	public get walkYaw(): number {
 		return this.freeNavigator?.yaw ?? 0;
 	}

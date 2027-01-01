@@ -30,7 +30,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyR', 'reload', Story, ['world/story/StoryView.ts']],
 	['KeyR', 'hunter eye', Dead, ['world/infection/HunterEye.ts']],
 	['KeyV', 'tilt the map', ['map'], ['controls/GroundControlsNavigator.ts']],
-	['KeyV', 'change view', [...Foot, 'swim', 'drive', 'fly'], ['controls/FreeControlsNavigator.ts']],
+	['KeyV', 'change view', [...Foot, 'swim', 'drive', 'fly'], ['controls/FreeControlsNavigator.ts', 'systems/RideSystem.ts']],
 	['KeyF', 'fly and land', Anywhere, ['systems/ControlsSystem.ts']],
 	['KeyM', 'mute', [...Alive, 'swim', 'drive'], ['controls/WalkSounds.ts']],
 	['KeyM', 'island map', Dead, ['ui/infection/IslandMap.ts']],

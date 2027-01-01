@@ -1,12 +1,16 @@
 {
   "version": "0.8.0",
-  "build": "7328be0d03138a47",
+  "build": "0b3d7876b0834ab1",
   "exports": [
     "ChoiceNames",
     "DitchClear",
     "MaterialNames",
+    "MostSlope",
+    "OccupantRules",
+    "Occupied",
     "PlacementRules",
     "RimBeyond",
+    "SnowDefaults",
     "Surfaces",
     "adjustRules",
     "apronRule",
@@ -14,6 +18,7 @@
     "buildBridgeDecks",
     "buildBridgeDecksInSteps",
     "classifyGround",
+    "clearWeedClumps",
     "clearWindows",
     "convertCommandsToLineString",
     "convertCommandsToPoints",
@@ -24,6 +29,7 @@
     "createCoast",
     "createDeckIndex",
     "createDitchClear",
+    "createDitchLines",
     "createDitches",
     "createEarthworks",
     "createEarthworksMap",
@@ -35,14 +41,18 @@
     "createHouses",
     "createJunctions",
     "createKeptSource",
+    "createLandFormMap",
+    "createLaneGraph",
     "createMapObjects",
     "createMapRoadSpace",
     "createMapboxReader",
+    "createOccupied",
     "createOverpassReader",
     "createPowerlines",
     "createRoadSpace",
     "createRoadSurface",
     "createShoreGround",
+    "createSnowMap",
     "createStreet",
     "createTerrariumSource",
     "createTileCoast",
@@ -75,7 +85,10 @@
     "getGroundGrid",
     "getGroundMaterials",
     "getHungDecks",
+    "getLandForm",
     "getNeighbourTileTypes",
+    "getOccupant",
+    "getOccupantRules",
     "getParapetSpans",
     "getPathParams",
     "getPathParamsFromTags",
@@ -89,6 +102,8 @@
     "getRoadStrips",
     "getShoreMarks",
     "getShoreOnTile",
+    "getSnowAmount",
+    "getSnowDefaults",
     "getSurface",
     "getSurroundingRules",
     "getSurroundings",
@@ -101,9 +116,11 @@
     "isDitchGround",
     "isInTaiwan",
     "isInWater",
+    "joinLaneGraphs",
     "keepOffRoads",
     "keepWeedsOffDitches",
     "layQuays",
+    "layoutParkingLot",
     "levelSea",
     "loadFineLand",
     "loadLandHeights",
@@ -113,6 +130,7 @@
     "movePolesOffRoads",
     "moveShore",
     "neighbourRules",
+    "packLaneGraph",
     "paintOverWindows",
     "parseGroundChoices",
     "pathRule",
@@ -127,6 +145,7 @@
     "stampArmour",
     "typeGround",
     "typeLines",
+    "unpackLaneGraph",
     "useEarthworks",
     "vectorTileTagTypes",
     "version",
@@ -138,9 +157,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 575964,
-      "gzip": 195066,
-      "sha256": "06c84bef346a6d1c4da93ada1f8614d82916d3a8dc8571f66e8be0b3e04b91c8"
+      "bytes": 605290,
+      "gzip": 207795,
+      "sha256": "7e8759a3e3c26187d6e64fa62f73431e6efd0dcb2681a2cac13a48eb1197ee2d"
     },
     "loader.js": {
       "bytes": 8946,
@@ -163,9 +182,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 14135,
-      "gzip": 4921,
-      "sha256": "b60c31073db34067b8df1c02f33f0cb5185b8f78797568f498149138187d28e1"
+      "bytes": 18779,
+      "gzip": 6417,
+      "sha256": "81a32bbd45a99cf3fa1fd82e016d50c7e196bc5b8325b951d1493793e29a8b95"
     },
     "buildings.d.ts": {
       "bytes": 11996,
@@ -188,9 +207,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 692,
-      "gzip": 290,
-      "sha256": "68e281502525d8361e4f59b4515920908375ed743ffdd606a9666c1fa6316150"
+      "bytes": 716,
+      "gzip": 295,
+      "sha256": "4be30c3574b66b4329e55cb67e9994d5316f34a89cb4fefc9ac826faa8a88cd7"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -208,14 +227,29 @@
       "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
     },
     "placement.d.ts": {
-      "bytes": 1657,
-      "gzip": 766,
-      "sha256": "40e5a4c333dadf16c328e963bfbe2ec1de14ebdd1415637d57c9955ffd3a7ecc"
+      "bytes": 2995,
+      "gzip": 1195,
+      "sha256": "ae5908d0f588356af24f553506319f3f3aad2cef348c8b98c63f8fc88a530181"
     },
     "ditches.d.ts": {
-      "bytes": 2552,
-      "gzip": 1036,
-      "sha256": "3875d3f0867d92341ffac33fd1192886469e83736c91d4bcc1e7291d264b92d8"
+      "bytes": 2704,
+      "gzip": 1046,
+      "sha256": "bb24e3425e3fd5c58992ed6de4b4d995f0ab4e7ffdb2efca8267048e8bf5f2cf"
+    },
+    "footprints.d.ts": {
+      "bytes": 1586,
+      "gzip": 689,
+      "sha256": "a92af4874e9634a80eaf2662ff2260e0a584be5cd2ab8e1bea43aa51c053d126"
+    },
+    "occupied.d.ts": {
+      "bytes": 1565,
+      "gzip": 703,
+      "sha256": "6a976cfabba0818dea47511950f24121780bab5b4fb98650f71a128ae16f723e"
+    },
+    "snow.d.ts": {
+      "bytes": 4359,
+      "gzip": 1613,
+      "sha256": "9616c4208a93314b485ae099692f7e125d602568c1e851c49e88ca9933e7537d"
     }
   }
 }

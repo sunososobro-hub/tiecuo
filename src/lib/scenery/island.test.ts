@@ -1,6 +1,5 @@
 // The files of tools/map/island through the same code as in the game (#1031)
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
-jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: (x: number, y: number, zoom: number): Promise<ArrayBuffer> => mockGetTile('map', zoom, x, y)
@@ -14,8 +13,10 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {Areas, getFloor, LandFile, readLand} from "./town";
+import {Area, AreaNames, getFloor, LandFile, readLand, setPaving} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
+
+const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
 const Folder = `${__dirname}/../../../tools/map/island`;
 const archives = Object.fromEntries(['map', 'heights'].map(name => {
@@ -149,6 +150,8 @@ test('the finer heights: the peak, the sea floor, nothing beyond', () => {
 });
 
 describe('the ground of the game', () => {
+	Areas.filter(area => area.paved).forEach(area => setPaving(area, new Uint8Array(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${area.paved.file}`)).buffer));
+
 	const map = getMapmoor().createEarthworksMap();
 	const heights = new TerrainHeightProvider(12, 13, {
 		fetchHeights: (x, y, zoom): Promise<Float32Array> => fine.addTo(new Float32Array(512 * 512), x, y, zoom), keepsFullSize: false

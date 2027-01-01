@@ -20,6 +20,7 @@ import startRecord from "~/app/startRecord";
 import {hasIslandMap} from "~/lib/scenery/island";
 import {loadIslandLand} from "~/app/terrain/islandLand";
 import getMapmoor from "~/lib/mapmoor";
+import type {TilePace} from "~/app/menu/storyEntry";
 
 /** How far the map is loaded, and how many tiles are kept */
 const {mapMeters, mapTiles} = startRecord.isLight ? LightReach : Limits[savesMemory ? device : 'computer'];
@@ -40,6 +41,13 @@ export default class TileSystem extends System {
 	public enableTerrainHeight: boolean = true;
 	/** Of the usual distance, by picture quality. Phones only */
 	public mapReach: number = 1;
+	/** No farther than this for now, meters; and how the others come one after the other. Only the survival story sets them (#1148) */
+	public mostMeters: number = Infinity;
+	public pace: TilePace = null;
+	/** So many are taken in in one frame */
+	public atOnce: number = 1;
+	/** Something that has come is still being built */
+	public isBuilding: boolean = false;
 
 	public postInit(): void {
 		this.objectsManager = this.systemManager.getSystem(TileObjectsSystem);
@@ -130,6 +138,11 @@ export default class TileSystem extends System {
 		this.tiles.delete(`${x},${y}`);
 	}
 
+	/** Nothing is wanted that is not here yet */
+	public get isWhole(): boolean {
+		return this.queue.length === 0 && this.arrived.length === 0 && [...this.tiles.values()].every(tile => tile.extrudedMesh);
+	}
+
 	public getTileByLocalId(localId: number): Tile {
 		for (const tile of this.tiles.values()) {
 			if (tile.localId === localId) {
@@ -190,22 +203,25 @@ export default class TileSystem extends System {
 
 		this.removeCulledTiles();
 
-		if (this.arrived.length > 0) {
-			countEvent('收圖磚');
-			measure('收圖磚', () => this.arrived.shift()());
+		if (this.arrived.length > 0 && (!this.pace || this.pace.mayTake(performance.now(), this.isBuilding))) {
+			for (const take of this.arrived.splice(0, this.atOnce)) {
+				countEvent('收圖磚');
+				measure('收圖磚', take);
+			}
 		}
 	}
 
 	private updateTiles(): void {
 		const camera = this.systemManager.getSystem(SceneSystem).objects.camera;
+		const far = Math.min(mapMeters * this.mapReach, this.mostMeters);
 
 		if (
 			!this.cameraFrustum ||
 			this.cameraFrustum.fov !== camera.effectiveFov ||
-			this.cameraFrustum.far !== mapMeters * this.mapReach ||
+			this.cameraFrustum.far !== far ||
 			this.cameraFrustum.aspect !== camera.aspect
 		) {
-			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, mapMeters * this.mapReach);
+			this.cameraFrustum = new Frustum(camera.effectiveFov, camera.aspect, 1, far);
 			this.cameraFrustum.updateViewSpaceVertices();
 		}
 
@@ -252,6 +268,16 @@ export default class TileSystem extends System {
 	}
 
 	public getNextTileToLoad(): QueueItem {
+		if (this.pace && this.queue.length > 0) {
+			const {position} = this.systemManager.getSystem(SceneSystem).objects.camera;
+			const [{position: {x, y}}] = this.queue;
+			const middle = MathUtils.tile2meters(x + 0.5, y + 0.5);
+
+			if (!this.pace.mayAsk(performance.now(), Math.hypot(middle.x - position.x, middle.y - position.z))) {
+				return undefined;
+			}
+		}
+
 		return this.queue.shift();
 	}
 
@@ -401,6 +427,15 @@ export default class TileSystem extends System {
 
 		for (let i = 0; i < tilesToRemove; i++) {
 			this.removeTile(tileList[i].tile.x, tileList[i].tile.y);
+		}
+	}
+
+	/** After a jump to somewhere else: what lies out of reach of the camera is not kept in case one walks back (#1100) */
+	public forgetFar(): void {
+		for (const tile of [...this.tiles.values()]) {
+			if (!tile.inFrustum && tile.distanceToCamera > mapMeters) {
+				this.removeTile(tile.x, tile.y);
+			}
 		}
 	}
 

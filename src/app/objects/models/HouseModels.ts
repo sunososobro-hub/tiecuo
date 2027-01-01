@@ -1,6 +1,5 @@
 import {getRoutes, getSurfaceAttributes, SurfaceAttributes} from "~/app/surfaces/surfaceRoutes";
 import houseParts from '~/resources/houseParts.json';
-import {isThreeEngine} from "~/app/three/engineChoice";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ModelPalette, {linearToSRGB} from "~/app/objects/models/ModelPalette";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -29,6 +28,8 @@ interface NamedModel {
 	model: ModelSourceBuffers;
 }
 
+/** The closed ground floor and the walls with marks baked in: `room_open` and `shell_plain` are used in their place */
+const Replaced = ['room', 'shell'];
 const Parts = houseParts as unknown as Record<string, {sockets: Record<string, Pose[]>}>;
 const Half = HouseWidth / 2;
 const FoundationDepth = 4;
@@ -42,7 +43,7 @@ const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
-/** A u below zero tells instanceGeneric that this vertex is on a wall with ceramic tiles */
+/** A u below zero tells `three/materials.ts` that this vertex is on a wall with ceramic tiles */
 const TiledOffset = 8;
 
 export const toLinear = (hex: number): Point => <Point>[16, 8, 0].map(shift => {
@@ -197,9 +198,9 @@ export default class HouseModels {
 		});
 	}
 
-	/** @param hasUpstairs the ground floor is empty and open to the stairs, which are drawn by themselves (three/interiors.ts) */
-	public static async loadDetailedModels(hasUpstairs: boolean = false): Promise<NamedModel[]> {
-		const names = Object.keys(Parts);
+	/** The ground floor is empty and open to the stairs, which are drawn by themselves (three/interiors.ts) */
+	public static async loadDetailedModels(): Promise<NamedModel[]> {
+		const names = Object.keys(Parts).filter(name => !Replaced.includes(name));
 		const geometries = await Promise.all(names.map(name => ModelLibrary.loadHousePart(name)));
 		const parts = new Map(names.map((name, i) => [name, geometries[i]]));
 		const routes = typeof location === 'undefined' ? {} : getRoutes(location.search);
@@ -211,12 +212,12 @@ export default class HouseModels {
 
 		return HouseRecipes.map((house, i) => ({
 			name: <Tile3DInstanceType>`house${i}`,
-			model: this.buildNear(house, i, parts, hasUpstairs ? 'room_open' : 'room', surfaces)
+			model: this.buildNear(house, i, parts, surfaces)
 		}));
 	}
 
 	private static buildNear(
-		house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>, room: string,
+		house: HouseRecipe, seed: number, parts: Map<string, GLBGeometry>,
 		surfaces: Map<string, SurfaceAttributes | undefined>
 	): ModelSourceBuffers {
 		const builder = new HouseBuilder(house.wall);
@@ -225,8 +226,9 @@ export default class HouseModels {
 			builder.addPart(parts.get(name), pose, tint, surfaces.get(name));
 		const sockets = (part: string, kind: string): Pose[] => Parts[part].sockets[kind] ?? [];
 
-		// Only the new renderer paints the bare shell. Keep the baked marks on the fallback renderer.
-		const shell = isThreeEngine(location.search) ? 'shell_plain' : 'shell';
+		const room = 'room_open';
+		// bare: three/houseMarks.ts paints the marks
+		const shell = 'shell_plain';
 
 		put('arcade', [0, 0, 0], house.wall);
 		put(room, [0, 0, 0]);

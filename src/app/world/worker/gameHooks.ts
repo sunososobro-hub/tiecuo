@@ -5,7 +5,7 @@ import {getRoadRank} from "~/lib/game/cars";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
-import {getHomeLots} from "~/lib/game/story/house";
+import {createYard, getHomeLots} from "~/lib/game/story/house";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -37,7 +37,7 @@ const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 
 /**
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here
- * @param hasLandmarks only the new engine draws the buildings with a model of their own (#462, #466)
+ * @param hasLandmarks the buildings with a model of their own are drawn (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
  * @param line the line it drives, where it is driven: the map's rail along it is left out
  * @param storyHome the player's house in the survival story (#1148); in no other game is there one
@@ -59,7 +59,7 @@ export function getGameParams(
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y)} : {}),
+			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: createYard(storyHome)} : {}),
 			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
 		}
 	};

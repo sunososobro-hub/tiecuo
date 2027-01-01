@@ -20,7 +20,7 @@ import type {Viewpoint} from "~/lib/game/streetView";
 import Menu from "~/app/menu/menuState";
 import session from "~/app/duel/session";
 import gameHud from "~/app/gameHud";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import {GameName} from "~/app/title";
 import {canFly, isHudHidden} from "~/app/firstVersion";
 import {getKeys} from "~/app/ui/keyHelp";
@@ -36,7 +36,7 @@ const getMouse = (): ['left' | 'right' | 'move', string][] => [
 	['move', '轉頭看']
 ];
 
-const isWalking = (): boolean => !sideways.isPhone && document.body.classList.contains('walking');
+const isWalking = (): boolean => !sideways.phone && document.body.classList.contains('walking');
 
 export interface GameMenuProps {
 	isOpen: boolean;
@@ -119,7 +119,7 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 			applied: (): string => gameHud.picture,
 			pick: (value): void => setQuality({...quality, statusValue: String(value)})
 		},
-		keys: (): [string, string][] => sideways.isPhone ? [] : getKeys(Menu.mode, isWalking(), canFly),
+		keys: (): [string, string][] => sideways.phone ? [] : getKeys(Menu.mode, isWalking(), canFly),
 		onClose
 	};
 

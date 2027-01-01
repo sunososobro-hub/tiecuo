@@ -40,9 +40,15 @@ describe('what the game hangs on the map', () => {
 		expect(getLots(tileX, tileY)).toHaveLength(1);
 		expect(getLots(tileX - 1, tileY)).toEqual([]);
 		expect(getGameParams(true).hooks.getLots).toBeUndefined();
+
+		// its yard is bare, and only there (W7)
+		const {isBare} = getGameParams(true, false, null, home).hooks;
+		const at = MathUtils.degrees2meters(home.lat, home.lon);
+		expect([isBare(at.x, at.y), isBare(at.x + 200, at.y)]).toEqual([true, false]);
+		expect(getGameParams(true).hooks.isBare).toBeUndefined();
 	});
 
-	test('landmarks take their site only with a key, and only in the new engine', () => {
+	test('landmarks take their site only with a key, and only where they are drawn', () => {
 		const {x, y} = MathUtils.degrees2meters(Tower.lat, Tower.lon);
 
 		expect(isTaken).toBeNull();

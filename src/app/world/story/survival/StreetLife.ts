@@ -86,6 +86,8 @@ const HeapsNear = 110;
 /** From the door of a shop, metres: nobody puts bags there */
 const DoorFree = 3.5;
 const LookEvery = 1;
+/** Metres: nearer than this one sees bags come out of nothing (W7) */
+const HeapSeen = 75;
 /** So near it is seen how the roadblock comes to be: then it waits, metres */
 const BuiltUnseen = 45;
 const RoadsAround = 330;
@@ -113,6 +115,9 @@ export default class StreetLife {
 	private wait: number = 0;
 	private readonly spots: Map<string, {spots: HeapSpot[]; isSettled: boolean}> = new Map();
 	private heaps: Pile[] = [];
+	/** Piles that have been drawn. Any other one waits until nobody looks, but not for whoever has just got here */
+	private readonly shown: Set<string> = new Set();
+	private isFresh: boolean = true;
 	private asked: {question: number; isAway: boolean} = {question: 0, isAway: true};
 	private theft: {scene: Theft; time: number} = null;
 	private actors: LinePerson[] = [];
@@ -165,6 +170,8 @@ export default class StreetLife {
 		this.passes = [];
 		this.due = [];
 		this.heaps = [];
+		this.shown.clear();
+		this.isFresh = true;
 		this.actors = [];
 		this.guards = [];
 		this.theft = null;
@@ -255,8 +262,10 @@ export default class StreetLife {
 	private keepHeaps({x, z, scale, day, begun, seed, isPhone}: StreetLifeNow): void {
 		const {rubbish} = this.numbers;
 
-		if (begun.garbageStops === undefined) {
+		// what the last truck still comes for does not lie there before it has gone
+		if (begun.garbageStops === undefined || this.passes.some(({kind}) => kind === 'garbage')) {
 			this.heaps = [];
+			this.isFresh = false;
 			return;
 		}
 
@@ -280,8 +289,23 @@ export default class StreetLife {
 				!fronts.some(({x: fx, z: fz, rotation, door, scale: s}) => Math.hypot(fx + Math.sin(rotation) * (door + s) - spot.x, fz + Math.cos(rotation) * (door + s) - spot.z) < DoorFree * s) &&
 				!(this.roadblock?.guards ?? []).some(guard => Math.hypot(guard.x - spot.x, guard.z - spot.z) < 3 * scale))
 			.sort((a, b) => away(a) - away(b))
-			.flatMap(spot => getPiles(spot, getHeapSize(this.numbers, begun, day, spot.draw), scale))
+			.flatMap(spot => getPiles(spot, getHeapSize(this.numbers, begun, day, spot.draw), scale)
+				.filter((_, i) => !this.isHeld(spot, i, away(spot) < HeapSeen * scale)))
 			.slice(0, isPhone ? rubbish.phoneMost : rubbish.most);
+		this.isFresh = false;
+	}
+
+	/** The `i`th pile of a heap would come out of nothing before the eyes of the player (W7) */
+	private isHeld(spot: HeapSpot, i: number, isNear: boolean): boolean {
+		const key = `${spot.x},${spot.z},${i}`;
+
+		if (!this.shown.has(key) && !this.isFresh && isNear && this.place.isInView(spot.x, spot.z)) {
+			return true;
+		}
+
+		this.shown.add(key);
+
+		return false;
 	}
 
 	/** Put there while nobody looks, and always in the same place */

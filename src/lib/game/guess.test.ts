@@ -1,11 +1,11 @@
-import {guessEntry} from './guessEntry';
 import {readTowns, Topology, whereIs} from './taiwanMap';
 import * as data from '../../resources/taiwanTowns.json';
 import {
-	applyGuess, copyText, DefaultGuessRules, distanceKm, GuessBoardGame, GuessGame, GuessRules, hitRate, LatLon,
+	applyGuess, copyText, DefaultGuessRules, distanceKm, GuessBoardGame, GuessGame, GuessRules, hitRate, isGuessScore, LatLon,
+	leastGuessSeconds, listenGuessEntry,
 	newGuessGame, next, passTime, pickCandidate, pickOnLanes, putPin, ready, revealed, send, toGuessScore, totalRate
 } from './guess';
-import {BoardGame} from './infectionScore';
+import {BoardGame, isPossible, toScore} from './infectionScore';
 import type {Lane} from './traffic';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const config = require('../../resources/config.json');
@@ -16,10 +16,24 @@ const place: LatLon = {lat: 24.9137, lon: 121.1457};
 afterEach(() => applyGuess());
 
 test('the numbers of config.json are those of the rules; bad ones keep the usual', () => {
-	expect(config.guess).toEqual(DefaultGuessRules);
+	// `entry` is the one that is turned on and off there
+	expect(config.guess).toEqual({...DefaultGuessRules, entry: expect.any(Boolean)});
 
 	applyGuess({rounds: 3, canWalk: true, halfKm: -1, lookSeconds: 'x'});
 	expect(GuessRules).toEqual({...DefaultGuessRules, rounds: 3, canWalk: true});
+});
+
+test('the entry shows only when the settings say so', () => {
+	const seen: boolean[] = [];
+	const stop = listenGuessEntry(isOn => seen.push(isOn));
+
+	for (const entry of [true, undefined, 'true', true, false]) {
+		applyGuess({entry});
+	}
+
+	stop();
+	applyGuess({entry: true});
+	expect(seen).toEqual([false, true, false, false, true, false]);
 });
 
 test('distance to hit rate', () => {
@@ -94,14 +108,10 @@ test('its own list, apart from the zombie one', () => {
 	expect(GuessBoardGame).not.toBe(BoardGame);
 	expect(toGuessScore(87.46)).toBe(875);
 	expect(toGuessScore(120)).toBe(1000);
-});
-
-test('the home page asks which way only when the entry is on', () => {
-	expect(guessEntry('', false)).toBe('zombie');
-	expect(guessEntry('', true)).toBe('choose');
-	expect(guessEntry('?zombie', true)).toBe('zombie');
-	expect(guessEntry('?room=AB12', true)).toBe('zombie');
-	expect(guessEntry('?guess', false)).toBe('guess');
+	expect(isGuessScore(875)).toBe(true);
+	expect(isGuessScore(toScore(1, 60))).toBe(false);
+	expect(isPossible(1000)).toBe(false);
+	expect(leastGuessSeconds()).toBe(50);
 });
 
 test('the borders name where a place is, and nothing at sea', () => {

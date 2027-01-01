@@ -10,7 +10,6 @@ import Config from "~/app/Config";
 import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
-import {isThreeEngine} from "~/app/three/engineChoice";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -105,8 +104,9 @@ export default class TileLoadingSystem extends System {
 		const mapWorkerSystem = this.systemManager.getSystem(MapWorkerSystem);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 
-		const queuedTile = tileSystem.getNextTileToLoad();
 		const worker = mapWorkerSystem.getFreeWorker();
+		// where they come one after the other, none is taken out of the line for nobody to make (#1148)
+		const queuedTile = worker || !tileSystem.pace ? tileSystem.getNextTileToLoad() : undefined;
 		const overpassEndpoint = this.getNextOverpassEndpoint();
 
 		if (queuedTile && worker && overpassEndpoint) {
@@ -154,8 +154,8 @@ export default class TileLoadingSystem extends System {
 		worker.requestTile(tile.x, tile.y, {
 			overpassEndpoint: overpassEndpoint,
 			isTerrainHeightEnabled: isTerrainHeightEnabled,
-			hasEarthworks: isTerrainHeightEnabled && isThreeEngine(location.search),
-			isForestDense: isThreeEngine(location.search),
+			hasEarthworks: isTerrainHeightEnabled,
+			isForestDense: true,
 			hasIsland: isIslandShown(),
 			townLand: getTownLand(tile.x, tile.y),
 			hasTrain: wantsTrain(location.search),
@@ -164,8 +164,7 @@ export default class TileLoadingSystem extends System {
 			...(wantsTrain(location.search) && Menu.mode === 'relax' && !isIslandShown() ?
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
-			// only the new engine draws them
-			...(isTerrainHeightEnabled && isThreeEngine(location.search) ? {
+			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)
 			} : {roadBridges: null, footbridges: null})
 		}).then(result => {

@@ -1,6 +1,6 @@
 {
 	"start": {"name": "桃園機場", "lat": 25.08, "lon": 121.23},
-	"home": {"name": "苗栗竹南", "lat": 24.68841, "lon": 120.880045, "facing": 270, "lot": 3},
+	"home": {"name": "苗栗竹南", "lat": 24.668219, "lon": 120.870186, "facing": 169, "lot": 3, "yard": 9, "drive": 16, "from": [97, 243], "car": {"out": 3, "right": -6}},
 	"time": {"lightSeconds": 480, "darkSeconds": 240},
 	"people": 23197511,
 	"incubation": {"least": 3, "mean": 6, "most": 12},
@@ -15,7 +15,7 @@
 	"goods": {"water": 1, "food": 0.9, "medicine": 0.6},
 	"ration": {"water": 2, "food": 2, "medicine": 1},
 	"queue": {"people": 8, "phonePeople": 5, "cars": 7, "phoneCars": 5},
-	"fuel": {"start": 0.5, "tankKm": 12, "fillSeconds": 3, "waitSeconds": 15},
+	"fuel": {"start": 0.7, "tankKm": 12, "fillSeconds": 3, "waitSeconds": 15},
 	"knock": {
 		"spread": 0.6,
 		"waitHours": 2.5,

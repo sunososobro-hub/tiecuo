@@ -6,8 +6,8 @@ import type {OwnLot} from "~/lib/tile-processing/tile3d/hooks";
 import type {Outbreak} from "./scenario";
 
 const Zoom = 16;
-/** 估：a new game begins so far before the front, metres: on the ground of the house, off the road */
-const DoorstepOut = 2.4;
+/** 估：a new game begins so far before the front, metres: in the yard, with the house and the car in sight (W7) */
+const DoorstepOut = 9;
 /** The middle of the small door along the front, metres to the right as seen from the street */
 export const DoorAlong = (HouseDoorway.left + HouseDoorway.right) / 2;
 
@@ -79,6 +79,24 @@ export function getWayIn(frame: HouseFrame, from: {x: number; z: number}, isOpen
 	return Math.abs(right - DoorAlong) < 0.3 ? at(PastDoor, DoorAlong) : at(AtDoor + 0.1, DoorAlong);
 }
 
+/** A place so many metres from the front in one of the directions of `from` */
+export const placeTowards = ({x, z, scale}: HouseFrame, way: number, metres: number): {x: number; z: number} => (
+	{x: x + Math.cos(MathUtils.toRad(way)) * metres * scale, z: z + Math.sin(MathUtils.toRad(way)) * metres * scale}
+);
+
+/** 估：車頭朝路這邊偏，弧度 */
+const ParkedTurn = 0.35;
+
+/** Where the car stands when a game begins (W7): clear of the house, so that one drives off without going back and forth. `heading` as atan2(dx, dz) */
+export function getParking(home: Home): {x: number; z: number; heading: number} {
+	const frame = getHouseFrame(home);
+	const {fx, fz} = frame;
+	const side = home.car.right < 0 ? -1 : 1;
+	const [along, out] = [Math.cos(ParkedTurn) * side, Math.sin(ParkedTurn)];
+
+	return {...placeAtHouse(frame, home.car.out, home.car.right), heading: Math.atan2(fz * along + fx * out, -fx * along + fz * out)};
+}
+
 /** The middle of the ground floor: what is `HomeRange` (stash.ts) from here is the house */
 export const getHouseMiddle = (frame: HouseFrame): {x: number; z: number} => placeAtHouse(frame, -(ArcadeDepth + HouseDepth) / 2 + 1);
 
@@ -88,6 +106,18 @@ export function getDoorstep(home: Home): {lat: number; lon: number; yaw: number}
 	const {x, z} = placeAtHouse(frame, DoorstepOut, DoorAlong);
 
 	return {...MathUtils.meters2degrees(x, z), yaw: MathUtils.toDeg(Math.atan2(-frame.fz, -frame.fx))};
+}
+
+/** The ground that belongs to the house: no tree of the map stands there (W7). Mercator metres north and east */
+export function createYard(home: Home): (x: number, z: number) => boolean {
+	const frame = getHouseFrame(home);
+	const side = HouseWidth / 2 + home.yard;
+
+	return (x, z): boolean => {
+		const {out, right} = findAtHouse(frame, {x, z});
+
+		return Math.abs(right) < side && out > -HouseDepth - home.yard && out < home.drive;
+	};
 }
 
 /** The house as a lot of the tile it stands in; none in all others */

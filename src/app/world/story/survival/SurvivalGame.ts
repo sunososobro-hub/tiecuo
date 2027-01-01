@@ -19,6 +19,7 @@ import {dayToTime, getStoryTuning, storyClock, timeToDay} from "../../../../lib/
 import {advanceStory, createStory, getDay, getDaySeconds, getEvents, getLightShare, getStage, isDark, Story} from "../../../../lib/game/story/progress";
 import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
+import {countGoal, getGoal, GoalNow, GoalTarget, listGoals, passGoals} from "../../../../lib/game/story/goals";
 import {getSurvival} from "../../../../lib/game/story/survival";
 import {createKnocks} from "../../../../lib/game/story/knocks";
 import {createStreet} from "../../../../lib/game/story/streetDead";
@@ -32,6 +33,7 @@ import MathUtils from "../../../../lib/math/MathUtils";
 import type {Owned} from "../../../systems/RideSystem";
 import CounterCard, {CardView} from "./CounterCard";
 import getVideo from "./getVideo";
+import GoalLine, {GoalView} from "./GoalLine";
 import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
@@ -62,17 +64,24 @@ export interface Here {
 	stash: Stash;
 	/** Those in the house have missed a meal */
 	isHungry: boolean;
+	/** Straight ahead, radians from north, clockwise: of the eyes, or of the car */
+	bearing: number;
 	useHome(): void;
 }
 
 /** What the parts of the story ask of the town; who is what and where a shop is, is answered here */
-export type SurvivalPlace = ShopCrowdPlace & StationPlace & StreetLifePlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
+export type SurvivalPlace = {
+	/** Every filling station the map is known to have around here */
+	getStations(): {x: number; z: number}[];
+} & ShopCrowdPlace & StationPlace & StreetLifePlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
 
 /** So near to the middle of the house one sees its rooms and no others, metres */
 const LampNear = 16;
 /** From the player: farther off nobody sees whether the dead go round a car, metres */
 const BlockReach = 90;
 
+/** Metres: farther than the dead come from, and than the player is from the house meanwhile */
+const HomeLand = 140;
 /** Before and behind the roadblock no car is left standing, metres */
 const ClearedRoad = 16;
 /** Seconds between two looks at which cars stand around */
@@ -82,6 +91,11 @@ const ToldFor = 0.15;
 /** Somebody without any water starves so many times as fast */
 const Parched = 4;
 const Thirsty = 0.5;
+
+/** Metres: nearer than this no arrow is needed */
+const Arrived = 15;
+/** Seconds between two looks at what has been done, and where the next place is */
+const GoalEvery = 0.5;
 
 const Bearings = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
 
@@ -98,6 +112,11 @@ export default class SurvivalGame {
 	private readonly phone: Phone;
 	private readonly caption = Partmoor.createCaption({bottom: 64, paused: () => Menu.open});
 	private readonly card = new CounterCard();
+	private readonly goalLine: GoalLine;
+	/** Done so far */
+	private readonly goals: string[];
+	private goalWait: number = 0;
+	private readonly targets: Partial<Record<GoalTarget, {x: number; z: number} | null>> = {};
 	private readonly shopCrowd: ShopCrowd;
 	private readonly keepPlaces = createPlaceKeeper();
 	/** What comes by, lies there and is heard in the street (W6) */
@@ -138,6 +157,8 @@ export default class SurvivalGame {
 		this.bought = saved?.bought ?? createBought();
 		this.read.push(...saved?.read ?? []);
 		this.water = saved?.water ?? 1;
+		this.goals = [...saved?.goals ?? []];
+		this.goalLine = new GoalLine(this.words.goals);
 		this.phoneWords = {...this.words, posts: [...this.words.posts]};
 		this.phone = new Phone({
 			words: this.phoneWords, read: this.read,
@@ -306,6 +327,13 @@ export default class SurvivalGame {
 		}
 	}
 
+	/** Around the player's house: there they come from open country too (W7) */
+	public isHomeLand(x: number, z: number): boolean {
+		const {middle, scene: {frame}} = this.home;
+
+		return Math.hypot(x - middle.x, z - middle.z) < HomeLand * frame.scale;
+	}
+
 	/** The lamp of the house, where it hangs; null until the house is there. `isNear`: the rooms one sees are its own */
 	public get lamp(): {x: number; z: number; floor: number; scale: number; isOn: boolean; isNear: boolean} | null {
 		const {scene} = this.home;
@@ -354,6 +382,8 @@ export default class SurvivalGame {
 		this.home.update(here, this.progress);
 		this.card.show(isDead(survivor) ? null : this.describeThirst(here, this.describeHere(here, now, street)));
 
+		this.keepGoals(here);
+
 		const {full, stash} = this.words.knock.home;
 
 		if (driven) {
@@ -368,6 +398,110 @@ export default class SurvivalGame {
 			];
 			this.card.showTank(isDead(survivor) ? null : survivor.food, full, notes.join('　'), true);
 		}
+	}
+
+	/** What has been done, what comes next and the way there (W7) */
+	private keepGoals(here: Here): void {
+		const {x, z, scale, seconds, survivor, stash, driven, bearing} = here;
+		const {goals: words} = this.words;
+		const {goals} = this;
+
+		if (isDead(survivor) || this.progress.over) {
+			this.goalLine.show(null);
+			return;
+		}
+
+		// not behind the loading screen, where it would run out unread
+		if (!this.read.includes('intro') && !document.querySelector('.pm-load')) {
+			this.read.push('intro');
+
+			// who comes back to a game of before knows it already
+			if (getDay(this.progress) < 0.5) {
+				this.caption.say(words.intro, {seconds: 9});
+			}
+		}
+
+		const day = getDay(this.progress);
+		const isHome = this.home.isInside(x, z);
+		const bought: GoalNow['bought'] = {};
+
+		for (const shop of this.bought.day === Math.floor(day) ? Object.values(this.bought.shops) : []) {
+			for (const [goods, count] of Object.entries(shop)) {
+				bought[goods as Goods] = (bought[goods as Goods] ?? 0) + count;
+			}
+		}
+
+		const away = (target: GoalTarget): number | null => {
+			const at = this.targets[target];
+
+			return at ? Math.hypot(at.x - x, at.z - z) / scale : null;
+		};
+		const now: GoalNow = {
+			hasPhone: this.phone.isUsed, away, bought,
+			have: {water: survivor.water + Math.floor(stash.water), food: survivor.meals + Math.floor(stash.meals), medicine: here.health.medicine + Math.floor(stash.medicine)},
+			isHome, isShut: isHome && this.home.isFrontShut && !(this.street.kept.isLampOn && this.hasPower),
+			tank: this.station.getKept(driven),
+			hasAnswered: this.home.knocks.guests.some(({state}) => state === 'livesHere' || state === 'shutIn' || state === 'sentAway')
+		};
+
+		this.goalWait -= seconds;
+
+		if (this.goalWait <= 0) {
+			this.goalWait = GoalEvery;
+			this.findTargets(here);
+
+			if (passGoals(this.scenario, this.progress, this.area, now, goals).length) {
+				this.place.save();
+			}
+		}
+
+		const goal = getGoal(this.scenario, this.progress, this.area, goals);
+		const describe = (one: typeof goal): [string, string] => {
+			const [text, note] = words.items[one.words ?? one.id];
+
+			return [fillAll(text, countGoal(one, now)), note];
+		};
+		const at = goal?.target && this.targets[goal.target];
+		const distance = goal?.target ? away(goal.target) : null;
+		let way: GoalView['way'] = null;
+
+		if (at && distance !== null && !(goal.target === 'home' && isHome)) {
+			const turn = Math.atan2(at.z - z, at.x - x) - bearing;
+			const [metres, kilometres] = words.distance;
+
+			way = distance < Arrived ? {turn: null, distance: words.here} : {
+				turn, distance: distance < 995 ? fillAll(metres, {n: Math.round(distance / 10) * 10}) : fillAll(kilometres, {n: (distance / 1000).toFixed(1)})
+			};
+		}
+
+		this.goalLine.show({
+			text: goal ? describe(goal)[0] : words.none, way, isDriving: driven !== null,
+			list: listGoals(this.scenario, this.progress, this.area, goals).map(({goal: one, state}) => {
+				const [text, note] = describe(one);
+
+				return {id: one.id, text, note, state};
+			})
+		});
+	}
+
+	/** The house; the nearest shop that still has something; and the filling station on the side of the shops, not one across the river */
+	private findTargets({x, z, lat, lon}: Here): void {
+		const [shop] = getPlaces().filter(place => ShopNames[place.shop] && this.isSelling(place))
+			.map(place => ({place, distance: distanceAndBearing(lat, lon, place.lat, place.lon).distance}))
+			.sort((a, b) => a.distance - b.distance);
+		const near = this.getHomeShop();
+		const far = (at: {x: number; z: number}): number => Math.hypot(at.x - x, at.z - z) + (near ? Math.hypot(at.x - near.x, at.z - near.z) : 0);
+		const [station = null] = this.place.getStations().sort((a, b) => far(a) - far(b));
+
+		if (shop) {
+			const at = MathUtils.degrees2meters(shop.place.lat, shop.place.lon);
+			this.targets.shop = {x: at.x, z: at.y};
+		} else {
+			this.targets.shop = null;
+		}
+
+		this.targets.station = station;
+		this.targets.home = this.home.scene.door;
 	}
 
 	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): StreetLifeNow {
@@ -614,6 +748,7 @@ export default class SurvivalGame {
 	private leaveShops(): void {
 		this.card.show(null);
 		this.card.showTank(null, '', '');
+		this.goalLine.show(null);
 		this.shopCrowd.clear();
 		this.station.clear();
 		this.life.clear();
@@ -636,6 +771,7 @@ export default class SurvivalGame {
 		this.jam = [];
 		this.jamWait = 0;
 		this.read.splice(0, this.read.length, ...this.read.filter(key => !/^(said|scene|roadblock) /.test(key)));
+		this.goals.length = 0;
 		this.phone.restart();
 		this.leaveShops();
 	}
@@ -667,7 +803,7 @@ export default class SurvivalGame {
 	}
 
 	public write(driven: Owned | null): Game['survival'] {
-		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept, water: this.water,
+		return {progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept, water: this.water, goals: this.goals,
 			...(this.life.roadblock ? {roadblock: this.life.roadblock} : {})};
 	}
 }

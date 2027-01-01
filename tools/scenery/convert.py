@@ -11,6 +11,7 @@ calls are left. Needs numpy, scipy, Pillow and meshoptimizer (pip). Options, all
   pixels  110   for a meter of a sign at most
   small   1.6   across; anything smaller is for the near file
   error   {"far": 0.03, "near": 0.012}  how far simplifying may move a surface
+  thin    0.07  long triangles narrower than this are left as they are: simplifying eats cords and rods (0: none)
   origin  [x,y,z] taken off all places; lift: added to y
 """
 import base64, ctypes, io, json, struct, sys
@@ -74,6 +75,13 @@ def simplify(position, color, uv, index, error):
 	call.argtypes = [ctypes.c_void_p, ctypes.c_void_p, size, ctypes.c_void_p, size, size, ctypes.c_void_p, size, ctypes.c_void_p, size, ctypes.c_void_p, size, number, ctypes.c_uint, ctypes.c_void_p]
 	count = call(out.ctypes.data, index.ctypes.data, len(index), position.ctypes.data, len(position), 12, extra.ctypes.data, 20, weights.ctypes.data, 5, None, 3, error / span, 0, None)
 	return out[:count] if count else index
+
+def thin_ones(position, index, width):
+	"""Which triangles are long slivers, as the sides of a cord: over 0.4 long and narrower than `width`"""
+	tri = position[index.reshape(-1, 3)]
+	edges = np.linalg.norm(tri - np.roll(tri, 1, 1), axis=2).max(1)
+	area = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+	return (edges > 0.4) & (area < width * edges)
 
 def put_on_sheet(pictures):
 	"""Rows of pictures, the tallest first. Gives the sheet and where each one lies"""
@@ -180,7 +188,10 @@ def main(source, folder, area, options=None):
 		near = lie_in(low, high, opt.get('inside', [])) | (np.linalg.norm(high - low, axis=1) < opt.get('small', 1.6))
 		kind = 'plain' if image is None else 'sheet' if once else f'tile{image}'
 		metal = image is None and m['metalness'] > 0.2
-		look = (kind, 'glow' if lit and image is None else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
+		# a picture on something carved, whose corners are smoothed, and not on a wall
+		face = np.cross(position[1::3] - position[::3], position[2::3] - position[::3]); face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)
+		carved = image is not None and not m['flat'] and not lit and np.abs((face * normal[::3]).sum(1)).mean() < 0.97
+		look = (kind, 'glow' if lit and image is None else 'round' if carved else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
 		for where, mask in (('far', ~near & ~gone), ('near', near & ~gone)):
 			keep = np.repeat(mask[part], 3)
 			if keep.any():
@@ -213,7 +224,9 @@ def main(source, folder, area, options=None):
 			columns, grids = [position, color, uv], [0.001, 1 / 255, 1 / 2048]
 			if look[1] == 'round': columns.append(normal); grids.append(0.05)
 			first, index = weld(columns, grids)
-			index = simplify(position[first], color[first], uv[first] if look[0] != 'plain' else uv[first] * 0, index, opt.get('error', {}).get(where, 0.02))
+			thin = thin_ones(position[first], index, opt.get('thin', 0))
+			rest = simplify(position[first], color[first], uv[first] if look[0] != 'plain' else uv[first] * 0, index.reshape(-1, 3)[~thin].reshape(-1), opt.get('error', {}).get(where, 0.02))
+			index = np.concatenate([rest, index.reshape(-1, 3)[thin].reshape(-1)])
 			used, index = np.unique(index, return_inverse=True); first = first[used]
 			groups.append({'name': '_'.join([look[1], look[0]] + (['metal'] if look[2] else [])), 'image': None if look[0] == 'plain' else look[0], 'roughness': 0.5 if look[2] else 0.85,
 				'metalness': 0.35 if look[2] else 0, 'twoSided': look[3], 'cutout': look[4], 'position': position[first], 'normal': normal[first], 'uv': uv[first], 'color': color[first], 'index': index.reshape(-1)})

@@ -8,6 +8,6 @@ export interface TrainHandle {
 	readonly canLeave: boolean;
 	/** Where one stands after getting out, or null when there is nowhere */
 	exit(): {x: number; z: number} | null;
-	/** The line under the picture: speed, station, keys */
+	/** The line under the picture: speed, stations, keys */
 	readonly words: string;
 }

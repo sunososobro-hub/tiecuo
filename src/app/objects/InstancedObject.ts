@@ -1,18 +1,12 @@
 import RenderableObject3D from "~/app/objects/RenderableObject3D";
-import AbstractMesh from "~/lib/renderer/abstract-renderer/AbstractMesh";
-import AbstractRenderer from "~/lib/renderer/abstract-renderer/AbstractRenderer";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
 import {InstanceStructureSchema} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import AbstractAttributeBuffer from "~/lib/renderer/abstract-renderer/AbstractAttributeBuffer";
-import {RendererTypes} from "~/lib/renderer/RendererTypes";
 
 export default abstract class InstancedObject extends RenderableObject3D {
 	protected abstract schema: InstanceStructureSchema;
-	public mesh: AbstractMesh = null;
 	protected instanceBuffers: ModelSourceBuffers;
 	private interleavedBuffer: Float32Array = new Float32Array(1);
-	protected interleavedAttributeBuffer: AbstractAttributeBuffer = null;
 	public instanceCount: number = 0;
 	private placedAt: [x: number, y: number, z: number] = [NaN, 0, 0];
 
@@ -32,11 +26,6 @@ export default abstract class InstancedObject extends RenderableObject3D {
 	public setInstancesInterleavedBuffer(interleavedBuffer: Float32Array): void {
 		this.interleavedBuffer = interleavedBuffer;
 		this.instanceCount = interleavedBuffer.length / this.schema.componentsPerInstance;
-
-		if (this.mesh && this.interleavedAttributeBuffer) {
-			this.interleavedAttributeBuffer.setData(this.interleavedBuffer);
-			this.mesh.instanceCount = this.instanceCount;
-		}
 	}
 
 	/**
@@ -60,29 +49,7 @@ export default abstract class InstancedObject extends RenderableObject3D {
 
 	public setModel(instanceBuffers: ModelSourceBuffers): void {
 		this.instanceBuffers = instanceBuffers;
-
-		// Will be created again before the next frame
-		this.mesh?.delete();
-		this.mesh = null;
-		this.interleavedAttributeBuffer = null;
 	}
-
-	public isMeshReady(): boolean {
-		return this.mesh !== null;
-	}
-
-	public updateMesh(renderer: AbstractRenderer): void {
-		if (!this.mesh) {
-			this.interleavedAttributeBuffer = renderer.createAttributeBuffer({
-				data: this.interleavedBuffer,
-				usage: RendererTypes.BufferUsage.DynamicDraw
-			});
-
-			this.mesh = this.createMesh(renderer);
-		}
-	}
-
-	protected abstract createMesh(renderer: AbstractRenderer): AbstractMesh;
 
 	public getInstancesAABB(interleavedBuffer: Float32Array): AABB3D {
 		const modelBoundingBox = this.instanceBuffers.boundingBox;

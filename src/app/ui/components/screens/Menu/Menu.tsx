@@ -11,15 +11,14 @@ import {Counties} from "../../../../../lib/game/counties";
 import {listGames, resume, setAside} from "../../../../../lib/game/slots";
 import {describeSurvivor} from "../../../../../lib/game/hunger";
 import {DAY} from "../../../../../street/story";
-import sideways from "~/app/sideways/sideways";
+import sideways from "~/app/sideways";
 import ZombieBoard from "./ZombieBoard";
 import DuelPanel from "./DuelPanel";
-import TitleSign from './TitleSign';
-import ModeList, {ModeListKeys} from './ModeList';
+import HomePage, {HomeKeys} from './HomePage';
 import useArt from './useArt';
-import {GuessStart, ModeChoice} from './GuessPages';
+import {GuessBoard, GuessStart} from './GuessPages';
 import {listenGuessEntry} from "../../../../../lib/game/guess";
-import {GuessEntry, guessEntry} from "../../../../../lib/game/guessEntry";
+import {HomeAction} from "../../../../../lib/game/homeActions";
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
@@ -36,8 +35,6 @@ const oneOf = <T, >(list: readonly T[]): T => list[Math.floor(Math.random() * li
  * earlier games are hidden, not gone. True brings them back
  */
 const FullPeople: boolean = false;
-/** Driving is hidden for now, not gone (#562). True brings its entry back */
-const HasRace: boolean = false;
 // everything is rolled, nothing is picked (#292)
 const roll = (): Who => FullPeople ? {
 	seed: newSeed(), sex: oneOf<Sex>(['male', 'female']), age: oneOf(AgeBands), county: oneOf(Object.keys(Counties))
@@ -231,14 +228,13 @@ const MenuScreen: React.FC = () => {
 	const [asking, setAsking] = useState(false);
 	const [page, setPage] = useState<'home' | 'choose' | 'continue'>('home');
 	const [settings, setSettings] = useState(false);
-	const [board, setBoard] = useState(false);
+	const [board, setBoard] = useState<'zombie' | 'guess' | null>(null);
 	const [hasDuel, setHasDuel] = useState(false);
 	// an invitation, or 「再玩一場」 after a round
 	const [duel, setDuel] = useState(() => /[?&](room|duel)\b/.test(location.search));
 
 	useEffect(() => listenDuel(setHasDuel), []);
 
-	const scene = useArt('home-bg.jpg');
 	// asked for with the home page, so that they are there when the page is opened (#427)
 	const chooseScene = useArt(FullPeople ? 'choose-bg.jpg' : null, null);
 	const choosePlate = useArt(FullPeople ? 'choose-panel.webp' : null, null);
@@ -258,7 +254,7 @@ const MenuScreen: React.FC = () => {
 		if (Menu.paused) {
 			setPage('home');
 			setSettings(false);
-			setBoard(false);
+			setBoard(null);
 			setReplacing(null);
 			setWarning(false);
 			setAsking(false);
@@ -267,19 +263,16 @@ const MenuScreen: React.FC = () => {
 		setOpen(Menu.open);
 	}), []);
 
-	/** 「猜地點」 (#1100): which way was chosen, null before */
-	const [way, setWay] = useState<GuessEntry>(null);
+	/** The start page of 「看點猜點」 (#1100) is up. `?guess` leads there whether its entry is shown or not */
+	const [isGuessing, setGuessing] = useState(() => !Menu.started && new URLSearchParams(location.search).has('guess'));
 	const [hasGuess, setHasGuess] = useState(false);
 
 	useEffect(() => listenGuessEntry(setHasGuess), []);
 
-	// only over a fresh home page: a game going on is not asked
-	const entry: GuessEntry = Menu.started ? 'zombie' : way ?? guessEntry(location.search, hasGuess);
-
-	const modes = useRef<ModeListKeys>(null);
+	const keys = useRef<HomeKeys>(null);
 	/** Something lies over the home page: its list takes no keys */
 	const isCovered = useRef(false);
-	isCovered.current = entry !== 'zombie' || warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
+	isCovered.current = isGuessing || warning || asking || !!replacing || !!board || settings || (duel && hasDuel && !Menu.started);
 
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
@@ -290,12 +283,12 @@ const MenuScreen: React.FC = () => {
 		const hold = (e: KeyboardEvent): void => {
 			if (e.code === 'Escape') {
 				setSettings(false);
-				setBoard(false);
+				setBoard(null);
 				setReplacing(null);
 				setWarning(false);
 				setAsking(false);
 			} else if (!isCovered.current) {
-				modes.current?.key(e);
+				keys.current?.key(e);
 			}
 
 			e.stopImmediatePropagation();
@@ -306,7 +299,7 @@ const MenuScreen: React.FC = () => {
 	}, [open]);
 
 	// the home page is seen as the phone is held, everything after it sideways (#973)
-	useLayoutEffect(() => sideways.holdUpright(open && page === 'home'), [open, page]);
+	useLayoutEffect(() => sideways.hold(open && page === 'home' ? 'portrait' : 'landscape'), [open, page]);
 
 	useEffect(() => {
 		if (open && page === 'home') {
@@ -412,69 +405,52 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
-	/** The modes of the home page, in the order shown: a new one is a new line here */
-	const homeModes: PartmoorMode[] = [{
-		id: 'infect', label: '當殭屍', sub: '▶\uFE0E 點這裡開始', stat: 'home-infect', onPick: (): void => {
-			sideways.start();
-			play('infect');
-		}
-	}, {
-		id: 'resume', label: '繼續', stat: 'home-resume', hidden: !Menu.started, onPick: (): void => {
+	/** What the code names in "home" of config.json do, and what only the running game knows of them (`homePage.test.ts`) */
+	const actions: Record<HomeAction, PartmoorHomeAction> = {
+		resume: {hidden: !Menu.started, onPick: (): void => {
 			sideways.start();
 			Menu.back();
-		}
-	}, {
-		id: 'race', label: '飆車', stat: 'home-race', hidden: !HasRace, onPick: (): void => play('race')
-	}, {
+		}},
+		infect: (): void => {
+			sideways.start();
+			play('infect');
+		},
+		race: (): void => play('race'),
 		// still being made (#804): the whole row can be hidden by the settings
-		id: 'survival', label: '打殭屍', sub: survival === 'trial' ? '開發中' : '', stat: 'home-survival',
-		hidden: survival === 'hidden', onPick: (): void => {
+		survival: {hidden: survival === 'hidden', sub: survival === 'full' ? '' : undefined, onPick: (): void => {
 			if (!hasKept) {
 				startSurvival(false);
 			} else {
 				setAsking(true);
 			}
-		}
-	}, {
-		id: 'relax', label: '放鬆', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
-	}, {
-		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
+		}},
+		relax: {sub: sceneryTag, onPick: goToIsland},
+		guess: {hidden: !hasGuess, onPick: (): void => {
+			// a game is going on in this page: it starts from a fresh load
+			if (Menu.started) {
+				location.assign(`${location.pathname}?guess`);
+			} else {
+				setGuessing(true);
+			}
+		}},
+		duel: {hidden: !hasDuel, onPick: (): void => {
 			// a game is going on in this page: a room starts from a fresh load
 			if (Menu.started) {
 				location.assign(`${location.pathname}?duel`);
 			} else {
 				setDuel(true);
 			}
-		}
-	}, {
-		id: 'board', label: '排行榜', stat: 'home-board', onPick: (): void => setBoard(true)
-	}, {
-		id: 'settings', label: '設定', stat: 'home-settings', onPick: (): void => setSettings(true)
-	}];
+		}},
+		board: (): void => setBoard('zombie'),
+		'guess-board': {hidden: !hasGuess, onPick: (): void => setBoard('guess')},
+		settings: (): void => setSettings(true)
+	};
 
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
-		{/* the key visual is reserved, not MIT: src/resources/reserved (#328, #424) */}
-		{page !== 'choose' && <>
-			<div className={classes.art}>
-				{scene && <img className={classes.scene} src={scene} alt={''} draggable={false}/>}
-			</div>
-			{page === 'home' && <div className={classes.shade}/>}
-			<TitleSign className={classes.sign}/>
-		</>}
-		{page === 'home' && <div className={classes.column}>
-			<p className={classes.tagline}>當第一個殭屍，把附近的人都咬成同伴</p>
-			<ModeList ref={modes} className={classes.modes} items={homeModes} footer={<div className={classes.foot}>
-				<Progress/>
-				<CreditLine/>
-			</div>}/>
-		</div>}
-		{/* the age rating and the notice (#817): over nothing that is pressed */}
-		{page === 'home' && <>
-			<span className={classes.rating} role={'img'} aria-label={'輔15 級'}>輔<b>15</b></span>
-			<span className={classes.notice}>純屬虛構</span>
-		</>}
-		{page === 'home' && <a data-stat='home-market' className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
+		{page !== 'choose' && <HomePage
+			ref={keys} actions={page === 'home' ? actions : null} boxes={{progress: <Progress/>, credit: <CreditLine/>}}
+		/>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>
 			<div className={classes.games}>
@@ -493,16 +469,14 @@ const MenuScreen: React.FC = () => {
 			scene={chooseScene} plate={choosePlate} onBack={(): void => setPage('home')}
 			onChoose={choose}
 		/>}
-		{page === 'home' && entry === 'choose' && <ModeChoice
-			onZombie={(): void => setWay('zombie')} onGuess={(): void => setWay('guess')}
-		/>}
-		{page === 'home' && entry === 'guess' && <GuessStart
+		{page === 'home' && isGuessing && <GuessStart
 			onStart={(): void => {
+				setGuessing(false);
 				sideways.start();
 				Menu.close({who: roll(), place: StartPlaces.guess, mode: 'guess'});
 				close();
 			}}
-			onBack={(): void => setWay(hasGuess ? 'choose' : 'zombie')}
+			onBack={(): void => setGuessing(false)}
 		/>}
 		{warning && <div className={classes.confirm} role={'dialog'} aria-modal={true}>
 			<div>
@@ -544,7 +518,8 @@ const MenuScreen: React.FC = () => {
 				<button data-stat='replace-cancel' onClick={(): void => setReplacing(null)}>取消</button>
 			</div>
 		</div>}
-		{board && page === 'home' && <ZombieBoard onClose={(): void => setBoard(false)}/>}
+		{board === 'zombie' && page === 'home' && <ZombieBoard onClose={(): void => setBoard(null)}/>}
+		{board === 'guess' && page === 'home' && <GuessBoard onClose={(): void => setBoard(null)}/>}
 		{duel && hasDuel && page === 'home' && !Menu.started && <DuelPanel onClose={(): void => setDuel(false)} onAlone={(): void => {
 			setDuel(false);
 			sideways.start();

@@ -3,6 +3,7 @@
 // 自己寫 劇本設定：partmoor 沒有劇情階段的零件；看得出別款也能用再抽過去
 
 import type {Goods} from "../foraging";
+import {findGoalMistakes, Goal} from "./goals";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
 import {DeadNumbers, findDeadMistakes} from "./streetDead";
 import {findTownMistakes, TownNumbers} from "./town";
@@ -60,10 +61,21 @@ export interface StoryEvent {
 	perDay?: number;
 }
 
+/** Metres around the house, and out of its front towards the road, in which no tree of the map stands (W7) */
+export interface Yard {
+	yard: number;
+	drive: number;
+}
+
 export interface Outbreak {
 	start: Spot;
 	/** The player's house: the middle of its front, the way that looks (degrees from north, clockwise), and which house it is */
-	home: Spot & {facing: number; lot: number};
+	home: Spot & {facing: number; lot: number} & Yard & {
+		/** Where people come from along the road, and the dead: degrees from north, clockwise, as seen from the front (W7) */
+		from: number[];
+		/** The car at the beginning: metres before the front, and to the right as seen from the road. It looks away from the door (W7) */
+		car: {out: number; right: number};
+	};
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
 	/** Hours */
@@ -106,6 +118,8 @@ export interface Scenario {
 	outbreak: Outbreak;
 	stages: Stage[];
 	events: StoryEvent[];
+	/** What the player is told to do, and when (W7) */
+	goals: Goal[];
 }
 
 const Share: Range = [0, 1];
@@ -114,7 +128,7 @@ const Spots = {lat: [21, 27] as Range, lon: [118, 123] as Range};
 
 const OutbreakRanges: Record<string, Record<string, Range>> = {
 	start: Spots,
-	home: {...Spots, facing: [0, 360], lot: [1, 1e6]},
+	home: {...Spots, facing: [0, 360], lot: [1, 1e6], yard: [4, 40], drive: [4, 60]},
 	time: {lightSeconds: [60, 7200], darkSeconds: [30, 7200]},
 	incubation: {least: [0.25, 240], mean: [0.25, 240], most: [0.25, 240]},
 	spread: {bitesPerDay: [0, 50], killedPerBite: Share, fledShare: Share},
@@ -143,7 +157,8 @@ const isObject = (value: any): boolean => typeof value === 'object' && value !==
 const list = (value: any): any[] => Array.isArray(value) ? value : [];
 
 /** Everything wrong with the three files, a line for each; empty when they are fine */
-export function findMistakes(outbreak: any, stages: any, events: any): string[] {
+/** @param goals left out: they are not looked at */
+export function findMistakes(outbreak: any, stages: any, events: any, goals?: any): string[] {
 	const found: string[] = [];
 
 	const text = (where: string, value: unknown): void => {
@@ -200,13 +215,24 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 
 	for (const [part, ranges] of Object.entries(OutbreakRanges)) {
 		const named = part === 'start' || part === 'home';
-		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : []]);
+		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : [], ...part === 'home' ? ['from', 'car'] : []]);
 		Object.entries(ranges).forEach(([key, range]) => number(`outbreak.${part}.${key}`, outbreak?.[part]?.[key], range));
 
 		if (named) {
 			text(`outbreak.${part}.name`, outbreak?.[part]?.name);
 		}
 	}
+
+	const ways = list(outbreak?.home?.from);
+
+	// whoever comes walks straight to the front: not through the house
+	if (!ways.length || !ways.every(way => typeof way === 'number' && Math.cos((way - outbreak.home.facing) * Math.PI / 180) > 0.05)) {
+		found.push('outbreak.home.from：至少一個方位（度），而且都要在大門那一面');
+	}
+
+	keys('outbreak.home.car', outbreak?.home?.car, ['out', 'right']);
+	number('outbreak.home.car.out', outbreak?.home?.car?.out, [2.5, 30]);
+	number('outbreak.home.car.right', outbreak?.home?.car?.right, [-30, 30]);
 
 	number('outbreak.people', outbreak?.people, [1000, 1e9]);
 
@@ -352,16 +378,20 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 		}
 	});
 
+	if (goals !== undefined) {
+		found.push(...findGoalMistakes(goals, eventIds));
+	}
+
 	return found;
 }
 
-/** The three files as one, or an error with everything that is wrong */
-export function readScenario(outbreak: any, stages: any, events: any): Scenario {
-	const mistakes = findMistakes(outbreak, stages, events);
+/** The four files as one, or an error with everything that is wrong */
+export function readScenario(outbreak: any, stages: any, events: any, goals: any): Scenario {
+	const mistakes = findMistakes(outbreak, stages, events, goals ?? null);
 
 	if (mistakes.length) {
 		throw new Error(`survival:\n${mistakes.join('\n')}`);
 	}
 
-	return {outbreak, stages, events};
+	return {outbreak, stages, events, goals};
 }

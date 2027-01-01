@@ -18,6 +18,13 @@ export const HidingModels = [
 ];
 /** Put into rooms of a home that has too few of these, the big one where there is room for it */
 const ExtraHidingPlaces = ['wardrobe', 'prop_trunk'];
+/** Where these find no room either, narrower ones are tried too: among what stands there, then instead of a piece of the rest */
+const NarrowHidingPlaces = ['wardrobe', 'prop_trunk', 'costume_rack', 'staff_locker'];
+const TheRest = ['folding_screen', 'bookcase', 'display_case', 'theatre_seat', 'luggage_pile', 'cargo_crates'];
+/** Downstairs, where there is nothing to hide in: one eats in the living room of a house too small for a kitchen */
+const DiningPlaces = ['kitchen_cupboard', 'round_table'];
+/** So many places of a piece that would be in the way are looked at before giving up */
+const PlacesInTheWay = 3;
 /** So often a living room is furnished until there is a sofa in it */
 const LivingRoomTries = 5;
 
@@ -42,6 +49,8 @@ const getStairEnds = (flight: Flight, unit: number): Point[] => (
 function getRoom({storeys, flights, unit}: House, level: number, index: number, door: Door, avoided: number[][][]): OpenedBuilding {
 	const {rooms, partitions, floorHeight, ceilingHeight} = storeys[level];
 	const sides = rooms[index];
+	// the ends of the stairs reach farther than a wall has to stay away: behind it they are in nobody's way
+	const steps = flights.slice(0, 1).filter(f => isInRing(...getStrip(f, f.run / 2, f.run / 2, 0, 0)[0], getCorners(sides)));
 
 	return {
 		walls: sides.map(({ax, az, bx, bz, inX, inZ, inset}) => {
@@ -50,7 +59,7 @@ function getRoom({storeys, flights, unit}: House, level: number, index: number, 
 			return {ax: ax - inX * back, az: az - inZ * back, bx: bx - inX * back, bz: bz - inZ * back, inX, inZ};
 		}),
 		floor: coverFloor(getCorners(sides)),
-		taken: [...partitions.map(p => getThreshold(p, unit)), ...flights.slice(0, 1).flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
+		taken: [...partitions.map(p => getThreshold(p, unit)), ...steps.flatMap(f => [getStairArea(f, unit), getStairEnds(f, unit)])],
 		avoided, vertices: [], floorHeight, ceilingHeight, door
 	};
 }
@@ -282,6 +291,49 @@ function planStorey(house: House, level: number, door: Door): string[] | null {
 	return isHome(house.storeys.length, ground) ? planRooms(areas, level, front, stairs) : null;
 }
 
+const isHidingPlace = ({model}: Furniture): boolean => HidingModels.includes(model);
+const countHidingPlaces = (furniture: Furniture[]): number => furniture.filter(isHidingPlace).length;
+
+/**
+ * One more hiding place in a room that is furnished already: the first of the models that finds room and leaves the ways
+ * free, upstairs if need be instead of a piece of the rest. Null if there is none
+ */
+function *addHidingPlace(
+	house: House, level: number, i: number, seed: number, door: Door, avoided: number[][][], planned: string[],
+	furniture: Furniture[], models: string[]
+): Generator<void, Furniture[] | null> {
+	const sides = house.storeys[level].rooms[i];
+	const own = isFrontRoom(house, level, sides, door) ? door : null;
+	const room = getRoom(house, level, i, own, own ? avoided : []);
+	const stops = getStops(house, level, sides, own);
+	const spare = !stops.length || (yield* isPassable(house, sides, furniture, stops)) ? Spare : 0;
+	// not downstairs: that is furnished for every house one comes near to, and has to be quick
+	const without = furniture.filter(f => level > 0 && TheRest.includes(f.model)).map(f => furniture.filter(o => o !== f));
+
+	for (const left of [furniture, ...without]) {
+		for (const model of models) {
+			const inTheWay: number[][][] = [];
+
+			while (inTheWay.length < PlacesInTheWay) {
+				const taken = [...room.taken, ...left.map(f => f.corners), ...inTheWay];
+				const [piece] = yield* furnishInSteps({...room, taken}, seed, house.unit, [planned[i]], [model], house.unit, true);
+
+				if (!piece) {
+					break;
+				}
+
+				if (!stops.length || (yield* isPassable(house, sides, [...left, piece], stops, spare))) {
+					return [...left, piece];
+				}
+
+				inTheWay.push(piece.corners);
+			}
+		}
+	}
+
+	return null;
+}
+
 /** The furniture of every room of a floor */
 function *furnishStorey(
 	house: House, level: number, seed: number, door: Door, avoided: number[][][] = []
@@ -293,10 +345,19 @@ function *furnishStorey(
 		all.push(yield* furnishRoom(house, level, i, seed, door, avoided, planned));
 	}
 
+	if (level === 0 && planned && !countHidingPlaces(all.flat())) {
+		for (const i of [planned.indexOf('廚房'), planned.indexOf('客廳')].filter(n => n >= 0)) {
+			const furniture = yield* addHidingPlace(house, level, i, seed, door, avoided, planned, all[i], DiningPlaces);
+
+			if (furniture) {
+				all[i] = furniture;
+				break;
+			}
+		}
+	}
+
 	return all;
 }
-
-const countHidingPlaces = (furniture: Furniture[]): number => furniture.filter(f => HidingModels.includes(f.model)).length;
 
 /** Where the upper floors of a home have too little to hide in, more is put into the rooms that have room for it */
 function *addHidingPlaces(house: House, seed: number, door: Door, floors: Furniture[][][]): Generator<void> {
@@ -321,6 +382,23 @@ function *addHidingPlaces(house: House, seed: number, door: Door, floors: Furnit
 					added.push(model);
 					count++;
 				}
+			}
+		}
+	}
+
+	for (const [n, rooms] of floors.entries()) {
+		const planned = count < LeastHidingPlaces && planStorey(house, n + 1, door);
+
+		for (let i = 0; planned && i < rooms.length; i++) {
+			while (count < LeastHidingPlaces && planned[i] !== '浴室') {
+				const furniture = yield* addHidingPlace(house, n + 1, i, seed, door, [], planned, rooms[i], NarrowHidingPlaces);
+
+				if (!furniture) {
+					break;
+				}
+
+				rooms[i] = furniture;
+				count++;
 			}
 		}
 	}

@@ -207,7 +207,10 @@ export default class HomeLife {
 		const waiting = getWaiting(this.knocks);
 		const isNear = Math.hypot(x - this.middle.x, z - this.middle.z) < HomeReach * scale;
 
-		if (waiting && isNear && this.scene.find(waiting.id)) {
+		if (waiting && this.scene.find(waiting.id) && !this.scene.isAtDoor(waiting.id)) {
+			// still on the way from the road: that is not time spent at the door (W7)
+			hold(waiting, seconds, getDaySeconds(this.scenario));
+		} else if (waiting && isNear && this.scene.find(waiting.id)) {
 			this.knockWait -= seconds;
 
 			if (this.knockWait <= 0 && waiting.asked === 0) {
@@ -263,7 +266,7 @@ export default class HomeLife {
 		const waiting = getWaiting(this.knocks);
 		this.isMinor = false;
 
-		if (waiting && this.scene.find(waiting.id)) {
+		if (waiting && this.scene.isAtDoor(waiting.id)) {
 			if (isAt(this.scene.door, DoorReach)) {
 				hold(waiting, now.seconds, getDaySeconds(this.scenario));
 

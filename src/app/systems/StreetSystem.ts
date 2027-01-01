@@ -7,9 +7,7 @@ import PeopleSystem from "./PeopleSystem";
 import RideSystem, {Owned} from "./RideSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import OldEngineCars from "../world/street/OldEngineCars";
 import loadRiders, {Riders} from "../world/street/riders";
-import {isThreeEngine} from "../three/engineChoice";
 import ModelLibrary from "../world/ModelLibrary";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
@@ -65,11 +63,10 @@ export default class StreetSystem extends System {
 	private ridersReady: boolean = false;
 	/** How many vehicles a road gets is in the config on R2: no traffic before that has come or been given up on (#526) */
 	private isTuned: boolean = false;
-	/** The cars around the player in this frame. The new engine draws them in `three/cars.ts` */
+	/** The cars around the player in this frame. `three/cars.ts` draws them */
 	public cars: CarView[] = [];
 	/** Somebody sits in them: until the outbreak */
 	public isTraffic: boolean = true;
-	private oldEngineCars: OldEngineCars = null;
 	/** Bags, barriers and the like in the survival story (#1148) */
 	private props: StreetProps = null;
 	/** The player's, at the door */
@@ -147,10 +144,6 @@ export default class StreetSystem extends System {
 
 			return object;
 		};
-
-		if (!isThreeEngine(location.search)) {
-			this.oldEngineCars = new OldEngineCars((name, object) => scene.addInstancedObject(name, object));
-		}
 
 		const bag = add('bag', ModelManager.getEmptyModel('shoppingBag'));
 		ModelManager.loadExactColors('shoppingBag').then(model => bag.setModel(model)).catch(e => console.error(e));
@@ -462,11 +455,9 @@ export default class StreetSystem extends System {
 			object.updateMatrixWorld();
 			object.placeInstances(list);
 		}
-
-		this.oldEngineCars?.update(this.cars, originX, originZ);
 	}
 
-	/** Set by the new engine once it draws the scooters somebody has ridden: those lean (#529) */
+	/** Set by the engine once it draws the scooters somebody has ridden: those lean (#529) */
 	public tilts: boolean = false;
 
 	/** One of the models that were loaded for the street, or null until then */

@@ -263,7 +263,7 @@ export interface SeaWallFacing {
 export interface SeaWallExtension {
 	/** So near to the water's edge the wall of the map ends (6) */
 	touch: number;
-	/** How wide the mole is, at least and at most (5, 50), and for how long it may be wider (25) */
+	/** How wide the mole is, at least and at most (8, 50), and for how long it may be wider (25) */
 	mole: [number, number];
 	wider: number;
 	/** Shorter ones are not built (15), and one that would be longer is not either (300) */

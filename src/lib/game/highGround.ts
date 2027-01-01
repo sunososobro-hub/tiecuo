@@ -2,6 +2,7 @@
 // in src/resources/config.json, docs/tuning.md says what they are and where they come from
 import * as all from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
+import type {SnowRules} from "../../../mapmoor/snow";
 
 const config = (all as unknown as {highGround: {month: number; regions: Record<"taiwan" | "fuji", HighGround>}}).highGround;
 
@@ -10,6 +11,9 @@ export interface HighGround {
 	snowLine: (number | null)[];
 	/** That many meters higher the ground is covered */
 	snowEdge: number;
+	/** Share the wind takes from a sharp ridge, and the rise per meter at which snow begins to slide off and at which none is left. Left out: mapmoor's own */
+	blown?: number;
+	steep?: [number, number];
 	/** Where the sun stands at noon, degrees clockwise from north: that side has less */
 	sun: number;
 	/** Meters above the sea where the woods end: from there on rock shows, and from there on there is nothing else */
@@ -34,8 +38,8 @@ export function getMonth(time: number, search: string = '', fixed: number = conf
 }
 
 /** As mapmoor's `createSnowMap` asks for them; null without snow in that month */
-export function getSnowRules({snowLine, snowEdge, sun}: HighGround, month: number): {line: number; edge: number; sun: number} | null {
+export function getSnowRules({snowLine, snowEdge, sun, blown, steep}: HighGround, month: number): SnowRules | null {
 	const line = snowLine[month - 1] ?? null;
 
-	return line === null ? null : {line, edge: snowEdge, sun};
+	return line === null ? null : {line, edge: snowEdge, sun, blown, steep};
 }

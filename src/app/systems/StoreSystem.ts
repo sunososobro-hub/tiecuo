@@ -295,6 +295,15 @@ export default class StoreSystem extends System {
 			.filter(front => Math.hypot(front.x - x, front.z - z) < reach * front.scale);
 	}
 
+	/** All of this kind on the part of the map that has been read (#1148) */
+	public getSitesOf(kind: ShopKindName): {x: number; z: number}[] {
+		return Array.from(this.sites.values()).flat().filter(site => site.kind === kind).map(({lat, lon}) => {
+			const {x, y} = MathUtils.degrees2meters(lat, lon);
+
+			return {x, z: y};
+		});
+	}
+
 	/** Where the map has one of this kind within `reach` metres, with a building of its own or without; the nearest one, or null */
 	public findNearSite(kind: ShopKindName, x: number, z: number, reach: number): {id: number; x: number; z: number} | null {
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);

@@ -3,6 +3,7 @@
 // 自己寫 劇本設定：partmoor 沒有劇情階段的零件；看得出別款也能用再抽過去
 
 import type {Goods} from "../foraging";
+import {findGoalMistakes, Goal} from "./goals";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
 import {DeadNumbers, findDeadMistakes} from "./streetDead";
 import {findTownMistakes, TownNumbers} from "./town";
@@ -117,6 +118,8 @@ export interface Scenario {
 	outbreak: Outbreak;
 	stages: Stage[];
 	events: StoryEvent[];
+	/** What the player is told to do, and when (W7) */
+	goals: Goal[];
 }
 
 const Share: Range = [0, 1];
@@ -154,7 +157,8 @@ const isObject = (value: any): boolean => typeof value === 'object' && value !==
 const list = (value: any): any[] => Array.isArray(value) ? value : [];
 
 /** Everything wrong with the three files, a line for each; empty when they are fine */
-export function findMistakes(outbreak: any, stages: any, events: any): string[] {
+/** @param goals left out: they are not looked at */
+export function findMistakes(outbreak: any, stages: any, events: any, goals?: any): string[] {
 	const found: string[] = [];
 
 	const text = (where: string, value: unknown): void => {
@@ -374,16 +378,20 @@ export function findMistakes(outbreak: any, stages: any, events: any): string[] 
 		}
 	});
 
+	if (goals !== undefined) {
+		found.push(...findGoalMistakes(goals, eventIds));
+	}
+
 	return found;
 }
 
-/** The three files as one, or an error with everything that is wrong */
-export function readScenario(outbreak: any, stages: any, events: any): Scenario {
-	const mistakes = findMistakes(outbreak, stages, events);
+/** The four files as one, or an error with everything that is wrong */
+export function readScenario(outbreak: any, stages: any, events: any, goals: any): Scenario {
+	const mistakes = findMistakes(outbreak, stages, events, goals ?? null);
 
 	if (mistakes.length) {
 		throw new Error(`survival:\n${mistakes.join('\n')}`);
 	}
 
-	return {outbreak, stages, events};
+	return {outbreak, stages, events, goals};
 }

@@ -494,6 +494,7 @@ export default class PeopleSystem extends System {
 			getHeading: () => Math.PI / 2 - controls.walkYaw,
 			lookOf: id => this.crowd.lookOf(id),
 			findStation: (x, z, reach) => stores.findNearSite('gasStation', x, z, reach),
+			getStations: () => stores.getSitesOf('gasStation'),
 			getLanes: () => street.nearLanes,
 			getRoads: (x, z, reach) => street.getRoads(x, z, reach),
 			getTraffic: () => street.traffic,
@@ -2759,9 +2760,10 @@ export default class PeopleSystem extends System {
 				}
 
 				this.view.showShop(this.offer && describeOffer(this.offer, this.survivor, this.health, this.shopsOpen()));
+				const {driven} = this.systemManager.getSystem(RideSystem);
 				this.survival?.visit({
-					x, z, lat, lon, scale, seconds: step, survivor: this.survivor, health: this.health,
-					driven: this.systemManager.getSystem(RideSystem).driven,
+					x, z, lat, lon, scale, seconds: step, survivor: this.survivor, health: this.health, driven,
+					bearing: driven ? Math.PI / 2 - driven.pose.heading : this.systemManager.getSystem(ControlsSystem).walkYaw,
 					feet: this.systemManager.getSystem(ControlsSystem).feetHeight, hp: this.grapple.body.hp, stash: this.stash,
 					isHungry: isHungry(this.table, this.stash), useHome: () => this.view.onHome()
 				});

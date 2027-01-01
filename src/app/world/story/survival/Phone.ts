@@ -120,6 +120,11 @@ export default class Phone {
 		this.showCount();
 	}
 
+	/** Somebody is looking at it */
+	public get isOpen(): boolean {
+		return !this.panel.hidden;
+	}
+
 	/** Forgets what was there: another day was asked for (?debug) */
 	public restart(): void {
 		this.told = null;

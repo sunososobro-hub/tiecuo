@@ -281,7 +281,7 @@ test.each<[string, string, unknown, string]>([
 });
 
 test('a scenario with mistakes is not read at all', () => {
-	expect(() => readScenario({}, [], [])).toThrow('一個階段都沒有');
+	expect(() => readScenario({}, [], [], [])).toThrow('一個階段都沒有');
 });
 
 // What happens on each day, to be read without the code: SURVIVAL_TABLE=1 npx jest src/lib/game/story

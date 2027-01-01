@@ -27,10 +27,6 @@ export default class Frustum {
 		};
 	}
 
-	public setVertices(vertices: FrustumVertices): void {
-		this.vertices = vertices;
-	}
-
 	public updateViewSpaceVertices(): void {
 		const halfTan = Math.tan(MathUtils.toRad(this.fov / 2));
 

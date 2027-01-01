@@ -32,7 +32,7 @@
 - 面數多的模型用簡單的丟影子：`GenericInstancedObject.shadowModel`，或 LOD 設定的 `noShadow`。
 - 每格都變的 uniform 放 `ViewUniforms`，並 `.setGroup(renderGroup)`：一格寫一次。用預設的會每個 mesh 各寫一次。
 - **畫質分四級**（`PictureQuality.ts`：最高、高、中、低），每秒低於 40 格就降一級，一直高於 55 格才慢慢升回來；設定裡的「畫質」可以固定。你的東西要跟著省：`context.quality.onChange((level, index) => …)`，`index` 0 最好、3 最輕；或每格讀 `context.quality.level`。只改數字、距離、開關，**不要換材質或燈的數量**，那會在中途重編著色器。要新的數字就在 `PictureLevel` 加一欄。手機的「最高」「高」用自己的一組（`PhoneLevels`，#598）：畫素、影子、遠處小東西都比電腦少；「中」「低」兩邊相同。
-- **手機鎖 30 幀**（遊戲中是否到 60 見下一條；#843，`src/app/framePace.ts`，電腦不鎖）：多的幀在 `App.ts` 跳過，時間不走，下一幀補足。首頁和暫停 10 幀，載入時不鎖。鎖了以後自動畫質看「趕不趕得上拍子」和一幀的工作量，不看幀率。網址 `?lock=0` 關掉來比。蓋住街景的面板用 `covers.set(誰, 'part' 或 'all')` 報到：少畫或不畫 3D，遊戲照走。
+- **手機鎖 30 幀**（遊戲中是否到 60 見下一條；#843，`src/app/framePace.ts`，電腦不鎖）：多的幀在 `frameLoop.ts` 跳過，時間不走，下一幀補足。首頁和暫停 10 幀，載入時不鎖。鎖了以後自動畫質看「趕不趕得上拍子」和一幀的工作量，不看幀率。網址 `?lock=0` 關掉來比。蓋住街景的面板用 `covers.set(誰, 'part' 或 'all')` 報到：少畫或不畫 3D，遊戲照走。
 - **手機幀率預設「自動」**（#1006、#1026，`src/app/smoothRate.ts`，設定「幀率」只有手機看得到）：遊戲中最多 60 幀，撐不住退回 30；可手動固定 30。首頁、暫停、載入不變。舊開關存下的「開」「關」都算自動（「關」是舊預設，分不出是不是手動選的）。只取螢幕的整格，間隔一樣長：60、120 Hz 畫 60 幀，90 Hz 畫 45，144 Hz 畫 48，165 Hz 畫 55（90 Hz 硬要 60 會一格、兩格輪流，看起來一頓一頓）。
   - **跟不上就退回 30**：一秒畫不到該有的 85% 算一秒沒跟上，跟上的一秒抵掉一秒，累積 12 秒就退，畫面上方說一聲。補地圖（和補完後一秒）、首頁、暫停、切走分頁都不算；單次停頓累積不起來。退了這次就不再自動升回；玩家自己切到固定 30 再切回自動才重試。省電模式（螢幕只給 30 格）也走這條。
   - **自動畫質**照這時的一幀時間算（`getFreeTime` 的 `beat`）：同樣的比例算慢、算有餘裕。跟不上時先降畫質（約 3 秒），還是不行才退回 30；回到 30 時為了 60 降掉的畫質一併還原。
@@ -44,6 +44,7 @@
 - **不急的工作**交給 `context.work.add(function*() { …; yield; … }, {order: 離鏡頭幾公尺})`，每格只花 4 毫秒；`yield` 是可以停的地方。不要在 `update` 裡一次做完。
 - **中途才出現的東西**先 `await context.warmup.prepare(mesh)` 再放進場景，著色器和頂點在旁邊準備好。`addTile` 加進 `group` 的會自動準備。會丟影子的共用材質，在 `ThreeRenderSystem.createSamples` 加一行，影子的著色器才會開場就編好。
 - **著色器編過就留著**（partmoor `keepshaders`，#598）：three.js 會丟掉最後一個使用者走了的著色器，下一個同樣的 mesh 又在那一格當場重編；現在留著。還沒編好的 mesh（WebGPU）晚幾格才出現，不擋整個畫面，蓋滿畫面的那幾張除外。一進場就會用到的，還是先 `warmup.prepare`：寫著色器文字是主執行緒的事，一支在慢手機上幾十毫秒。**不要讓第一塊圖磚等著色器**：試過，慢手機上城鎮晚 5～8 秒才出現（`PROBE=tools/first-seen-probe.js EVAL='firstSeen()'` 看得到）。看誰在遊戲中途編：`PROBE=tools/pipeline-probe.js EVAL='pipelineSum()+pipelineTable()'`，`now` 和 `text-now` 是卡在那一格裡的。
+- **同一格來了好幾種新東西，分幾格出現**（partmoor 0.57.0 的 `spreadShaders`，#598；原始碼放在 `partmoor/spread/`、跟遊戲一起打包，線上那包換到 0.57.0 以後改成從 `Partmoor` 拿、刪掉這份）：第一塊圖磚一次帶來鋪面、路、白線、房子、圍牆五種材質，五支著色器的文字原本在同一格寫完，是進場最慢的那一格。現在一格花超過 8 毫秒在第一次出現的東西，其他新的留到下一格；每格第一件一定畫。模擬手機（慢四倍）：最長一次「畫圖」825～1021 → 200～279 毫秒，五種到齊從約 0.8 秒變約 2 秒（載入畫面還蓋著）。影子圖、蓋滿畫面的、`warmup.prepare` 過的不受影響。**要在 `installDrawAlike` 之前叫**。整個場景只畫一次就留著用的圖，東西要先準備好，不然會少。對照圖 `shots/spread-598.jpg`（左改前、右改後）。
 - **只差貼圖就共用一份材質**（`ownPicture.ts`，#598）：每個材質各寫一次著色器文字，慢手機上一次 60～300 ms，一件 20 塊的家具就寫 20 次。貼圖改放在 `mesh.userData`，材質裡用 `ownPicture('名字', uv())` 取；家具、植物、人、車、手都是這樣。新貼圖還是要先 `warmup.prepare`。
 - **長得一樣的一起畫**（`drawAlike.ts`，只有 WebGPU，#598）：同一格、同一個鏡頭裡，材質、貼圖、矩陣、收不收影子、頂點排法都一樣的 mesh，只有第一個走 three.js 的整套流程，後面的只換頂點就畫，順序不變。新的 mesh 呼叫 `allowAlike(mesh)` 就加入；要省到，材質要共用、位置寫在實例裡而不是 `mesh.position`。`onBeforeRender` 照樣會叫，但**不要在裡面改材質的數字**：後面的用的是第一個的。看有幾次真的省到，數 `_geometries.updateForRender` 收到的 `leader`。
 - **有變才送**（partmoor `sendless`，#598）：three.js 對標成 `DynamicDrawUsage` 的資料每一遍都整份重傳，不管有沒有變；現在只看 `needsUpdate`，**改了陣列一定要設它**。著色器的數字一塊併成一次送，沒變的表不送。楊梅街上站著：每格 1,174 次、1.1 MB → 279 次、55 kB。
@@ -107,7 +108,7 @@
 | 介面 | `app/ui` | 留 |
 | 畫面 | 原本的 `app/render`、`lib/renderer`、`lib/render-graph`、`resources/shaders` | 換成 `app/three`，舊的已拆（#1065） |
 
-接縫只有一個：`App.ts` 載入 `ThreeRenderSystem`。
+接縫只有一個：`loadGame.ts` 載入 `ThreeRenderSystem`。
 
 ## 畫面一項一項搬
 

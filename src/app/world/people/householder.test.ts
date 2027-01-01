@@ -1,4 +1,4 @@
-import {describe, expect, it, jest} from "@jest/globals";
+import {describe, expect, it} from "@jest/globals";
 
 import MathUtils from "~/lib/math/MathUtils";
 import {buildTown, Town} from "../interiors/madeUpTown";

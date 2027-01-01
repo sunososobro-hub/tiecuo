@@ -27,7 +27,7 @@ const ConfigURL = '/config.json';
 const LibraryTimeout = 20000;
 /** The second try, with the pinned version. If the newest list did not come, the library is most likely down */
 const PinnedTimeout = 8000;
-/** The very first pictures hold up the start: they do not wait for the library longer than this */
+/** The start does not wait for the library longer than this */
 const FirstFrameTimeout = 4000;
 
 /** Which file each thing of the game uses unless the list on R2 says otherwise, by its code name (docs/models.md) */
@@ -95,6 +95,11 @@ export default new class ModelLibrary {
 		this.ready = Promise.all([list, this.tuned]).then(() => undefined);
 	}
 
+	/** The list and the config have come, or the library is too slow to hold up the start for it */
+	public async waitForStart(): Promise<void> {
+		await Promise.race([this.ready, new Promise(resolve => setTimeout(resolve, FirstFrameTimeout))]);
+	}
+
 	/** How many files the library's list did not have, so the bundled copy stands in */
 	public getMissingCount(): number {
 		return this.missing.size;
@@ -123,21 +128,12 @@ export default new class ModelLibrary {
 
 	/**
 	 * Where to get a flat texture, best first. `local` is its bundled copy
-	 * @param isFirst needed before the first frame: a slow library is not waited for
 	 */
-	public async getTextureURLs(local: string, isFirst: boolean = false): Promise<string[]> {
+	public async getTextureURLs(local: string): Promise<string[]> {
 		const path = Textures[local];
 
 		if (!path) {
 			return [local];
-		}
-
-		if (isFirst) {
-			const late = new Promise<boolean>(resolve => setTimeout(() => resolve(true), FirstFrameTimeout));
-
-			if (await Promise.race([this.ready.then(() => false), late])) {
-				return [local];
-			}
 		}
 
 		await this.ready;

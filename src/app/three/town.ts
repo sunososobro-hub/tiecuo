@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {positionView} from 'three/tsl';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
@@ -6,9 +7,10 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
+import buildTownWater from "~/app/three/townWater";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, getDistance, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -16,11 +18,16 @@ import {Area, Areas, getDistance, isBuilt, setPaving} from "~/lib/scenery/town";
 /** Meters from the box of an area */
 const LoadWithin = 600;
 const LoadNearWithin = 150;
+/** From the middle of the town: what stands in it is asked for */
+const AskWithin = 1500;
 /** Shown a little longer than that, so that it does not come and go */
 const ShowNearWithin = 90;
 const LetGo = 1.3;
 /** Seconds before a file that did not come is asked for again */
 const RetryAfter = 30;
+
+/** Meters from the eye: what hangs closer over the street is left out. The camera behind somebody under a lantern saw nothing else */
+const LanternClear = 1.1;
 
 /** The map: x to the north, z to the east; the island: x to the east, z to the south */
 const Turn = -Math.PI / 2;
@@ -86,6 +93,10 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 	const place = new THREE.Object3D();
 
 	for (const {geometry, material} of model.children) {
+		if (/Lantern$/.test(slot)) {
+			material.maskNode = positionView.length().greaterThan(LanternClear);
+		}
+
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
 
 		places.forEach(([x, y, z, turn, scale, wide = scale, deep = wide], i) => {
@@ -118,8 +129,26 @@ async function buildBig(area: Area): Promise<any> {
 	return dress(await buildModel(glb), glb);
 }
 
+/** So many trees of a kind are drawn at once. More stand in several groves, and those behind somebody cost nothing */
+const MostInGrove = 400;
+
+/** Its trees, seen from afar */
+async function buildWood(area: Area): Promise<any> {
+	const places = readWood(area, await fetchReserved('town', area.wood.file));
+	const group = new THREE.Group();
+
+	group.add(...await Promise.all(Object.entries(places).flatMap(([slot, own]) => {
+		const groves = Math.ceil(own.length / MostInGrove);
+		const size = Math.ceil(own.length / groves);
+
+		own.sort(([, , a], [, , b]) => a - b);
+		return Array.from({length: groves}, (_, i) => buildProps(slot, own.slice(i * size, (i + 1) * size)));
+	})));
+	return group;
+}
+
 /** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
-export const standing: Set<Area> = new Set();
+export const standing: Set<string> = new Set();
 
 interface Piece {
 	group: any;
@@ -138,11 +167,15 @@ function dispose(group: any): void {
 	group.clear();
 }
 
-function createArea(context: ThreeContext, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
+function createArea(context: ThreeContext, name: string, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
-		load: async () => Promise.all([buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area)])
+		load: async () => Promise.all([
+			buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area),
+			...area.wood ? [buildWood(area)] : [],
+			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []
+		])
 	};
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
@@ -206,10 +239,10 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		keep(far, distance, LoadWithin, deltaTime);
 
 		if (far.state === 'there') {
-			standing.add(area);
+			standing.add(name);
 			keep(near, distance, LoadNearWithin, deltaTime);
 		} else {
-			standing.delete(area);
+			standing.delete(name);
 		}
 
 		far.group.visible = isShown;
@@ -248,12 +281,30 @@ export default function createTown(context: ThreeContext): ThreePart {
 		return {};
 	}
 
-	const areas = Areas.map(area => createArea(context, area));
+	const areas: ReturnType<typeof createArea>[] = [];
+	const waiting = new Map(AreaNames.map(name => [name, 0]));
 
 	return {
 		update(deltaTime: number): void {
 			const camera = context.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const {x, z} = toIsland(camera.x, camera.z);
+
+			if (Math.hypot(x, z) < AskWithin) {
+				for (const [name, wait] of waiting) {
+					if (wait > 0) {
+						waiting.set(name, wait - deltaTime);
+						continue;
+					}
+
+					waiting.delete(name);
+					fetchReserved('town', `${name}.json`).then(file => {
+						areas.push(createArea(context, name, JSON.parse(new TextDecoder().decode(file))));
+					}).catch(e => {
+						console.error('Could not load what stands in the town', e);
+						waiting.set(name, RetryAfter);
+					});
+				}
+			}
 
 			areas.forEach(update => update(x, z, camera.y / IslandScale, deltaTime));
 		}

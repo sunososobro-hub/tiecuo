@@ -7,10 +7,6 @@ export type ResourceImage = HTMLImageElement | ImageBitmap;
 
 type ImageListener = (image: HTMLImageElement) => void;
 
-// Small data textures which look broken when blurred, so they are loaded before the first frame
-const EssentialImages: string[] = ['fontSDF', 'noise', 'blue_noise_rgba', 'biomeMap'];
-// Only visible at night, so if they are asked for at the start they come after everything else
-const LastImagesPrefix = 'starmap';
 const ParallelRequests = 8;
 
 export default new class ResourceLoader {
@@ -75,10 +71,8 @@ export default new class ResourceLoader {
 	/** Loads the minimum needed to show the map */
 	public async loadEssentials(onProgress: (progress: number) => void): Promise<void> {
 		let loaded = 0;
-		const tasks: Promise<void>[] = [
-			this.createPlaceholders(),
-			...EssentialImages.map(name => this.loadByName(name))
-		];
+		// what the config says is asked for while the game is put together
+		const tasks: Promise<void>[] = [this.createPlaceholders(), ModelLibrary.waitForStart()];
 
 		await Promise.all(tasks.map(task => task.then(() => onProgress(++loaded / tasks.length))));
 	}
@@ -91,13 +85,11 @@ export default new class ResourceLoader {
 			this.urls.set(name, null);
 		}
 
-		const isLast = (name: string): boolean => name.startsWith(LastImagesPrefix);
-		const names = Array.from(this.urls.keys()).filter(name => (
+		const queue = this.queue = Array.from(this.urls.keys()).filter(name => (
 			!this.images.has(name) && (!this.waiting.has(name) || this.wanted.has(name)) &&
-			// the rest is for the old engine
+			// nobody has asked for the rest
 			(!savesMemory || this.listeners.has(name))
 		));
-		const queue = this.queue = [...names.filter(name => !isLast(name)), ...names.filter(isLast)];
 
 		const work = async (): Promise<void> => {
 			while (queue.length > 0) {
@@ -120,14 +112,14 @@ export default new class ResourceLoader {
 
 	private async loadByName(name: string): Promise<void> {
 		const url = this.urls.get(name);
-		const candidates = url ? await ModelLibrary.getTextureURLs(url, EssentialImages.includes(name)) : ModelLibrary.getImageURLs(name);
+		const candidates = url ? await ModelLibrary.getTextureURLs(url) : ModelLibrary.getImageURLs(name);
 
 		for (const candidate of candidates) {
 			try {
 				const image = await ResourceLoader.loadImage(candidate);
 
 				// whoever listens takes what they need from it: kept here it could stay decoded, a quarter of a gigabyte in all (#593)
-				if (!savesMemory || EssentialImages.includes(name)) {
+				if (!savesMemory) {
 					this.images.set(name, image);
 				}
 

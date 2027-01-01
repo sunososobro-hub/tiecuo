@@ -54,6 +54,11 @@ export function getOpenSea(picture: any, at: any, time: any, strength: any, sky:
 	return draw({picture, at, time, strength, sky}, {bank: 0});
 }
 
+/** Water with a shape of its own, which is not the map's (#1194). `shore`: meters to its edge, `flow`: the way it runs */
+export function getStream(picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, flow: any): Water {
+	return draw({picture, at, time, strength, sky, shore, flow}, {bank: BankHeight}, true);
+}
+
 /**
  * All water of the map: rivers with their current and their bank (#1085), ponds and the sea.
  * `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there

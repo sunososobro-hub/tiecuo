@@ -11,6 +11,14 @@ export interface TrainSettings {
 	/** The platforms one may begin on, by the code of `?train=<code>`; `home` is the one of a bare `?train` */
 	home: string;
 	starts: Record<string, TrainStart>;
+	/** One drives it oneself; otherwise one sits in it and it goes by itself (#1283). `?drive` in the address does the same */
+	drive: boolean;
+	/** Seconds it stands at every station */
+	dwell: number;
+	/** The eyes at the window: meters left of the middle of the car, ahead of it and over the rail; `turn`: degrees to the left one looks at first */
+	seat: {left: number; forward: number; up: number; turn: number};
+	/** The other view, ahead of the nose */
+	front: {ahead: number; up: number};
 	/** m/s, m/s² */
 	maxSpeed: number; acceleration: number; braking: number; drag: number;
 	/** The cars: how many, the model of the library that stands in for them (the real ones are stage 3), and of one car in meters */
@@ -51,6 +59,10 @@ export const TrainConfig = (config as unknown as {train: TrainSettings}).train;
 /** `?train` in the address turns it on, or `train.on` */
 export const wantsTrain = (search: string, settings: TrainSettings = TrainConfig): boolean =>
 	settings.on || new URLSearchParams(search).has('train');
+
+/** Does one drive it oneself: off unless asked for (#1283) */
+export const wantsDriving = (search: string, settings: TrainSettings = TrainConfig): boolean =>
+	settings.drive || new URLSearchParams(search).has('drive');
 
 /** The station asked for with `?train=<code>`, or null: a bare `?train` and codes nobody has */
 export function getAskedStart(search: string, settings: TrainSettings = TrainConfig): TrainStart | null {

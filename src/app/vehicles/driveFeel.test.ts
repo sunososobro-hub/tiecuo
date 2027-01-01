@@ -1,3 +1,4 @@
+import '../../../partmoor/drivepad/drivepad.js';
 import {createDriveState, Depth, DriveState, stepDrive, VehicleSpec} from './drive';
 import {CrashPace, getCrashDamage, getLaunchSpec, getSlideInput, getThrow, isThrown, stepFraming} from './driveFeel';
 import getVehicleSpec from './specs';
@@ -168,4 +169,37 @@ test('the rider flies on over the handlebars, and it costs more the harder it wa
 	expect(getCrashDamage(Tuning.game.crashSpeed)).toBeCloseTo(Tuning.game.crashDamage);
 	expect(getCrashDamage(14)).toBeGreaterThan(Tuning.game.crashDamage);
 	expect(getCrashDamage(1000)).toBe(1);
+});
+
+// the pedals themselves are tested in partmoor (`drivepad`); here they drive a car of this game
+it('the pedals of a phone drive a car: held it goes and turns, let go it rolls to a stop (#840)', () => {
+	const spec: VehicleSpec = {
+		length: 4.6, width: 1.8, maxSpeed: 16, reverseSpeed: 4, acceleration: 4, braking: 10, drag: 1.5, turnRadius: 5, grip: 6,
+		lean: 0, eye: {left: 0.4, up: 1.2, forward: 0}, chase: {back: 8, up: 2}
+	};
+	const pedals = Partmoor.createPedals();
+	const state = createDriveState({x: 0, z: 0, heading: 0});
+	const run = (seconds: number): void => {
+		for (let i = 0; i < seconds * 60; i++) {
+			stepDrive(state, getSlideInput(pedals.step(state.speed), state), spec, 1 / 60, 1, Free);
+		}
+	};
+
+	run(2);
+	expect(state.speed).toBe(0);
+	pedals.press('gas', 0);
+	run(3);
+	expect(state.speed).toBeGreaterThan(8);
+	expect(state.heading).toBeCloseTo(0);
+	pedals.turn(1);
+	run(1);
+	expect(state.heading).toBeLessThan(-0.1);
+	pedals.turn(0);
+	pedals.lift('gas');
+	const before = state.speed;
+	run(1);
+	expect(state.speed).toBeLessThan(before);
+	expect(state.speed).toBeGreaterThan(0);
+	run(15);
+	expect(state.speed).toBe(0);
 });

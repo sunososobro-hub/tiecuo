@@ -3,7 +3,9 @@ import WalkCollision from "./WalkCollision";
 import addTownGround from "./townGround";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
-import {Areas, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+
+const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
 const file = fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`);
 const getLand = readLand(new Uint8Array(file).buffer);
@@ -99,6 +101,58 @@ describe('walking in the town', () => {
 			expect(there.x).toBeCloseTo(x, 0);
 			expect(there.z).toBeCloseTo(z, 0);
 		}
+	});
+
+	it('goes from the street down to the river, over the footbridge and along the quay to the small temple of the sea goddess', () => {
+		const walkway: [number, number][] = [[10.6, 105.4], [14, 105], [18.5, 101.4], [20.2, 96], [19.9, 88], [19.83, 83.7], [21.3, 84], [22.5, 85], [22.7, 91.8], [24.3, 92.8], [25.6, 93.5]];
+		const deck = walk(...walkway);
+
+		expect(deck.x).toBeCloseTo(25.6, 0);
+		expect(deck.height).toBeCloseTo(2.76, 1);
+
+		const pier = [...walkway, [25.6, 100], [28.6, 100], [35.8, 103.9], [45, 104], [60, 104]] as [number, number][];
+		const quay = walk(...pier);
+
+		expect(quay.x).toBeCloseTo(60, 0);
+		expect(quay.height).toBeCloseTo(1.76, 1);
+
+		const tail = walk(...pier, [71, 108], [72, 112], [84, 112.1], [87.5, 112], [88.6, 112]);
+
+		expect(tail.x).toBeCloseTo(88.6, 0);
+		expect(tail.z).toBeCloseTo(112, 0);
+		expect(tail.height).toBeCloseTo(1.9, 1);
+	});
+
+	it('goes over the stone bridge to the pavilion and on to the waterfall, and up to the pavilion on the slope', () => {
+		const fall = walk(...Up.slice(0, 11), [12, 49.4], [18, 49.4], [24, 49.4], [31, 49.4], [39.2, 49.4], [41.6, 47], [41.6, 37], [41, 36.3], [41, 34], [41, 20], [41, 7], [42.9, 4.9], [42, 3.1]);
+
+		expect(fall.x).toBeCloseTo(42, 0);
+		expect(fall.z).toBeCloseTo(3.1, 0);
+		expect(fall.height).toBeCloseTo(11.3, 0);
+
+		const slope = walk(...Up.slice(0, 16), [10, 6], [13.5, 5], [15.2, 6.2], [18.6, 9.4], [20.7, 9.2], [21.3, 4.9], [21.25, 2.6], [20.3, 0.6], [20.2, 0]);
+
+		expect(slope.z).toBeCloseTo(0, 0);
+		expect(slope.height).toBeCloseTo(19.8, 0);
+	});
+
+	it('goes through the bamboo, and crosses the mouth of the river', () => {
+		const grove = walk(...Up.slice(0, 9), [-11, 75], [-19, 74.2], [-19.5, 79], [-24.9, 82], [-24.7, 104], [-24.5, 125]);
+
+		expect(grove.z).toBeCloseTo(125, 0);
+		expect(walk([66, 118], [66, 133], [65.3, 147]).z).toBeCloseTo(147, 0);
+	});
+
+	it('comes up again after a step off the edge of the paving, and does not walk on under it', () => {
+		// off the plaza at the end of the street, and off the terrace of the pavilion by the river
+		expect(walk([10, 8], [6, 12], [5.5, 14.8], [6, 12], [10, 8]).height).toBeCloseTo(13.06, 1);
+		expect(walk([41.6, 46], [38, 36], [38, 34.4], [38, 36], [41.6, 46]).height).toBeCloseTo(11.66, 1);
+	});
+
+	it('does not get into the river, nor off the quay', () => {
+		expect(walk([25.6, 93.5], [30, 93.5]).x).toBeLessThan(27.2);
+		expect(walk([40, 70], [30, 70]).x).toBeGreaterThan(34);
+		expect(walk([88, 109], [88, 100]).z).toBeGreaterThan(106);
 	});
 
 	it('is stopped by altars, walls and the edge of the yard', () => {

@@ -75,6 +75,16 @@
 | `townShopGeneric` | 雜貨行 | `styles/taiwan/lowpoly/buildings/shop_generic.glb` |
 | `townShopBimo` | 筆墨鋪 | `styles/taiwan/lowpoly/buildings/shop_bimo.glb` |
 | `townShopJinzhi` | 金紙香燭店 | `styles/taiwan/lowpoly/buildings/shop_jinzhi.glb` |
+| `townPavilion` | 溪邊茶亭 | `styles/taiwan/lowpoly/buildings/pavilion_mid.glb` |
+| `townRiverLantern` | 茶亭燈籠 | `styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb` |
+| `townTelescope` | 投幣望遠鏡 | `styles/taiwan/lowpoly/outdoor/telescope_coin.glb` |
+| `townBamboo` | 竹林小道的竹子 | `styles/taiwan/lowpoly/nature/bamboo_far.glb` |
+| `townPineFar` | 山坡松樹 | `styles/taiwan/lowpoly/nature/pine_far.glb` |
+| `townRoundTreeFar` | 山坡圓樹 | `styles/taiwan/lowpoly/nature/tree_round_far.glb` |
+| `townLighthouse` | 港口燈塔 | `styles/taiwan/lowpoly/temple/lighthouse.glb` |
+| `townFerry` | 港口渡船 | `styles/taiwan/lowpoly/vehicles/ferry_small.glb` |
+| `townMaitreya` | 港邊彌勒佛 | `styles/taiwan/lowpoly/figures/maitreya.glb` |
+| `townLionSmall` | 媽祖小廟石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
 | `templeFurnace` | 廟口金爐 | `styles/taiwan/realistic/temple/jinlu_furnace_mid.glb` |
 | `templeSlab` | 廟口御路石 | `styles/taiwan/realistic/temple/carved_dragon_slab_mid.glb` |
 | `templeRidgeDragons` | 廟頂雙龍 | `styles/taiwan/realistic/temple/ridge_dragons_mid.glb` |

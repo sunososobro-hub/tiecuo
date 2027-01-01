@@ -77,7 +77,7 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	}
 }
 
-// the car's controls (lib/drivepad): their places and shapes; PhoneAspect in phoneControls.ts says the same
+// the car's controls (partmoor's drivepad): their places and shapes; PhoneAspect in phoneControls.ts says the same
 .pad {
 	z-index: 21;
 
@@ -149,7 +149,7 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 }
 
 // the line at the bottom says the same (RideSystem)
-:global(html.phone-hud [data-ride]) {
+:global(html.phone-hud [data-ride='']) {
 	display: none;
 }
 

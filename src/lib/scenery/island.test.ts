@@ -13,8 +13,10 @@ import getMapmoor from "~/lib/mapmoor";
 import type {ExtraLand} from "../../../mapmoor/terrain";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {Areas, getFloor, LandFile, readLand, setPaving} from "./town";
+import {Area, AreaNames, getFloor, LandFile, readLand, setPaving} from "./town";
 import {hasIslandMap, Island, IslandScale, IslandStart, isOnIslandTile, showIsland, toDegrees, toIsland, toMap, wantsIsland} from "./island";
+
+const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
 const Folder = `${__dirname}/../../../tools/map/island`;
 const archives = Object.fromEntries(['map', 'heights'].map(name => {

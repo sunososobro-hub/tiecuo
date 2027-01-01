@@ -1,5 +1,5 @@
 // The controls of a shooting game on a phone held sideways (#573): where every button is, which of the things one can do
-// gets the one free place beside the trigger, a run that goes on by itself, and where the controls of a car are (they are in lib/drivepad). Numbers only: no
+// gets the one free place beside the trigger, a run that goes on by itself, and where the controls of a car are (they are partmoor's drivepad). Numbers only: no
 // drawing, nothing of this game's rules.
 // 自己寫 phoneControls：這次排程拿不到 partmoor 倉庫，之後搬成 partmoor 零件（疊在 `buttons`、`input` 上）
 

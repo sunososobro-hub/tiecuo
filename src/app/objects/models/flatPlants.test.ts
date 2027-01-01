@@ -2,7 +2,6 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import {createFlatModel, FlatBorder, FlatPlants, loadFlatPlant} from "./flatPlants";
 import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
-import {FarmSource, PlantDistances} from "./plantPlacing";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import openPicture from "~/app/world/openPicture";
@@ -50,22 +49,30 @@ test.each(names)('%s is flat only where it is about 48 pixels high, and in one l
 
 	expect(plant.side * plant.largest / distance * 450 / Math.tan(Math.PI / 6)).toBeCloseTo(48);
 
-	// the models end (Plants.ts) where the pictures start
-	expect(border.getRange(name, name, [0, Infinity])).toEqual([0, distance]);
-	expect(border.getRange(plant.flat, name, Tile3DInstanceLODConfig[plant.flat].range)[0]).toBe(distance);
-	expect(Tile3DInstanceLODConfig[plant.flat].range[1]).toBe(PlantDistances[name as FarmSource][2]);
+	const levels = (Object.keys(Tile3DInstanceLODConfig) as Tile3DInstanceType[]).filter(level => Tile3DInstanceLODConfig[level].source === name);
+
+	for (const metres of [1, 60, 100, 130, 200, 400, 850]) {
+		const drawn = levels.filter(level => {
+			const [from, to] = border.getRange(level, name, Tile3DInstanceLODConfig[level].range);
+
+			return metres >= from && metres < to;
+		});
+
+		expect(drawn).toHaveLength(1);
+		expect(drawn[0] === plant.flat).toBe(metres >= distance);
+	}
 });
 
 test('the models stay until the flat ones are on the screen, and for good when those never come', () => {
 	const border = new FlatBorder();
 
 	border.update({x: 0, y: 2, z: 0}, 60, 900);
-	expect(border.getRange('acacia', 'acacia', [0, Infinity])).toEqual([0, Infinity]);
+	expect(border.getRange('acaciaFar', 'acacia', [80, 900])).toEqual([80, 900]);
 	// asked for already, or they would never be loaded
 	expect(border.getRange('acaciaFlat', 'acacia', [900, 900])[0]).toBeLessThan(900);
 
 	border.giveUp('acacia');
-	expect(border.getRange('acacia', 'acacia', [0, Infinity])).toEqual([0, Infinity]);
+	expect(border.getRange('acaciaFar', 'acacia', [80, 900])).toEqual([80, 900]);
 	expect(border.getRange('acaciaFlat', 'acacia', [900, 900])[0]).toBe(Infinity);
 });
 

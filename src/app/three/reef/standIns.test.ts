@@ -1,6 +1,7 @@
 // the shapes need no renderer: the classes of three itself will do
 jest.mock('three/webgpu', () => ({...(jest.requireActual('three') as object), MeshLambertNodeMaterial: class {}}), {virtual: true});
 
+import {growClump, pickLook} from "./scatter";
 import {buildStandIn, Kind} from "./standIns";
 
 /** Triangles one of each kind may have: hundreds are drawn at once */
@@ -59,5 +60,13 @@ describe('the stand-ins of the reef (#1032, #1106)', () => {
 			expect(box(kind).max.y).toBeLessThan(0.9);
 			expect(box(kind).min.y).toBeLessThanOrEqual(0);
 		}
+	});
+
+	it('gives a plant one look and keeps to it, and every look to some', () => {
+		const plants = Array.from({length: 40}, (_, i) => growClump(i, 3)).flat();
+
+		expect(plants.map(plant => pickLook(plant, 4))).toEqual(plants.map(plant => pickLook({...plant}, 4)));
+		expect(new Set(plants.map(plant => pickLook(plant, 4)))).toEqual(new Set([0, 1, 2, 3]));
+		expect(plants.every(plant => pickLook(plant, 1) === 0)).toBe(true);
 	});
 });

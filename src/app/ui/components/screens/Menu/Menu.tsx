@@ -1,7 +1,7 @@
 import React, {useEffect, useLayoutEffect, useRef, useState} from "react";
 import classes from './Menu.scss';
 import Menu, {
-	getStartPlace, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
+	getStartPlace, goToDive, goToIsland, playHomeNext, playInfectNext, playRaceNext, playZombieNext, reloadOffIsland
 } from "~/app/menu/menuState";
 import {getGameStorage} from "~/app/debug";
 import SettingsModalPanel from "~/app/ui/components/SettingsModalPanel";
@@ -15,12 +15,14 @@ import sideways from "~/app/sideways/sideways";
 import ZombieBoard from "./ZombieBoard";
 import DuelPanel from "./DuelPanel";
 import TitleSign from './TitleSign';
+import ModeList, {ModeListKeys} from './ModeList';
 import useArt from './useArt';
 import {step} from '~/app/playStats';
 import {Tuning} from "../../../../../lib/game/tuning";
 import {getCredit, listenCredit} from "../../../../../lib/game/credit";
 import {GameMode, listenSceneryTag, listenSurvival, StartPlaces, Survival, survivalEntry} from "../../../../../lib/game/mode";
-import {isIslandShown, offIslandSearch} from "../../../../../lib/scenery/island";
+import {offIslandSearch} from "../../../../../lib/scenery/island";
+import {isSeaOpen} from "../../../../../lib/scenery/sea";
 import {listenDuel} from "../../../../../lib/game/duel";
 
 const newSeed = (): number => Math.floor(Math.random() * 1e9);
@@ -262,6 +264,11 @@ const MenuScreen: React.FC = () => {
 		setOpen(Menu.open);
 	}), []);
 
+	const modes = useRef<ModeListKeys>(null);
+	/** Something lies over the home page: its list takes no keys */
+	const isCovered = useRef(false);
+	isCovered.current = warning || asking || !!replacing || board || settings || (duel && hasDuel && !Menu.started);
+
 	// the keys of the game do nothing while these pages are up
 	useEffect(() => {
 		if (!open) {
@@ -275,6 +282,8 @@ const MenuScreen: React.FC = () => {
 				setReplacing(null);
 				setWarning(false);
 				setAsking(false);
+			} else if (!isCovered.current) {
+				modes.current?.key(e);
 			}
 
 			e.stopImmediatePropagation();
@@ -334,8 +343,8 @@ const MenuScreen: React.FC = () => {
 			return;
 		}
 
-		// the island does not go away without a fresh load
-		if (isIslandShown()) {
+		// the island and the beach do not go away without a fresh load
+		if (isSeaOpen()) {
 			playRaceNext();
 			reloadOffIsland();
 			return;
@@ -391,6 +400,48 @@ const MenuScreen: React.FC = () => {
 		close();
 	};
 
+	/** The modes of the home page, in the order shown: a new one is a new line here */
+	const homeModes: PartmoorMode[] = [{
+		id: 'infect', label: '當殭屍', sub: '▶\uFE0E 點這裡開始', stat: 'home-infect', onPick: (): void => {
+			sideways.start();
+			play('infect');
+		}
+	}, {
+		id: 'resume', label: '繼續', stat: 'home-resume', hidden: !Menu.started, onPick: (): void => {
+			sideways.start();
+			Menu.back();
+		}
+	}, {
+		id: 'race', label: '飆車', stat: 'home-race', hidden: !HasRace, onPick: (): void => play('race')
+	}, {
+		// still being made (#804): the whole row can be hidden by the settings
+		id: 'survival', label: '打殭屍', sub: survival === 'trial' ? '開發中' : '', stat: 'home-survival',
+		hidden: survival === 'hidden', onPick: (): void => {
+			if (!hasKept) {
+				startSurvival(false);
+			} else {
+				setAsking(true);
+			}
+		}
+	}, {
+		id: 'relax', label: '風景', sub: sceneryTag, stat: 'home-relax', onPick: goToIsland
+	}, {
+		id: 'dive', label: '浮潛', sub: '綠島', stat: 'home-dive', onPick: goToDive
+	}, {
+		id: 'duel', label: '雙人連線', sub: '測試中', hidden: !hasDuel, onPick: (): void => {
+			// a game is going on in this page: a room starts from a fresh load
+			if (Menu.started) {
+				location.assign(`${location.pathname}?duel`);
+			} else {
+				setDuel(true);
+			}
+		}
+	}, {
+		id: 'board', label: '排行榜', stat: 'home-board', onPick: (): void => setBoard(true)
+	}, {
+		id: 'settings', label: '設定', stat: 'home-settings', onPick: (): void => setSettings(true)
+	}];
+
 	return <div className={classes.menu + ' ' + classes[`menu--${page}`]}>
 		<div className={classes.backdrop}/>
 		{/* the key visual is reserved, not MIT: src/resources/reserved (#328, #424) */}
@@ -402,47 +453,17 @@ const MenuScreen: React.FC = () => {
 			<TitleSign className={classes.sign}/>
 		</>}
 		{page === 'home' && <div className={classes.column}>
-			<div className={classes.entries}>
-				<p className={classes.tagline}>當第一個殭屍，把附近的人都咬成同伴</p>
-				<button data-stat='home-infect' className={classes.main} onClick={(): void => {
-					sideways.start();
-					play('infect');
-				}}>當殭屍<small>▶&#xFE0E; 點這裡開始</small></button>
-				<div className={classes.words}>
-					{Menu.started && <button data-stat='home-resume' className={classes.word} onClick={(): void => {
-						sideways.start();
-						Menu.back();
-					}}>繼續</button>}
-					{HasRace && <button data-stat='home-race' className={classes.word} onClick={(): void => play('race')}>飆車</button>}
-					<button data-stat='home-relax' className={classes.word} onClick={goToIsland}>風景{sceneryTag && <small>{sceneryTag}</small>}</button>
-					{hasDuel && <button className={classes.word} onClick={(): void => {
-						// a game is going on in this page: a room starts from a fresh load
-						if (Menu.started) {
-							location.assign(`${location.pathname}?duel`);
-						} else {
-							setDuel(true);
-						}
-					}}>雙人連線<small>測試中</small></button>}
-					<button data-stat='home-board' className={classes.word} onClick={(): void => setBoard(true)}>排行榜</button>
-					<button data-stat='home-settings' className={classes.word} onClick={(): void => setSettings(true)}>設定</button>
-				</div>
-			</div>
-			<Progress/>
-			<CreditLine/>
+			<p className={classes.tagline}>當第一個殭屍，把附近的人都咬成同伴</p>
+			<ModeList ref={modes} className={classes.modes} items={homeModes} footer={<div className={classes.foot}>
+				<Progress/>
+				<CreditLine/>
+			</div>}/>
 		</div>}
 		{/* the age rating and the notice (#817): over nothing that is pressed */}
 		{page === 'home' && <>
 			<span className={classes.rating} role={'img'} aria-label={'輔15 級'}>輔<b>15</b></span>
 			<span className={classes.notice}>純屬虛構</span>
 		</>}
-		{/* small, in the far corner: still being made (#804) */}
-		{page === 'home' && survival !== 'hidden' && <button data-stat='home-survival' className={classes.survival} onClick={(): void => {
-			if (!hasKept) {
-				startSurvival(false);
-			} else {
-				setAsking(true);
-			}
-		}}>打殭屍{survival === 'trial' && <small>開發中</small>}</button>}
 		{page === 'home' && <a data-stat='home-market' className={classes.market} href={'https://game.jovenven.com'}>VenGame</a>}
 		{page === 'continue' && <div className={classes.home}>
 			<h2>接著過誰的日子</h2>

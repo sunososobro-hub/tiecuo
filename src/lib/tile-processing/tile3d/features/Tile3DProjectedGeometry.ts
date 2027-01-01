@@ -66,7 +66,7 @@ export default interface Tile3DProjectedGeometry extends Tile3DFeature {
 	normalBuffer: Float32Array;
 	uvBuffer: Float32Array;
 	textureIdBuffer: Uint8Array;
-	/** Water only: four bytes a vertex, -127 to 127 for -1 to 1. x and z downstream, root of the slope, nothing (flow.ts) */
+	/** Water only: four bytes a vertex, -127 to 127 for -1 to 1. x and z downstream, root of the slope, nothing (mapmoor's `createWaterFlow`) */
 	flowBuffer?: Int8Array;
 	/** Ground laid for a map object */
 	ground?: GroundSource;

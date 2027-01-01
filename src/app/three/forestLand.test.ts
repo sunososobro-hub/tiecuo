@@ -1,4 +1,4 @@
-import {getForestShares} from "~/app/three/forestLand";
+import {getForestShares, guessTrees} from "~/app/three/forestLand";
 import getForestRoom, {readForestRoom, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 
@@ -66,3 +66,14 @@ describe('What grows in the room the map leaves', () => {
 		expect(getForestShares(3, 0.4).plants).toBe(1);
 		expect(getForestShares(3, 0.9).plants).toBe(0);
 	});});
+
+describe('Trees on hills whose map has not come (#1207)', () => {
+	it('should stand where the ground is drawn as wood: on slopes, not on plains, by the sea, on the highest ridges or on cliffs', () => {
+		expect(guessTrees(0.5, 300)).toBe(1);
+		expect(guessTrees(0.05, 300)).toBe(0);
+		expect(guessTrees(0.05, 1500)).toBe(1);
+		expect(guessTrees(0.5, 40)).toBe(0);
+		expect(guessTrees(0.5, 4000)).toBe(0);
+		expect(guessTrees(2, 300)).toBe(0);
+	});
+});

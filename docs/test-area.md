@@ -7,7 +7,7 @@ owner 2026-12-25：不用樣品接，直接做在地圖上；整個套用很大�
 - 可共用的邏輯放 partmoor，模型用 meshmoor
 - `/street/` 只用來快速試玩，不是功能的落腳處
 - 單上的「去哪看」如果要 so 哥等時間或跑流程，一律附 `?debug` 連結（#338），例如 https://tiecuo.pages.dev/?debug#24.90678,121.14600,4.9,60,20 ：進場就是第 2 天白天，面板可以跳天數、拿武器、叫殭屍、傳送，用另一份存檔。網址直接帶狀態：`&day=1` 到 `3`、`&night`、`&arm=billhook|knife|bat|tool|pistol|rifle`、`&dead=5`（隻數），例如 `?debug&day=3&night&arm=pistol&dead=5#…`；要先看首頁加 `&menu=1`
-- `?debug` 裡點／按地面，看得到那裡是什麼材質、用哪些貼圖檔、那些檔還用在哪，同材質的地面整片變粉紅（#458，只有新引擎）。卡片上也有那塊地的 OSM 物件編號和材質怎麼選的（#460，寫法見 `map-rules.md`「地面用哪個材質」）。開著的時候點地面不會鎖滑鼠，要用滑鼠開槍先打開「測試模式」把「點地面看材質」關掉。材質表在 `src/app/three/groundCatalog.ts`，改了地面的畫法要一起改
+- `?debug` 裡先打開「測試模式」的「點地面看材質」（預設關，#1207），再點／按地面，看得到那裡是什麼材質、用哪些貼圖檔、那些檔還用在哪，同材質的地面整片變粉紅（#458，只有新引擎）。卡片上也有那塊地的 OSM 物件編號和材質怎麼選的（#460，寫法見 `map-rules.md`「地面用哪個材質」）。**路面、地面整片桃紅色就是這個，不是缺貼圖**：關掉或按卡片的 ✕ 就恢復。開著的時候點地面不會鎖滑鼠。材質表在 `src/app/three/groundCatalog.ts`，改了地面的畫法要一起改
 
 ## 範圍（遊戲起點 `Config.StartPosition` 周圍約 300 公尺見方）
 
@@ -40,8 +40,8 @@ https://tiecuo.pages.dev/?debug&day=1#25.03306,121.56330,5,65,40
 |---|---|---|
 | 地面土、草、苔、碎石混色 | `street.js` 的 `groundLayers` | 有（#31）；路面的土、碎石、補丁、褪色標線也有，全圖生效 |
 | 草葉片 | `grass.js` | 有（#223，新引擎，全台）：空地、公園、草地、水泥縫和牆腳；只畫鏡頭附近，人走過會撥開（`three/grass.ts`、長在哪 `three/grassLand.ts`，partmoor `grass`） |
-| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，鐵捲門上有一扇小門）；門關著，走到門口按 E 試門把，約六成鎖著（估的；`doors.ts`）；屋內牆漆、磁磚或木地板、踢腳板、窗、日光燈、門框每戶固定（新引擎 `three/interiors.ts`，#194）；隔間、樓梯、二樓以上走得上去、下得來（新引擎，#14，見 `map-rules.md`「樓梯和樓上」） |
-| 鐵捲門按 E 開關 | `street.js` | 有（#223，全台的零件透天厝）：站在鐵捲門前或屋裡按 E 或按鈕，整面拉上去、拉下來，有聲音；鎖著的只會晃（跟小門同一把鎖）；半開的那兩種房型沒鎖也沒小門（`interiors/shutters.ts`、`three/shutters.ts`）。圖上畫的大房子，鐵捲門還是畫在牆上的 |
+| 房子裡面：房型、家具、樓梯、二樓以上 | `interior.js`、`street.js` 的 `furnish` | 一樓走得進去、依房型擺家具：圖上畫的大房子（`openBuilding.ts`）和零件透天厝（`partHouse.ts`，整面鐵捲門進出）；門關著，走到門口按 E 試門把，約六成鎖著（估的；`doors.ts`）；屋內牆漆、磁磚或木地板、踢腳板、窗、日光燈、門框每戶固定（新引擎 `three/interiors.ts`，#194）；隔間、樓梯、二樓以上走得上去、下得來（新引擎，#14，見 `map-rules.md`「樓梯和樓上」） |
+| 鐵捲門按 E 開關 | `street.js` | 有（#223，全台的零件透天厝）：站在鐵捲門前或屋裡按 E 或按鈕，整面拉上去、拉下來，有聲音；鎖著的只會晃；半開的那兩種房型沒鎖（`interiors/shutters.ts`、`three/shutters.ts`）。圖上畫的大房子，鐵捲門還是畫在牆上的 |
 | 第一人稱雙手 | `people.js` 的 `createHands` | 試作區走路時有空手的雙手，會擺、低頭抬起、不穿牆（`app/world/hands`、`HandsSystem.ts`，#18）；手上拿得到菜刀、球棒、棍子、手槍、步槍（`zombie-town.md`「打鬥和槍」），按左鍵（或「揮」鈕）揮、耗體力、打得到殭屍、打鬥聲引牠們過來（`lib/game/fight.ts`，#37）；手上的傷還沒有 |
 | 有名有臉的鄰居、傷口、包紮 | `people.js`、`street.js` 的 `CAST` | 全台有（#286，新引擎）：前臂上看得到咬痕、割傷、抓傷、繃帶；藏傷的穿長袖，按 I 才會捲起袖子舉手給你看，文字和畫面讀同一份資料（`lib/game/inspect.ts` 的 `hurtOf`、`app/world/people/armWear.ts`）；查看和說話時顯示名字，同一人每次一樣（`lib/game/names.ts`）。舊引擎只有文字。臉的精細度是 #234。圖 `docs/shots/286-wounds.jpg` |
 | 殭屍：追、咬、延後變身 | `people.js`、`street.js` 的 `DEAD` | 全台有（#4）：慢、成群、看得到聽得到、咬了 2 天後變身、拿傢伙能打、晚上家裡開燈會引來（`lib/game/dead.ts`、`app/world/dead`） |

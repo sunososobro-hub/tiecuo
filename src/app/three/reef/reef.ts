@@ -7,11 +7,10 @@ import {isPhone} from "~/app/three/engineChoice";
 import {buildStandIn, Detail, Kind} from "~/app/three/reef/standIns";
 import {growClump, ReefCell, ReefKind, ReefKinds} from "~/app/three/reef/scatter";
 import type {ThreeContext} from "~/app/three/parts";
-import {getIslandFloor} from "~/app/terrain/islandLand";
 import {toIsland, toMap} from "~/lib/scenery/island";
-import {getReefDistance, SnorkelConfig} from "~/lib/scenery/snorkel";
+import {SnorkelConfig} from "~/lib/scenery/snorkel";
 
-// The water off the east reef (#1032): its colour, the light on the bottom and the surface from below are partmoor's
+// The water of the sea one snorkels in (#1032, #1208): its colour, the light on the bottom and the surface from below are partmoor's
 // `underwaterview`, the fish, rays and turtles its `shoal`. Which model each kind of life is stands in `scenery.snorkel.life`: a name
 // of `models`, or nothing for the stand-in grown by rules (reef/standIns.ts)
 
@@ -61,6 +60,8 @@ const Fine = 22;
 const HasFine: readonly ReefKind[] = ['coral', 'fan', 'tube', 'barrel'];
 /** Meters the swimmer goes before the reef is laid out again */
 const Step = 7;
+/** Mercator meters from the middle of what is drawn at which it moves to the swimmer */
+const Far = 1500;
 /** Meters from the swimmer at which a school is brought back to them */
 const Lost = 45;
 
@@ -85,7 +86,8 @@ export interface Reef {
 	apply<T>(material: T): T;
 }
 
-export default async function createReef(context: ThreeContext): Promise<Reef> {
+/** @param getFloor below 0 where there is sea, null elsewhere. Map units */
+export default async function createReef(context: ThreeContext, getFloor: (x: number, z: number) => number | null): Promise<Reef> {
 	const low = isPhone();
 	const view = createUnderwaterView(THREE, TSL, {level: 0, color: [0.12, 0.55, 0.85], clarity: 0.8, light: 0.5, quality: low ? 'low' : 'high'});
 
@@ -157,7 +159,7 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 	const depthAt = (x: number, z: number): number => {
 		const at = toMap(x, z);
 
-		return Math.max(0, -(getIslandFloor(at.x, at.z) ?? 0));
+		return Math.max(0, -(getFloor(at.x, at.z) ?? 0));
 	};
 
 	const lay = (x: number, z: number): void => {
@@ -183,7 +185,8 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 				const depth = depthAt(plant.x, plant.z);
 
 				// `Most` is for the two shapes of a kind together
-				if (counts[plant.kind] + fineCounts[plant.kind] >= meshes[plant.kind].instanceMatrix.count || depth < 0.9 || getReefDistance(plant.x, plant.z) > SnorkelConfig.reach + Near) {
+				// no reef in deep water
+				if (counts[plant.kind] + fineCounts[plant.kind] >= meshes[plant.kind].instanceMatrix.count || depth < 0.9 || depth > SnorkelConfig.sea.reefDepth) {
 					continue;
 				}
 
@@ -263,13 +266,21 @@ export default async function createReef(context: ThreeContext): Promise<Reef> {
 				return;
 			}
 
+			// one who went to another shore
+			if (under && Math.hypot(position.x - center.x, position.z - center.z) > Far) {
+				center = {x: position.x, z: position.z};
+				group.position.set(center.x, 0, center.z);
+				schools.forEach(school => school.at = null);
+				laid = null;
+			}
+
 			group.visible = under;
 
 			if (!under) {
 				return;
 			}
 
-			if (Math.hypot(here.x - laid.x, here.z - laid.z) > Step) {
+			if (!laid || Math.hypot(here.x - laid.x, here.z - laid.z) > Step) {
 				lay(here.x, here.z);
 				laid = here;
 			}

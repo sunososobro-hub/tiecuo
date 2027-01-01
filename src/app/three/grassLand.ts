@@ -1,6 +1,5 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
-import {isUnderBlock} from "~/app/three/pavedBlocks";
 
 // Where the blades of grass stand (#223). The ground is drawn green by the shader in materials.ts; the same noise is
 // worked out here once more, so that the blades grow where the picture under them is green and leave out what is trodden bare
@@ -67,17 +66,19 @@ export const getWeeds = (x: number, z: number): number => (
 	groundNoise(x / 5.5 + 11, z / 5.5 + 11) * 0.65 + groundNoise(x / 1.3 + 60, z / 1.3 + 60) * 0.35
 );
 
-/** Meters between the joints of the concrete before houses and on quays (#1016). 3.6 is a whole number of these */
-export const SlabJoint = 1.8;
+/**
+ * The concrete before houses and on quays, as partmoor `groundYard` is told to draw it (partmoor#153): no lines at all.
+ * `gaps: 1` leaves out the whole of every joint and `shade: 0` all difference from slab to slab, so `size` only says how far
+ * apart the few cracks may lie (`cracks`, drawn as dark as `dark`). `dark: 0` would take the cracks away and keep the soil in the joints
+ */
+export const YardJoints = {size: 3.6, dark: 0.25, gaps: 1, cracks: 0.15, shade: 0};
 
-/** Meters to the nearest joint between two slabs of concrete */
-export function getJointDistance(x: number, z: number): number {
-	const across = (v: number): number => Math.abs(v / SlabJoint - Math.floor(v / SlabJoint) - 0.5) * SlabJoint;
+/** Where a tuft has found a hold in the concrete, 0 to 1: ragged spots of some decimeters, in no line and no rows */
+export const getTuft = (x: number, z: number): number => (
+	smooth(0.66, 0.8, groundNoise(x / 0.45 + 47, z / 0.45 + 47) * 0.75 + groundNoise(x / 0.17 + 5, z / 0.17 + 5) * 0.25)
+);
 
-	return SlabJoint / 2 - Math.max(across(x), across(z));
-}
-
-/** Weeds of the concrete stand in the joints, and thicker and taller where nobody steps: along walls, poles and the edge of the road */
+/** Weeds of the concrete stand in tufts, and thicker and taller where nobody steps: along walls, poles and the edge of the road */
 function getYardGrowth(x: number, z: number, isAtEdge: () => boolean, lot: number): Growth {
 	const weeds = getWeeds(x, z);
 	const most = smooth(0.42, 0.6, weeds) * 0.9;
@@ -86,12 +87,9 @@ function getYardGrowth(x: number, z: number, isAtEdge: () => boolean, lot: numbe
 		return Bare;
 	}
 
-	// half as wide as when the joints were 3.6 m apart, so there are as many blades as then
-	const joint = getJointDistance(x, z) < 0.05 ? smooth(0.5, 0.66, weeds) : 0;
-
 	return isAtEdge() ?
 		{density: most, scale: 0.5 + smooth(0.45, 0.8, weeds) * 0.7} :
-		{density: joint, scale: 0.3 + 0.25 * smooth(0.5, 0.8, weeds)};
+		{density: smooth(0.5, 0.66, weeds) * getTuft(x, z), scale: 0.3 + 0.25 * smooth(0.5, 0.8, weeds)};
 }
 
 /** Land with a name on the map that is grass, and how it is kept */
@@ -109,10 +107,8 @@ const Paved: number[] = [T.Pavement, T.Cobblestone, T.Concrete];
  * @param usage how built up it is, 0 to 1, from `BuiltUpLand`
  * @param isAtEdge a wall, a pole or a road within reach: asked only where it matters
  * @param lot whoever needs no density up to this gets none
- * @param usageAt the usage the ground is drawn with, `dx` and `dz` meters away: paving blocks are laid by their middle
  */
-export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0,
-	usageAt: (dx: number, dz: number) => number = (): number => usage): Growth {
+export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0): Growth {
 	if (texture >= 0) {
 		if (Paved.includes(texture)) {
 			return getYardGrowth(x, z, isAtEdge, lot);
@@ -132,11 +128,12 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 		return wild;
 	}
 
-	// `reach` of the shader: blocks of concrete by the house (pavedBlocks.ts), then earth and gravel with less and less room for grass
+	// `reach` of the shader: concrete by the house, then earth and gravel with less and less room for grass
 	const ragged = (groundNoise(x / 2.9 + 23, z / 2.9 + 23) - 0.5) * 0.3 + (groundNoise(x / 0.8 + 70, z / 0.8 + 70) - 0.5) * 0.14;
 	const reach = usage + ragged * (1 - smooth(0.85, 1, usage));
 
-	if (isUnderBlock(x, z, usageAt)) {
+	// more concrete than earth there: the soft mask of `groundSoil`
+	if (reach > 0.62) {
 		return getYardGrowth(x, z, isAtEdge, lot);
 	}
 

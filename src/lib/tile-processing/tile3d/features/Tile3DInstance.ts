@@ -55,7 +55,9 @@ export type HouseInstanceType = `house${number}` | `house${number}Mid` | `house$
 export enum InstanceStructure {
 	Generic,
 	Tree,
-	Advanced
+	Advanced,
+	/** As the generic one, and wider, higher and deeper than the model: the windows of plain blocks (#1330) */
+	Stretched
 }
 
 export interface InstanceStructureSchema {
@@ -87,6 +89,19 @@ export const InstanceStructureSchemas: Record<InstanceStructure, InstanceStructu
 			const [x, y, z, scale, rotation] = components;
 			return boundingBox
 				.scaleScalar(scale)
+				.rotate2D(rotation)
+				.move(x, y, z);
+		}
+	},
+	[InstanceStructure.Stretched]: {
+		componentsPerInstance: 8,
+		getComponents({x, y, z, scale, rotation, scaleX = 1, scaleY = 1, scaleZ = 1}: Tile3DInstance): number[] {
+			return [x, y, z, scale, rotation, scaleX, scaleY, scaleZ];
+		},
+		transformBoundingBox(boundingBox: AABB3D, components: number[]): AABB3D {
+			const [x, y, z, scale, rotation, scaleX, scaleY, scaleZ] = components;
+			return boundingBox
+				.scale(scale * scaleX, scale * scaleY, scale * scaleZ)
 				.rotate2D(rotation)
 				.move(x, y, z);
 		}

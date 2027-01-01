@@ -41,6 +41,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		}
 	}
 
+	if (buffers.fittings) {
+		transferables.push(buffers.fittings.places.buffer, buffers.fittings.buildings.buffer);
+	}
+
 	if (buffers.projected.flowBuffer) {
 		transferables.push(buffers.projected.flowBuffer.buffer);
 	}

@@ -12,6 +12,7 @@ the way down into the ground south of 圓山 is written there). The segments are
 the station `origin`, so that a line made longer leaves the files it had as they were.
 One thing is taken out: where a concrete slab lies on the ballast (both at one height on the viaduct before 淡水, dark
 and light by turns in the game), the ballast under it is not drawn.
+At the end tracks.py goes over the files: bed and rails of the tracks are laid by the game itself (#1282).
 
 line.json: the path, the stations, the platforms to stand on, where each tunnel has a roof (`mouths`), which material
 each run of vertices has and the segments the shapes come in.
@@ -31,6 +32,8 @@ import sys
 
 import numpy as np
 from scipy.spatial import ConvexHull, cKDTree
+
+import tracks
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD = 20037508.34
@@ -401,6 +404,8 @@ def main(ref, out):
             f.write(data)
     print(json.dumps({k: meta[k] for k in ('trackLength', 'trackSegments', 'vertices', 'objects', 'plain', 'stations', 'tunnels')}, ensure_ascii=False))
     print('platforms', len(platforms), 'json', os.path.getsize(os.path.join(out, 'line.json')), {n: len(d) for n, d in files.items()})
+    # the bed and the rails, out of the files just written
+    tracks.lay(out)
 
 
 if __name__ == '__main__':

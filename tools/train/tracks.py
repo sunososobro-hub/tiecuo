@@ -4,7 +4,8 @@ each track is written in its place, so that the game can lay its own bed with sl
   python3 tools/train/tracks.py [folder convert.py wrote, src/resources/train]     needs numpy and scipy
 
 convert.py calls it at its end. It works on convert.py's files only, nothing of the reference is read or run, and only once on
-the same files: to change something here, take them as convert.py left them (`git log src/resources/train`) and run it again.
+the same files: to change something here, take them as convert.py left them (from git: `src/resources/train` of 389d2c69 is the
+pinned commit of the reference) and run it again.
 
 - The reference has both rails as lines. The left ones, half a gauge to the right, are the middle of their track. They are joined
   end to end, whichever piece or file they were in, and only the points that a curve needs stay.
@@ -217,8 +218,7 @@ def lay(folder):
         k = cover(all_floors[near], p, -0.3, 0.05) if len(near) else -1
         return 0 if k < 0 else int(np.searchsorted(first_of, near[k], side='right') - 1)
 
-    runs, bare = [], 0
-    done = None
+    runs, done = [], None
     for points, d, at in chains:
         kinds = np.array([bed_at(p + (0.03, 0, 0.02)) for p in points[::4]]).repeat(4)[:len(points)]
         # a single odd one is a gap between two plates
@@ -296,7 +296,6 @@ def lay(folder):
         sys.exit(f'{len(runs) - placed} runs of track lie in no chunk')
 
     line['vertices'] = vertices
-    line['trackTotal'] = round(float(sum(c[2][-1] for c in chains)), 1)
     line['materials'] = [{k: v for k, v in m.items() if k != 'from'} for m in rules['materials']]
     with open(os.path.join(folder, 'line.json'), 'w', encoding='utf-8') as f:
         json.dump(line, f, ensure_ascii=False, separators=(',', ':'))

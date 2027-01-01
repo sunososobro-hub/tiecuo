@@ -98,7 +98,8 @@ export default class Plants {
 				);
 				// The far ones are pictures crossing each other, but for a tree with a far model of its own
 				object.foliage = parts[0].name === 'ForestFar' ? 2 : 1;
-				object.castsShadow = group === 'tree';
+				// As high as a person: without a shadow it would float
+				object.castsShadow = group === 'tree' || plants.taros.includes(name);
 
 				return object;
 			}));

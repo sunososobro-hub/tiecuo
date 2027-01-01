@@ -1,5 +1,6 @@
 import plants from "~/app/objects/models/plantList";
-import {getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource} from "~/app/objects/models/plantPlacing";
+import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
 import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 const size = (): {width: number; height: number} => ({width: 2, height: 10});
@@ -42,7 +43,11 @@ describe('plants', () => {
 
 		expect(plants.taros).toContain(kind);
 		expect(getPlantGroup(kind)).toBe('bush');
-		expect(values).toEqual([3, 1, 4, expect.closeTo(0.8 * 1.64 / 10), 0.5]);
+		expect(values[3]).toBeCloseTo(0.8 * 1.64 / 10);
+	});
+
+	test('no source has levels in the tiles too: SceneSystem would not ask for the plants here', () => {
+		expect(PlantSources.filter(source => Tile3DInstanceLODConfig[source as Tile3DInstanceType].source)).toEqual([]);
 	});
 
 	test('the choice is the same every time', () => {

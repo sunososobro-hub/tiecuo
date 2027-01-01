@@ -289,7 +289,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	tetrapod: getLevel('tetrapod', 0, 600),
 	...inTwoLevels('seaRock', 'seaRockFar', 80, 600),
 	// Each plant goes by its own distance (Plants.ts): this is for the whole tile
-	giantTaro: getLevel('giantTaro', 0, 400),
+	giantTaro: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	flowerPot: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 500,

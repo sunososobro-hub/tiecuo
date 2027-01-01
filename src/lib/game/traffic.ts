@@ -79,7 +79,8 @@ const HoldAside = 3;
 const LeftShare = 0.4;
 
 export interface Vehicle {
-	type: 'car' | 'scooter';
+	/** A `moto` is a motorcycle (#1335): it rides as one, and looks like the scooter of its `kind` until its model is there */
+	type: 'car' | 'scooter' | 'moto';
 	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds` */
 	kind: number;
 	/** Of a car: which of the paints of its kind */

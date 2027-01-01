@@ -147,7 +147,7 @@
 			"sand": {"depth": 0.045, "most": 0.12, "rise": 0.5, "packed": 0.5, "heal": 180, "soften": 0.07, "rough": 0.6}
 		},
 		"looks": {
-			"snow": {"packed": [0.95, 0.97, 1], "pit": [0.66, 0.74, 0.86], "wall": 0.12, "rim": 1.5, "relief": 0.16},
+			"snow": {"packed": [0.95, 0.97, 1], "pit": [0.72, 0.78, 0.87], "wall": 0.12, "rim": 1.5, "relief": 0.16},
 			"sand": {"packed": [0.96, 0.95, 0.94], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
 		}
 	},

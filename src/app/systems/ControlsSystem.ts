@@ -20,7 +20,7 @@ import type SeaFloor from "../controls/seaFloor";
 import getActionDock from "../world/story/ActionDock";
 import ControlsNavigator from "../controls/ControlsNavigator";
 import FreeControlsNavigator, {Ride, Thrown, WalkState} from "../controls/FreeControlsNavigator";
-import type {Mover} from "~/app/controls/FreeControlsNavigator";
+import type {GoRound, Mover} from "~/app/controls/FreeControlsNavigator";
 import CursorStyleSystem from "./CursorStyleSystem";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
 import TerrainSystem from "~/app/systems/TerrainSystem";
@@ -513,6 +513,13 @@ export default class ControlsSystem extends System {
 	public setPace(share: number): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.pace = share;
+		}
+	}
+
+	/** What stands in the road is in the way of somebody on foot too: of the survival story (#1148) */
+	public setGoRound(goRound: GoRound): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.goRound = goRound;
 		}
 	}
 

@@ -11,6 +11,7 @@ import {findWay, listFree, Spot, spreadOut} from "~/lib/game/story/way";
 import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 import {woodBursts} from "~/lib/game/woodBursts";
 import {isWayOpen} from "../../interiors/doors";
+import type {ShutterState} from "../../interiors/shutters";
 
 const WalkSpeed = 1.2;
 const RunSpeed = 3.6;
@@ -30,7 +31,7 @@ const Near = 60;
 const BangEvery = [1.6, 3.4];
 const Lodgers = 6;
 /** 估：撞破的鐵捲門吊在這麼高，人和牠們都鑽得過去（`PassLift` 以上） */
-const TornLift = 0.8;
+export const TornLift = 0.8;
 /** So near one turns to the player, metres */
 const Heeds = 4.5;
 
@@ -145,6 +146,11 @@ export default class HomeScene {
 	/** The shutter is down (W5), or not yet up far enough: nobody just walks in */
 	public get isFrontShut(): boolean {
 		return this.room !== null && !isWayOpen(this.room.leaf);
+	}
+
+	/** The curtain of the front door; null while the house is not there */
+	public get front(): ShutterState | null {
+		return this.room?.leaf.shutter ?? null;
 	}
 
 	/** On any floor of the house, not in the arcade before it (W5) */
@@ -592,12 +598,13 @@ export default class HomeScene {
 		if (this.room) {
 			const {state, shutter} = this.room.leaf;
 
-			this.pullFront(true);
 			state.isBroken = true;
 
-			// it does not roll up, it is torn out of its rails
+			// it does not roll up, it is torn out of its rails and stays where it hangs
 			if (shutter) {
-				shutter.lift = Math.max(shutter.lift, TornLift);
+				Object.assign(shutter, {isOpen: false, isTorn: true, rest: TornLift, lift: TornLift});
+			} else {
+				this.pullFront(true);
 			}
 		}
 	}
@@ -606,6 +613,10 @@ export default class HomeScene {
 		if (this.room) {
 			this.pullFront(false);
 			this.room.leaf.state.isBroken = false;
+
+			if (this.room.leaf.shutter) {
+				this.room.leaf.shutter.isTorn = false;
+			}
 		}
 	}
 

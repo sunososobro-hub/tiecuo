@@ -27,6 +27,8 @@ export interface ShutterState {
 	rest: number;
 	/** sRGB, 0xRRGGBB */
 	color: number;
+	/** Beaten out of its rails (#1148): it hangs askew where it is */
+	isTorn?: boolean;
 }
 
 /** @param isHalf left half open: nobody locked it */
@@ -41,6 +43,11 @@ export const liftCorner = (y: number, lift: number): number => Math.min(ShutterB
 
 /** Shaking moves it by a finger's width */
 export const getShownLift = ({lift, rattle}: ShutterState): number => lift + (rattle > 0 ? Math.abs(Math.sin(rattle * 42)) * 0.012 : 0);
+
+/** How far one side of a torn one hangs below the other, meters up for each meter along: both ends are still over a bent head */
+export const TornSlope = 0.16;
+/** And how far its lower edge was pushed in, meters for each meter down */
+export const TornLean = 0.14;
 
 /** High enough to walk through */
 export const isRaised = ({lift}: ShutterState): boolean => lift >= PassLift;

@@ -189,6 +189,9 @@ interface TouchPoint {
 }
 
 /** Flight like in Army at the Walls: look with the mouse, fly where you look, scroll to change the speed */
+/** Where somebody on foot comes to who wants to go to `to`, map units */
+export type GoRound = (from: {x: number; z: number}, to: {x: number; z: number}, feet: number, radius: number) => {x: number; z: number};
+
 export default class FreeControlsNavigator extends ControlsNavigator {
 	private readonly terrainHeightProvider: TerrainHeightProvider;
 	private readonly camera: PerspectiveCamera;
@@ -212,6 +215,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Set by the on-screen button: phones have no key to hold */
 	public isCrouchToggled: boolean = false;
 	public mover: Mover = null;
+	/** Out of the way of what stands in the road (#1148): the survival story alone sets it */
+	public goRound: GoRound = null;
 	public swimmer: Swimmer = null;
 	/** Whether the view was from behind when going into the water: it is from one's own eyes in there */
 	private wasThirdPerson: boolean = null;
@@ -1557,12 +1562,14 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 				this.collision.push(swum.x, swum.z, feet, BodyRadius) :
 				this.collision.pushOnFoot(this.camera.position, toX, toZ, feet, BodyRadius);
 
-			if (this.mover?.blocks(x, z, feet)) {
+			const free = this.goRound?.(this.camera.position, {x, z}, feet, BodyRadius) ?? {x, z};
+
+			if (this.mover?.blocks(free.x, free.z, feet)) {
 				break;
 			}
 
-			this.camera.position.x = x;
-			this.camera.position.z = z;
+			this.camera.position.x = free.x;
+			this.camera.position.z = free.z;
 		}
 	}
 

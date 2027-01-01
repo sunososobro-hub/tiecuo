@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {attribute, cameraViewMatrix, cos, float, min, mix, sin, varying, vec3, vec4} from 'three/tsl';
 import DoorSystem, {CurtainRow} from "~/app/systems/DoorSystem";
 import {ShutterModel} from "~/app/objects/models/shutterModel";
-import {ShutterBox, ShutterRise} from "~/app/world/interiors/shutters";
+import {ShutterBox, ShutterRise, TornLean, TornSlope} from "~/app/world/interiors/shutters";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
 // The curtains of the roll-up shutters (#223): one draw call for all of them.
@@ -19,11 +19,15 @@ function createMaterial(): any {
 	const pose = attribute('pose', 'vec2');
 	/** 1 where the color is that of the shutter of the house */
 	const tint = attribute('tint', 'float');
+	/** 1 for one beaten out of its rails */
+	const torn = attribute('torn', 'float');
 	const corner = attribute('position', 'vec3');
 	const [c, s] = [cos(pose.x), sin(pose.x)];
 	const turn = (v: any): any => vec3(c.mul(v.x).add(s.mul(v.z)), v.y, c.mul(v.z).sub(s.mul(v.x)));
 	// `liftCorner`: what is over the box has rolled up into a line in it
-	const lifted = vec3(corner.x, min(float(ShutterBox), corner.y.add(pose.y.mul(ShutterRise))), corner.z);
+	const height = min(float(ShutterBox), corner.y.add(pose.y.mul(ShutterRise)).add(corner.x.mul(TornSlope).mul(torn)));
+	// a torn one leans into the house, the more the lower
+	const lifted = vec3(corner.x, height, corner.z.sub(float(ShutterBox).sub(height).mul(TornLean).mul(torn)));
 
 	material.positionNode = turn(lifted).mul(place.w).add(place.xyz);
 	material.normalNode = cameraViewMatrix.mul(vec4(varying(turn(attribute('normal', 'vec3'))), 0)).xyz.normalize();
@@ -43,7 +47,7 @@ function createMesh({position, normal, color, tint, indices}: ShutterModel, mate
 	geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
 	geometry.setAttribute('tint', new THREE.BufferAttribute(tint, 1));
 
-	for (const [name, size, offset] of [['place', 4, 0], ['pose', 2, 4], ['shade', 3, 6]] as [string, number, number][]) {
+	for (const [name, size, offset] of [['place', 4, 0], ['pose', 2, 4], ['shade', 3, 6], ['torn', 1, 9]] as [string, number, number][]) {
 		geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(rows, size, offset));
 	}
 

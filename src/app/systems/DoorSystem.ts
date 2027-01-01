@@ -22,8 +22,8 @@ const DrawDistance = HouseNearDistance + 15;
 
 /** The longest step of a door in one frame, seconds */
 const MaxStep = 0.1;
-/** Numbers for each curtain: x, y, z, scale, turn, how far up, linear red, green and blue */
-export const CurtainRow = 9;
+/** Numbers for each curtain: x, y, z, scale, turn, how far up, linear red, green and blue, and 1 for one that hangs askew */
+export const CurtainRow = 10;
 /** Their places are counted from a point that moves in such steps, meters: while one walks, nothing changes */
 const OriginStep = 128;
 const RetryAfter = 20000;
@@ -108,7 +108,7 @@ export default class DoorSystem extends System {
 
 		const {x, z, turn} = getShutterPose(door);
 
-		this.curtains.rows.push(x + move.x, door.floorHeight, z + move.z, door.scale, turn, getShownLift(shutter), ...toLinear(shutter.color));
+		this.curtains.rows.push(x + move.x, door.floorHeight, z + move.z, door.scale, turn, getShownLift(shutter), ...toLinear(shutter.color), shutter.isTorn ? 1 : 0);
 	}
 
 	public update(deltaTime: number): void {

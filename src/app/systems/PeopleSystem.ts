@@ -85,7 +85,7 @@ import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../l
 import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
 import {isStoryMode} from "../storyMode";
 import SurvivalGame from "../world/story/survival/SurvivalGame";
-import {pushOutOf} from "../../lib/game/story/jam";
+import {goRound, pushOutOf} from "../../lib/game/story/jam";
 import {isWayOpen} from "../world/interiors/doors";
 import {readStoryDay} from "../../lib/game/story/entry";
 import {armNewcomer, MonthEvents} from "../../lib/game/outbreakStart";
@@ -221,6 +221,8 @@ const KinLines = ['回來啦。', '外面怎麼樣？', '門關好。', '小心�
 const HungryKinLines = ['家裡沒東西吃了。', '好餓……', '找得到吃的嗎？'];
 /** The survival story (#1148) begins with nothing in the hands and no gun to be had by itself */
 const OnlyGuns = isStoryMode ? null : FirstGuns;
+/** Higher than this over the ground one is above whatever stands in the road, metres */
+const BlockTop = 1.2;
 /** Metres from the middle of the player's own house in the survival story to that of the same house in the book of households */
 const OwnHouse = 4;
 /** From one end of that house to the other, metres */
@@ -549,6 +551,26 @@ export default class PeopleSystem extends System {
 			},
 			save: (): void => this.save()
 		};
+	}
+
+	/** Somebody on foot goes round what stands in the road, as the dead do (#1148). Not upstairs, and not on a bridge over it */
+	private goRound(from: {x: number; z: number}, to: {x: number; z: number}, feet: number, radius: number): {x: number; z: number} {
+		const blocks = this.survival?.blocks ?? [];
+
+		if (blocks.length === 0) {
+			return to;
+		}
+
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(to.x, to.z, true);
+		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(to.x, to.z).lat);
+
+		if (ground === null || feet - ground > BlockTop * scale) {
+			return to;
+		}
+
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+
+		return goRound(blocks, from, to, radius / scale, scale, (x, z) => collision.push(x, z, feet, radius));
 	}
 
 	/** One of the dead can stand there: on dry ground, in no wall */
@@ -2807,6 +2829,11 @@ export default class PeopleSystem extends System {
 
 			if (isGame) {
 				this.story.update(step);
+				if (this.survival) {
+					// the controls come after the first frames
+					this.systemManager.getSystem(ControlsSystem).setGoRound((...step) => this.goRound(...step));
+				}
+
 				this.survival?.update(this.story.time, this.systemManager.getSystem(ControlsSystem).walkState === 'walking', {
 					x, z, scale, survivor: this.survivor, stash: this.stash
 				});

@@ -1,0 +1,26 @@
+# TEMPORARY (mapmoor#69): put the pictures of an earlier shots-69 run on this branch (its own push step failed).
+# Lives only on the throwaway branch shots/69-ci; runs only for a commit whose message has [fetch <run id>].
+name: fetch-69
+on:
+  push:
+    branches: [shots/69-ci]
+permissions: {contents: read}
+jobs:
+  fetch:
+    if: github.ref == 'refs/heads/shots/69-ci' && contains(github.event.head_commit.message, '[fetch ')
+    runs-on: ubuntu-latest
+    permissions: {contents: write, actions: read}
+    env:
+      MSG: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: run
+        run: echo "id=$(printf '%s' "$MSG" | grep -oE '\[fetch [0-9]+\]' | grep -oE '[0-9]+' | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'shots-*', merge-multiple: true, path: shots/69/s7, run-id: '${{ steps.run.outputs.id }}', github-token: '${{ github.token }}'}
+      - run: |
+          git config --global user.name shots; git config --global user.email actions@github.com
+          find shots/69/s7 -type f | head -50
+          git add shots/69/s7
+          git commit -qm "[CF-Pages-Skip] pictures of run ${{ steps.run.outputs.id }}"
+          git pull -q --rebase origin shots/69-ci && git push -q origin HEAD:shots/69-ci

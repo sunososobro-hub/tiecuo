@@ -53,6 +53,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {pattern: 'scan-*', merge-multiple: true, path: shots/69/s7/scan}
       - run: |
+          git config --global user.name scan; git config --global user.email actions@github.com
           node tools/scan69/summary.mjs shots/69/s7/scan/before.jsonl shots/69/s7/scan/after.jsonl > shots/69/s7/scan/summary.md || true
           git add shots/69/s7/scan
           git -c user.name=scan -c user.email=actions@github.com commit -qm "[CF-Pages-Skip] scan of ${GITHUB_SHA::7}"

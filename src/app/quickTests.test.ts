@@ -101,6 +101,21 @@ test('the check that main asks for waits for all of it, and passes nothing witho
 	expect(last).toContain('test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"');
 });
 
+test('runs of dev go side by side, and none of them can take main or the test site back (#1278)', () => {
+	const [validate, promote, deploy] = ['pr-validate', 'promote', 'deploy'].map(name => fs.readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
+	const testSite = validate.slice(validate.indexOf('\n  test-site:'), validate.indexOf('\n  promote:'));
+
+	expect(validate).toContain("group: pr-validate-${{ github.event_name == 'push' && github.sha || github.ref }}");
+	// one by one, and the one waiting is not cancelled by the next
+	expect(testSite).toContain('concurrency: { group: test-site, queue: max }');
+	// the push is never forced; who loses the race looks again
+	expect(promote).not.toMatch(/--force|git push (-f|.*\+)/);
+	expect(promote).toMatch(/for turn in 1 2 3; do\n\s+git fetch -q origin main\n\s+if git merge-base --is-ancestor HEAD origin\/main; then .*exit 0; fi/);
+	// production takes the newest main, whichever run calls it
+	expect(promote).toMatch(/uses: \.\/\.github\/workflows\/deploy\.yml\n\s+with:\n\s+branch: main/);
+	expect(deploy).toContain("ref: '${{ inputs.branch || github.sha }}'");
+});
+
 test('a change of code runs the tests it reaches, and those that read code as text', () => {
 	expect(planTests([['M', 'src/lib/a.ts'], ['A', 'src/app/B.tsx'], ['M', 'docs/map-rules.md']])).toEqual(['src/lib/a.ts', 'src/app/B.tsx', ...ReadsCode]);
 });

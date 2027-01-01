@@ -281,7 +281,8 @@ export default class HomeLife {
 			return this.describeRoom(kept, story);
 		}
 
-		if (isAt(this.scene.stash, StashReach)) {
+		// not through the door from the arcade
+		if (isAt(this.scene.stash, StashReach) && this.scene.isInside(x, z)) {
 			return this.describeStash(now);
 		}
 

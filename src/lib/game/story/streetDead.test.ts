@@ -355,7 +355,7 @@ describe('mistakes in the file', () => {
 		['a number left out', (dead: any) => delete dead.noise.run, 'noise.run'],
 		['a name nobody knows', (dead: any) => dead.day.runKhm = 3, '不認得「runKhm」'],
 		['half a dead one', (dead: any) => dead.horde.waves = [2.5], 'horde.waves'],
-		['no lots at all', (dead: any) => dead.horde.waves = [], 'horde.waves'],
+		['no lots at all', (dead: any): any => dead.horde.waves = [], 'horde.waves'],
 		['too many for a phone', (dead: any) => dead.horde.phoneMost = 50, 'horde.phoneMost'],
 		['from nearer than farther', (dead: any) => dead.comeFrom = {least: 60, most: 50}, 'least 不能比 most 大'],
 		['no part at all', (dead: any) => Object.keys(dead).forEach(key => delete dead[key]), 'dead.warnHours']

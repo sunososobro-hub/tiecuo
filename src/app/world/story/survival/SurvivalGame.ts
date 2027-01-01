@@ -248,7 +248,9 @@ export default class SurvivalGame {
 			return {...house, buttons: [...house.buttons, ...atHome?.buttons ?? []]};
 		}
 
-		const home = atHome;
+		// what is put away stands beside the door too
+		const lamp = atHome && !atHome.isSplit && this.home.isDownstairs(here.feet, scale) ? this.street.getSwitchAt(x, z) : null;
+		const home = lamp ? {...atHome, buttons: [...atHome.buttons, lamp]} : atHome;
 
 		// at the door of a shop one can buy what there is against hunger
 		return home && !this.home.isMinor ? home : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven) || home;

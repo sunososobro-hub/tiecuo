@@ -108,9 +108,14 @@
 }
 
 // what they say stands under what is to be seen of them
-:global(body.at-visitor .pm-cap) {
+:global(body.at-counter.at-visitor .pm-cap) {
 	top: calc(18px + var(--words, 60px) + env(safe-area-inset-top)) !important;
 	bottom: auto !important;
+}
+
+// and what E does stands beside them
+:global(body.at-counter.at-visitor .interact-prompt) {
+	left: 84% !important;
 }
 
 .shelves {

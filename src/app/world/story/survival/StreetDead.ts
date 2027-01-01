@@ -36,6 +36,8 @@ const ScareFrom = 9;
 /** To mend the door, metres: how near one stands, and how far off all of them are */
 const MendReach = 2.6;
 const MendAlone = 15;
+/** One of them this near: nobody reads about lamps then, metres */
+const HandsFull = 5;
 const SwitchReach = 2.2;
 
 export interface StreetPlace {
@@ -488,6 +490,14 @@ export default class StreetDead {
 		}
 	}
 
+	/** The switch beside the door; while the lamp burns in the dark it can be put out from anywhere downstairs. Null: too far */
+	public getSwitchAt(x: number, z: number): CardButton | null {
+		const {scene: {door}} = this.home;
+		const isAt = Math.hypot(door.x - x, door.z - z) < SwitchReach * this.now.scale;
+
+		return this.home.isInside(x, z) && (isAt || this.isLampSeen) ? this.getSwitch() : null;
+	}
+
 	private getSwitch(): CardButton {
 		const {off, on} = this.words.lamp;
 		const {isLampOn} = this.kept;
@@ -524,6 +534,10 @@ export default class StreetDead {
 		const {broken, loose, mend, later} = this.words.door;
 		const {door, isLampOn} = this.kept;
 
+		if (this.isAnyNear({x, z}, HandsFull) && !this.home.isFrontShut) {
+			return null;
+		}
+
 		if (door < 1 && at < MendReach && isDownstairs) {
 			const canMend = !this.isNight && !this.isAnyNear({x, z}, MendAlone);
 
@@ -540,7 +554,8 @@ export default class StreetDead {
 			]};
 		}
 
-		return isDownstairs && this.home.isInside(x, z) && (at < SwitchReach || this.isLampSeen) ?
-			{title: isLampOn ? this.words.lamp.isOn : this.words.lamp.isOff, aside: '', note: this.isLampSeen ? this.words.lamp.seen : '', buttons: [this.getSwitch()]} : null;
+		const lamp = isDownstairs && this.getSwitchAt(x, z);
+
+		return lamp ? {title: isLampOn ? this.words.lamp.isOn : this.words.lamp.isOff, aside: '', note: this.isLampSeen ? this.words.lamp.seen : '', buttons: [lamp]} : null;
 	}
 }

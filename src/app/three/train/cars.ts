@@ -300,7 +300,9 @@ export default function createCars(
 
 		if (level !== Level.Far) {
 			const mid = getBody(car, kind + Suffix[Level.Mid]);
-			parts = mid ? [mid] : parts;
+			// one looks in at its open doors, if not through its windows
+			const inside = train.doors.isShut ? null : getBody(car, cabinOf(false));
+			parts = mid ? [mid, ...(inside ? [inside] : [])] : parts;
 		}
 
 		if (level === Level.Near) {

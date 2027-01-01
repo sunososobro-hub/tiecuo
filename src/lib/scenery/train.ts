@@ -1,6 +1,7 @@
 import MathUtils from "~/lib/math/MathUtils";
 import * as config from "~/resources/config.json";
 import {Alignment, Corridor, CuttingRules, isInCorridor} from "~/lib/scenery/trainGround";
+import type {Fitting, GateSettings, Lay} from "~/lib/scenery/trainStations";
 
 // The scenery train (#1163), 北投 to 淡水: its numbers and what needs no map and no picture. The shapes are made by
 // tools/train/convert.py (src/resources/train/), the driving is partmoor's `rail`. All numbers are in `train` of
@@ -15,14 +16,15 @@ export interface TrainSettings {
 	drive: boolean;
 	/** Seconds it stands at every station */
 	dwell: number;
-	/** The eyes at the window: meters left of the middle of the car, ahead of it and over the rail; `turn`: degrees to the left one looks at first */
-	seat: {left: number; forward: number; up: number; turn: number};
-	/** The other view, ahead of the nose */
-	front: {ahead: number; up: number};
+	/** The two views one has of it, by the names of their sockets in the model of the first car: out of a window, and ahead */
+	seat: string;
+	front: string;
 	/** m/s, m/s² */
 	maxSpeed: number; acceleration: number; braking: number; drag: number;
-	/** The cars: how many, the model of the library that stands in for them (the real ones are stage 3), and of one car in meters */
-	cars: number; car: string; length: number; width: number; spacing: number; wheelbase: number; coupling: number;
+	/** The cars: how many, and of one car in meters. Four would be longer than the platforms are beyond the stops (#1327) */
+	cars: number; length: number; width: number; spacing: number; wheelbase: number; coupling: number;
+	/** Meters from the middle of a car to the middle of each of its doors, as its model has them */
+	doors: number[];
 	/** Meters the rail of the path lies over the land */
 	lift: number;
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */
@@ -36,6 +38,8 @@ export interface TrainSettings {
 	shade: {left: number; right: number; height: number; inset: number};
 	/** Meters beside the corridor within which rail of the map is taken for this line, and not drawn */
 	rail: number;
+	/** The gates on the edge of a platform (#1328) */
+	gates: GateSettings;
 	/** The stations: the map's own buildings with their middle within `clear` meters of one of these lines give way */
 	clear: number;
 	sites: number[][];
@@ -214,7 +218,9 @@ export interface LineData {
 	path: number[][];
 	platforms: {d: number; y: number; corners: number[][]}[];
 	/** `surface`: a set of pictures of its own (three/train/surfaces.ts) in the place of a `texture` of the map */
-	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number}[];
+	materials: {key: string; texture?: string | null; surface?: string; color: string; tile?: number; opacity?: number; lay?: Lay}[];
+	/** What stands at the stations (lib/scenery/trainStations.ts) */
+	fittings: Fitting[];
 	/** The shapes, one file for some hundreds of meters each (lib/scenery/trainSegments.ts) */
 	segments: TrainSegment[];
 }

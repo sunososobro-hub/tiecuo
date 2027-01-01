@@ -6,6 +6,7 @@ import getMapmoor from "~/lib/mapmoor";
 import type {Furniture} from "./furnish";
 import {addGap, chainSides, coverFloor, FloorShape, getCorners, House, planHouseInSteps} from "./housePlan";
 import type {Opening, RoomShell} from "./roomShell";
+import planBlockInSteps, {isBlock} from "./blockPlan";
 
 // Turns one solid building of the map into one with a hollow ground floor and a door: the outside stays as it was,
 // apart from the doorway (its door is in doors.ts). Inside are walls, a floor and a ceiling. Furniture is put in by furnish.ts,
@@ -385,6 +386,7 @@ export function getGivenFloor({offsetBuffer, floorBuffer}: Tile3DBuffersExtruded
  * @param seed decides the looks of the house, its rooms and stairs
  * @param hasRooms without them the ground floor is one room, and there is nothing above
  * @param meter map units in one real meter at this place, only for telling a home by its size
+ * @param noHome the map says that nobody lives there: a school, a factory. It is never cut into flats
  */
 export default function openBuilding(...building: Parameters<typeof openBuildingInSteps>): OpenedBuilding | null {
 	return finish(openBuildingInSteps(...building));
@@ -400,7 +402,8 @@ export function *openBuildingInSteps(
 	neighbors: number[][][] = [],
 	seed: number = 1,
 	hasRooms: boolean = false,
-	meter: number = 1
+	meter: number = 1,
+	noHome: boolean = false
 ): Generator<void, OpenedBuilding | null> {
 	const source: Vertex[] = [];
 
@@ -868,7 +871,14 @@ export function *openBuildingInSteps(
 			}
 		}
 
-		return yield* planHouseInSteps({floors, unit: 1, meter, seed, door});
+		const request = {floors, unit: 1, meter, seed, door};
+		const storeys = Math.max(floors.length, 1 + Math.floor((eaves - base - LeastStorey) / UpperStorey + 1));
+		const area = coverFloor(getCorners(outline)).reduce((sum, [a, b, c]) => (
+			sum + Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2
+		), 0) / meter ** 2;
+		const block = isBlock(storeys, area, noHome) ? yield* planBlockInSteps(request, storeys) : null;
+
+		return block ?? (yield* planHouseInSteps(request));
 	}
 
 	const house = hasRooms ? yield* plan() : null;

@@ -176,6 +176,27 @@ export class HouseBuilder {
 	}
 }
 
+/** Parts of the library put together as one model, each moved out of the wall by so many meters; what is to be painted gets this color */
+export function joinParts(parts: {part: GLBGeometry; out: number}[], tint: number): ModelSourceBuffers {
+	const builder = new HouseBuilder(null);
+	const [min, max] = [new Vec3(Infinity, Infinity, Infinity), new Vec3(-Infinity, -Infinity, -Infinity)];
+
+	for (const {part, out} of parts) {
+		builder.addPart(part, [0, 0, out], tint);
+	}
+
+	const model = builder.build(new AABB3D(min, max));
+
+	for (let i = 0; i < model.position.length; i += 3) {
+		const [x, y, z] = model.position.subarray(i, i + 3);
+
+		min.set(Math.min(min.x, x), Math.min(min.y, y), Math.min(min.z, z));
+		max.set(Math.max(max.x, x), Math.max(max.y, y), Math.max(max.z, z));
+	}
+
+	return model;
+}
+
 /** Builds the townhouses that mapmoor's `createHouses` puts on the map */
 export default class HouseModels {
 	private static getBoundingBox(house: HouseRecipe): AABB3D {

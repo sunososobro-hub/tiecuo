@@ -16,3 +16,16 @@ test('no road within reach', () => {
 	expect(startOnRoad([lane([[0, 500], [100, 500]])], 0, 0, 1)).toBeNull();
 	expect(startOnRoad([], 0, 0, 1)).toBeNull();
 });
+
+test('it goes the way one looks, on the right hand side of that way; a one way road stays one (#1335)', () => {
+	const both = lane([[0, 10], [100, 10]]);
+	const back = startOnRoad([both], 30, 0, 1, -Math.PI / 2 + 0.4);
+
+	expect(back.heading).toBeCloseTo(-Math.PI / 2);
+	// heading west, the right hand side is north
+	expect(back.z).toBeCloseTo(8);
+	expect(startOnRoad([both], 30, 0, 1, Math.PI / 2 - 0.4).heading).toBeCloseTo(Math.PI / 2);
+
+	both.road.oneway = true;
+	expect(startOnRoad([both], 30, 0, 1, -Math.PI / 2).heading).toBeCloseTo(Math.PI / 2);
+});

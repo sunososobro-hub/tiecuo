@@ -1,7 +1,7 @@
 // Types of what lies along the water. Places are map units in the tile, x to the north and z to the east; `scale` is how many of them
 // make a meter. `map` is a tile with its nodes moved to such places, as in roads.d.ts. Tiles are of zoom 16.
 import type {Coast, GetHeight, GetHeights, GroundPoint} from './earthworks.js';
-import type {Box, FarGround} from './roads.js';
+import type {Box, FarGround, GroundMaterialNumbers} from './roads.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
 /** The game's number for each material in `textureIdBuffer`, 0 to 255. Its table of all materials will do; one that is missing throws */
@@ -24,6 +24,17 @@ export interface BarrierOnTile {
 	outline?: ShoreOutline;
 }
 
+/** A wall against the sea of the map (`wall=seawall`), as `createSeaWalls` takes it */
+export interface SeaWallOnTile {
+	/** Of the way of the map: its pieces on other tiles have the same */
+	id: number;
+	line: GroundPoint[];
+	/** Meters, where the map has it */
+	height?: number;
+	/** The south-west corner of the tile it is from */
+	corner: GroundPoint;
+}
+
 /** The map of the shore on one tile */
 export interface ShoreOnTile {
 	water: ShoreOutline[];
@@ -34,6 +45,8 @@ export interface ShoreOnTile {
 	breakwaters?: ShoreOutline[];
 	/** Not among the others, and only where there are some: see `stackArmour` */
 	barriers?: BarrierOnTile[];
+	/** Only where there are some: see `createSeaWalls` */
+	seaWalls?: SeaWallOnTile[];
 }
 
 export interface FlowLine {
@@ -111,8 +124,10 @@ export declare function getShoreMarks(): ShoreMarks;
 
 /** The features that `ShoreOnTile.barriers` is read from, by the names of the tiles: for `getFeaturesOfTypes` on the tiles around */
 export declare function getBarrierTypes(): string[];
-/** Before `layQuays`, which takes the harbours out */
-export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'>): ShoreOnTile;
+/** The same for `ShoreOnTile.seaWalls` */
+export declare function getSeaWallTypes(): string[];
+/** Before `layQuays`, which takes the harbours out. Without `polylines` there are no `seaWalls` */
+export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'> & Partial<Pick<VectorFeatureCollection, 'polylines'>>): ShoreOnTile;
 export declare function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile;
 /** The areas with ground on the land of harbours in place of the harbours; the same list where there is none */
 export declare function layQuays(options: {
@@ -120,6 +135,8 @@ export declare function layQuays(options: {
 	scale: number;
 	/** What a breakwater without a surface tag is made of. Left out: `rock`; `quay`: concrete, one piece with the quay it touches (#87) */
 	breakwater?: 'rock' | 'quay';
+	/** The concrete on top of breakwaters stays a piece of its own, `isBreakwater`, with the material `breakwater_concrete` (#119) */
+	keepBreakwaters?: boolean;
 }): VectorArea[];
 /** null where the tile has no sea. `around`: the eight tiles around, moved to where they lie. `getNatural`: the untouched land, in map units */
 export declare function createTileCoast(options: {
@@ -206,8 +223,81 @@ export declare function getQuayWalls(options: {
 	coast: Coast;
 	roads?: GroundPoint[][];
 	scale: number;
-	materialNumbers: Pick<ShoreMaterialNumbers, 'concrete'>;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'concrete'> & Pick<GroundMaterialNumbers, 'quay_concrete'>;
 }): QuayWalls | null;
+
+/** Meters. The defaults are a start, not measured; a game may give its own */
+export interface SeaWallSizes {
+	/** Where the map says no height: of a wall that faces the open sea (4), and of any other, low enough to look over (1.3) */
+	high: number;
+	low: number;
+	/** Across the top (0.8) */
+	top: number;
+	/** So much wider to each side for every meter down (0.15) */
+	batter: number;
+	/** From the edge of a way to the wall, where the way goes through (0.6) */
+	room: number;
+}
+
+/** When a wall faces the open sea: from a place on it one looks out to both sides. Meters, and degrees */
+export interface SeaWallFacing {
+	/** At most so much land lies between the wall and the water (50) */
+	foreshore: number;
+	/** The sea begins no farther away than this, with the water of a harbour in between (100) */
+	reach: number;
+	/** And goes on so far with nothing in the way (250). `reach`, this and `along` together have to stay below 500 */
+	open: number;
+	/** Directions to look in, from straight across, and in how many of them the sea has to be seen (2) */
+	fan: number[];
+	least: number;
+	/** Breakwaters that are only lines in the map are in the way from here on (30) */
+	ownBarrier: number;
+	/** Places so far to both sides along the wall count together (30) */
+	along: number;
+}
+
+/**
+ * Where a wall goes on that the map does not have: its line ends at the water's edge on a narrow mole between the sea and a harbour, and the
+ * mole goes on. Along the side of the sea, to the head of the mole or to what stands there. Meters
+ */
+export interface SeaWallExtension {
+	/** So near to the water's edge the wall of the map ends (6) */
+	touch: number;
+	/** How wide the mole is, at least and at most (8, 50), and for how long it may be wider (25) */
+	mole: [number, number];
+	wider: number;
+	/** Shorter ones are not built (15), and one that would be longer is not either (300) */
+	shortest: number;
+	longest: number;
+}
+
+export interface SeaWalls {
+	/** For the list of what stands on the ground, as `getQuayWalls` */
+	walls: QuayWalls;
+	/**
+	 * What is in the way, from above: the foot of the walls as lines, six numbers each: x, z, x, z, and how high the wall is at both ends
+	 * above the ground. Map units
+	 */
+	faces: Float32Array;
+}
+
+/**
+ * The walls against the sea (`wall=seawall`), wider at the foot, with a gap where a way goes through; null where the tile has none. Give
+ * `createMapObjects` the option `hasSeaWalls` along with it, or they are drawn twice. `map`: the ways on the ground, not those on a
+ * bridge. `own`, `around` and `coast` as for `createTileCoast`; without a coast all are low
+ */
+export declare function createSeaWalls(options: {
+	map: Pick<VectorFeatureCollection, 'polylines'>;
+	own: ShoreOnTile;
+	around: ShoreOnTile[];
+	coast: Coast | null;
+	scale: number;
+	materialNumbers: Pick<GroundMaterialNumbers, 'concrete_wall' | 'sea_wall'>;
+	sizes?: Partial<SeaWallSizes>;
+	facing?: Partial<SeaWallFacing>;
+	/** Off unless it is asked for: nobody drew these walls. `true` for the numbers of `SeaWallExtension` as they are */
+	extend?: boolean | Partial<SeaWallExtension>;
+}): SeaWalls | null;
 /** Bollards on the quays, and tyres on their walls. `getHeights`: in meters. `isClear`: nothing is in the way of a bollard */
 export declare function getQuayFittings(options: {
 	coast: Coast;

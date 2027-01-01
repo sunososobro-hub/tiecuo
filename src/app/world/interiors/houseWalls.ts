@@ -1,5 +1,5 @@
 import {
-	Flight, FlightThickness, getFlightHeight, getCorners, House, isInRing, RailHeight, StairWidth
+	Flight, FlightThickness, getFlightHeight, getCorners, House, isInRing, RailHeight, StairWidth, Storey
 } from "./housePlan";
 
 // What one bumps into and stands on inside a planned house (housePlan.ts)
@@ -51,15 +51,23 @@ function getFlightLines({x, z, upX, upZ, openX, openZ, width, run, bottom, top}:
 	return isLowest ? [...lines, {...line(at(back, -half), at(back, half), bottom, bottom + unit), to: bottom + 0.05 * unit}] : lines;
 }
 
+/** Map units, from the eyes or the feet to the floor: the storey one is on, the one below and the one above */
+const StoreyReach = 5.2;
+
+/** Is this floor wanted by somebody at this height? All floors of a house are, but those of a block of flats have many rooms each (#1189) */
+export const isStoreyNear = ({flats, floorHeight}: Pick<Storey, 'flats' | 'floorHeight'>, y: number, more: number = 0): boolean => (
+	!flats || Math.abs(floorHeight - y) < StoreyReach + more
+);
+
 export function getHouseLines({storeys, flights, unit}: House): HouseLine[] {
 	const lines = flights.flatMap((flight, i) => getFlightLines(flight, unit, i === 0));
 
 	storeys.forEach(({sides, partitions, hole, floorHeight, ceilingHeight}, level) => {
-		for (const {ax, az, bx, bz, from, to, lintel} of partitions) {
+		for (const {ax, az, bx, bz, from, to, lintel, isSolid} of partitions) {
 			const l = Math.hypot(bx - ax, bz - az);
 			const at = (s: number): [number, number] => [ax + (bx - ax) * s / l, az + (bz - az) * s / l];
 
-			for (const [p, q, bottom] of [
+			for (const [p, q, bottom] of isSolid ? [[0, l, floorHeight]] : [
 				[0, from - JambSlack * unit, floorHeight], [to + JambSlack * unit, l, floorHeight], [from, to, lintel]
 			]) {
 				const [a, b] = [at(p), at(q)];

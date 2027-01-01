@@ -77,7 +77,7 @@ export interface ViewUniforms {
 	windowLit: any;
 	glassGlow: any;
 	wallNight: any;
-	/** Rain on the streets, 0..1. Nothing sets it yet */
+	/** Rain on the streets, 0..1: `weather.roads` (#1298) */
 	wetness: any;
 	/** Points to the sun */
 	sun: any;
@@ -870,7 +870,7 @@ export default class MapMaterials {
 	}
 
 	/** Position and normal of a model that is placed many times: x, y, z, scale and turn */
-	private placeInstance(material: any, isOnWheels: boolean = false): void {
+	private placeInstance(material: any, isOnWheels: boolean = false, isStretched: boolean = false): void {
 		const place = attribute('place', 'vec4');
 		const rotate = (v: any): any => this.turnInstance(v);
 
@@ -880,8 +880,10 @@ export default class MapMaterials {
 
 			// All wheels on the ground: what is longer than wide goes up the road with its nose first
 			return offset.add(place.xyz).add(vec3(0, offset.xz.dot(slope), 0));
-		})() : rotate(positionGeometry).mul(place.w).add(place.xyz);
-		material.normalNode = this.toFacingView(varying(rotate(attribute('normal', 'vec3'))));
+		})() : rotate(isStretched ? positionGeometry.mul(attribute('stretch', 'vec3')) : positionGeometry).mul(place.w).add(place.xyz);
+		material.normalNode = this.toFacingView(varying(rotate(
+			isStretched ? attribute('normal', 'vec3').div(attribute('stretch', 'vec3')) : attribute('normal', 'vec3')
+		)));
 	}
 
 	private turnInstance(v: any): any {
@@ -900,11 +902,12 @@ export default class MapMaterials {
 	 * @param hasPicture each mesh brings its own (`ownPicture.ts`); without one the shared palette is used
 	 * @param isOnWheels leans with the ground it stands on
 	 * @param isTownhouse the palette models of HouseModels, at all three distances
+	 * @param isStretched each instance is wider, higher and deeper in its own way
 	 */
-	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false): any {
+	public createInstance(hasPicture: boolean = false, isOnWheels: boolean = false, isTownhouse: boolean = false, isStretched: boolean = false): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: hasPicture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 
-		this.placeInstance(material, isOnWheels);
+		this.placeInstance(material, isOnWheels, isStretched);
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
@@ -942,7 +945,9 @@ export default class MapMaterials {
 	public createFoliage(isFar: boolean): any {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const isCard = uv().x.greaterThan(1.5);
-		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
+		// A sheet with four pictures across and not eight is marked by 2 farther down (Plants.ts)
+		const isOfFour = uv().y.greaterThan(1.5);
+		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y.sub(select(isOfFour, float(2), float(0))))) : uv();
 		const color = ownPicture('picture', place, true);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
 		const texel = fwidth(place.mul(ownPictureSize('picture')));
@@ -963,8 +968,10 @@ export default class MapMaterials {
 
 			material.maskNode = alpha.mul(seen).greaterThan(0.4);
 			// Only the picture seen from above casts a shadow: the upright ones would shade each other in hard
-			// stripes. In the far picture of meshmoor it is every fourth square of eight in a row
-			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(place.x.mul(8)), 4).equal(3).or(varying(select(isCard, float(1), float(0))).greaterThan(0.5)));
+			// stripes. In the far pictures of meshmoor it is every fourth square in a row
+			const across = varying(select(isOfFour, float(4), float(8)));
+
+			material.maskShadowNode = alpha.greaterThan(0.4).and(mod(floor(place.x.mul(across).add(0.001)), 4).equal(3).or(varying(select(isCard, float(1), float(0))).greaterThan(0.5)));
 		} else {
 			material.maskNode = alpha.greaterThan(0.4).and(isLeafSeen());
 			material.maskShadowNode = alpha.greaterThan(0.4);

@@ -63,3 +63,34 @@ export default function planRooms(areas: number[], level: number, front: number 
 
 	return types;
 }
+
+/** Square meters: how many rooms are lived in, the living room included, in a flat up to so large. The bathroom comes besides */
+const FlatRooms: [number, number][] = [[26, 1], [44, 2], [66, 3]];
+const MostFlatRooms = 4;
+
+export const countFlatRooms = (area: number): number => FlatRooms.find(([most]) => area <= most)?.[1] ?? MostFlatRooms;
+
+/**
+ * A flat on one floor (#1189): one comes into the living room, the smallest room is the bathroom, then bedrooms and, from
+ * three rooms on besides these, a kitchen. With one room only that is where one sleeps
+ * @param areas of its rooms, square meters
+ * @param front the room behind its door
+ */
+export function planFlatRooms(areas: number[], front: number): string[] {
+	const types: string[] = areas.map(() => '儲藏室');
+	const bySize = areas.map((_, i) => i).filter(i => i !== front).sort((a, b) => areas[b] - areas[a] || a - b);
+
+	if (bySize.length && areas[bySize[bySize.length - 1]] <= MostSpareBath) {
+		types[bySize.pop()] = '浴室';
+	}
+
+	types[front] = bySize.length ? '客廳' : '臥室';
+
+	if (bySize.length > 1) {
+		types[bySize.pop()] = '廚房';
+	}
+
+	bySize.forEach((i, n) => types[i] = n < 3 ? '臥室' : '書房');
+
+	return types;
+}

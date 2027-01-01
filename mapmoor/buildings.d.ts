@@ -80,6 +80,12 @@ export interface BuildingSettings {
 	smoothNormalsAngle?: number;
 	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back as `isFlagged` */
 	flagBuilding?: (kind: string | undefined) => boolean;
+	/**
+	 * On a slope the ground floor is level with the highest ground along the walls facing the nearest road (within 15 m), and no
+	 * more than 3 m (or half the walls) below the highest ground under the house; the ground is asked for every 2 m along the walls.
+	 * Without a road near, or left out: as before, the lowest corner, or the highest for `buildingFoundation` (#69)
+	 */
+	floorToRoad?: boolean;
 }
 
 /** Triangles of one building. y is the height above the sea, Mercator meters */
@@ -96,6 +102,8 @@ export interface BuildingPiece {
 	/** Which map object it is: its id, and whether that is a way or a relation. Two numbers */
 	idBuffer: Uint32Array;
 	isFlagged?: boolean;
+	/** Only with `floorToRoad`: the height of the ground floor, where the walls facing the road start; same units as y (#69) */
+	floorHeight?: number;
 }
 
 /** Degrees */
@@ -149,6 +157,13 @@ export declare function planTown(options: {
 	houseSize: PartHouseSize;
 	/** The streets in here get their rows whether they pass for busy or not */
 	alwaysBusy?: LandBox[];
+	/**
+	 * No building stands on a carriageway (#73). A road whose width the map does not say gets narrower first, down to 3 m (lanes
+	 * between houses) or 2.5 m a lane, and `polylines` has the new widths; what is still on the road is cut off along its edge, and
+	 * is gone with less than 10 m² or 30 % left, or nowhere 2 m wide. Left as they are: bridges, what a road goes right through,
+	 * `roof`, `carport` and `bridge` buildings and those which start in the air. Left out: as before
+	 */
+	offRoads?: boolean;
 }): TownPlan;
 
 /**
@@ -184,4 +199,6 @@ export declare function createHouses(options: {
 	lots?: HouseLot[];
 	/** Rows of them along the roads of a town, wherever the map has nothing else */
 	makeUpHouses?: boolean;
+	/** The floor is level with the highest ground along the front, and no more than 3 m below the highest under the house; left out, the highest corner (#69) */
+	floorToRoad?: boolean;
 }): TilePart<GroundPiece | GroundMask | Thing>;

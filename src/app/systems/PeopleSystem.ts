@@ -300,9 +300,9 @@ export default class PeopleSystem extends System {
 
 	/** Those who live on the island and come to it (#1194), in the scenery mode only */
 	public readonly folk: IslandFolk | null = isIslandShown() ? new IslandFolk({
-		getHeight: (x, z) => this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true),
-		getCollision: () => this.systemManager.getSystem(ControlsSystem).collision,
-		say: (line, name) => this.view.say(line, name)
+		getHeight: (x, z): number | null => this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true),
+		getCollision: (): WalkCollision | null => this.systemManager.getSystem(ControlsSystem).collision,
+		say: (line, name): void => this.view.say(line, name)
 	}) : null;
 
 	/** Seconds into the story; 0 until it has started */

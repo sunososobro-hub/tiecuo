@@ -29,8 +29,8 @@ export interface Folk {
 	seed: number;
 	/** Of the height of a grown one */
 	small?: number;
-	/** `robe` or `kasaya` over everything */
-	wear?: string;
+	/** A robe of this color over everything, and one of the second over a shoulder: #rrggbb */
+	wear?: string[];
 	bald?: number;
 	/** What is in the hands and on the head, by its name in `FolkThings` */
 	holds?: string[];
@@ -41,9 +41,43 @@ export interface Folk {
 	crowd?: number;
 }
 
+/** How a thing is held or worn: a node of `folk_things.glb`, or `slot` in `modelSlots.json` */
+export interface FolkThing {
+	slot?: string;
+	/** A bone by its name; `L`, `R` or `hands` for what stays upright in a hand or between both */
+	bone: string;
+	/** Meters from there, and turned about x, y and z */
+	at: number[];
+	turn?: number[];
+	scale?: number;
+}
+
+/** The animals and what falls from the trees. All y above the sea */
+export interface IslandLife {
+	/** Basins: half their length and width as far as fish go; `round` is an oval */
+	koi: {x: number; y: number; z: number; hx: number; hz: number; round?: number; count: number}[];
+	/** Up a stretch of the river, from one place to the other; `lane` meters beside it */
+	fish: {line: number[][]; y: number; schools: {count: number; speed: number; lane: number}[]};
+	swans: {line: number[][]; y: number; count: number};
+	/** `line` as of people */
+	geese: {line: number[][]; count: number; hip: number};
+	sparrows: {perches: number[][]; count: number};
+	cat: {line: number[][]};
+	/** Cherry trees: x, y, z, size and height */
+	petals: number[][];
+	flowers: number[][];
+	/** Circles: x, y, z, radius and speed in radians a second */
+	hawks: number[][];
+	dolphins: {x: number; z: number; radius: number; speed: number; count: number}[];
+}
+
 export interface FolkFile {
 	lines: Record<string, string[]>;
 	people: Folk[];
+	things: Record<string, FolkThing>;
+	/** What somebody has put down: `at` as of people */
+	placed: {thing: string; at: number[]; hours?: number[]}[];
+	life: IslandLife;
 }
 
 export const Ages: Record<string, number> = {young: 0.2, middle: 0.5, old: 0.85};

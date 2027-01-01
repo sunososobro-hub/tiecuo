@@ -25,6 +25,7 @@ import createFlashlight from "~/app/three/flashlight";
 import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createTemple from "~/app/three/temple";
+import createFolkThings from "~/app/three/folkThings";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
@@ -133,6 +134,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['地標', createLandmarks],
 	['街區', createTown],
 	['廟', createTemple],
+	['島上的東西', createFolkThings],
 	['橋', createBridges],
 	['水溝', createTrenches],
 	['海浪', createSeaWaves],

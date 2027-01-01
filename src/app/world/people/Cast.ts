@@ -12,6 +12,8 @@ import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
 import windedPose from "./windedPose";
 import folkPose, {folkMotion} from "../folk/folkPose";
+import wearRobe from "../folk/robe";
+import type {Opened} from "./neighbour";
 import {isIslandShown} from "~/lib/scenery/island";
 import {FitFace, fitFaceAway, scaredFaceOf} from "./scaredFace";
 import {measure} from "~/app/three/timing";
@@ -41,7 +43,8 @@ export interface Saddle extends Place {
 
 /** Over the clothes of one of the island */
 export interface FolkDress {
-	wear?: string;
+	/** The colors of a robe (`folk/robe.ts`) */
+	wear?: string[];
 	isBald: boolean;
 }
 
@@ -248,6 +251,9 @@ export default class Cast {
 		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
 	}
 
+	/** Once somebody is near who wears it (#1194) */
+	public robe: Opened | null = null;
+
 	/** Sex and age of each look */
 	public get bodies(): {sex: string; age: number}[] {
 		return this.people.models;
@@ -265,6 +271,10 @@ export default class Cast {
 	public putFolk(who: object, look: number, dress: FolkDress, place: Place, pose: string | null, isWalking: boolean, start: number, shift: number): PartmoorMan {
 		const role = this.put(who, 'living', this.people.models[look], 'plain', look, place);
 		const {man} = role;
+		if (dress.wear && this.robe && this.people.models[look].undress) {
+			this.wearRobe(role, look, dress);
+		}
+
 		const motion = pose && this.motions[folkMotion(pose)];
 		const doing = motion ? `${pose} ${isWalking}` : null;
 		// what it plays and how far it is; the part has no round of its own
@@ -287,6 +297,23 @@ export default class Cast {
 		}
 
 		return man;
+	}
+
+	/** Instead of the clothes: what shows of the body, and the robe with the same bones */
+	private wearRobe(role: Role, look: number, {wear, isBald}: FolkDress): void {
+		const person = this.people.models[look];
+		const [body, robe] = [`robed ${isBald} ${look}`, `robe ${wear} ${look}`];
+
+		if (!this.costumes.has(body)) {
+			this.costumes.set(body, person.undress(isBald));
+		}
+
+		if (!this.costumes.has(robe)) {
+			this.costumes.set(robe, wearRobe(this.robe, person.bones, wear));
+		}
+
+		role.costume = this.costumes.get(body);
+		role.worn = this.costumes.get(robe);
 	}
 
 	/** Laying the face on the skin takes long, too long for a frame: made for every look before the game starts (#970), by `fit` away from the frames (#1052) */

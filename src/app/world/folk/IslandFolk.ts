@@ -1,5 +1,6 @@
 import Cast, {Eye} from "../people/Cast";
 import {PhoneLike} from "../people/modelPeople";
+import {loadRobe} from "./robe";
 import {Folk, FolkFile, getHour, getPlace, getReach, isOut, pickBody, planRound, Round} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -63,7 +64,8 @@ export interface HeldThing {
 
 /** The people of the island (#1194): only the nearest are there, all of them by the hour of the day */
 export default class IslandFolk {
-	private file: FolkFile = null;
+	/** Null until somebody is near the island */
+	public file: FolkFile = null;
 	private all: Shown[] = [];
 	private near: Shown[] = [];
 	private wait: number = 0;
@@ -72,11 +74,23 @@ export default class IslandFolk {
 	private talkWait: number = 0;
 	private bodies: {sex: string; age: number}[] = [];
 	public held: HeldThing[] = [];
+	/** The player, in the island's own meters, and the hour there */
+	public me: {x: number; z: number} = {x: Infinity, z: Infinity};
+	private hour: number = 12;
 
 	public constructor(private readonly ground: FolkGround) {}
 
-	private load(): void {
+	public getDistance(x: number, z: number): number {
+		return Math.hypot(this.me.x - x, this.me.z - z);
+	}
+
+	public isHour(hours?: number[]): boolean {
+		return isOut({hours}, this.hour);
+	}
+
+	private load(cast: Cast): void {
 		this.wait = RetryAfter;
+		loadRobe().then(robe => cast.robe = robe).catch(e => console.warn('The monks wear what everybody wears', e));
 		fetch('./reserved/town/folk.json').then(async response => {
 			if (!response.ok) {
 				throw new Error(String(response.status));
@@ -100,6 +114,8 @@ export default class IslandFolk {
 		const up = height / IslandRise;
 
 		this.held = [];
+		this.me = me;
+		this.hour = getHour(time);
 		this.clock += deltaTime;
 		this.wait -= deltaTime;
 
@@ -111,7 +127,7 @@ export default class IslandFolk {
 			this.bodies = cast.bodies;
 
 			if (this.wait <= 0) {
-				this.load();
+				this.load(cast);
 			}
 
 			return;
@@ -121,7 +137,7 @@ export default class IslandFolk {
 
 		if (this.lookIn <= 0) {
 			this.lookIn = LookEvery;
-			this.pickNear(me.x, me.z, up, getHour(time));
+			this.pickNear(me.x, me.z, up);
 		}
 
 		const eyes: Eye = {x, y: height, z};
@@ -134,11 +150,11 @@ export default class IslandFolk {
 		this.talk(me.x, me.z, up, deltaTime);
 	}
 
-	private pickNear(x: number, z: number, up: number, hour: number): void {
+	private pickNear(x: number, z: number, up: number): void {
 		const found: Shown[] = [];
 
 		for (const one of this.all) {
-			if (Math.hypot(one.reach.x - x, one.reach.z - z) > one.reach.radius + ShownWithin || !isOut(one.folk, hour)) {
+			if (Math.hypot(one.reach.x - x, one.reach.z - z) > one.reach.radius + ShownWithin || !this.isHour(one.folk.hours)) {
 				continue;
 			}
 

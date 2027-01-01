@@ -4,6 +4,8 @@
 export default {
 	/** What the chosen person wears, over any body (#429, meshmoor tools/people/outfit.py) */
 	outfit: 'styles/taiwan/realistic/characters/outfits/raincoat_rider.glb',
+	/** Of the monks of the island and those who chant there (#1194, meshmoor tools/people/robe.py) */
+	robe: 'styles/taiwan/realistic/characters/outfits/monk_robe.glb',
 	/** The player of a game from before one could choose, when no model fits: any skinned GLB with the bones of `people_clips.glb` and one picture inside */
 	hero: 'styles/taiwan/realistic/characters/people/survivor_man.glb'
 };

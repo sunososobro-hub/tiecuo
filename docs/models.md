@@ -8,6 +8,7 @@
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
 - 模型的中文名、大類、小類寫在 meshmoor `games/tiecuo/config.json` 的 `info`、`groups`（型錄，#453）；音效清單寫在本倉庫 `config.json` 的 `sounds`。改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
+- 庫裡的內建備份和 meshmoor 是同一個檔；打包出去的 `build/models`、`build/library` 裡的 GLB 是 gzip（同名），讀的時候解開（`src/app/world/unzip.ts`），省下載量（#1194）。
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。

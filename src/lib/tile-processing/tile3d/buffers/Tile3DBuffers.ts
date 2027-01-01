@@ -22,6 +22,8 @@ export interface Tile3DBuffersExtruded {
 	localIdBuffer: Uint32Array;
 	/** One per building, in the order of `idBuffer`: 1 where `flagBuilding` of the game said yes (hooks.ts) */
 	flagBuffer: Uint8Array;
+	/** One per building, in the order of `idBuffer`: the height of its ground floor (mapmoor#69), NaN where the map did not say. Left out by old tiles */
+	floorBuffer?: Float32Array;
 	boundingBox: BoundingBox;
 }
 
@@ -73,6 +75,8 @@ export default interface Tile3DBuffers {
 	labels: Tile3DBuffersLabels;
 	instances: Record<string, Tile3DBuffersInstance>;
 	roads: Float32Array;
+	/** See `packLanes` in hooks.ts */
+	lanes?: Float32Array | null;
 	/** Null where nothing was built into the land */
 	earthworks: EarthworksBuffers;
 	/** See `forestRoom.ts` */

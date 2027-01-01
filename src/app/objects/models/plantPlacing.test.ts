@@ -1,8 +1,11 @@
-import {getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances} from "~/app/objects/models/plantPlacing";
+import plants from "~/app/objects/models/plantList";
+import {Tile3DInstanceLODConfig, Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
+import {getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
+import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 const size = (): {width: number; height: number} => ({width: 2, height: 10});
 
-function place(source: 'tree' | 'shrubbery' | 'flowerPot', instance: number[]): [string, number[]][] {
+function place(source: PlantSource, instance: number[]): [string, number[]][] {
 	const out = new Map<string, number[]>();
 
 	placePlant(source, instance, instance[0], instance[2], size, kind => {
@@ -23,6 +26,28 @@ describe('plants', () => {
 		expect(getPlantGroup(kind)).toBe('tree');
 		// The wide broadleaf picture is 1.175 times as high as the tree in it
 		expect(values[3]).toBeCloseTo(1);
+	});
+
+	test('a tree along a road is the one of the street, as high as the tile says', () => {
+		const [[kind, values]] = place('tree', [3, 1, 4, 7 * getTreeTextureScaling(StreetTreePicture), 0.5, StreetTreePicture]);
+
+		expect(plants.streetTrees).toContain(kind);
+		expect(getPlantGroup(kind)).toBe('tree');
+		expect(values[3]).toBeCloseTo(0.7);
+		// too far away for a model it is the picture of the wide broadleaf
+		expect(getTreeTextureScaling(StreetTreePicture)).toBe(getTreeTextureScaling(2));
+	});
+
+	test('the taro is the one of the woods, as high as before', () => {
+		const [[kind, values]] = place('giantTaro', [3, 1, 4, 0.8, 0.5]);
+
+		expect(plants.taros).toContain(kind);
+		expect(getPlantGroup(kind)).toBe('bush');
+		expect(values[3]).toBeCloseTo(0.8 * 1.64 / 10);
+	});
+
+	test('no source has levels in the tiles too: SceneSystem would not ask for the plants here', () => {
+		expect(PlantSources.filter(source => Tile3DInstanceLODConfig[source as Tile3DInstanceType].source)).toEqual([]);
 	});
 
 	test('the choice is the same every time', () => {

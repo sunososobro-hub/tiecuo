@@ -40,6 +40,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {YardJoints} from "~/app/three/grassLand";
+import {ConcreteTint, YardPaving} from "~/app/three/yardColour";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
 import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
@@ -404,7 +405,7 @@ export default class MapMaterials {
 			}, {
 				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
 				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
-				gravel: [0.46, 0.43, 0.37], paving: [0.53, 0.5, 0.43],
+				gravel: [0.46, 0.43, 0.37], paving: YardPaving,
 				soilLayer: 2, soilSize: 2.7, coarseLayer: 2, coarseSize: 14,
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
@@ -684,11 +685,11 @@ export default class MapMaterials {
 
 			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
 
-			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain)
+			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain, yardColour.ts)
 			If(id.equal(ProjectedTextures.Concrete), () => {
 				const yard = groundYard(at, float(0.5), place.pixel, YardJoints);
 
-				color.mulAssign(yard.z.mul(groundNoise(at.div(6)).mul(0.16).add(0.86)));
+				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
 			return light({
@@ -942,7 +943,7 @@ export default class MapMaterials {
 		const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide, roughness: 0.95});
 		const isCard = uv().x.greaterThan(1.5);
 		const place = isFar ? varying(vec2(uv().x.sub(select(isCard, float(2), float(0))), uv().y)) : uv();
-		const color = ownPicture('picture', place);
+		const color = ownPicture('picture', place, true);
 		// Small copies of a cut-out picture lose their leaves: the further, the less it takes to be there
 		const texel = fwidth(place.mul(ownPictureSize('picture')));
 		const alpha = color.a.mul(max(texel.x, texel.y).log2().max(0).mul(isFar ? varying(select(isCard, float(0), float(0.25))) : 0.25).add(1));
@@ -951,7 +952,7 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.foliage.roughness).min(1);
 		// Normals of leaves point out from the crown: turned round on their backs, half of a tree would be black.
 		// placeInstance gives a normal of its own, which three.js leaves as it is on back faces
-		material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
+		material.colorNode = vec4(color.rgb.mul(varying(toLinear(attribute('color', 'vec3')))), 1);
 
 		if (isFar) {
 			this.turnCards(material, isCard);

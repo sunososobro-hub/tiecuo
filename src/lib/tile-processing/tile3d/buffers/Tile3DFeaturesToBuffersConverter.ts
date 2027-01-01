@@ -46,6 +46,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			labels: this.getLabelsBuffers(collection.labels),
 			instances: this.getInstanceBuffers(collection.instances),
 			roads: collection.roads ?? new Float32Array(0),
+			lanes: collection.lanes ?? null,
 			earthworks: collection.earthworks ?? null,
 			forestRoom: collection.forestRoom ?? null,
 			trenches: collection.trenches ?? null,
@@ -138,6 +139,7 @@ export class Tile3DFeaturesToBuffersConverter {
 		const offsetBuffer = new Uint32Array(features.length);
 		const idBuffer = new Uint32Array(features.length * 2);
 		const flagBuffer = new Uint8Array(features.length);
+		const floorBuffer = new Float32Array(features.length);
 		const localIdBuffers: Uint32Array[] = [];
 		let totalVertexCount: number = 0;
 
@@ -149,6 +151,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			idBuffer[i * 2 + 1] = feature.idBuffer[1];
 			offsetBuffer[i] = totalVertexCount;
 			flagBuffer[i] = feature.isFlagged ? 1 : 0;
+			floorBuffer[i] = feature.floorHeight ?? NaN;
 
 			totalVertexCount += vertexCount;
 
@@ -167,6 +170,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			offsetBuffer: offsetBuffer,
 			localIdBuffer: localIdBuffer,
 			flagBuffer: flagBuffer,
+			floorBuffer: floorBuffer,
 			boundingBox: this.boundingBoxToFlatObject(this.joinBoundingBoxes(features))
 		};
 	}

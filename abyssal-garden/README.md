@@ -5,9 +5,10 @@
 - `source/`：原樣複製自 https://github.com/Noniv/abyssal-garden commit `a596354eff400d458bc2aeb9bdf5e0a9734b2bcf`，**一個字都不改**。MIT License, Copyright (c) 2026 Maksymilian Dendura（`LICENSE`）。
 - `bridge/`：我們的。`page.js` 在打包時（`webpack.config.js`）把他的程式和下面幾個檔拼成 `build/garden/index.html`，授權全文和「有改過」放在頁首。
   - `before.js`：放在他的程式前面。停住畫面、關掉時放手、分段的節拍、叫出 worker、記每段秒數。
-  - `main.js.patch.js`：打包時對他的 `main.js` 做的替換，**改了哪些都在這個檔**。只改怎麼準備，不改畫面。找不到要換的地方就打包失敗。
+  - `main.js.patch.js`：打包時對他的 `main.js` 做的替換，**改了哪些都在這個檔**。只改怎麼準備，不改畫面（例外是畫魚那一行交給 `life.js`）。找不到要換的地方就打包失敗。
   - `grow.js`：兩個 worker，一個做大件模型、一個長出海底和上面的東西。內容是他的 `math.js`、`world.js` 加上從 `main.js` 切出來的三段；
   - `quicker.js`：只在 worker 裡生效的加速（直接開根號、抽點先查表），長出來的世界逐位元相同。
+  - `life.js`（#1314）：放在 `main.js` 前面。模型庫的魚和海龜取代他的魚，是唯一會看得出來的改動；
   - `bridge.js`：放在後面，跟他自己的 `dev.js` 同一種接法。進場、停住、浮到水面通知遊戲；暫停選單（Esc）多一顆「回到島上」。
 - 遊戲這邊：`src/app/three/garden.ts`（離水多遠要準備、要放手，什麼時候進去）、`gardenDoor.ts`（iframe、淡入淡出、遊戲暫停）、`gardenCover.ts`（還沒備好時的水色畫面）、`gardenStatus.ts`（水下的提示、狀態）。數值在 `src/resources/config.json` 的 `scenery.snorkel.garden`：`on` 改成 `false` 就回到 #1032 的水下；`near`／`far` 是離可下潛的水幾公尺開始準備／放掉。
 - 他的聲音是程式算的，沒有音檔；在裡面時遊戲的聲音整個停掉，所以只聽得到一個。
@@ -20,6 +21,14 @@
 
 5. 手機把長好的世界存起來（#1281，IndexedDB `tiecuo-garden`，約 80 MB，只留一份）：之後下水直接讀，不算海底也不長。`page.js` 用程式內容算出代號，改到會影響世界的地方就自動重長。存檔在上傳完、長世界的 worker 結束之後才做，不疊高記憶體；存不了就照舊每次長。電腦不存（大好幾倍，而且在岸上就備好）。
 
+## 魚和海龜（#1314）
+- 哪種魚、放大幾倍、海龜繞哪裡，都在 `scenery.snorkel.garden.life`：`fish` 依序輪流分給他的 12 群，游法、隻數、路線跟他原本的一樣；`turtles` 每隻一行，欄位寫在 `src/lib/scenery/snorkel.ts`。
+- 遊戲（`src/app/three/gardenLife.ts`）用 `ModelLibrary` 載近、遠兩級，整理成頂點和圖片交給 `giveLife()`；海龜的 `swim` 先算成 32 格骨頭姿勢。離鏡頭 `near` 公尺內用近級（手機乘 `phone`），其他用 `_far`；看不到的群整群不畫。
+- 光、陰影、環境光、霧是他的函式，係數也跟他的魚、魟魚一樣，所以水色一起變。
+- 例外是鏡頭附近的魚：`life.js` 的 `nearLight`，2.5 公尺內補回被水吃掉的紅黃和一點亮度，到 10 公尺完全回到他的光，不然近處只剩深藍色剪影。
+- 網址加 `sealife=old`（遊戲的網址）：不送模型，照畫他的魚，用來對照。
+- 沒有人等它：模型沒到就先畫他的魚，下次進場才換；某一種載不到，只有那幾群留著他的魚。
+
 ## 手機
 - 固定從他的最低檔起跳，像素和看多遠由他的程式自己降（他原本的做法），選單裡的畫質鈕不顯示。
 - 操作用他的：按住往前游、滑動轉方向、多按一指加速。不另外要全螢幕；直拿時遊戲已經把整頁轉橫，iframe 跟著轉。左上有「回到島上」鈕（電腦用 Esc 選單）。
@@ -31,7 +40,7 @@
 
 每段花幾秒：在測試站的主控台打 `document.querySelector('iframe[src^=garden]').contentWindow.gardenTimes`，是每段開始的秒數。
 
-例外：這包的模型和畫法是他程式算出來的，不走 meshmoor／R2，也不進 partmoor。第 1～4 段把質感融合進來之後，這個資料夾整個刪掉。
+例外：這包的模型和畫法（魚和海龜除外）是他程式算出來的，不走 meshmoor／R2，也不進 partmoor。第 1～4 段把質感融合進來之後，這個資料夾整個刪掉。
 
 圖（軟體 WebGPU、低細節）：`docs/shots/1118-garden-enter.jpg`、`-kelp.jpg`、`-ship.jpg`。
 

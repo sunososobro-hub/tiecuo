@@ -48,6 +48,8 @@ export interface Tile3DProviderParams {
 	/** Roads and paths over a bridge get a deck of their own (mapmoor, docs/bridges.md) and are left out of the ground. Null where nothing draws it */
 	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
+	/** Trees along roads are smaller ones, with their leaves above people's heads (#1301). Without it all trees are alike */
+	streetTrees?: StreetTreeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -61,6 +63,7 @@ import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
 
@@ -237,7 +240,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
-					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels
+					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels,
+					// On a slope the ground floor is level with the ground towards the road (mapmoor#69)
+					floorToRoad: true
 				}
 			})),
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
@@ -253,7 +258,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors,
+					floorToRoad: true
 				})),
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
@@ -274,8 +280,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (roadSurface) {
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
 			const space = map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale, fills: roadSurface.shape.fills});
+			const described = getDescribedTrees(collection.instances, vectorTile.nodes);
 
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
+
+			if (this.params.streetTrees) {
+				await markStreetTrees(collection.instances, described, {
+					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees
+				});
+			}
+
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
 		}
 
@@ -354,7 +368,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));
+		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+
+		collection.roads = hooks.packRoads?.(carriageways);
+		// The rules of its lanes are those of Taiwan, as the paint is
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
 		collection.earthworks = earthworks?.getBuffers();
 		collection.bridges = bridges;
 
@@ -525,7 +543,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				points: line.nodes.map((node): [number, number] => [node.x, node.y]),
 				half: (line.descriptor.width || 6) / 2 * scale,
 				oneway: line.descriptor.lanesBackward === 0 || line.descriptor.lanesForward === 0,
-				isBridge: isRaised(line)
+				isBridge: isRaised(line),
+				material: line.descriptor.pathMaterial
 			}));
 	}
 

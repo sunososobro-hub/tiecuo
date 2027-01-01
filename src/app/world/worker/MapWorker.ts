@@ -3,6 +3,7 @@ import {WorkerMessage} from "~/app/world/worker/WorkerMessage";
 import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -23,6 +24,7 @@ export interface TileRequestParams {
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
+	streetTrees: StreetTreeRules;
 }
 
 /** @param isFine only what the island of the scenery mode knows, NaN elsewhere */

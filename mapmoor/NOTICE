@@ -8,6 +8,7 @@ The files the tools in tools/map and tools/dem make also hold, and have to name 
 - Building outlines from Overture Maps (ODbL), of which: Shi et al., buildings of East Asia, CC BY 4.0, https://doi.org/10.5281/zenodo.8174931
 - Heights: 20 m digital terrain model of Taiwan, Department of Land Administration, Ministry of the Interior (內政部地政司),
   Open Government Data License, version 1.0, https://data.gov.tw/dataset/178729
+  (test/fixtures/yushan.heights.gz and docs/shots/107/yushan.jpg come from it too)
 
 Code moved into this repository (src/materials.ts and what follows) derives from streets.gl
 (https://github.com/StrandedKitty/streets-gl), under the following license:

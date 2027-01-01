@@ -72,7 +72,8 @@ export function getHarbourWall(pictures: Pictures, place: GroundPlace, above: an
 	const moss = vec3(pick('mossRed'), pick('mossGreen'), pick('mossBlue')).toVar();
 	const {color, roughness, slope} = kit().concreteWall({at: place.at, pixel: place.pixel, wetness, above, below: place.at.y.negate()}, {
 		quality: getQuality(), roughness: picture.roughness, tone: pick('tone'),
-		streak: pick('streak'), streakShare: pick('streakShare'), streakLength: pick('streakLength'),
+		// on a low wall they end before its foot too
+		streak: pick('streak'), streakShare: pick('streakShare'), streakLength: pick('streakLength').min(above.sub(place.at.y).mul(0.8)),
 		moss: pick('moss').mul(select(isSea, damp, 1)), mossHeight: pick('mossHeight'),
 		mossColor: moss, mossDeep: moss.mul(0.5),
 		form: pick('form'), formHeight: pick('formHeight')

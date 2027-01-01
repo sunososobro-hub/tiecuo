@@ -48,6 +48,8 @@ export interface Tile3DProviderParams {
 	/** Roads and paths over a bridge get a deck of their own (mapmoor, docs/bridges.md) and are left out of the ground. Null where nothing draws it */
 	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
+	/** Trees along roads are smaller ones, with their leaves above people's heads (#1301). Without it all trees are alike */
+	streetTrees?: StreetTreeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -61,6 +63,7 @@ import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
 
@@ -274,8 +277,16 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (roadSurface) {
 			// Again with what is paved beside the roads: corners of junctions and the middle of divided roads
 			const space = map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale, fills: roadSurface.shape.fills});
+			const described = getDescribedTrees(collection.instances, vectorTile.nodes);
 
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
+
+			if (this.params.streetTrees) {
+				await markStreetTrees(collection.instances, described, {
+					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees
+				});
+			}
+
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
 		}
 

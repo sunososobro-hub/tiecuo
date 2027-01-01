@@ -66,6 +66,12 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 	return transferables;
 }
 
+/**
+ * The picture number of a tree along a road (`streetTrees.ts`). Whatever reads a picture number drops the fraction: too far away for a
+ * model it is the wide broadleaf, 2
+ */
+export const StreetTreePicture = 2.25;
+
 export function getTreeTextureScaling(textureId: number): number {
 	const lookup: Record<number, number> = {
 		0: 1,
@@ -74,5 +80,5 @@ export function getTreeTextureScaling(textureId: number): number {
 		3: 1
 	};
 
-	return lookup[textureId];
+	return lookup[Math.trunc(textureId)];
 }

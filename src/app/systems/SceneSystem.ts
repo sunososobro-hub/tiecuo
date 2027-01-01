@@ -52,7 +52,7 @@ import loadLitter, {LitterNames, QuayFittingNames} from "~/app/world/street/load
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'rice', 'riceFar', 'acacia', 'acaciaFar', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'giantTaro', 'giantTaroFar', 'flowerPot',
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'betelPalm', 'banana', 'bananaFar', 'rice', 'riceFar', 'acacia', 'acaciaFar', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'flowerPot',
 	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 
@@ -115,6 +115,8 @@ export default class SceneSystem extends System {
 
 
 		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
+		// Only the name the tiles have it under: it has no model but those of Plants
+		this.objects.instancedObjects.set('giantTaro', new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
 
 		for (const name of GenericModels) {
 			this.objects.instancedObjects.set(name, new GenericInstancedObject(ModelManager.getEmptyModel(name)));

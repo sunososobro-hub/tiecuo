@@ -184,7 +184,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 海堤（mapmoor#119）
 
-全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：`docs/shots/mapmoor-119/`。
+全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：[綠島南寮](shots/mapmoor-119/nanliao.jpg)、[公館、白沙、台中港](shots/mapmoor-119/harbours.jpg)、[出生點](shots/mapmoor-119/spawn.jpg)。
 
 | 規則 | 現在的值 |
 |---|---|

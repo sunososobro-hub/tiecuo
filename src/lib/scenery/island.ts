@@ -32,7 +32,7 @@ export function toDegrees(x: number, z: number): {lat: number; lon: number} {
 }
 
 /** What the cover says instead of the name of the game: whoever comes by a link to the island sees nothing of the dead */
-export const IslandName = '雲蓮島';
+export const IslandName = '綠島';
 
 /** On the quay at its south end, looking out over the harbor */
 export const IslandStart = {...toDegrees(72.5, 108), yaw: 90};

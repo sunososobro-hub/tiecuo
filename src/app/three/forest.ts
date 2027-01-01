@@ -9,7 +9,8 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares, guessTrees} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
 import PlantTurn from "~/app/three/plantTurn";
-import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {isSnowy} from "~/app/three/snow";
 import {fujiAlpineShare} from "~/app/three/fujiGroundRules";
 import {getLeafClear} from "~/app/three/sightClear";
@@ -39,7 +40,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 		const tile = getTile(x, z);
 
 		return tile?.forestRoom && !heights.isCleared(x, z) ?
-			readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
+			getMapmoor().readForestRoom(tile.forestRoom, (x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize) : RoomLowest;
 	};
 	const getShares = (x: number, z: number): ReturnType<typeof getForestShares> => {
 		const room = getRoom(x, z);

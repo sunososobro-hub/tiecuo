@@ -1,7 +1,7 @@
 import {jest, describe, expect, it} from "@jest/globals";
 
 jest.mock("rbush", () => ({__esModule: true, default: jest.requireActual("rbush")}));
-import planHouse, {createSides, getCorners, Point, Side} from "./housePlan";
+import planHouse, {createSides, getCorners, House, Point, Side} from "./housePlan";
 import {planPartHouse} from "./partHouse";
 import {finish} from "~/lib/steps";
 
@@ -40,5 +40,22 @@ describe('a home', () => {
 			expect(Math.min(...areas)).toBeGreaterThan(3.4);
 			expect(areas.some(area => area < 7.5)).toBe(true);
 		}
+	});
+
+	it('is told by its real size, not by that in the units of the map', () => {
+		// 12 x 13.5 map units in Taiwan are about 10.9 x 12.2 m: under 150 square meters, though not in map units
+		const plan = (meter?: number): House => planHouse({
+			floors: [0, 1, 2].map(i => ({
+				sides: createSides([[-6, 0], [6, 0], [6, -13.5], [-6, -13.5]] as Point[], 0),
+				floorHeight: i * 3, ceilingHeight: i * 3 + 3
+			})),
+			unit: 1, meter, seed: 1, door: {x: 0, z: 0, inX: 0, inZ: -1}
+		});
+		// a bathroom is only cut out in a home
+		const hasBath = (meter?: number): boolean => plan(meter).storeys.some(({rooms}) => rooms.some(r => areaOf(r) < 7.5));
+
+		expect(plan().meter).toBe(1);
+		expect(hasBath()).toBe(false);
+		expect(hasBath(1.103)).toBe(true);
 	});
 });

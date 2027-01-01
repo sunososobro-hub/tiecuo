@@ -45,7 +45,7 @@ export interface Tile3DProviderParams {
 	hasEarthworks?: boolean;
 	/** The woods are planted by the engine (#250): say where, instead of a tree here and there */
 	isForestDense?: boolean;
-	/** Roads and paths over a bridge get a deck of their own (`roadBridges.ts`, `footbridges.ts`) and are left out of the ground. Null where nothing draws it */
+	/** Roads and paths over a bridge get a deck of their own (mapmoor, docs/bridges.md) and are left out of the ground. Null where nothing draws it */
 	roadBridges?: BridgeRules;
 	footbridges?: FootbridgeRules;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
@@ -54,11 +54,8 @@ export interface Tile3DProviderParams {
 	hooks?: TileHooks;
 }
 
-import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import {getSeaCells} from "~/lib/scenery/sea";
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
-import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
-import getRoadBridges, {isInWater} from "~/lib/tile-processing/tile3d/roadBridges";
+import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
@@ -103,13 +100,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
-		const shore = getMapmoor().getShoreOnTile(vectorTile);
+		const map = getMapmoor();
+		const shore = map.getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
-		const mapped = [
-			vectorTile.bridges ?? [], vectorTile.polylines, vectorTile.areas, 40075016.68 / (1 << zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
-		] as const;
-		const roadBridges = this.params.roadBridges ? getRoadBridges(...mapped, this.params.roadBridges) : null;
-		const footbridges = this.params.footbridges ? getFootbridges(...mapped, this.params.footbridges) : null;
+		const mapped = {map: vectorTile, size: 40075016.68 / (1 << zoom), scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)};
+		const roadBridges = this.params.roadBridges ?
+			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers}) : null;
+		const footbridges = this.params.footbridges ? map.getFootbridges({...mapped, rules: this.params.footbridges}) : null;
 		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
 		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
 			const low = footbridges ? lines.filter(line => !footbridges.isRaised(line)) : lines;
@@ -118,7 +115,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		};
 
 		const {lat, lon} = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
-		const map = getMapmoor();
 		const isTaiwan = map.isInTaiwan(lat, lon);
 		// The current goes by the lines as mapped, as the tiles around do
 		const waterways = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'waterway');
@@ -146,7 +142,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (roadBridges) {
 			// Benches and statues of the bridge would stand on the water
-			vectorTile.nodes = vectorTile.nodes.filter(node => !(roadBridges.isBelow(node) && isInWater(node, vectorTile.areas)));
+			vectorTile.nodes = vectorTile.nodes.filter(node => !(roadBridges.isBelow(node) && map.isInWater(node, vectorTile.areas)));
 		}
 
 		if (footbridges) {
@@ -287,7 +283,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.forestRoom = isForestDense ?
-			getForestRoom(woods, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), collection.projected) : null;
+			map.getForestRoom({map: woods, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom), laid: collection.projected}) : null;
 
 		if (coast) {
 			const roads = vectorTile.polylines.filter(({descriptor}) => descriptor.type === 'path' && descriptor.pathType === 'roadway')

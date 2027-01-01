@@ -30,7 +30,7 @@
 - 對外 API 保持相容。
 - 維持「線上載入優先、本地 fallback」。
 - 每個搬遷階段都要附前後畫面與效能比較；手機 FPS、幀時間不得退化；WebGPU 與 WebGL2 都要能跑。
-- 地圖程式的正本在 Mapmoor，Tin 只有接線、數值和 `mapmoor/` 本地副本（sunososobro-hub/tin-apocalypse#1045）：規則改 Mapmoor 再換版（`docs/mapmoor-release.md`），不改副本。還在 Tin 的橋、樹林留白，在 sunososobro-hub/mapmoor#67、#68 搬走前照舊改 Tin（`docs/map-boundary.md`）；不可兩邊各改一份。
+- 地圖程式的正本在 Mapmoor，Tin 只有接線、數值和 `mapmoor/` 本地副本（sunososobro-hub/tin-apocalypse#1045）：規則改 Mapmoor 再換版（`docs/mapmoor-release.md`），不改副本；不可兩邊各改一份。分界見 `docs/map-boundary.md`。
 - 房屋的門、鐵捲門、窗只照 Mapmoor `AGENTS.md`「房屋開口規則」那一份（#1203）；新房型、新開口零件要過 `src/app/world/interiors/openingRule.test.ts`。
 
 ## 遊戲庫越薄越好（總原則，2026-12-31）

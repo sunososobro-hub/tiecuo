@@ -42,7 +42,7 @@
 
 - 欄位：`type`（`bridge`）、`layer`（OSM 的 `layer`，0 或沒標就沒有）、`width`、`bridge:structure`（照 OSM 的值，沒標就沒有；2027-01-01 以後切的圖磚才有，#1160）、`osmId`、`osmType`。道路種類用 `osmId` 對原來那條路。遊戲端加解析時要把 `layer` 補進欄位型別表，現在讀到只會在主控台警告。
 - 跨圖磚的橋會被切開，用 `osmId` 接回來。
-- 解析在 Mapmoor（`collection.bridges`）。遊戲端：`tile3d/roadBridges.ts`（圖磚 Worker 裡）挑哪些路上橋，`tile3d/bridges.ts` 算橋面高度，`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
+- 解析在 Mapmoor（`collection.bridges`）。挑哪些路上橋（`getRoadBridges`，在圖磚 Worker 裡）、橋面高度、走上去的高度也在 Mapmoor（那邊的 `docs/bridges.md`，mapmoor#67），要改規則改那邊再換版。遊戲端：`app/three/bridges.ts` 畫橋面、欄杆、橋墩。全台同一套規則；數值在 `config.json` 的 `bridges`。**預設開**，網址 `?bridges=0` 關掉。圖 `docs/shots/686-road-bridge.jpg`
   - **要不要抬只在圖磚端決定一次**：連在一起的橋總長不到 `minLength` 的當涵管，照舊鋪在地上；伸到圖磚外的一定抬（兩邊圖磚答案才會一樣）。抬了就從地上拿掉：車道、同一個 `osmId` 的人行道和自行車道、橋的外框（`man_made=bridge` 的鋪面）。人行道貼著車道橋走的（#1160 不抬的那些）跟著這座橋一起抬；圖上畫進車道裡的那種（這裡的路比實際寬）推到車道外緣，兩端回到原位
   - **橋頭**：接得到別條路的一端留 6 公尺貼地的路，引道蓋住它，路口才不會變成死路。兩座橋在地上的路口相接，兩邊都落地
   - 蓋房子、挪電線桿、路邊擺設仍照「有橋」的路網算，橋下不會長出房子；橋面底下又是水的長椅、雕像拿掉
@@ -51,13 +51,13 @@
   - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
   - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
   - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、車走的吊橋沒有塔和纜繩、倒地飛出去的身體、雙人對戰的對手
-- **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些在 `tile3d/footbridges.ts`（在圖磚 Worker 裡），高度和車道橋同一個 `buildDecks`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
+- **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些是 Mapmoor 的 `getFootbridges`（在圖磚 Worker 裡），高度和車道橋同一個 `buildBridgeDecksInSteps`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
   - 有路在中途接上來的地方，橋面落到地上。欄杆只在會摔超過 0.6 公尺或下面是水的地方。3 公尺以下每 `postEvery` 一根柱子，更高的每 `pierEvery` 一根，高過水面的不立柱
   - 上了橋的步道不再鋪在地上和水上，所以橋下的水照樣是水（水圖的規則不用改）；人在橋上由 `WalkCollision` 的橋面高度判斷
   - 不收：`steps`、有一半以上貼著車道橋走的（離車道 3 公尺內，跟那座橋一起處理）、連起來不到 `minLength` 的。這些照舊鋪在地上
   - **吊橋**：`bridge:structure=suspension` 的步道橋有兩座橋塔、主纜、吊索和拉到岸上的斜纜；沒有這一欄的舊圖磚照舊畫。`simple-suspension`（沒有塔的繩橋）、`cable-stayed` 不算。圖 `docs/shots/1160-suspension.jpg`
-    - 挑哪些在 `footbridges.ts`（`PieceFlags.Hung`），`tile3d/suspension.ts` 把一座橋的各段接回一條線；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
+    - 哪些是吊橋、把一座橋的各段接回一條線是 Mapmoor 的 `getHungDecks`；伸到還沒載到的圖磚裡的先不畫，免得塔跟著地圖跑。`app/three/suspension.ts` 擺塔和纜繩，併成一個網格、一次畫完，只做鏡頭 1500 公尺內的
     - 塔和鋼纜是 meshmoor 的 `suspension_tower`、`steel_cable`，纜繩怎麼垂、斜纜落在哪是 partmoor 的 `cables`。塔照橋寬和高度拉：塔腳和塔頂不變形，只拉中間
     - 數值在 `config.json` 的 `bridges.foot.hung`：`inset` 塔離橋頭多遠（佔全長）、`sag` 主纜垂多深（佔兩塔距離，至少 `leastSag` 公尺）、`low` 最低點離橋面、`fall` 斜纜一公尺降多少、`every` 吊索間隔、`main`／`hanger` 粗細（半徑）
     - 吊橋不立橋墩。塔柱擋人，橋面走得過去
@@ -77,7 +77,8 @@
 - **座標**：`src/lib/scenery/island.ts` 的 `toMap`、`toIsland`（島的本地公尺，x 東、z 南）；`tools/map/island/project.mjs` 有同一組數字，兩邊一起改
 - **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）；東岸礁岸外 150 公尺內是水深 2～6 公尺的平台
 - **網頁開著時不能切換有沒有島**：第一塊圖磚之前就要決定（`showIsland`），所以換模式要重新載入
-- **進出**：首頁「風景」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「雲蓮島」（`IslandName`），不寫遊戲名字
+- **進出**：首頁「風景」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「綠島」（`IslandName`），不寫遊戲名字
+- **出生點和天空**（#1236）：進風景模式站在綠島石朗的海邊，不在雲蓮島；雲蓮島照舊在地圖上（`?mode=relax#緯度,經度,…`）。`config.json` 的 `scenery.start`（含進場時鏡頭往下看幾度）和 `scenery.sky`（停住的時刻、雲量）；只在風景模式用
 - **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
 - **霧**：`config.json` 的 `looks.scenery`，只有風景模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變

@@ -21,8 +21,13 @@ export const MapmoorNeeds = [
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
+	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
+	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks',
 	// buildings and the areas of the map, and the houses made of the game's parts
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// where the dense wood has room to stand (tile3d/forestRoom.ts)
+	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// the one rule for doors, shutters and windows (#1203)
 	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
 	// what may be put on a surface and beside a ditch (three/landCover.ts, three/ditchClear.ts)

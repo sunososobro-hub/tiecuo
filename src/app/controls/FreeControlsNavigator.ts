@@ -17,6 +17,8 @@ import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
 import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
+import {isIslandShown} from "~/lib/scenery/island";
+import {SceneryStart} from "~/lib/scenery/start";
 import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
 import WallSight, {getRoomBehind, SightReach} from "~/app/controls/wallSight";
 import GardenWalls from "~/app/controls/gardenWalls";
@@ -393,11 +395,16 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.falling = null;
 	}
 
+	/** Flatter in the scenery, so that the far side is seen (#1236) */
+	private get arrivalPitch(): number {
+		return isIslandShown() ? MathUtils.toRad(SceneryStart.pitch) : StandPitch;
+	}
+
 	/** Looks down at first and levels out; the knees give on touching the ground */
 	private updateFall(seconds: number): void {
 		const isDown = stepFall(this.falling, seconds);
 		const share = this.falling.height / Drop.height;
-		this.pitch = (this.isThirdPerson ? StandPitch : 0) + share * FallPitch;
+		this.pitch = (this.isThirdPerson ? this.arrivalPitch : 0) + share * FallPitch;
 		this.fallShown = this.falling.height;
 		this.camera.position.y += this.fallShown;
 
@@ -985,7 +992,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.camera.near = getWalkNearPlane(this.camera.effectiveFov, this.camera.aspect, BodyRadius);
 		this.camera.updateProjectionMatrix();
 		this.velocity.set(0, 0, 0);
-		this.pitch = this.isThirdPerson ? StandPitch : 0;
+		this.pitch = this.isThirdPerson ? this.arrivalPitch : 0;
 		this.boomDistance = 0;
 		const feet = this.camera.position.y - this.eyeHeight;
 		this.yaw = MathUtils.normalizeAngle(getOpenYaw(this.yaw, (dx, dz) => {

@@ -143,6 +143,7 @@
 		"skirting": "styles/taiwan/lowpoly/house_parts/interior/skirting.glb",
 		"door_frame": "styles/taiwan/lowpoly/house_parts/interior/door_frame.glb",
 		"shutter_curtain": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb",
+		"shutter_curtain_door": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb",
 		"shutter_frame": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_frame.glb",
 		"room_open": "styles/taiwan/lowpoly/house_parts/ground_floor/room_open.glb",
 		"stairs": "styles/taiwan/lowpoly/house_parts/interior/stairs.glb",

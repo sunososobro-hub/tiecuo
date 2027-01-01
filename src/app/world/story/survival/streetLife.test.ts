@@ -15,13 +15,32 @@ const words = getWords();
 const road = (points: [number, number][], half: number = 3.5): RoadLine => ({points, half, oneway: false, rank: 1});
 const shop: StoreFront = {kind: 'breakfast', id: 5, x: 250, z: 10, rotation: Math.PI, half: 4, door: 1.5, edge: 3, scale: 1};
 
+interface World {
+	sounds: string[];
+	said: string[];
+	seen: string[];
+	around: string[] | null;
+	x: number;
+	z: number;
+	day: number;
+	speed: number | null;
+}
+
+interface Built {
+	life: StreetLife;
+	world: World;
+	getNow(seconds: number): StreetLifeNow;
+	/** Goes on for so many seconds, in steps of a frame; the clock of the story with it */
+	run(seconds: number, each?: () => void): void;
+}
+
 function build(day: number, {roadblock = null, view = (): boolean => true, isPhone = false}: {
 	roadblock?: StreetLife['roadblock']; view?: () => boolean; isPhone?: boolean;
-} = {}) {
+} = {}): Built {
 	const lanes: Lane[] = [createLane(road([[0, 0], [500, 0]]), 1)];
 	const story = createStory(scenario, 7);
 	advanceStory(scenario, story, day);
-	const world = {sounds: [] as string[], said: [] as string[], seen: [] as string[], around: undefined as string[] | null, x: 230, z: 5, day, speed: null as number | null};
+	const world: World = {sounds: [], said: [], seen: [], around: undefined, x: 230, z: 5, day, speed: null};
 	const place: StreetLifePlace = {
 		getLanes: () => lanes, getRoads: () => lanes.map(one => one.road), getFronts: () => [shop], isFree: (x, z) => Math.abs(z) > 3.5, isInView: view,
 		lookOf: id => id.length % 5, playAt: (name): void => void world.sounds.push(name), getTraffic: (): Shown[] => [],
@@ -37,7 +56,6 @@ function build(day: number, {roadblock = null, view = (): boolean => true, isPho
 
 	return {
 		life, world, getNow,
-		/** Goes on for so many seconds, in steps of a frame; the clock of the story with it */
 		run(seconds: number, each: () => void = (): void => undefined): void {
 			for (let t = 0; t < seconds; t += 0.05) {
 				world.day += 0.05 / 720;

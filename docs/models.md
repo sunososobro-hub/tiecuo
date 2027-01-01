@@ -174,6 +174,7 @@
 | `skirting` | 踢腳板 | `styles/taiwan/lowpoly/house_parts/interior/skirting.glb` |
 | `door_frame` | 室內門框 | `styles/taiwan/lowpoly/house_parts/interior/door_frame.glb` |
 | `shutter_curtain` | 鐵捲門的門片（往上推就開） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb` |
+| `shutter_curtain_door` | 鐵捲門的門片（中間有小門洞，遊戲沒有用） | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb` |
 | `shutter_frame` | 鐵捲門的捲箱和軌道 | `styles/taiwan/lowpoly/house_parts/ground_floor/shutter_frame.glb` |
 | `room_open` | 一樓空屋（沒有東西，天花板留樓梯口） | `styles/taiwan/lowpoly/house_parts/ground_floor/room_open.glb` |
 | `stairs` | 室內樓梯（磨石子，一層） | `styles/taiwan/lowpoly/house_parts/interior/stairs.glb` |

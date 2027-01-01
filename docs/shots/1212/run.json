@@ -1,0 +1,56 @@
+{
+  "runs": {
+    "on": {
+      "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.85&gpu=webgl#22.65948,121.47520,11,0,133.97",
+      "time": "2026-12-30T03:00:00.000Z",
+      "browser": "156.0.8078.79",
+      "state": {
+        "hash": "#22.65948,121.47520,11.00,0.00,133.97",
+        "body": "0\n© OpenStreetMap © Overture Maps © Shi et al. (CC BY 4.0) © 內政部 2026 年版 DTM Terrain Tiles 授權聲明\n🧍 小黃人\n操作提示 ▴\n操作提示：點畫面用滑鼠轉頭，WASD 飛，空白上升，Q 下降，滾輪調速度，Shift 加速\n附近這一區\n測試模式 ▾",
+        "canvases": [
+          [
+            576,
+            324
+          ]
+        ],
+        "scripts": [
+          "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+          "https://game.jovenven.com/count.js"
+        ]
+      },
+      "observed_map_archives": [
+        "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+        "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+      ]
+    },
+    "off": {
+      "url": "https://tiecuo.pages.dev/?nostats=1&debug&day=1&clock=11:00&fly&mapmoor=local&partmoor=local&cloud=0.85&gpu=webgl&cloudlayer=0#22.65948,121.47520,11,0,133.97",
+      "time": "2026-12-30T03:00:00.000Z",
+      "browser": "156.0.8078.79",
+      "state": {
+        "hash": "#22.65948,121.47520,11.00,0.00,133.97",
+        "body": "0\n© OpenStreetMap © Overture Maps © Shi et al. (CC BY 4.0) © 內政部 2026 年版 DTM Terrain Tiles 授權聲明\n🧍 小黃人\n操作提示 ▾\n附近這一區\n測試模式 ▾",
+        "canvases": [
+          [
+            576,
+            324
+          ]
+        ],
+        "scripts": [
+          "https://tiecuo.pages.dev/js/index.4893d62b318bb8177a1f.js",
+          "https://game.jovenven.com/count.js"
+        ]
+      },
+      "observed_map_archives": [
+        "https://map.jovenven.com/t/443ffa3533318a506c0694748f974103bdc17519.pmtiles",
+        "https://map.jovenven.com/t/c13d807c2bd5b1368f86f063b8a59d9d109aabd8.pmtiles"
+      ]
+    }
+  },
+  "mean_absolute_rgb_by_screen_region": {
+    "(320, 0, 640, 120)": 0.501,
+    "(320, 120, 640, 240)": 0.022,
+    "(320, 240, 640, 380)": 0.003,
+    "(320, 380, 640, 500)": 0.0
+  }
+}

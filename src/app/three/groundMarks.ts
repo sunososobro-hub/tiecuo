@@ -12,6 +12,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {GroundLayout, packGround} from "~/app/three/vertexPacking";
 import type {ImprintKit} from "./marks/imprintKit";
 import MarkedLand from "./marks/markedLand";
+import getMarksQuality from "./marks/marksQuality";
 import {FeetWatch, OwnSteps, Rolling, Tread, WheelWatch} from "./marks/treads";
 import {CarKind, CarKinds} from "~/lib/game/cars";
 import MathUtils from "~/lib/math/MathUtils";
@@ -33,15 +34,6 @@ const ScooterWheel = {left: 0, ahead: 0.36, width: 0.1};
 /** Two wheels side by side on trucks are one wide one */
 const TyreWidth = 0.2;
 
-type Quality = 'high' | 'low' | 'off';
-
-/** Phones get the small picture, those with little memory none until a real one has been measured (#1337). `?marks=low` asks for one all the same */
-export function getMarksQuality(search: string, isOnPhone: boolean, isWeak: boolean): Quality {
-	const asked = new URLSearchParams(search).get('marks');
-
-	return asked === 'high' || asked === 'low' || asked === 'off' ? asked : isWeak ? 'off' : isOnPhone ? 'low' : 'high';
-}
-
 const wheelsOf: Map<CarKind, Rolling['wheels']> = new Map();
 
 function getCarWheels(kind: CarKind): Rolling['wheels'] {
@@ -59,7 +51,7 @@ function getCarWheels(kind: CarKind): Rolling['wheels'] {
  * ground has its usual materials, which know nothing of marks, and there are no pictures. Near snow or sand both are changed for some that do
  */
 export default function createGroundMarks(context: ThreeContext): ThreePart {
-	const {camera, pivot, heights, materials, renderer, snow, systemManager, view, warmup, work, openableLand: land} = context;
+	const {pivot, heights, materials, renderer, snow, systemManager, view, warmup, work, openableLand: land} = context;
 	const quality = getMarksQuality(location.search, isPhone(), device === 'weak' || startRecord.isLight);
 
 	// without the one mesh of the land (`seenOnce.ts`) there is nothing to change

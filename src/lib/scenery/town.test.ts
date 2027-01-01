@@ -2,12 +2,13 @@ import * as fs from "fs";
 import * as path from "path";
 import parseGLB from "~/app/objects/models/parseGLB";
 import {toMap} from "./island";
-import {Areas, getDistance, getFloor, getWalls, isBuilt, LandFile, readLand, readWood, setPaving} from "./town";
+import {Area, AreaNames, getDistance, getFloor, getWalls, isBuilt, LandFile, readLand, readWood, setPaving} from "./town";
 
 const Folder = path.join(__dirname, '../../resources/reserved/town');
 /** Pixels of a picture for a meter */
 const LeastPixels = 30;
 const slots = JSON.parse(fs.readFileSync(path.join(Folder, '../../modelSlots.json'), 'utf8')).models;
+const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(path.join(Folder, `${name}.json`), 'utf8')));
 const [summit, street, river] = Areas;
 const read = (name: string): ArrayBuffer => new Uint8Array(fs.readFileSync(path.join(Folder, name))).buffer;
 

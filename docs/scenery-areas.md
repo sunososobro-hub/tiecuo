@@ -27,7 +27,7 @@
    node tools/scenery/land.mjs
    ```
    轉完跑 `python3 tools/scenery/pictures.py check src/resources/reserved/town/*.glb`，列出太糊的圖；同一支的 `swap` 只換掉那幾張，不用整區重轉。`town.test.ts` 也會擋（一公尺不到 30 像素）
-4. 新的一區加進 `src/lib/scenery/town.ts` 的 `Areas`；模型庫的新代號照 `CLAUDE.md` 補齊
+4. 新的一區加進 `src/lib/scenery/town.ts` 的 `AreaNames`（設定檔走近才抓，不打包進程式：程式大小離上限只剩約 1%）；模型庫的新代號照 `CLAUDE.md` 補齊
 5. 測試：`town.test.ts`（檔案、地面不高過石板）、`controls/townWalk.test.ts`（用真的檔走一遍，加這區的路線）。看圖：`docs/map-data.md`「雲蓮島」那行，加 `SMALL=1 WAIT=120000`，這台機器一次只跑一個
 
 ## 遊戲裡

@@ -10,7 +10,7 @@ import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sce
 import buildTownWater from "~/app/three/townWater";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, Areas, getDistance, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, getDistance, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -18,6 +18,8 @@ import {Area, Areas, getDistance, isBuilt, readWood, setPaving} from "~/lib/scen
 /** Meters from the box of an area */
 const LoadWithin = 600;
 const LoadNearWithin = 150;
+/** From the middle of the town: what stands in it is asked for */
+const AskWithin = 1500;
 /** Shown a little longer than that, so that it does not come and go */
 const ShowNearWithin = 90;
 const LetGo = 1.3;
@@ -146,7 +148,7 @@ async function buildWood(area: Area): Promise<any> {
 }
 
 /** Whose walls are up. Without them nothing inside is shown: it would hang in the air */
-export const standing: Set<Area> = new Set();
+export const standing: Set<string> = new Set();
 
 interface Piece {
 	group: any;
@@ -165,7 +167,7 @@ function dispose(group: any): void {
 	group.clear();
 }
 
-function createArea(context: ThreeContext, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
+function createArea(context: ThreeContext, name: string, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
@@ -237,10 +239,10 @@ function createArea(context: ThreeContext, area: Area): (x: number, z: number, h
 		keep(far, distance, LoadWithin, deltaTime);
 
 		if (far.state === 'there') {
-			standing.add(area);
+			standing.add(name);
 			keep(near, distance, LoadNearWithin, deltaTime);
 		} else {
-			standing.delete(area);
+			standing.delete(name);
 		}
 
 		far.group.visible = isShown;
@@ -279,12 +281,30 @@ export default function createTown(context: ThreeContext): ThreePart {
 		return {};
 	}
 
-	const areas = Areas.map(area => createArea(context, area));
+	const areas: ReturnType<typeof createArea>[] = [];
+	const waiting = new Map(AreaNames.map(name => [name, 0]));
 
 	return {
 		update(deltaTime: number): void {
 			const camera = context.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const {x, z} = toIsland(camera.x, camera.z);
+
+			if (Math.hypot(x, z) < AskWithin) {
+				for (const [name, wait] of waiting) {
+					if (wait > 0) {
+						waiting.set(name, wait - deltaTime);
+						continue;
+					}
+
+					waiting.delete(name);
+					fetchReserved('town', `${name}.json`).then(file => {
+						areas.push(createArea(context, name, JSON.parse(new TextDecoder().decode(file))));
+					}).catch(e => {
+						console.error('Could not load what stands in the town', e);
+						waiting.set(name, RetryAfter);
+					});
+				}
+			}
 
 			areas.forEach(update => update(x, z, camera.y / IslandScale, deltaTime));
 		}

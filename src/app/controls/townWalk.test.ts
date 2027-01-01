@@ -3,7 +3,9 @@ import WalkCollision from "./WalkCollision";
 import addTownGround from "./townGround";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
-import {Areas, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+import {Area, AreaNames, LandFile, readLand, setPaving} from "~/lib/scenery/town";
+
+const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(`${__dirname}/../../resources/reserved/town/${name}.json`, 'utf8')));
 
 const file = fs.readFileSync(`${__dirname}/../../resources/reserved/town/${LandFile}`);
 const getLand = readLand(new Uint8Array(file).buffer);

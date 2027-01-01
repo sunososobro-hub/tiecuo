@@ -1,7 +1,3 @@
-import * as summit from "~/resources/reserved/town/summit.json";
-import * as street from "~/resources/reserved/town/street.json";
-import * as river from "~/resources/reserved/town/river.json";
-import * as harbor from "~/resources/reserved/town/harbor.json";
 import * as land from "~/resources/reserved/town/land.json";
 import {IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 
@@ -56,7 +52,8 @@ export interface Area {
 	solids: number[][];
 }
 
-export const Areas: Area[] = [summit, street, river, harbor] as unknown as Area[];
+/** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
+export const AreaNames = ['summit', 'street', 'river', 'harbor'];
 
 const Corners = 8;
 /** Mercator meters around the world */

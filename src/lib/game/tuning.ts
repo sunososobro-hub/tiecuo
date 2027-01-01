@@ -136,7 +136,9 @@ const Ranges = {
 	traffic: {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
-		scooterShare: [0.55, 0, 1]
+		scooterShare: [0.55, 0, 1],
+		// of the bays of parking lots (#1324), how many have a car in them
+		parkedShare: [0.45, 0, 1]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them

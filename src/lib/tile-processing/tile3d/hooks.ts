@@ -15,6 +15,15 @@ export interface TileRoad {
 	material?: string;
 }
 
+/** A parking lot of a tile, in the coordinates of the tile */
+export interface TileLot {
+	outline: [number, number][];
+	/** Outlines of what is built on it or reaches over it, and of its holes */
+	buildings: [number, number][][];
+	/** What stands about there: trees, poles */
+	things: [number, number][];
+}
+
 /**
  * What a game hangs on the map code (#1044). The map asks and hands the answers on, it does not know what they are for.
  * They run where the tiles are made, in a worker: no page and no state of the game. Without them it is just the map
@@ -24,6 +33,8 @@ export interface TileHooks {
 	packRoads?: (roads: TileRoad[]) => Float32Array;
 	/** The same for the lanes on them: `graph` works out mapmoor's lane graph, `scale` is how many map units a meter is. Comes back as `lanes` */
 	packLanes?: (graph: () => LaneGraph, roads: TileRoad[], scale: number) => Float32Array;
+	/** The parking lots, `scale` as above: comes back as `parking` */
+	packParking?: (lots: TileLot[], roads: TileRoad[], scale: number) => Float32Array | null;
 	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back in `flagBuffer` */
 	flagBuilding?: (kind: string | undefined) => boolean;
 	/**

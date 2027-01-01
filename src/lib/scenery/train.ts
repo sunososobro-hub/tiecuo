@@ -20,6 +20,8 @@ export interface TrainSettings {
 	/** Meters past each mouth of a tunnel that the track stays straight between the two */
 	portal: number;
 	corridor: Corridor;
+	/** Meters left and right of the path that the bodies of the trains of both tracks take: no house may stand in it */
+	body: Corridor;
 	/** Before the mouths of the tunnels, where the land lies over the rail */
 	cutting: CuttingRules;
 	/** The dark inside a mouth: meters left and right of the path, up from its rail, and in from the mouth */
@@ -86,6 +88,52 @@ export function getLineRail(
 
 		return !!beside && isInCorridor(beside, settings.corridor, settings.rail) &&
 			Math.abs((bx - ax) * beside.north + (bz - az) * beside.east) / length > Along;
+	};
+}
+
+/** Meters inside a mouth from which the town over a tunnel is left as it is */
+const Deep = 30;
+
+/** Is d so far down the tunnel the line begins in that the street over it keeps its houses and its green */
+export const isUnderStreet = ({from, mouths}: Pick<LineData, 'from' | 'mouths'>, d: number): boolean =>
+	mouths.some(([a, b]) => a <= from && d < b - Deep);
+
+/**
+ * What of the town is in the way of this line (#1163), in Mercator meters north and east: `isBare`, where no plant may
+ * stand, and `isCrossed`, is the outline of a building within the body of a train on either track
+ */
+export function getLineTown(
+	line: Pick<LineData, 'origin' | 'path' | 'from' | 'mouths'>, settings: TrainSettings = TrainConfig
+): {isBare: (x: number, z: number) => boolean; isCrossed: (ring: number[][]) => boolean} {
+	const origin = MathUtils.degrees2meters(line.origin.lat, line.origin.lon);
+	const scale = MathUtils.getMercatorScaleFactor(line.origin.lat);
+	const path = new Alignment(line.path, Math.max(...settings.corridor, ...settings.body) + 1);
+	const toLine = (x: number, z: number): [number, number] => [(x - origin.x) / scale, (z - origin.y) / scale];
+	const isWithin = (x: number, z: number, corridor: Corridor, extra: number): boolean => {
+		const beside = path.find(x, z);
+
+		return !!beside && isInCorridor(beside, corridor, extra) && !isUnderStreet(line, beside.d);
+	};
+
+	return {
+		isBare: (x, z): boolean => isWithin(...toLine(x, z), settings.corridor, 1),
+		isCrossed: (ring): boolean => {
+			const corners = ring.map(([x, z]) => toLine(x, z));
+			const [xs, zs] = [0, 1].map(k => corners.map(c => c[k]));
+			const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+			// a wall within the body, every meter of it looked at
+			const isWall = corners.some(([ax, az], i) => {
+				const [bx, bz] = corners[(i + 1) % corners.length];
+				const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+
+				return Array.from({length: steps}, (_, k) => k / steps)
+					.some(share => isWithin(ax + (bx - ax) * share, az + (bz - az) * share, settings.body, 0));
+			});
+
+			// or a house so wide that the track runs through it between its walls
+			return isWall || line.path.some(([d, x, z]) =>
+				x > x0 && x < x1 && z > z0 && z < z1 && !isUnderStreet(line, d) && isInside(x, z, corners));
+		}
 	};
 }
 

@@ -34,6 +34,10 @@
 - 沒開 `yard`（房子之間鋪水泥）和 `woodside`（樹林邊）：房子四周和樹林的地面這裡已經有定案的畫法（`map-rules.md`「地面」）。要試就把名字加進 `RuleNames`。
 - 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
 
+## 橋（mapmoor#67）
+程式在 mapmoor `src/tile3d/bridges/`，說明在那邊的 `docs/bridges.md`。圖磚 Worker 呼叫 `getRoadBridges`、`getFootbridges`，頁面的 `app/three/bridges.ts` 把周圍圖磚接起來算橋面，`WalkCollision` 用同一份回答人站多高。
+- 留在 Tin：`config.json` 的 `bridges`、開關（`bridgeRules.ts`）、橋面、欄杆、橋墩和吊橋的塔與纜繩怎麼畫。
+
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。

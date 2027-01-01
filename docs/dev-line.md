@@ -49,11 +49,39 @@
 - `dev` 最久的是 `not-worse game`（7～13 分，看機器快慢），大半是真的在畫（`docs/perf-gate.md` 最下面）。
 - Playwright 的 Chromium 沒做快取：下載加解開 6～10 秒，還原快取也要好幾秒。smoke 用機器內建的 Chrome，不用下載。
 
+## 分層：誰要過哪些關（#1228）
+`main` 的門檻不放寬：會影響 3D 的改動照樣過全部關卡。分的是誰要過哪些關、誰擋誰。混合的 PR 算最重的那一層；判斷不了就全跑。
+
+| 層 | 哪些檔 | 要過的關 | 怎麼上線 |
+|---|---|---|---|
+| 文字、伺服器、工具 | `tools/checks-plan.js` 表上的 | 表上寫的 | 照現在 |
+| 介面 | 在遊戲裡打開才看得到的面板（`InGame`） | lint、typecheck、全套測試（分 8 批）、打包開得起來 | PR 直接開到 `main` |
+| 介面，在進場路上 | 其他 `src/app/ui/`、介面零件（`modelist`、`menu`、`titlesign`） | 上面加 `not-worse enter` | PR 直接開到 `main` |
+| 其他全部 | 3D、地圖、人物、玩法、認不得的 | 全部 | 走 `dev` |
+
+- `src/app/ui/` 裡被遊戲或系統匯入的檔（`SharedUi`，例如進場蓋幕、小島地圖、介面狀態）不算介面層。有人加減了這種匯入，`src/app/checkLayers.test.ts` 會紅，照它找到的改清單。
+- partmoor 換版：`plan` 讀前後兩個 `Pin` 的 `dist/`（版本號不算），遊戲載入的零件只有介面零件不同、`partmoorRelease.ts` 只改 `Pin`、`partmoorLocal.ts` 只加減介面零件、內附副本也只動介面零件，才算介面層。讀不到就全跑。
+
 ## 直達正式（開 PR 到 `main`，合併即上線）
-只有下面兩種可以用。分支從 `main` 開，檢查照樣要綠（也會跟線上版比），PR 寫明為什麼不走 `dev`。
+只有下面三種可以用。分支從 `main` 開，檢查照樣要綠（也會跟線上版比），PR 寫明為什麼不走 `dev`。
 - 緊急修正：玩家正在受影響，而 `dev` 卡紅或等不了。
 - 改到 `.github/workflows/`、`tools/map/`：`promote` 會拒絕升這些（用 `GITHUB_TOKEN` 推不了流程檔，也觸發不了地圖流程）。
-- 合進 `main` 之後，再開一個 `main` → `dev` 的 PR；沒併回去，`promote` 會停在「main has commits that dev does not」。
+- 整張 PR 都是介面層（上表兩列）。看 `plan` 的摘要確認：沒有 `perfgate`、`not-worse game` 才是。開了自動合併就行。
+
+### 併回 `dev`（直達正式的收尾，一定要做）
+合進 `main` 之後，馬上開 `main` → `dev` 的 PR 並開自動合併：
+```
+gh api repos/sunososobro-hub/tin-apocalypse/pulls -f title='[CF-Pages-Skip] main 併回 dev' -f head=main -f base=dev -f body='直達正式之後併回。' --jq .number
+gh api -X PUT repos/sunososobro-hub/tin-apocalypse/pulls/<PR>/ccr/auto_merge -f merge_method=merge
+```
+沒併回去，`promote` 會停在「main has commits that dev does not」，`.agent/gate.sh` 開工時也會提醒。沒做成自動：用 `GITHUB_TOKEN` 推的 commit 或開的 PR 不會觸發 `dev` 必要的檢查。衝突就另開分支從 `dev` 併 `main`。
+
+## `dev` 紅燈（#1228）
+`promote` 的摘要寫出哪個工作紅、從哪個 commit 開始紅、上次綠之後併進了哪些 PR（`tools/held.mjs`）。
+1. 先把紅的那個工作重跑一次（Re-run failed jobs），排除抖動。
+2. 還是紅：開 PR 到 `dev` 退掉弄紅的那張（`git revert -m 1 <merge commit>`），讓其他更新先上線；原單重開、寫上紅在哪，修好再進。
+3. 不准改基準（`tools/perfgate-base.json`）或放行表（`tools/promotegate-accept.json`）來過關。
+4. 已經有人在查那個紅燈時，先在那張單上說要退哪張，不搶著改。
 
 ## 測試站的資料
 Cloudflare Pages 的預覽環境沒有綁資料庫：遊玩數據、排行榜、問題回報都寫不進正式資料。所以測試站的排行榜和回報不能用。

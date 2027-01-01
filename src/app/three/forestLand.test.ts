@@ -1,5 +1,6 @@
 import {getForestShares, guessTrees} from "~/app/three/forestLand";
-import getForestRoom, {readForestRoom, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
+import getMapmoor from "~/lib/mapmoor";
+import {RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 
 jest.mock('three/webgpu', () => ({}), {virtual: true});
@@ -18,7 +19,8 @@ const area = (type: string, ...rings: [number, number][][]): any => ({
 const square = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 const line = (descriptor: any, ...points: [number, number][]): any => ({descriptor, nodes: points.map(([x, y]) => node(x, y))});
 const everywhere = area('forest', square(-12, -12, Size + 12, Size + 12));
-const at = (room: Uint8Array, x: number, y: number): number => readForestRoom(room, x / Size, y / Size);
+const at = (room: Uint8Array, x: number, y: number): number => getMapmoor().readForestRoom(room, x / Size, y / Size);
+const getForestRoom = (map: any, scale: number): Uint8Array => getMapmoor().getForestRoom({map, scale});
 
 describe('What grows in the room the map leaves', () => {
 	it('should keep the road free, let shrubs up to it and trees a few meters away', () => {

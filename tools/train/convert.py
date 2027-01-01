@@ -1,4 +1,4 @@
-"""The line of the scenery train (#1163): 北投 to 淡水, out of https://github.com/pondahai/train_sim (MIT, Copyright (c)
+"""The line of the scenery train (#1163): 民權西路 to 淡水, out of https://github.com/pondahai/train_sim (MIT, Copyright (c)
 2025-2026 彭大海; map data in it © OpenStreetMap contributors, ODbL).
 
   git clone https://github.com/pondahai/train_sim <folder> && git -C <folder> checkout <commit of train.json>
@@ -7,16 +7,19 @@
 
 Their own scene_parser.py reads the scene and their own vertex functions (web_export.OBJECT_SPECS) make the shapes; nothing
 of the scene format is read here. Kept: the track, the stations, the viaducts and the walls of the tunnel. None of their
-pictures or sounds; no signs, land, trees, houses or roads.
+pictures or sounds; no signs, land, trees, houses or roads. From scene.txt itself only the lines train.json names (`lines`:
+the way down into the ground south of 圓山 is written there). The segments are counted from `anchor`, and the places from
+the station `origin`, so that a line made longer leaves the files it had as they were.
 One thing is taken out: where a concrete slab lies on the ballast (both at one height on the viaduct before 淡水, dark
 and light by turns in the game), the ballast under it is not drawn.
 
 line.json: the path, the stations, the platforms to stand on, where each tunnel has a roof (`mouths`), which material
 each run of vertices has and the segments the shapes come in.
 seg-<d>.bin.gz, one per segment of some SEGMENT chunks: per vertex int16 x, y, z (centimetres from the chunk's origin;
-y above the rail of the path) and uint16 d (quarters of a metre along the line from the segment's `base`). The game
+y above the flat land of the reference) and uint16 d (quarters of a metre along the line from the segment's `base`). The game
 fetches the ones near (lib/scenery/trainSegments.ts) and adds the height of its own land at d.
 """
+import bisect
 import contextlib
 import gzip
 import io
@@ -40,8 +43,8 @@ NEAR = 120.0
 PIECE = 20.0
 # the track's ballast and a concrete slab this close in height are one face drawn twice: the slab stays
 LAYERED = 0.15
-# metres over the rail: what of the tunnel lies this high is its roof, and only it, not the walls of the approaches
-ROOF = 5.0
+# metres over the rail: a floor in this band is a platform
+PLATFORM = (0.5, 1.6)
 # metres: ballast is cut no finer to follow the edge of a slab
 EDGE = 1.5
 # metres: a piece longer than this near a slab is looked at in halves
@@ -179,7 +182,8 @@ def main(ref, out):
         travelled += segment.length
     samples = np.array(samples)
 
-    at = int(np.searchsorted(samples[:, 0], stations[0]['distance']))
+    origin_station = next(s for s in stations if s['name'] == rules['origin'])
+    at = int(np.searchsorted(samples[:, 0], origin_station['distance']))
     lat0, lon0 = scene.world_to_latlon(samples[at, 1], samples[at, 3])
     ox, oz = mercator(lat0, lon0)
     scale = 1 / math.cos(math.radians(lat0))
@@ -198,22 +202,35 @@ def main(ref, out):
         gap, i = tree.query(xz)
         return np.column_stack([xz[:, 0], v[:, 1], xz[:, 1]]), path[i, 0], gap
 
+    anchor = rules['anchor']
+
     def chunk_of(d):
-        return chunks.setdefault(int((d - start) // CHUNK), {'shapes': {}, 'lines': []})
+        return chunks.setdefault(int((d - anchor) // CHUNK), {'shapes': {}, 'lines': []})
+
+    def rail_at(d):
+        """Their height of the rail at d meters along the line."""
+        return np.interp(d, path[:, 0], path[:, 3])
 
     materials = rules['materials']
     named = {name: i for i, m in enumerate(materials) for name in m['from']}
     plain = [m['key'] for m in materials].index('plain')
-    chunks, counts, unmapped, platforms, tunnel = {}, {}, {}, [], []
-    slabs, roof = [], []
+    chunks, counts, unmapped, platforms = {}, {}, {}, []
+    slabs = []
+    # of each tunnel of train.json: where its walls and its roof are found
+    walls, roofs = [[] for _ in rules['tunnels']], [[] for _ in rules['tunnels']]
 
     for attr, world_vertices, file_index, _ in web_export.OBJECT_SPECS:
         for line_id, data in getattr(scene, attr):
+            # a line of the scene itself has its number only, one of an imported file has the file before it
             source = str(line_id).rsplit(':', 1)[0]
-            if source not in rules['files']:
+            if isinstance(line_id, int):
+                source = rules['scene']
+                if not any(a <= line_id <= b for a, b in rules['lines'].get(source, [])):
+                    continue
+            elif source not in rules['files']:
                 continue
             picture = os.path.splitext(os.path.basename(data[file_index] or ''))[0]
-            only = rules['files'][source]
+            only = rules['files'].get(source)
             if any(word in picture for word in rules['never']) or (only is not None and picture not in only):
                 continue
             v = np.asarray(world_vertices(data), dtype=float)
@@ -225,7 +242,11 @@ def main(ref, out):
             # past an end of the line everything is nearest that end: only what is close to it
             if gap > NEAR or (cd <= start + 1 or cd >= end - 1) and gap > 40:
                 continue
-            ours, d, _ = place(v)
+            ours, d, gaps = place(v)
+            # what lies low and far beside the line: the way to the yard of 北投, whose rails are not driven
+            far = rules['far'].get(source)
+            if far and gaps.mean() > far['gap'] and ours[:, 1].max() < far['under']:
+                continue
             key = named.get(picture, plain)
             if picture not in named:
                 unmapped[picture or '(none)'] = unmapped.get(picture or '(none)', 0) + 1
@@ -234,17 +255,20 @@ def main(ref, out):
             chunk['shapes'].setdefault(key, []).append((ours, d))
             if picture in rules['slabs']:
                 slabs.append((ours, d))
-            if picture == '月台地板':
+            if picture in rules['platforms']:
+                over = ours[:, 1].max() - rail_at(cd)
                 top = ours[ours[:, 1] > ours[:, 1].max() - 0.02][:, [0, 2]]
                 top = np.unique(top.round(2), axis=0)
-                if len(top) >= 3:
+                # the floor beside the cars: not a concourse above it, nor a hall below
+                if len(top) >= 3 and PLATFORM[0] <= over <= PLATFORM[1]:
                     hull = top[ConvexHull(top).vertices]
                     platforms.append({'d': round(float(cd), 1), 'y': round(float(ours[:, 1].max()), 2), 'corners': hull.round(2).tolist()})
-            if source == rules['tunnelFile'] and picture == '混凝土長面' and gap < 8:
-                tunnel.append((float(d.min()), float(d.max())))
-                for t, td in zip(ours.reshape(-1, 3, 3), d.reshape(-1, 3)):
-                    if t[:, 1].min() > ROOF:
-                        roof.append((float(td.min()), float(td.max())))
+            for tunnel, found, roof in zip(rules['tunnels'], walls, roofs):
+                if source == tunnel['file'] and picture in tunnel['pictures'] and gap < 8:
+                    found.append((float(d.min()), float(d.max())))
+                    for t, td in zip(ours.reshape(-1, 3, 3), d.reshape(-1, 3)):
+                        if np.min(t[:, 1] - rail_at(td)) > tunnel['roof']:
+                            roof.append((float(td.min()), float(td.max())))
 
     # the track itself, both directions: ballast triangles and the rails as line pieces
     ballast = [m['key'] for m in materials].index('ballast')
@@ -283,8 +307,24 @@ def main(ref, out):
             if not chunk['shapes'][ballast]:
                 del chunk['shapes'][ballast]
 
+    # one tunnel of train.json is one of the line; `fromStart`: it has no mouth where the line begins
+    tunnels, mouths = [], []
+    for tunnel, found, roof in zip(rules['tunnels'], walls, roofs):
+        if not found or not roof:
+            sys.exit(f"no walls or roof of the tunnel of {tunnel['file']}")
+        low = start if tunnel.get('fromStart') else min(a for a, _ in found)
+        tunnels.append([round(low, 1), round(max(b for _, b in found), 1)])
+        covered = spans(roof)
+        mouths.append([round(float(start), 1) if tunnel.get('fromStart') else covered[0][0], covered[-1][1]])
+
     numbers = sorted(chunks)
-    groups_of = [[n for n in numbers if n // SEGMENT == i] for i in sorted({n // SEGMENT for n in numbers})]
+    # SEGMENT chunks to a file; south of the last of `cuts` the files are cut where train.json says, so that the two
+    # stations with much to fetch do not come with each other's neighbours
+    def group_of(number):
+        low = anchor + number * CHUNK
+        return (0, bisect.bisect_right(rules['cuts'], low)) if low < rules['cuts'][-1] else (1, number // SEGMENT)
+
+    groups_of = [[n for n in numbers if group_of(n) == key] for key in sorted({group_of(n) for n in numbers})]
     # a short tail goes with the one before it
     if len(groups_of) > 1 and len(groups_of[-1]) < SEGMENT / 2:
         groups_of[-2:] = [groups_of[-2] + groups_of[-1]]
@@ -312,21 +352,23 @@ def main(ref, out):
 
         for number in group:
             chunk = chunks[number]
-            i = int(np.abs(path[:, 0] - (start + (number + 0.5) * CHUNK)).argmin())
+            i = int(np.abs(path[:, 0] - (anchor + (number + 0.5) * CHUNK)).argmin())
             origin = np.array([round(float(path[i, 1])), 0.0, round(float(path[i, 2]))])
             drawn = [[key, *write(chunk['shapes'][key], origin)] for key in sorted(chunk['shapes'])]
             lines = list(write(chunk['lines'], origin)) if chunk['lines'] else None
-            listed.append({'x': origin[0], 'z': origin[2], 'from': start + number * CHUNK, 'groups': drawn, 'lines': lines})
+            listed.append({'x': origin[0], 'z': origin[2], 'from': anchor + number * CHUNK, 'groups': drawn, 'lines': lines})
 
-        name = f"seg-{int(start + group[0] * CHUNK)}.bin.gz"
+        name = f"seg-{max(start, int(anchor + group[0] * CHUNK))}.bin.gz"
         files[name] = gzip.compress(blob.getvalue(), 9, mtime=0)
         vertices += count
         segments.append({
-            'file': name, 'from': start + group[0] * CHUNK, 'to': min(end, start + (group[-1] + 1) * CHUNK), 'base': base,
+            'file': name, 'from': max(start, anchor + group[0] * CHUNK), 'to': min(end, anchor + (group[-1] + 1) * CHUNK), 'base': base,
             'vertices': count, 'chunks': listed,
         })
 
-    step = list(range(0, len(path), 3)) + ([len(path) - 1] if (len(path) - 1) % 3 else [])
+    # every third sample, in step with `anchor`, and both ends
+    first_step = int(np.searchsorted(path[:, 0], anchor)) % 3
+    step = sorted({0, len(path) - 1, *range(first_step, len(path), 3)})
     meta = {
         'source': {'repo': rules['repo'], 'commit': head, 'licence': 'MIT, Copyright (c) 2025-2026 彭大海', 'map': '© OpenStreetMap contributors (ODbL)'},
         'origin': {'lat': round(lat0, 8), 'lon': round(lon0, 8)},
@@ -338,9 +380,9 @@ def main(ref, out):
         'objects': dict(sorted(counts.items())),
         'plain': dict(sorted(unmapped.items())),
         'stations': stations,
-        'tunnels': spans(tunnel),
+        'tunnels': tunnels,
         # from the one mouth to the other, under the roof
-        'mouths': spans(roof),
+        'mouths': mouths,
         # d, metres north, metres east, metres above their flat land
         'path': [[round(float(path[i, 0]), 1), round(float(path[i, 1]), 2), round(float(path[i, 2]), 2), round(float(path[i, 3]), 2)] for i in step],
         'platforms': sorted(platforms, key=lambda p: p['d']),

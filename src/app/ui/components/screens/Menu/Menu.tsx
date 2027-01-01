@@ -529,7 +529,7 @@ const MenuScreen: React.FC = () => {
 			sideways.start();
 			play('infect');
 		}}/>}
-		{settings && <SettingsModalPanel onClose={(): void => setSettings(false)}/>}
+		{settings && <SettingsModalPanel isHome onClose={(): void => setSettings(false)}/>}
 	</div>;
 };
 

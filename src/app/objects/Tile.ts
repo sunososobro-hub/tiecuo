@@ -146,7 +146,7 @@ export default class Tile extends Object3D {
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
 	public sea: Uint8Array = null;
-	/** See `tile3d/bridges.ts` */
+	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 

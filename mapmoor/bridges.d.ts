@@ -1,0 +1,179 @@
+// Types of the bridges. Places are map units, x to the north and z to the east; `scale` is how many of them make a meter. The rules are
+// in meters. A bridge is found in two steps: each tile says which pieces of bridges lie in it (`getRoadBridges`, `getFootbridges`), and
+// whoever has the tiles around puts the pieces together (`buildBridgeDecks`): a bridge runs over many tiles.
+//
+// `map` is a tile with its nodes moved to places in it, as in roads.d.ts. In it `y` is what is z here.
+import type {GroundMaterialNumbers} from './roads.js';
+import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
+
+export interface BridgeRules {
+	/** Meters a deck of OSM layer 1 rises above its two ends, and each layer more adds */
+	clearance: number;
+	perLayer: number;
+	/** Rise per meter of the ramps */
+	slope: number;
+	/** Meters: what is shorter in all, with the bridges it hangs together with, is a culvert and stays flat */
+	minLength: number;
+}
+
+/** What people walk and cycle over. `clearance` is that of a boardwalk */
+export interface FootbridgeRules extends BridgeRules {
+	/** Meters over the ends, where a road or a railway goes below, or a river */
+	overRoad: number;
+	overWater: number;
+	/** Rise per meter of the ramps of a bridge over a road, at most */
+	steepest: number;
+	/** Meters: no narrower than this */
+	minWidth: number;
+	/** Meters between the places a deck is bent at */
+	step: number;
+}
+
+/** What lies on the deck of a road, in the direction of its line */
+export interface DeckPaint {
+	/** Map units: how much sidewalk there is beside the roadway, on its left and its right */
+	walkLeft: number;
+	walkRight: number;
+	/** U of the road at its right and its left edge, which also says what lanes it has: as the roads on the ground */
+	minU: number;
+	maxU: number;
+	/** The game's number for it, from `materialNumbers` */
+	material: number;
+}
+
+/** A straight stretch of deck from a to b */
+export interface BridgeSegment {
+	ax: number; ay: number; az: number;
+	bx: number; by: number; bz: number;
+	/** Half of the width; of a road without its sidewalks */
+	half: number;
+	/** Map units above the straight way between the ends, at a and b */
+	riseA: number;
+	riseB: number;
+	/** Height of the ground below a and b */
+	groundA: number;
+	groundB: number;
+	/** What it is: the flags of `getBridgeMarks` */
+	flags: number;
+	/** Null on a footbridge */
+	paint?: DeckPaint | null;
+	/** The way to its edge at a and b, one side, where it does not go straight across: at the bends */
+	sideA?: [number, number];
+	sideB?: [number, number];
+}
+
+/** One bridge that hangs from cables, from bank to bank */
+export interface HungDeck {
+	/** x, height and z of each bend */
+	points: [number, number, number][];
+	half: number;
+}
+
+/** The pieces of bridges in one tile, and the corner (south-west) it lies at */
+export interface BridgeTile {
+	x: number;
+	z: number;
+	/** For `buildBridgeDecks`. Several lists one after the other are a list again */
+	pieces: Float32Array;
+}
+
+/** The bridges of a tile. Ask before anything else changes the map */
+export interface Footbridges {
+	pieces: Float32Array;
+	/** It is up on a bridge: not painted on the ground or the water below */
+	isRaised(line: VectorPolyline): boolean;
+	/** A paved area that is only the outline of a bridge */
+	isOutline(area: VectorArea): boolean;
+}
+export interface RoadBridges extends Footbridges {
+	/** The lines that are painted on the ground: the raised ones only at the ends where others go on */
+	toGround<Line extends VectorPolyline>(lines: Line[]): Line[];
+	/** Is this place below a deck */
+	isBelow(at: {x: number; y: number}): boolean;
+}
+
+export interface BuildDecksOptions {
+	tiles: BridgeTile[];
+	/** Null where the height is not known yet: that bridge waits */
+	getGround(x: number, z: number): number | null;
+	rules: BridgeRules;
+	scale: number;
+	/** Whether the tile over this place is here: a deck that is cut there and does not go on in it comes down at its edge. Left out: none is */
+	isLoaded?: (x: number, z: number) => boolean;
+	/** The footbridges instead of the roads, by these rules */
+	foot?: FootbridgeRules | null;
+}
+
+/** Finds the decks over a place */
+export interface DeckIndex {
+	readonly segments: BridgeSegment[];
+	/** Heights of the decks above and below this place, sidewalks a kerb higher. `margin`: this much of the edge does not count */
+	getHeights(x: number, z: number, but?: BridgeSegment | null, margin?: number): number[];
+	/**
+	 * Height of the deck a road has here that goes this way; of one that crosses it above or below nothing is said, null where there is none
+	 * @param heading radians from z (east) to x (north), either way along the road
+	 */
+	getAlong(x: number, z: number, heading: number): number | null;
+	/**
+	 * The deck nearest to this place, none further from its edge than `reach`: its height, how far away its edge is (less than 0 on it), and
+	 * the way from its middle to here. `last`: of two decks the one that is as high as this
+	 */
+	getNearest(x: number, z: number, reach: number, last?: number | null): {top: number; gap: number; outX: number; outZ: number} | null;
+	/** Is there another deck here, less than `near` above or below this height */
+	isCovered(x: number, z: number, but: BridgeSegment, margin: number, height: number, near: number): boolean;
+}
+
+export interface BridgeMarks {
+	/** Meters a sidewalk is over the roadway */
+	kerbHeight: number;
+	/** Flags of a segment. `beside`: a path that goes as high as the road next to it. `hung`: see `getHungDecks` */
+	foot: number;
+	wood: number;
+	overRoad: number;
+	overWater: number;
+	landStart: number;
+	landEnd: number;
+	beside: number;
+	hung: number;
+}
+
+/** `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same */
+export declare function getRoadBridges(options: {
+	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: BridgeRules;
+	materialNumbers: Pick<GroundMaterialNumbers, 'asphalt_road' | 'asphalt_unmarked_road' | 'concrete_road' | 'concrete_unmarked_road'>;
+}): RoadBridges;
+/** Stairs and what runs along a bridge for cars are none of these */
+export declare function getFootbridges(options: {
+	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: FootbridgeRules;
+}): Footbridges;
+/** Is there an area of water here */
+export declare function isInWater(at: {x: number; y: number}, areas: VectorArea[]): boolean;
+
+/**
+ * The decks of all the pieces together. A deck leaves the ground at the ends of the bridge, runs level with them and rises between.
+ * An end at the edge of a tile whose neighbour is not here is no end
+ */
+export declare function buildBridgeDecks(options: BuildDecksOptions): BridgeSegment[];
+/** The same a little at a time, about a millisecond: a city has 150 km of decks */
+export declare function buildBridgeDecksInSteps(options: BuildDecksOptions): Generator<void, BridgeSegment[]>;
+/** Places just over the edge of the tile where a bridge goes on that is cut there: it waits for the tiles they are on */
+export declare function getBridgePlacesBeyond(tile: BridgeTile, scale: number): [number, number][];
+export declare function createDeckIndex(options?: {segments?: BridgeSegment[]; scale?: number}): DeckIndex;
+
+/** How wide the sidewalk of a deck is: `right` is over 0 on the right of its direction */
+export declare function getDeckWalk(segment: BridgeSegment, right: number): number;
+/** From the middle of the deck to its edge on the right (1) or the left (-1), at a and at b. `more`: that much further out */
+export declare function getDeckEdge(segment: BridgeSegment, side: number, more?: number): [number, number][];
+/**
+ * The stretches of one side of a deck (1 or -1) that get a parapet, each as shares of the way from a to b. None where another deck joins
+ * or forks off. `index`: one of `createDeckIndex`
+ */
+export declare function getParapetSpans(index: DeckIndex, segment: BridgeSegment, side: number, scale: number): [number, number][];
+/** Which share of a stretch of deck has a railing: where one would fall more than `least` */
+export declare function getRailSpan(dropA: number, dropB: number, least: number): [number, number] | null;
+/**
+ * The bridges the map calls suspension bridges, each put together again from its segments. `low`: an end this little above the ground is a
+ * bank. One that is higher, with no other footbridge to go on to, is cut there because the next tile is not here: nothing is said of it yet
+ */
+export declare function getHungDecks(segments: BridgeSegment[], low: number): HungDeck[];
+export declare function getBridgeMarks(): BridgeMarks;

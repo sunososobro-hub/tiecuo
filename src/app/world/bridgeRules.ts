@@ -1,4 +1,4 @@
-import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
+import type {BridgeRules, FootbridgeRules} from "../../../mapmoor/bridges";
 import config from "~/resources/config.json";
 
 const isOn = (search: string, name: string, usual: boolean): boolean => {

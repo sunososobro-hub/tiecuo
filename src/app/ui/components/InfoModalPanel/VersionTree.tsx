@@ -3,8 +3,6 @@ import styles from './InfoModalPanel.scss';
 import ModelLibrary, {AssetVersion} from "~/app/world/ModelLibrary";
 import changes from "~/changes.json";
 
-const AssetsURL = 'https://github.com/sunososobro-hub/meshmoor';
-
 export type VersionState = 'checking' | 'latest' | 'stale' | 'unknown';
 
 const Labels: Record<VersionState, string> = {checking: '檢查中…', latest: '最新', stale: '有新版', unknown: '查不到'};
@@ -49,7 +47,7 @@ const taiwanTime = (iso: string): string => {
 };
 
 /** 版本 → 程式 / 素材 → details, closed until pressed. It tells whether this open game is the newest (#452) */
-const VersionTree: React.FC<{repositoryURL: string}> = ({repositoryURL}) => {
+const VersionTree: React.FC = () => {
 	const [code, setCode] = useState<VersionState>('checking');
 	const [assets, setAssets] = useState<VersionState>('checking');
 	const [loaded, setLoaded] = useState<AssetVersion>(ModelLibrary.loaded);
@@ -92,11 +90,7 @@ const VersionTree: React.FC<{repositoryURL: string}> = ({repositoryURL}) => {
 		<Node name='版本' state={combine(code, assets)}>
 			<Node name='程式' note={`${BUILD_DATE.slice(5, 10)} · ${COMMIT_SHA.slice(0, 7)}`} state={code}>
 				<p>建置時間：{BUILD_DATE}</p>
-				<p>
-					Commit：
-					<a href={`${repositoryURL}/commit/${COMMIT_SHA}`} target='_blank'>{COMMIT_SHA.slice(0, 7)}</a>
-					{' '}({COMMIT_BRANCH})
-				</p>
+				<p>Commit：{COMMIT_SHA.slice(0, 7)} ({COMMIT_BRANCH})</p>
 				<Node name='這版多了什麼'>
 					{changes.slice(0, 5).map(({date, lines}, i) => (
 						<React.Fragment key={i}>
@@ -109,7 +103,7 @@ const VersionTree: React.FC<{repositoryURL: string}> = ({repositoryURL}) => {
 			<Node name='素材' note={assetNote} state={assets}>
 				{loaded?.ref ? <>
 					<p>素材日期：{day ?? '清單沒有寫'}</p>
-					<p>版本：<a href={`${AssetsURL}/commit/${loaded.ref}`} target='_blank'>{loaded.ref.slice(0, 7)}</a></p>
+					<p>版本：{loaded.ref.slice(0, 7)}</p>
 				</> : <p>素材庫沒連上，現在用的是遊戲內建的備份。</p>}
 				{missing > 0 && <p>{missing} 個檔案不在素材庫，用內建備份。</p>}
 			</Node>

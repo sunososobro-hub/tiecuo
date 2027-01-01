@@ -14,7 +14,7 @@ import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import DitchHandler, {isDitchGround} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
-import digTrenches from "~/lib/tile-processing/tile3d/trenches";
+import digTrenches, {keepWeedsOffDitches} from "~/lib/tile-processing/tile3d/trenches";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import WaterFlow, {WaterOnTile} from "~/lib/tile-processing/tile3d/flow";
 import ShoreHandler from "~/lib/tile-processing/tile3d/handlers/ShoreHandler";
@@ -56,6 +56,7 @@ export interface Tile3DProviderParams {
 
 import getForestRoom from "~/lib/tile-processing/tile3d/forestRoom";
 import getWaterMap from "~/lib/tile-processing/tile3d/waterMap";
+import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "~/lib/tile-processing/tile3d/bridges";
 import getFootbridges from "~/lib/tile-processing/tile3d/footbridges";
 import getRoadBridges, {isInWater} from "~/lib/tile-processing/tile3d/roadBridges";
@@ -294,6 +295,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.water = getWaterMap(collection.projected, coast && ((px, pz): boolean => coast.isBelowWall(px, pz)));
+		// which of that water is the sea, for who snorkels there (#1208)
+		collection.sea = collection.water && coast ? getSeaCells((px, pz): number => coast.getSea(px, pz), TileSize) : null;
 		// Nobody walks, wades or drives into them
 		map.stampArmour(collection.water, armour.map(getArmourFootprint), TileSize);
 
@@ -306,6 +309,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection, vectorTile.polylines.filter(isDitch),
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
 			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+		);
+		collection.instances = keepWeedsOffDitches(
+			collection.instances, vectorTile.polylines.filter(isDitch), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		);
 
 		collection.roads = hooks.packRoads?.(Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line)));

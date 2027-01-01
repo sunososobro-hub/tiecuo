@@ -1231,20 +1231,6 @@
 				4.699999809265137
 			]
 		},
-		"doorPart": {
-			"path": "styles/taiwan/lowpoly/doors/door_wood_narrow.glb",
-			"local": "/models/door_wood_narrow.glb",
-			"min": [
-				0,
-				0.019999999552965164,
-				-0.0949999988079071
-			],
-			"max": [
-				1.2000000476837158,
-				2.0799999237060547,
-				0.0949999988079071
-			]
-		},
 		"doorMap": {
 			"path": "styles/taiwan/lowpoly/doors/door_wood_wide.glb",
 			"local": "/models/door_wood_wide.glb",

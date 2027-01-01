@@ -38,6 +38,8 @@
 		"snorkel": {
 			"reef": [[160, 22], [200, -10], [248, -79], [271, -149], [300, -280], [400, -400], [600, -520], [860, -640], [980, -930], [960, -1250], [800, -1570], [500, -1820]],
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
+			"start": {"lat": 22.65498, "lon": 121.47393, "yaw": 285},
+			"sea": {"profile": [[0, 0.3], [3, 1.2], [12, 2.6], [30, 4], [60, 7], [90, 11], [120, 16]], "reefDepth": 9},
 			"swim": {"float": 0.6, "hold": true, "dive": 30},
 			"life": {"coral": "", "fan": "", "tube": "", "barrel": "", "grass": "", "rock": "", "fish": "", "manta": "", "turtle": "greenTurtle"},
 			"garden": {"on": true, "enter": [10, -9, 7, -9, -31, -10], "seconds": 60, "near": 40, "far": 120}
@@ -136,7 +138,6 @@
 		"metroEntrance": "styles/taiwan/lowpoly/civic/metro_entrance.glb",
 		"policeStation": "styles/taiwan/lowpoly/civic/police_station.glb",
 		"fireStation": "styles/taiwan/lowpoly/civic/fire_station.glb",
-		"doorPart": "styles/taiwan/lowpoly/doors/door_wood_narrow.glb",
 		"doorMap": "styles/taiwan/lowpoly/doors/door_wood_wide.glb",
 		"shoppingBag": "styles/taiwan/lowpoly/handheld/shopping_bag.glb",
 		"shopSign01": "styles/taiwan/lowpoly/signs/shop_sign_01.glb",
@@ -192,7 +193,6 @@
 		"stair_rail": "styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb",
 		"floor_rail": "styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb",
 		"rail_post": "styles/taiwan/lowpoly/house_parts/interior/rail_post.glb",
-		"shutter_curtain_door": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb",
 		"male": "styles/taiwan/realistic/characters/people/male.bin",
 		"female": "styles/taiwan/realistic/characters/people/female.bin",
 		"survivor_man": "styles/taiwan/realistic/characters/people/survivor_man.glb",

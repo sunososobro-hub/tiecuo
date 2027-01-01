@@ -9,6 +9,7 @@ import parseGLB from "~/app/objects/models/parseGLB";
 import MathUtils from "~/lib/math/MathUtils";
 import {readForestRoom, RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
+import DitchClear from "~/app/three/ditchClear";
 import {Bare, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
@@ -17,6 +18,10 @@ import {isSnowy} from "~/app/three/snow";
 const Model = 'styles/taiwan/lowpoly/nature/grass_tuft.glb';
 /** Of the model, meters */
 const Tall = 0.3;
+/** How far a tuft of size 1 reaches to the side, and how far the wind bends its tips on top of that. Meters */
+const [TuftReach, Sway] = [0.16, 0.1];
+/** The largest of the sizes of partmoor */
+const LargestTuft = 1.25;
 const {TileSize} = Config;
 /** From higher up than this the blades are thinner than a pixel. Meters over the ground */
 const HighestEye = 30;
@@ -58,6 +63,9 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	const pieces: Map<Tile, GroundPiece[]> = new Map();
 	/** Null while it is being worked out */
 	const grounds: Map<Tile, GroundIndex | null> = new Map();
+	const ditches: Map<Tile, DitchClear | null> = new Map();
+	/** Map units in a meter there. By the place, not by the pivot, which may not be in place yet when the grass starts */
+	const toScale = (x: number, z: number): number => MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 	const toKey = (x: number, z: number): string => `${Math.floor(x / TileSize)},${Math.floor(z / TileSize)}`;
 	const getTile = (x: number, z: number): Tile => tiles.get(toKey(x, z));
 	const controls = systemManager.getSystem(ControlsSystem);
@@ -72,6 +80,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 				const index = pieces.has(tile) ? yield* GroundIndex.build(pieces.get(tile)) : null;
 
 				if (pieces.has(tile)) {
+					ditches.set(tile, DitchClear.from(tile.trenches, pieces.get(tile), toScale(tile.position.x, tile.position.z)));
 					grounds.set(tile, index);
 				}
 			}, {order: 0, key: `grass${tile.localId}`});
@@ -109,6 +118,13 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		return collision.getFloorHeight(x, z, heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
 	};
 
+	/** Whether a blade would hang into a ditch, which may be that of the next tile (mapmoor#82) */
+	const isByDitch = (x: number, z: number, reach: number): boolean => [-reach, reach].some(dx => [-reach, reach].some(dz => {
+		const tile = getTile(x + dx, z + dz);
+
+		return !!ditches.get(tile)?.isNear(x - tile.position.x, z - tile.position.z, reach);
+	}));
+
 	/** How tall is asked right after how much, for the same place */
 	let lastScale = 0;
 
@@ -137,14 +153,13 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)));
 
 		// There is no house where nothing is built up
-		return share <= lot || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
+		return share <= lot || isByDitch(x, z, (TuftReach * LargestTuft * scale + Sway) * toScale(x, z)) || usage > 0 && isCovered(x, z) ? Bare : {density: share, scale};
 	};
 
 	const start = async (): Promise<void> => {
 		const geometry = await loadTuft();
 		const phone = isPhone();
 		const {pivot} = context;
-		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(pivot.x, pivot.y).lat);
 
 		const made = Parts.createGrass(THREE, {
 			TSL,
@@ -167,11 +182,11 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			density: (x: number, z: number, lot: number): number => {
 				const growth = findGrowth(x, z, lot);
 
-				lastScale = growth.scale;
+				lastScale = growth.scale * toScale(x, z);
 
 				return growth.density;
 			},
-			scale: () => lastScale * scale,
+			scale: () => lastScale,
 			// The lawns of the map are green, open land is yellowish everywhere
 			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
@@ -243,6 +258,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 		removeTile(tile: Tile): void {
 			tiles.delete(toKey(tile.position.x + TileSize / 2, tile.position.z + TileSize / 2));
 			grounds.delete(tile);
+			ditches.delete(tile);
 			pieces.delete(tile);
 		}
 	};

@@ -1,10 +1,8 @@
 // 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
 import React, {useContext, useEffect, useRef, useState} from "react";
-import readLayers from "~/lib/tile-processing/vector/providers/pbf/readLayers";
+import getMapmoor from "~/lib/mapmoor";
 import {ActionsContext} from "~/app/ui/UI";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import PBFTileDecoder from "~/lib/tile-processing/vector/providers/pbf/PBFTileDecoder";
-import {PBFTagTypesMap} from "~/lib/tile-processing/vector/providers/PBFVectorFeatureProvider";
 import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 import {getPlaces, Place} from "~/lib/game/survival";
 import {getRadar, onRadar, Point} from "~/lib/game/radar";
@@ -125,7 +123,7 @@ const Minimap: React.FC = () => {
 
 				if (data) {
 					// coordinates in parts of a tile, so the tile size is 1
-					tiles.set(key, toShapes(PBFTileDecoder.decode(readLayers(data), PBFTagTypesMap, 1)));
+					tiles.set(key, toShapes(getMapmoor().decodeVectorTile(data, 1)));
 				}
 			} catch (e) {
 				console.warn('No small map for tile', key, e);

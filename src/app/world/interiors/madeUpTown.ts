@@ -7,7 +7,7 @@ import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buf
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import {VectorAreaRingType} from "~/lib/tile-processing/vector/features/VectorArea";
 import {OSMReferenceType} from "~/lib/tile-processing/vector/features/OSMReference";
-import getBuildingParams from "~/lib/tile-processing/vector/qualifiers/factories/vector-tile/helpers/getBuildingParams";
+import getMapmoor from "~/lib/mapmoor";
 
 // Only for tests: whole made-up towns, built the way the worker builds a tile, with everything that stands in the street
 
@@ -54,7 +54,7 @@ export async function buildTown(angle: number, slope: number, seed: number, hasU
 
 				areas.push({
 					type: 'area', osmReference: {type: OSMReferenceType.Way, id: 4e9 + areas.length + seed * 1000},
-					descriptor: {type: 'building', ...getBuildingParams({type: 'building'})},
+					descriptor: {type: 'building', ...<object>getMapmoor().getBuildingParams({type: 'building'})},
 					rings: [{type: VectorAreaRingType.Outer, nodes: [...nodes, {...nodes[0]}]}]
 				});
 				s += width + [0, 0.3, 1.2, 3, 6][Math.floor(rnd.generate() * 5)];

@@ -1,6 +1,6 @@
 import DitchClear, {RimBeyond} from "~/app/three/ditchClear";
 import {drawLand, finish, Land} from "~/app/three/landCover";
-import {DitchFlag} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
+import {DitchFlag} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import Config from "~/app/Config";
 

@@ -1,5 +1,5 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
-import {DitchFlag} from "~/lib/tile-processing/tile3d/handlers/DitchHandler";
+import {DitchFlag} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import type {GroundPiece} from "~/app/three/grassLand";
 
 // Where nothing grows beside a ditch (mapmoor#82). The concrete of a trench is no part of what lies on the ground, and the ground

@@ -80,7 +80,8 @@ export function updateEntering(systemManager: SystemManager, renderer: {new(): S
 		const tiles = systemManager.getSystem(TileSystem);
 
 		tiles.isBuilding = Boolean((systemManager.getSystem(renderer) as Renderer)?.isBuilding);
-		tiles.mostMeters = Menu.isEntering ? NearMeters : Infinity;
+		tiles.mostMeters = Menu.isEntering && round && !round.isFar ? NearMeters : Infinity;
+		tiles.atOnce = Menu.isEntering ? LookRound.AtOnce : 1;
 		tiles.pace = Menu.isEntering ? null : tiles.pace ?? new TilePace();
 	}
 

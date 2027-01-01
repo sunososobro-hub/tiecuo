@@ -44,6 +44,8 @@ export default class TileSystem extends System {
 	/** No farther than this for now, meters; and how the others come one after the other. Only the survival story sets them (#1148) */
 	public mostMeters: number = Infinity;
 	public pace: TilePace = null;
+	/** So many are taken in in one frame */
+	public atOnce: number = 1;
 	/** Something that has come is still being built */
 	public isBuilding: boolean = false;
 
@@ -202,8 +204,10 @@ export default class TileSystem extends System {
 		this.removeCulledTiles();
 
 		if (this.arrived.length > 0 && (!this.pace || this.pace.mayTake(performance.now(), this.isBuilding))) {
-			countEvent('收圖磚');
-			measure('收圖磚', () => this.arrived.shift()());
+			for (const take of this.arrived.splice(0, this.atOnce)) {
+				countEvent('收圖磚');
+				measure('收圖磚', take);
+			}
 		}
 	}
 

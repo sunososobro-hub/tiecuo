@@ -38,7 +38,7 @@ test('each side is looked at until nothing is left to build there, and in the en
 test('something that never comes does not keep anybody out', () => {
 	const {ms, turns} = enter(() => false);
 	expect(turns).toBe(4);
-	expect(ms).toBeLessThan(22000);
+	expect(ms).toBeLessThan(21000);
 });
 
 test('far tiles are asked for one after the other, near ones at once', () => {

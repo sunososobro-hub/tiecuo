@@ -5,9 +5,8 @@
 		{"id": "buy", "from": {"day": 0}, "to": {"day": 1}, "done": {"bought": {"water": 1, "food": 1}}, "target": "shop"},
 		{"id": "back", "from": {"day": 0}, "to": {"day": 1}, "needs": ["buy"], "done": {"home": true}, "target": "home"},
 
-		{"id": "stock", "from": {"day": 1}, "to": {"after": ["panicBuying", 0.3]}, "done": {"have": {"water": 4, "food": 4}}, "target": "shop"},
-
 		{"id": "dusk2", "words": "dusk", "from": {"day": 2.55}, "to": {"day": 3}, "done": {"shut": true}, "target": "home"},
+		{"id": "stock", "from": {"day": 1}, "to": {"after": ["panicBuying", 0.3]}, "done": {"have": {"water": 4, "food": 4}}, "target": "shop"},
 		{"id": "fuel", "from": {"after": ["fuelQueue", 0]}, "to": {"after": ["fuelGone", 0]}, "done": {"tank": 0.9}, "target": "station"},
 
 		{"id": "dusk3", "words": "dusk", "from": {"day": 3.55}, "to": {"day": 4}, "done": {"shut": true}, "target": "home"},

@@ -72,6 +72,7 @@ import {Tuning} from "~/lib/game/tuning";
 import {updateMaterialScale} from "~/app/three/materialScale";
 import {isDebugMode} from "~/app/debug";
 import {isStoryMode} from "~/app/storyMode";
+import {LookRound} from "~/app/menu/storyEntry";
 import {createYard} from "~/lib/game/story/house";
 import {getSurvival} from "~/lib/game/story/survival";
 import {device, DeviceNames} from "~/app/device";
@@ -774,7 +775,9 @@ export default class ThreeRenderSystem extends System {
 			}
 		}
 
-		measure('補東西', () => this.work.run(Math.max(isPaced ? WorkTimePaced : WorkTime, Math.min(deltaTime * 100, WorkTimeMost))));
+		measure('補東西', () => this.work.run(Math.max(
+			isStoryMode && Menu.isEntering ? LookRound.WorkMs : isPaced ? WorkTimePaced : WorkTime, Math.min(deltaTime * 100, WorkTimeMost)
+		)));
 		this.pictures.forEach(picture => picture.update(now, !this.renderer.backend.isWebGPUBackend));
 		measure('圖磚', () => this.updateTiles());
 		measure('挑選', () => this.updateInstances(now));

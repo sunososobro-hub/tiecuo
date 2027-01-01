@@ -20,7 +20,7 @@ const keep = (home: {x: number; z: number}): Game => ({
 	survivor: createSurvivor(), stash: {...createStash(), meals: 3}, arms: {}, homeArms: {}, taken: {}, health: createHealth(), ledger: [] as any,
 	home, at: {x: home.x + 300, z: home.z, yaw: 1}, car: {kind: 'car', color: 3, x: home.x + 300, z: home.z, heading: 0}, story: 2000, savedAt: 1,
 	survival: {
-		progress: createStory(scenario, 5), read: ['weather'], tank: 0.1, knocks: createKnocks(), roadblock,
+		progress: createStory(scenario, 5), read: ['weather'], goals: ['phone'], tank: 0.1, knocks: createKnocks(), roadblock,
 		street: {...createStreet(), door: 0.2, strays: [{id: 'a', x: home.x, z: home.z}, {id: 'b', isDown: true, guest: 'g'}]}
 	}
 });
@@ -41,6 +41,7 @@ test('a game kept in the old house goes on at the door of the new one, with a ca
 	expect(moved.survival.street).toMatchObject({door: 1, strays: [{id: 'b', isDown: true}]});
 	expect(moved.survival.progress).toEqual(game.survival.progress);
 	expect(moved.survival.read).toEqual(['weather']);
+	expect(moved.survival.goals).toEqual(['phone']);
 	expect(moved.stash.meals).toBe(3);
 
 	// once is enough

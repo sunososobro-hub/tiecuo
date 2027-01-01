@@ -1,6 +1,8 @@
 // The two-player round (#890): one is the zombie, one the survivor. Pure rules, no network and no drawing. Whoever is hurt
 // decides about it: the survivor counts the bites, the zombie the shots, and the clock of the room is the same for both.
 
+import {readPlan, Spell} from './weather';
+
 export type Role = 'zombie' | 'survivor';
 
 /** "duel" of config.json. `on: false` takes the entry off the home page and nothing connects */
@@ -159,14 +161,14 @@ export const NearEnough = 120;
 
 /** What goes over the line: short, and never trusted */
 export type Message =
-	// the host says who he is, the guest nods, each says when it stands in the street, the host starts the clock
-	['role', Role, number] | ['yes'] | ['there'] | ['go', number] |
+	// the host says who he is, the guest nods, each says when it stands in the street, the host starts the clock and the weather
+	['role', Role, number] | ['yes'] | ['there'] | ['go', number, Spell[]] |
 	// x, z in metres from the start, the look, the speed, the height of the feet over the ground
 	['at', number, number, number, number, number, number] |
 	['bite'] | ['bitten', number] | ['shot', number, number] | ['hurt', number] | ['won', Role];
 
 /** Both must play by the same rules: goes up with every change to them or to the messages */
-export const DuelVersion = 2;
+export const DuelVersion = 3;
 
 const isRole = (value: unknown): value is Role => value === 'zombie' || value === 'survivor';
 const areNumbers = (values: unknown[], count: number): boolean =>
@@ -181,7 +183,8 @@ export function readMessage(raw: unknown): Message | null {
 	const isGood = kind === 'role' ? isRole(rest[0]) && areNumbers(rest.slice(1), 1) :
 		kind === 'won' ? rest.length === 1 && isRole(rest[0]) :
 			kind === 'yes' || kind === 'there' || kind === 'bite' ? rest.length === 0 :
-				kind === 'go' || kind === 'bitten' || kind === 'hurt' ? areNumbers(rest, 1) :
+				kind === 'go' ? areNumbers(rest.slice(0, 1), 1) && rest.length === 2 && readPlan(rest[1]) !== null :
+				kind === 'bitten' || kind === 'hurt' ? areNumbers(rest, 1) :
 					kind === 'shot' ? areNumbers(rest, 2) : kind === 'at' && areNumbers(rest, 6);
 
 	return isGood ? raw as Message : null;

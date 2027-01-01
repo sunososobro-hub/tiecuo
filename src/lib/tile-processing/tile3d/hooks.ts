@@ -1,3 +1,5 @@
+import type {LaneGraph} from "../../../../mapmoor/roads";
+
 /** A carriageway of a tile, in the coordinates of the tile */
 export interface TileRoad {
 	/** As the map has it: `primary`, `residential`… */
@@ -9,6 +11,8 @@ export interface TileRoad {
 	oneway: boolean;
 	/** It has a deck of its own, see `app/three/bridges.ts` */
 	isBridge?: boolean;
+	/** What it is made of on the map: `asphalt`, `concrete`, `gravel`… */
+	material?: string;
 }
 
 /**
@@ -18,6 +22,8 @@ export interface TileRoad {
 export interface TileHooks {
 	/** All carriageways of a tile, packed as the game wants them: comes back as `roads` of the tile */
 	packRoads?: (roads: TileRoad[]) => Float32Array;
+	/** The same for the lanes on them: `graph` works out mapmoor's lane graph, `scale` is how many map units a meter is. Comes back as `lanes` */
+	packLanes?: (graph: () => LaneGraph, roads: TileRoad[], scale: number) => Float32Array;
 	/** A mark on a building by its use on the map (`school`…, undefined where it says none): comes back in `flagBuffer` */
 	flagBuilding?: (kind: string | undefined) => boolean;
 	/**

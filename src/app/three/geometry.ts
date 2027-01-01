@@ -37,7 +37,8 @@ export function createPackedGeometry(arrays: VertexArrays, layout: Record<string
 const Layouts: Record<InstanceStructure, [name: string, size: number, offset: number][]> = {
 	[InstanceStructure.Generic]: [['place', 4, 0], ['turn', 1, 4]],
 	[InstanceStructure.Tree]: [['place', 4, 0], ['turn', 1, 4], ['seed', 1, 5]],
-	[InstanceStructure.Advanced]: [['place', 3, 0], ['stretch', 3, 3], ['turns', 3, 6]]
+	[InstanceStructure.Advanced]: [['place', 3, 0], ['stretch', 3, 3], ['turns', 3, 6]],
+	[InstanceStructure.Stretched]: [['place', 4, 0], ['turn', 1, 4], ['stretch', 3, 5]]
 };
 
 export function createInstanceGeometry(model: ModelSourceBuffers, structure: InstanceStructure, count: number): any {
@@ -52,7 +53,7 @@ export function createInstanceGeometry(model: ModelSourceBuffers, structure: Ins
 	geometry.setAttribute('normal', new THREE.BufferAttribute(model.normal, 3));
 	geometry.setAttribute('uv', new THREE.BufferAttribute(model.uv, 2));
 
-	if (structure === InstanceStructure.Generic) {
+	if (structure === InstanceStructure.Generic || structure === InstanceStructure.Stretched) {
 		geometry.setAttribute(
 			'color',
 			new THREE.BufferAttribute(model.color ?? new Float32Array(model.position.length).fill(1), 3)

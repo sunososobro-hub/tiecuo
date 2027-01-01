@@ -39,3 +39,5 @@ import '../../partmoor/menu.js';
 import '../../partmoor/modelist/modelist.js';
 import '../../partmoor/homepage/homepage.js';
 import '../../partmoor/cables/cables.js';
+import '../../partmoor/sky/rain.js';
+import '../../partmoor/sky/weatherstate.js';

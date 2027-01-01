@@ -2,7 +2,8 @@ import * as fs from "fs";
 import * as path from "path";
 import * as houseParts from "~/resources/houseParts.json";
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
-import {buildFitting, createShadowBox, getShadowPlace, PartsOf} from "~/app/world/fittings/fittingModels";
+import {createShadowBox, getShadowPlace} from "~/app/objects/models/shadowBox";
+import {buildFitting, PartsOf} from "~/app/world/fittings/fittingModels";
 import {FittingKind, FittingKinds, isOnRoof, RoomSizes, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 
 jest.mock('~/app/world/ModelLibrary', () => ({default: {}}));

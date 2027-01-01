@@ -41,7 +41,12 @@ function explore({collision, tile, getGround}: Town, start: number[], reach: num
 
 const Towns = [[0, 0, 1], [0.03, 40, 2], [0.08, 75, 3]];
 
-type Kind = 'part' | 'map';
+/** `block`: cut into flats (blockPlan.ts), which are among those of the map too */
+type Kind = 'part' | 'map' | 'block';
+
+const isOfKind = ({vertices, house}: OpenedBuilding, kind: Kind): boolean => (
+	kind === 'block' ? !!house?.storeys[0].flats : (vertices.length ? 'map' : 'part') === kind
+);
 
 /** One file for each town and kind of house, or for one of so many parts of them: Jest runs files side by side but not the tests in one (#1104) */
 export default (index: number, kind: Kind, [part, parts]: [number, number] = [0, 1]): void => describe('the houses of a town', () => {
@@ -54,7 +59,7 @@ export default (index: number, kind: Kind, [part, parts]: [number, number] = [0,
 
 			const all = tile.interiors as OpenedBuilding[];
 
-			const chosen = all.filter(o => (o.vertices.length ? 'map' : 'part') === kind).slice(0, Sample).filter((_, i) => i % parts === part);
+			const chosen = all.filter(o => isOfKind(o, kind)).slice(0, Sample).filter((_, i) => i % parts === part);
 
 			// Before anybody walks, and not where the game has done it while the town was opened: both lots would be in the way (#1104)
 			chosen.filter(({house}) => house?.storeys.some((storey, i) => i > 0 && !storey.furniture))

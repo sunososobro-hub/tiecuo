@@ -43,6 +43,8 @@ const CoreShifts = [0, 1, -1, 2, -2, 3, -3, 4.5, -4.5, 6, -6, 8, -8];
 const BandShifts = [0, 0.3, -0.3, 0.6];
 /** With so many storeys there is a lift */
 const LiftStoreys = 6;
+/** So many places that will do are compared where some part of the house is cut off from the hall */
+const Compared = 40;
 const Half = PartitionThickness / 2;
 
 /** Is this a house of flats, by the book of households and by its size? */
@@ -421,14 +423,21 @@ function layOut(sides: Side[], core: Core, unit: number, meter: number, door: Ho
 	return hall && flats.every(large) ? {hall, flats: flats.map(straighten), store, shaft: lift} : null;
 }
 
-/** Puts a doorway between two rooms into the sides of both. `taken`: what it may not open on */
-function connect(
-	room: Side[], hall: Side[], bottom: number, top: number, unit: number, taken: Point[][], others: Point[], random: () => number
-): {partition: Partition; middle: Point; inward: Point} | null {
+/** A place for a doorway between two rooms: how far along one of the sides of the first it starts */
+interface DoorPlace {
+	side: Side;
+	facing: Side;
+	from: number;
+	middle: Point;
+	/** To the nearer end of the wall */
+	aside: number;
+}
+
+/** All places for a doorway. `taken`: what it may not open on */
+function *findDoorPlaces(room: Side[], hall: Side[], unit: number, taken: Point[][]): Generator<DoorPlace> {
 	const width = InnerDoorWidth * unit;
 	const clear = DoorClearance * unit;
 	const near = (Half + 0.005) * unit;
-	const places: {score: number; side: Side; facing: Side; from: number; shared: number; middle: Point; front: Point[]}[] = [];
 
 	for (const side of room) {
 		for (const facing of hall) {
@@ -451,24 +460,38 @@ function connect(
 				const outside = [front[0], front[1], at(s + width, -near), at(s, -near)];
 
 				if (isFree(inside, room) && isFree(outside, hall) && !taken.some(o => overlaps(o, front))) {
-					// not right across from the door of a neighbor, and rather at an end of the wall, which leaves room along the rest
-					const isAcross = others.some(([x, z]) => Math.hypot(x - middle[0], z - middle[1]) < 2.2 * unit);
-
-					places.push({
-						score: (isAcross ? 10 : 0) + Math.min(s - low, high - s) / unit + random(), side, facing, from: s, shared: shared[1], middle, front
-					});
+					yield {side, facing, from: s, middle, aside: Math.min(s - low, high - s) / unit};
 				}
 			}
 		}
 	}
+}
 
-	const [best] = places.sort((a, b) => a.score - b.score);
+const canConnect = (...rooms: Parameters<typeof findDoorPlaces>): boolean => !findDoorPlaces(...rooms).next().done;
+
+/** Puts a doorway between two rooms into the sides of both */
+function connect(
+	room: Side[], hall: Side[], bottom: number, top: number, unit: number, taken: Point[][], others: Point[], random: () => number
+): {partition: Partition; middle: Point; inward: Point} | null {
+	let best: DoorPlace | null = null;
+	let least = Infinity;
+
+	for (const place of findDoorPlaces(room, hall, unit, taken)) {
+		// not right across from the door of a neighbor, and rather at an end of the wall, which leaves room along the rest
+		const isAcross = others.some(([x, z]) => Math.hypot(x - place.middle[0], z - place.middle[1]) < 2.2 * unit);
+		const score = (isAcross ? 10 : 0) + place.aside + random();
+
+		if (score < least) {
+			[best, least] = [place, score];
+		}
+	}
 
 	if (!best) {
 		return null;
 	}
 
 	const {side, facing, from, middle} = best;
+	const width = InnerDoorWidth * unit;
 	const gap = {from, to: from + width, bottom, top, kind: 'door' as const};
 
 	side.gaps = [...side.gaps, gap];
@@ -604,6 +627,7 @@ export default function *planBlockInSteps(request: HouseRequest, storeys: number
 
 	const entrance = getEntrance(door, unit);
 	let found: {core: Core; flight: Flight; layouts: Layout[]; sides: Side[][]; closed: number} = null;
+	let compared = 0;
 	const getTaken = (flight: Flight, level: number): Point[][] => [
 		getStrip(flight, 0, flight.run, -flight.width / 2, (StairWidth / 2 + SideRoom) * unit), ...level ? [] : [entrance]
 	];
@@ -644,15 +668,20 @@ export default function *planBlockInSteps(request: HouseRequest, storeys: number
 
 		if (layouts.length === floors.length) {
 			// a part of a house with a notch may not touch the hall: then other places are better, if there are any
-			const closed = layouts.reduce((sum, {hall, flats}, level) => (
-				sum + flats.filter(flat => !connect(copy(flat), copy(hall), 0, 1, unit, getTaken(flight, level), [], () => 0)).length
-			), 0);
+			let closed = 0;
+
+			for (const [level, {hall, flats}] of layouts.entries()) {
+				yield;
+				closed += flats.filter(flat => !canConnect(flat, hall, unit, getTaken(flight, level))).length;
+			}
+
+			compared++;
 
 			if (!found || closed < found.closed) {
 				found = {core, flight, layouts, sides: outlines, closed};
 			}
 
-			if (!closed) {
+			if (!closed || compared >= Compared) {
 				break;
 			}
 		}

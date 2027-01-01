@@ -165,7 +165,7 @@ const LeastBesideBath = 6.5;
 /** A home is divided again, at most this often, while a floor of it has no bathroom */
 const Attempts = 3;
 /** And a flat of a block, which has no other floor to have one on */
-export const FlatAttempts = 8;
+export const FlatAttempts = 4;
 /** Doorways of a home that lie closer than this to one line, meters, show one room straight through the other */
 const DoorOffset = 0.8;
 const SearchStep = 0.2;

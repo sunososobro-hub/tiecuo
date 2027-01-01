@@ -83,9 +83,16 @@
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；風景模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
+### 全台海域浮潛（#1208）
+
+- **哪裡**：只有風景：雲蓮島（周圍所有的海，含小琉球）和首頁「浮潛」的綠島海邊（`?mode=dive`，網址帶 `#緯度,經度,…` 就到那裡）。別的模式不變。
+- **什麼算海**：切圖時 worker 用 mapmoor `Coast.getSea`（≥ 0.95）記每格圖磚 64×64 的海（`tile.sea`），河和湖不算；海面高度 3 公尺以下的寬河口、瀉湖會算海。
+- **多深**：島的範圍用自己的海底高度；其他地方地圖沒有海底，照離岸距離算（`scenery.snorkel.sea.profile`），岸邊地勢高就深得快（`lib/scenery/sea.ts`）。超過 `reefDepth` 不鋪礁。
+- 海底只鋪在人周圍 90 公尺，走遠重鋪。#1118 的水下世界仍只在島的東岸。
+
 ### 東岸浮潛（#1032）
 
-- **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的深水照舊擋人
+- **哪裡**：`config.json` 的 `scenery.snorkel`：礁岸線 `reef`（島的本地公尺）兩側 `reach` 公尺內。走進海裡自動涉水→漂起，走回岸上就站起來；漂著時不能游出這個範圍。別處的海照 #1208
 - **身體**：partmoor `swim`（眼睛高度）。可調的數字填在 `scenery.snorkel.swim`，開著 `hold`（#1122）：水下放開就停在原深度，不限時間。看哪裡游哪裡（水面上要低頭超過約 20 度才潛下去）；「上升」「下潛」鈕（鍵盤 E 上、Q 或 Space 下）。到水面回到漂浮，不穿海底
 - **接線**：`controls/snorkel.ts`（`FreeControlsNavigator` 的 `Swimmer`），只有風景模式會建
 - **海底**：地圖的海只是平地，`three/seabed.ts` 用 `getIslandFloor` 鋪一片海底（模型庫的沙、岩貼圖），只在頭入水時畫。水下聲音用 partmoor `underwater`

@@ -7,6 +7,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {drawOpening, isInTriangles, OpeningReach, OpeningStep} from "~/app/three/openingPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
+import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 
 interface Trench {
 	tile: Tile;
@@ -15,13 +16,25 @@ interface Trench {
 	box: [x0: number, z0: number, x1: number, z1: number];
 }
 
+/** The floor of an open house with land above it (mapmoor#69), x and z of each corner in the tile */
+function getFloorTriangles({floor}: OpenedBuilding): Float32Array {
+	return new Float32Array(floor.flatMap(triangle => triangle.flatMap(([x, z]) => [x, z])));
+}
+
 /**
  * Opens the land above the ditches around the camera (#1156), and lets whoever walks there step down into them. The walls and the water
  * come with the ground of the tile. Where no ditch is near the land has its usual material, which knows nothing of openings
  * Without `openableLand` ditches stay flat
+ * The same for the floor of an open house on a slope whose ground floor is level with the street and lower than the land
+ * behind it (mapmoor#69): the land would come up through the room. Nobody steps down there, the floor is stood on
  */
 export default function createTrenches({camera, pivot, materials, view, warmup, systemManager, openableLand: land}: ThreeContext): ThreePart {
 	const trenches: Map<Tile, Trench> = new Map();
+	/** Every tile there is, for the houses opened in it */
+	const tiles: Set<Tile> = new Set();
+	const floorTriangles: WeakMap<OpenedBuilding, Float32Array> = new WeakMap();
+	/** Open houses near the camera with land above their floor, as they were when the picture was drawn */
+	let houses: {tile: Tile; interior: OpenedBuilding}[] = [];
 	const {opening} = view;
 	const plain = land?.material;
 	/** The place the picture was drawn for, in steps. Null after a change */
@@ -60,7 +73,41 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 			isNear = drawOpening(data, triangles, position.x - x + OpeningReach, position.z - z + OpeningReach) || isNear;
 		}
 
+		for (const {tile: {position}, interior} of houses) {
+			if (!floorTriangles.has(interior)) {
+				floorTriangles.set(interior, getFloorTriangles(interior));
+			}
+
+			isNear = drawOpening(data, floorTriangles.get(interior), position.x - x + OpeningReach, position.z - z + OpeningReach) || isNear;
+		}
+
 		picture.needsUpdate = true;
+	};
+
+	/** Whether the open houses near here are others than those in the picture */
+	const findHouses = (x: number, z: number): boolean => {
+		const found: typeof houses = [];
+
+		for (const tile of tiles) {
+			const {position} = tile;
+
+			if (x + OpeningReach < position.x || x - OpeningReach > position.x + Config.TileSize ||
+				z + OpeningReach < position.z || z - OpeningReach > position.z + Config.TileSize) {
+				continue;
+			}
+
+			for (const interior of tile.interiors ?? []) {
+				if (interior.landAbove) {
+					found.push({tile, interior});
+				}
+			}
+		}
+
+		const isChanged = found.length !== houses.length || found.some(({interior}, i) => interior !== houses[i].interior);
+
+		houses = found;
+
+		return isChanged;
 	};
 
 	/** Its shader is built when the first tile with a ditch comes, well before one stands beside it */
@@ -77,11 +124,24 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 
 	return {
 		update: (): void => {
-			if (!land || trenches.size === 0 && !drawn) {
+			if (!land) {
 				return;
 			}
 
 			const [x, z] = [camera.position.x + pivot.x, camera.position.z + pivot.y].map(v => Math.round(v / OpeningStep) * OpeningStep);
+
+			if (findHouses(x, z)) {
+				// drawn again, also when the last one has gone
+				drawn = {x: NaN, z: NaN};
+
+				if (houses.length && !open) {
+					prepare();
+				}
+			}
+
+			if (trenches.size === 0 && houses.length === 0 && !drawn) {
+				return;
+			}
 
 			if (drawn?.x !== x || drawn.z !== z) {
 				drawn = {x, z};
@@ -94,12 +154,16 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 			opening.isOn.value = isOn ? 1 : 0;
 			land.material = isOn ? open : plain;
 
-			if (trenches.size === 0) {
+			if (trenches.size === 0 && houses.length === 0) {
 				drawn = null;
 			}
 		},
 		addTile: (tile: Tile): void => {
 			const triangles = tile.trenches;
+
+			if (land) {
+				tiles.add(tile);
+			}
 
 			if (!land || !triangles?.length) {
 				return;
@@ -133,6 +197,8 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 			}
 		},
 		removeTile: (tile: Tile): void => {
+			tiles.delete(tile);
+
 			if (trenches.delete(tile)) {
 				drawn = {x: NaN, z: NaN};
 			}

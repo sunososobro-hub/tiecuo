@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "9e9017f7185c135a",
+  "build": "95c65f0574701dd4",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -11,6 +11,8 @@
     "adjustRules",
     "apronRule",
     "build",
+    "buildBridgeDecks",
+    "buildBridgeDecksInSteps",
     "classifyGround",
     "clearWindows",
     "convertCommandsToLineString",
@@ -20,6 +22,7 @@
     "createBanks",
     "createBumps",
     "createCoast",
+    "createDeckIndex",
     "createDitchClear",
     "createDitches",
     "createEarthworks",
@@ -58,22 +61,31 @@
     "fitOpenings",
     "getAreaQualifiers",
     "getBarrierTypes",
+    "getBridgeMarks",
+    "getBridgePlacesBeyond",
     "getBuildingMaterials",
     "getBuildingParams",
     "getCornerWeights",
+    "getDeckEdge",
+    "getDeckWalk",
     "getFirstCell",
+    "getFootbridges",
     "getForestRoom",
     "getForestRoomGrid",
     "getGroundGrid",
     "getGroundMaterials",
+    "getHungDecks",
     "getNeighbourTileTypes",
+    "getParapetSpans",
     "getPathParams",
     "getPathParamsFromTags",
     "getPlacementRules",
     "getPolygonTools",
     "getQuayFittings",
     "getQuayWalls",
+    "getRailSpan",
     "getReach",
+    "getRoadBridges",
     "getRoadStrips",
     "getShoreMarks",
     "getShoreOnTile",
@@ -88,6 +100,7 @@
     "isCellChanged",
     "isDitchGround",
     "isInTaiwan",
+    "isInWater",
     "keepOffRoads",
     "keepWeedsOffDitches",
     "layQuays",
@@ -125,9 +138,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 557589,
-      "gzip": 187433,
-      "sha256": "9a3770132aa499a9b6554eed13c367dd3b6ba76599af346add87ef11a9558366"
+      "bytes": 575722,
+      "gzip": 194955,
+      "sha256": "33f57ece8e0d76577b250f191cf5880a4947bede8346bef1c3c90876e8e8fa70"
     },
     "loader.js": {
       "bytes": 8946,
@@ -164,15 +177,20 @@
       "gzip": 4724,
       "sha256": "a47d922f1162c3975c514f108e8ef1fe4a54d069c17a00b21d49fad39ca22882"
     },
+    "bridges.d.ts": {
+      "bytes": 8697,
+      "gzip": 3080,
+      "sha256": "5fdb945a1fc76c13b8b89b67c6ee46649110a3e9cd527450023e8929acd22fed"
+    },
     "forestRoom.d.ts": {
       "bytes": 1668,
       "gzip": 756,
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 662,
-      "gzip": 284,
-      "sha256": "edebc2b37264aef322297bdcdc22250fc18ff4b5f3389a8472a74b87cd8a1ad7"
+      "bytes": 692,
+      "gzip": 290,
+      "sha256": "68e281502525d8361e4f59b4515920908375ed743ffdd606a9666c1fa6316150"
     },
     "loader.d.ts": {
       "bytes": 3503,

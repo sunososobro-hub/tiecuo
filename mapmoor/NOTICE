@@ -40,7 +40,7 @@ src/math/, src/tile3d/, src/road-graph/ and src/powerline-graph/ (geometry) come
 under the MIT license above.
 
 src/tile3d/shore/ and src/tile3d/handlers/ShoreHandler.ts (banks, quays, currents, the level sea) come from tin-apocalypse at 28f85104,
-src/tile3d/shore/breakwaterArmour.ts, armourMap.ts and src/tile3d/handlers/DitchHandler.ts from the same at a5050e0b.
+src/tile3d/shore/breakwaterArmour.ts, armourMap.ts and src/tile3d/handlers/DitchHandler.ts from the same at a5050e0b, src/tile3d/bridges/ (bridges) from the same at cda3751b.
 
 src/tile3d/forestRoom.ts (where trees have room in a wood) comes from tin-apocalypse at 3c685f8.
 

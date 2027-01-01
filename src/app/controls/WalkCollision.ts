@@ -19,7 +19,7 @@ import {getPlaceId} from "~/app/world/people/Settlement";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
-import type {DeckIndex} from "~/lib/tile-processing/tile3d/bridges";
+import type {DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import getMapmoor from "~/lib/mapmoor";

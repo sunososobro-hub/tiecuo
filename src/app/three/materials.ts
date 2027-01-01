@@ -742,7 +742,7 @@ export default class MapMaterials {
 		const bump = float(1).toVar();
 
 		If(isArea.not(), () => {
-			// The whole number in front of the U says how many lanes there are, see getRoadUV
+			// The whole number in front of the U says how many lanes there are, see mapmoor's getRoadUV
 			const code = floor(place.x.div(3)).toVar();
 			const lanes = mod(code, 81);
 			const forward = mod(lanes, 9).toVar();
@@ -802,7 +802,7 @@ export default class MapMaterials {
 		return {color, roughness, normal: tilt(up, stoneBump.mul(select(isAsphalt, bump.mul(0.45), 0)).mul(MaterialScale.road.normal))};
 	}
 
-	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
+	/** The roadway on the deck of a bridge (three/bridges.ts), as on the ground: mapmoor's `getRoadUV` in its U, and which of `ProjectedTextures` it is in `road` */
 	public createDeck(): any {
 		const material = new THREE.MeshStandardNodeMaterial();
 		const id = varying(attribute('road', 'float')).round();

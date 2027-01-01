@@ -724,6 +724,8 @@ function *planStorey(
 		const room = copy(shape);
 		const way = connect(room, hall, floorHeight, lintel, unit, taken, doors, random);
 
+		yield;
+
 		if (!way) {
 			closed.push(room);
 			continue;
@@ -756,6 +758,8 @@ function *planStorey(
 		rooms.push(...ordered);
 		inner.push(...cut.partitions);
 	}
+
+	yield;
 
 	// nobody gets in by a window where there is no way on, or a wall stands behind it
 	const outline = sides.map(side => ({...side, gaps: side.gaps.filter(gap => {
@@ -833,6 +837,8 @@ function createFloorPlanner(
 		// walls step aside for windows: should that leave no room for a flat, the windows are only on the outside
 		const layout = layOut(withWindows, core, scale.unit, scale.meter, null);
 		const plain = layout ? null : clearFlight(bare, flight);
+
+		yield;
 
 		const rooms = yield* planStorey(
 			found, layout ?? layOut(plain, core, scale.unit, scale.meter, null), plain ?? withWindows, storey, scale, null, storeys,

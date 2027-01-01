@@ -10,13 +10,18 @@ const apart = (a: number, b: number): number =>
 	Math.hypot(Island.cells[a][0] - Island.cells[b][0], Island.cells[a][1] - Island.cells[b][1]) * Island.cell;
 const Harbour = findCell(22.66045, 121.47445);
 
-/** The player of island.test.ts on a scooter, who bites one every `pace` seconds where there are any */
-function play(percent: number, pace: number, busy: boolean = true): {mine: number; time: number; left: number; mopup: number} {
+/**
+ * The player of island.test.ts on a scooter, who bites one every `pace` seconds where there are any. `isLooking` false: he knows
+ * nothing of where they are (#811) and goes to any cell of the next kilometre
+ */
+function play(percent: number, pace: number, busy: boolean = true, hours: number = 1, isLooking: boolean = true): {mine: number; time: number; left: number; mopup: number} {
 	const help = {percent, leaveMe: 20};
 	const island = createIsland();
+	let seed = 11;
+	const random = (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
 	let [at, going, stay, cried, mine, wait, stoodAt] = [Harbour, 0, 30, -Infinity, 0, 0, 0];
 
-	while (countLive(island) > 0 && island.time < 3600) {
+	while (countLive(island) > 0 && island.time < hours * 3600) {
 		if (going > 0) {
 			going--;
 		} else if (stay > 0) {
@@ -35,7 +40,9 @@ function play(percent: number, pace: number, busy: boolean = true): {mine: numbe
 			const worth = (i: number): number => i === at || !island.live[i] ? 0 : late ?
 				(1 + island.live[i] / 10) / (30 + apart(at, i) / 12) / (1 + island.dead[i]) :
 				island.live[i] / (island.dead[i] ? 8 : 1) * Math.min(3, 1 + apart(Harbour, i) / 1000) / (60 + apart(at, i) / 12);
-			const to = island.live.reduce((best, _, i) => worth(i) > worth(best) ? i : best, 0);
+			const around = isLooking ? [] : island.live.map((_, i) => i).filter(i => i !== at && apart(at, i) <= 1000);
+			const to = isLooking ? island.live.reduce((best, _, i) => worth(i) > worth(best) ? i : best, 0) :
+				around[Math.floor(random() * around.length)];
 			going = Math.round(apart(at, to) / 12);
 			at = to;
 			stay = late ? Math.min(20, island.live[to] * pace) + 2 : 30;
@@ -66,6 +73,20 @@ test('at the usual help the player bites about 200 himself, however fast he play
 		expect(mine).toBeGreaterThanOrEqual(190);
 		expect(mine).toBeLessThanOrEqual(240);
 	}
+});
+
+test('every game comes to its end, and sooner for one who goes where the map says they are (#811)', () => {
+	const looking = [2, 4, 6].map(pace => play(usualHelp().percent, pace, true, 4));
+	const about = [2, 4, 6].map(pace => play(usualHelp().percent, pace, true, 4, false));
+
+	if (process.env.SHOW) {
+		console.log({looking, about});
+	}
+
+	looking.forEach(({left, time}, i) => {
+		expect(left).toBe(0);
+		expect(time).toBeLessThan(about[i].time * 0.7);
+	});
 });
 
 test('the others do not clear the island for a player who stops, and at 100 they are as before', () => {

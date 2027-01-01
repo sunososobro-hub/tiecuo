@@ -40,7 +40,7 @@ const MendReach = 2.6;
 const MendAlone = 15;
 /** One of them this near: nobody reads about lamps then, metres */
 const HandsFull = 5;
-const SwitchReach = 2.2;
+const SwitchReach = 3;
 /**
  * The ways to the front of the house: from how far off, and the side of a square, metres; squares looked at in one frame. A square is
  * narrower than the room that is asked for in it, or a thin wall would stand unseen between two of them

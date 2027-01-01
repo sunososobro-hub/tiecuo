@@ -129,6 +129,8 @@ const LieFor = 0.7;
 const CarHeight = 1.2;
 const PlayerStill = 0.3;
 const MaxDeltaTime = 0.1;
+/** Farther than this in one frame is no step, metres (#1148) */
+const SetDown = 2;
 /** Seen from behind: the gun stays up this long after a round, and jolts this long, seconds */
 const GunUpSeconds = 1;
 const GunKickSeconds = 0.09;
@@ -281,6 +283,8 @@ export default class PeopleSystem extends System {
 	private player: {x: number; z: number; heading: number; phase: number} = null;
 	private story: ReturnType<typeof createStory> = null;
 	private talkWait: number = 0;
+	/** How long the last frame took, seconds */
+	private frameSeconds: number = 0;
 	/** The survival story (#1148); null in every other game */
 	public survival: SurvivalGame = null;
 	/** The bags in people's hands this frame, drawn by StreetSystem */
@@ -1097,16 +1101,18 @@ export default class PeopleSystem extends System {
 		// shut in a car one is not seen (#309)
 		this.isMoving = step > 0 && moved / step > HeardSpeed;
 		const street = this.survival && step > 0 ? this.survival.street : null;
+		// by the whole of a slow frame, which the game cuts short; set down somewhere else one has not run there
+		const pace = moved < SetDown ? moved / Math.max(step, this.frameSeconds) : 0;
 
 		if (street) {
-			this.walkStreet(x, z, scale, step, moved / step);
+			this.walkStreet(x, z, scale, step, pace);
 		}
 
 		const isOutOfReach = this.boarded && this.atHome && indoors || walking && collision.isUpstairs(x, z, controls.feetHeight);
 		const player = walking && !controls.isInCar && !isDead(this.survivor) && !isOutOfReach ? {
 			moving: step > 0 && moved / step > HeardSpeed,
 			indoors: indoors && !this.isInWithDead(x, z, scale),
-			...(street ? {noise: street.getNoise({...street.now, speed: moved / step})} : {})
+			...(street ? {noise: street.getNoise(street.now)} : {})
 		} : null;
 		const around: Around = {
 			x, z, scale, seconds: step, player,
@@ -2768,6 +2774,7 @@ export default class PeopleSystem extends System {
 
 		if (visible) {
 			this.settlement?.startFrame();
+			this.frameSeconds = deltaTime || 0;
 			const step = Math.min(MaxDeltaTime, deltaTime || 0);
 			const careful = (walker: Walker): boolean => (
 				this.survival ? this.survival.isCareful(walker.resident?.id) : isCareful(walker.look)

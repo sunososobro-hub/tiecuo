@@ -91,7 +91,7 @@
 
 	.words {
 		top: calc(12px + env(safe-area-inset-top));
-		max-width: min(460px, calc(100vw - 24px));
+		max-width: min(420px, calc(100vw - 24px));
 		padding: 8px 14px;
 	}
 
@@ -306,8 +306,8 @@
 		font-size: 13px;
 
 		.words {
-			left: calc(50% + 12px);
-			max-width: min(350px, 42vw);
+			left: calc(50% + 24px);
+			max-width: min(330px, 40vw);
 			padding: 5px 12px 6px;
 		}
 

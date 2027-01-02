@@ -269,9 +269,19 @@
 				"scrub": {"roots": 0}
 			},
 			"phone": {"fade": [0.01, 0.06], "leafSize": 0.13, "leaves": 0.9}
+		},
+		"concrete": {
+			"on": true,
+			"all": {"gap": 0, "chip": 0, "step": 0, "corner": 0, "crack": 0, "seamCracks": 0, "seamGaps": 0, "seamEvery": [1000, 1000], "seamColor": [1, 1, 1]},
+			"looks": {"yard": {}},
+			"ditch": {},
+			"quay": {},
+			"phone": {"fade": [0.01, 0.04]}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
+	"streamBeds": {},
+	"barrierRoom": {"room": 1, "most": 4.5},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
 		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
 		"conifer": {"toHouse": 12, "height": [6, 10], "crown": 0.23, "lowest": 5},
@@ -383,6 +393,10 @@
 		"townShopBimo": "styles/taiwan/lowpoly/buildings/shop_bimo.glb",
 		"townShopJinzhi": "styles/taiwan/lowpoly/buildings/shop_jinzhi.glb",
 		"townPavilion": "styles/taiwan/lowpoly/buildings/pavilion_mid.glb",
+		"townPalm": "styles/taiwan/lowpoly/nature/palm_mid.glb",
+		"townBicycle": "styles/taiwan/lowpoly/vehicles/bicycle.glb",
+		"townHut": "styles/taiwan/lowpoly/buildings/hut_far.glb",
+		"townHoop": "styles/taiwan/lowpoly/outdoor/basketball_hoop.glb",
 		"townRiverLantern": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 		"townTelescope": "styles/taiwan/lowpoly/outdoor/telescope_coin.glb",
 		"townLighthouse": "styles/taiwan/lowpoly/temple/lighthouse.glb",

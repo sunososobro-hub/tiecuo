@@ -10,11 +10,12 @@ import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
+import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 import {setExtraLayers, setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getExtraLayers} from "~/lib/tile-processing/tile3d/mappedTemples";
@@ -91,8 +92,10 @@ class WorkerInstance {
 					data.stairs,
 					data.fittings,
 					data.villageRoads,
+					data.streamBeds,
 					data.drainCovers,
 					data.canals,
+					data.barrierRoom,
 					data.mappedPlaces
 				);
 			}
@@ -114,8 +117,10 @@ class WorkerInstance {
 		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null,
+		streamBeds?: Partial<StreamBedRules> | null,
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
+		barrierRoom?: Partial<BarrierRoomRules> | null,
 		mappedPlaces?: MappedPlaces
 	): void {
 		const provider = new Tile3DFromVectorProvider({
@@ -130,7 +135,9 @@ class WorkerInstance {
 			fittings,
 			drainCovers,
 			villageRoads,
+			streamBeds,
 			canals,
+			barrierRoom,
 			mappedPlaces,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?

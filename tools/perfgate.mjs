@@ -2,6 +2,7 @@
 // asks memory for on a phone (issue #786), against tools/perfgate-base.json.
 //   npm run build && node tools/perfgate.mjs [--update]     Needs playwright and Chrome (PLAYWRIGHT=, CHROME= as for preview.mjs). No graphics card: nothing is drawn, only counted.
 // PARTMOOR=<checkout> PARTMOOR_SHA=<commit> measures that release of partmoor instead of the bundled copy (partmoor's workflow "perf").
+// OUT=<file> only writes down what was measured; AGAINST=<that file> then compares with it instead of the base: two releases of partmoor under the same game.
 // PERFGATE_EXTRA=500 adds so many draws to each frame, PERFGATE_LEAK=2 leaves so many megabytes behind in each lap, to see it turn red.
 // PERFGATE_HITCH=64 writes so many KB more in every frame and builds a program inside one, to see the stutter counts turn red.
 // BUILD=<folder> measures another build. ONLY=views (with the ground and the download), walk or online measures that part alone, ONLY=memory the
@@ -15,7 +16,7 @@ import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 
 const require = createRequire(import.meta.url);
-const {Allowed, compare, findGrowth, findOverCap, Parts, pickParts} = require('./perfgate-compare.js');
+const {Allowed, findGrowth, findOverCap, judge, Parts, pickParts} = require('./perfgate-compare.js');
 const {measureDownload} = require('./download-size.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
 const baseFile = path.join(root, 'tools/perfgate-base.json');
@@ -104,20 +105,30 @@ if (parts.includes('online')) {
 	if (!online.came || online.failed.length || !online.visits) throw new Error(`memory: the online models were not measured: ${JSON.stringify(online)}`);
 }
 
+const faults = {};
+if (memory) {
+	const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);
+	Object.assign(faults, {growth: findGrowth(memory.laps), bundled: findOverCap('bundled', bundled)});
+}
+if (online) faults.online = findOverCap('online', online.most);
+
 console.log(JSON.stringify(now, null, '\t'));
 if (process.argv.includes('--update')) {
 	fs.writeFileSync(baseFile, JSON.stringify(now, null, '\t') + '\n');
+} else if (process.env.OUT) {
+	fs.writeFileSync(process.env.OUT, JSON.stringify({now, faults}));
 } else {
-	const base = JSON.parse(fs.readFileSync(baseFile, 'utf8'));
-	const worse = compare(Object.fromEntries(parts.flatMap(part => Parts[part]).map(name => [name, base[name]])), now);
-	if (memory) {
-		const bundled = [memory.stand, ...memory.laps].reduce((a, b) => a.textures + a.geometry + a.targets > b.textures + b.geometry + b.targets ? a : b);
-		worse.push(...[findGrowth(memory.laps), findOverCap('bundled', bundled)].filter(Boolean));
+	const against = process.env.AGAINST;
+	const before = against ? JSON.parse(fs.readFileSync(against, 'utf8')) : {now: JSON.parse(fs.readFileSync(baseFile, 'utf8')), faults: {}};
+	const {worse, known} = judge(before, {now, faults}, parts);
+	if (known.length) console.log(`\nThe version before has it too:\n  ${known.join('\n  ')}`);
+	if (worse.length && against) {
+		console.log(`\nWorse than the version before (more than ${Allowed * 100}% over it, growing, or over the most memory):\n  ${worse.join('\n  ')}`);
+		process.exit(1);
 	}
-	if (online) worse.push(...[findOverCap('online', online.most)].filter(Boolean));
 	if (worse.length) {
 		console.log(`\nToo much (more than ${Allowed * 100}% over tools/perfgate-base.json, growing, or over the most memory):\n  ${worse.join('\n  ')}\nMake it cheaper, or raise the base (node tools/perfgate.mjs --update) and say why in the PR.`);
 		process.exit(1);
 	}
-	console.log(`\nWithin ${Allowed * 100}% of the base.`);
+	console.log(`\nWithin ${Allowed * 100}% of ${against ? 'the version before' : 'the base'}.`);
 }

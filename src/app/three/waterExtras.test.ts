@@ -6,15 +6,17 @@ import {chooseExtras, getMirrorSteps, getWaterExtras, MirrorSteps, setWaterRende
 
 describe('foam and mirrored banks of the water (#1121)', () => {
 	test('a computer has both, a phone none', () => {
-		expect(chooseExtras('', false)).toEqual({foam: true, mirror: true});
-		expect(chooseExtras('', true)).toEqual({foam: false, mirror: false});
+		expect(chooseExtras('', false)).toEqual({foam: true, mirror: true, rapids: true});
+		expect(chooseExtras('', true)).toEqual({foam: false, mirror: false, rapids: false});
 	});
 
 	test('each can be asked for and taken away by itself', () => {
-		expect(chooseExtras('?foam=0', false)).toEqual({foam: false, mirror: true});
-		expect(chooseExtras('?mirror=0', false)).toEqual({foam: true, mirror: false});
-		expect(chooseExtras('?foam=1', true)).toEqual({foam: true, mirror: false});
-		expect(chooseExtras('?mirror=1', true)).toEqual({foam: false, mirror: true});
+		expect(chooseExtras('?foam=0', false)).toEqual({foam: false, mirror: true, rapids: true});
+		expect(chooseExtras('?mirror=0', false)).toEqual({foam: true, mirror: false, rapids: true});
+		expect(chooseExtras('?rapids=0', false)).toEqual({foam: true, mirror: true, rapids: false});
+		expect(chooseExtras('?foam=1', true)).toEqual({foam: true, mirror: false, rapids: false});
+		expect(chooseExtras('?rapids=1', true)).toEqual({foam: false, mirror: false, rapids: true});
+		expect(chooseExtras('?mirror=1', true)).toEqual({foam: false, mirror: true, rapids: false});
 	});
 
 	test('a lighter picture never looks farther, the lightest not at all', () => {

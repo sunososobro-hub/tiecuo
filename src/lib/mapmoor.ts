@@ -26,7 +26,7 @@ export const MapmoorNeeds = [
 	'createSeaWalls', 'getSeaWallTypes',
 	'createDitches', 'digDitches', 'createRoadBarriers', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
-	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadWalls', 'createRoadSpace', 'createMapRoadSpace',
+	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'getDrainCoverDefaults', 'createRoadWalls', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// outdoor stairs step by step, and who stands on them (app/controls/WalkCollision.ts)
 	'createStairs', 'createStairFinder',

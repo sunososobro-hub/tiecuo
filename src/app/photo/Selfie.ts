@@ -4,6 +4,7 @@ import {createFigure, PhotoLayer, sceneTone} from '../../../partmoor/selfie/phot
 import {createPhoneTurn} from '../../../partmoor/selfie/phoneturn.js';
 import type {Aim, View} from "./lens";
 import type PhotoScreen from "./PhotoScreen";
+import {loadPortraitPart, Portrait} from "./portraitPart";
 import SelfiePanel from "./SelfiePanel";
 import {getGameStorage} from "~/app/debug";
 import {pressed} from "~/app/playStats";
@@ -14,7 +15,6 @@ import {PhotoConfig} from "~/lib/photo/settings";
 const NoticeKey = 'photo-notice';
 /** Milliseconds between two looks at the light of the scenery */
 const ToneEvery = 2000;
-const CameraWidth = 640;
 
 const Troubles: Record<CameraTrouble, string> = {
 	denied: '沒有鏡頭權限，要在瀏覽器設定裡打開。風景照照樣能拍',
@@ -38,7 +38,9 @@ export type Surroundings = Pick<SelfieAsk, 'feet' | 'scale' | 'room' | 'ground'>
  */
 export default class Selfie {
 	private readonly camera = createFrontCam({onClose: why => this.cameraOff(why)});
-	private readonly cutout = createCutout();
+	private readonly cutout = createCutout(PhotoConfig.selfie.edge);
+	/** Finer and far slower than `cutout`: for the one picture that is kept (#1441) */
+	private portrait: Portrait = null;
 	private readonly figure = createFigure({min: PhotoConfig.selfie.size[0], max: PhotoConfig.selfie.size[1]});
 	private readonly turn = createPhoneTurn();
 	private readonly over = document.createElement('canvas');
@@ -53,6 +55,8 @@ export default class Selfie {
 	private frame: number = 0;
 	/** Of the picture of the camera; 0 until there is one */
 	private aspect: number = 0;
+	/** From the press of the shutter until the photo is made: the person as they were then */
+	private held: HTMLCanvasElement = null;
 
 	public constructor(private readonly screen: PhotoScreen, private readonly onChange: (isOn: boolean) => void) {
 		this.over.className = 'photo-person';
@@ -148,7 +152,8 @@ export default class Selfie {
 		this.screen.say('請允許使用前鏡頭…', true);
 
 		const loading = this.cutout.load().then(() => true, () => false);
-		const {ok, why} = await this.camera.open({width: CameraWidth});
+		const [width, height] = PhotoConfig.selfie.camera;
+		const {ok, why} = await this.camera.open({width, height});
 
 		if (!ok) {
 			if (why !== 'closed') {
@@ -176,13 +181,66 @@ export default class Selfie {
 
 		if (this.isOn) {
 			this.screen.say(isLoaded ? '' : '去背載入失敗，關掉鏡頭再試一次');
+
+			if (isLoaded) {
+				this.loadPortrait();
+			}
 		}
+	}
+
+	/** Behind the back of the player, who can take pictures before it is there, and where it never comes */
+	private async loadPortrait(): Promise<void> {
+		const {still} = PhotoConfig.selfie;
+
+		try {
+			const {createPortrait, portraitTrouble} = await loadPortraitPart();
+			const trouble = portraitTrouble(still);
+
+			if (trouble) {
+				console.log(`selfie: the quick cut for photos too (${trouble})`);
+			} else if (this.isOn) {
+				this.portrait ??= createPortrait(still);
+				await this.portrait.load();
+			}
+		} catch (error) {
+			console.warn('selfie:', error.message);
+		}
+	}
+
+	/**
+	 * In the press of the shutter: the person stands still from here until `letGo`, and `layers` has them. The promise comes when
+	 * they are cut out as well as this device can, and never fails: without the careful cut it is the quick one, as on the page
+	 */
+	public async hold(): Promise<void> {
+		const {picture} = this.cutout;
+
+		if (!this.isOn || !picture) {
+			return;
+		}
+
+		this.held = document.createElement('canvas');
+		this.held.width = picture.width;
+		this.held.height = picture.height;
+		this.held.getContext('2d').drawImage(picture, 0, 0);
+
+		if (this.portrait?.loaded) {
+			try {
+				this.held = this.cutout.dress(await this.portrait.cut(this.camera.video, {guard: picture}));
+			} catch (error) {
+				console.warn('selfie:', error.message);
+			}
+		}
+	}
+
+	public letGo(): void {
+		this.held = null;
 	}
 
 	private cameraOff(why: CameraOff): void {
 		cancelAnimationFrame(this.frame);
 		this.turn.stop();
 		this.cutout.stop();
+		this.portrait?.release();
 		this.over.remove();
 		this.over.width = this.over.height = 0;
 		this.hasFigure = false;
@@ -192,7 +250,7 @@ export default class Selfie {
 	}
 
 	private applyLook(): void {
-		this.cutout.look = {bright: this.tone.bright * this.look.bright, tint: this.tone.tint, smooth: this.look.smooth};
+		this.cutout.look = {bright: this.tone.bright * this.look.bright, tint: this.tone.tint, smooth: this.look.smooth, calm: PhotoConfig.selfie.calm};
 	}
 
 	private draw(): void {
@@ -220,6 +278,14 @@ export default class Selfie {
 			this.panel.setSize(this.figure.at.scale);
 		}
 
+		// the photo is made of what was there at the press
+		if (this.held) {
+			const g = over.getContext('2d');
+			g.clearRect(0, 0, width, height);
+			this.figure.draw(g, width, height, this.held);
+			return;
+		}
+
 		if (now - this.tonedAt > ToneEvery) {
 			this.tonedAt = now;
 			onNextFrame(canvas => {
@@ -239,8 +305,6 @@ export default class Selfie {
 		}
 	}
 
-
-
 	public aim(view: View, around: Surroundings, fov: number): Aim | null {
 		if (!this.isOn) {
 			return null;
@@ -255,14 +319,15 @@ export default class Selfie {
 	}
 
 	public get layers(): PhotoLayer[] {
-		const {picture} = this.cutout;
+		const picture = this.held ?? (this.isOn ? this.cutout.picture : null);
 
-		return this.isOn && picture ? [(g, width, height): void => this.figure.draw(g, width, height, picture)] : [];
+		return picture ? [(g, width, height): void => this.figure.draw(g, width, height, picture)] : [];
 	}
 
 	public stop(): void {
 		this.camera.destroy();
 		this.cutout.release();
+		this.portrait?.release();
 		this.unbind();
 		this.panel.destroy();
 	}

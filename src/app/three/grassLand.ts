@@ -1,5 +1,5 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
-import {FringeFlag} from "~/app/three/projectedRuns";
+import {FringeFlag, Paints} from "~/app/three/projectedRuns";
 import {Materials} from "~/lib/game/tuning";
 import {toHarbourPattern} from "~/app/three/harbourPattern";
 
@@ -211,7 +211,7 @@ export class GroundIndex {
 
 		for (const [n, {normalId}] of pieces.entries()) {
 			for (let i = 0; i < normalId.length / 4; i += 3) {
-				if (normalId[i * 4 + 3] !== T.RoadPaint && normalId[i * 4 + 3] !== T.RedPaint) {
+				if (!Paints.includes(normalId[i * 4 + 3])) {
 					index.insert(n, i);
 				}
 

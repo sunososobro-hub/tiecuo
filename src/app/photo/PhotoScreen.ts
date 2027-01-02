@@ -22,6 +22,7 @@ export default class PhotoScreen {
 	private readonly row = document.createElement('div');
 	private readonly zoom = document.createElement('input');
 	private readonly said = document.createElement('div');
+	private readonly shutter: HTMLButtonElement;
 	private picture: {box: HTMLElement; url: string} = null;
 	private quiet: ReturnType<typeof setTimeout>;
 
@@ -47,7 +48,8 @@ export default class PhotoScreen {
 		this.zoom.addEventListener('input', () => actions.zoom(Number(this.zoom.value)));
 		label.append('遠', this.zoom, '近');
 
-		this.row.append(this.create('按快門', styles.shutter, () => actions.shoot()));
+		this.shutter = this.create('按快門', styles.shutter, () => actions.shoot());
+		this.row.append(this.shutter);
 		this.root.append(close, this.said, label, this.row);
 		document.body.append(this.root);
 	}
@@ -83,6 +85,13 @@ export default class PhotoScreen {
 		if (words && !stay) {
 			this.quiet = setTimeout(() => this.say(''), ms);
 		}
+	}
+
+	/** Between the shutter and the photo */
+	public setBusy(isBusy: boolean): void {
+		this.shutter.classList.toggle(styles.busy, isBusy);
+		this.shutter.setAttribute('aria-busy', String(isBusy));
+		this.say(isBusy ? '照片處理中…' : '', isBusy);
 	}
 
 	public get hasPicture(): boolean {

@@ -18,7 +18,7 @@ interface Shader {
 
 import type {Report} from "~/lib/report/reportFields";
 import {getCard} from "~/lib/perf/perfRecord";
-import {CrashTrail, Note} from "~/app/crashTrail";
+import {CrashTrail, Ending, Gone} from "~/app/crashTrail";
 
 export interface Loss {
 	at: number;
@@ -30,6 +30,11 @@ export interface Loss {
 }
 
 const Key = 'tiecuo-lost';
+/** A page that went while it was behind another tab, where that need not have been a crash: does not take the place of one that was */
+const BehindKey = 'tiecuo-lost-behind';
+const Endings: Record<Ending, string> = {
+	crash: '分頁沒有正常關閉', discard: '瀏覽器收掉了背景分頁（不是崩潰）', unknown: '背景分頁不見了（崩潰或被收掉，分不出來）'
+};
 const MB = 1048576;
 /** Seconds between two rows of memory, and how many are kept: a minute */
 const RowEvery = 5;
@@ -91,11 +96,17 @@ export class LossRecord {
 		this.getFacts = getFacts;
 	}
 
+	/** First thing: from here on a page that dies leaves a note, with or without a renderer (#1249) */
+	public begin(): void {
+		this.trail.start(tabs => this.note(tabs), notes => this.keepGone(notes));
+	}
+
 	/** Once the renderer is there. Only looks on: which shaders came last is the best trace a crash of the driver leaves */
 	public watch(renderer: any): void {
 		this.renderer = renderer;
 		this.card = getCard(renderer);
-		this.trail.start(tabs => this.note(tabs), note => this.keepCrash(note));
+		this.begin();
+		this.trail.beat();
 		const {backend} = renderer;
 		const create = backend?.createRenderPipeline;
 
@@ -120,7 +131,7 @@ export class LossRecord {
 		const mb = (bytes: number): number => Math.round(bytes / MB);
 		const state = LossRecord.ask(this.getState, []);
 		const parts = [
-			`第 ${Math.round(this.seconds)} 秒`, ...state, `分頁 ${tabs}`, memory && say(memory),
+			this.renderer ? `第 ${Math.round(this.seconds)} 秒` : `畫面還沒好，開頁 ${Math.round(performance.now() / 1000)} 秒`, ...state, `分頁 ${tabs}`, memory && say(memory),
 			heap && `JS ${mb(heap.usedJSHeapSize)}/${mb(heap.jsHeapSizeLimit)} MB`
 		].filter(Boolean);
 
@@ -132,12 +143,16 @@ export class LossRecord {
 		].join('\n')};
 	}
 
-	private keepCrash({at, short, text}: Note): void {
-		this.before = `上次分頁沒有正常關閉：${short}`;
+	private keepGone(notes: Gone[]): void {
+		const [first] = notes;
+		const tell = ({ending, visible, short}: Gone): string => `上次${Endings[ending]}：${visible ? '在前面' : '在背景'}｜${short}`;
+
+		this.before = tell(first);
 
 		try {
-			localStorage.setItem(Key, JSON.stringify({at, short: this.before, text: [
-				'=== 分頁沒有正常關閉的紀錄 ===', `最後記到：${new Date(at).toISOString()}`, text
+			localStorage.setItem(first.ending === 'crash' ? Key : BehindKey, JSON.stringify({at: first.at, short: this.before, text: [
+				`=== ${Endings[first.ending]}的紀錄 ===`,
+				...notes.flatMap(note => [tell(note), `最後記到：${new Date(note.at).toISOString()}`, note.text])
 			].join('\n')}));
 		} catch (e) {
 			// full or not allowed
@@ -249,10 +264,10 @@ export class LossRecord {
 	}
 }
 
-/** The last one of this browser, whenever it was */
-export function readLoss(storage: Pick<Storage, 'getItem'>): Loss | null {
+/** The last one of this browser, whenever it was. `isBehind`: of a page behind another tab that may have been no crash */
+export function readLoss(storage: Pick<Storage, 'getItem'>, isBehind: boolean = false): Loss | null {
 	try {
-		const value = JSON.parse(storage.getItem(Key));
+		const value = JSON.parse(storage.getItem(isBehind ? BehindKey : Key));
 
 		return typeof value?.text === 'string' && typeof value.short === 'string' && Number.isFinite(value.at) ? value : null;
 	} catch (e) {

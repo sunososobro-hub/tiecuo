@@ -71,6 +71,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {groundExits} from "../world/interiors/windows";
+import groundStairs from "../world/interiors/groundStairs";
 import {isNight} from "../../lib/game/night";
 import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
@@ -276,12 +277,14 @@ export default class PeopleSystem extends System {
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
 				const moved = ({x, z}: {x: number; z: number}): {x: number; z: number} => ({x: x + tile.position.x, z: z + tile.position.z});
+				const stairs = house && groundStairs(house);
 				const home = {
 					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
 					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight,
 					// only of the floor they are on (#812)
 					exits: house && Math.abs(house.storeys[0].floorHeight - floorHeight) < 0.5 * house.unit ?
-						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : []
+						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : [],
+					stairs: stairs && {foot: moved(stairs.foot), head: moved(stairs.head), floor: stairs.floor}
 				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
@@ -305,6 +308,9 @@ export default class PeopleSystem extends System {
 		getCollision: (): WalkCollision | null => this.systemManager.getSystem(ControlsSystem).collision,
 		say: (line, name): void => this.view.say(line, name)
 	}) : null;
+
+	/** What the player does instead of standing there, one of `FolkPoses`; map units above the sea, and where to (#1194) */
+	public posing: {pose: string; y: number; turn: number} | null = null;
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
@@ -2325,6 +2331,12 @@ export default class PeopleSystem extends System {
 		this.player = {x: body.x, z: body.z, heading};
 
 		if (body.cameraDistance < HideBodyDistance) {
+			return;
+		}
+
+		if (this.posing) {
+			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: this.posing.y, z: body.z, turn: this.posing.turn, scale}, this.posing.pose);
+			this.cast.playerGunPose = null;
 			return;
 		}
 

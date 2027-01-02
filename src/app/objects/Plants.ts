@@ -27,8 +27,8 @@ const PhonePotPicture = 512;
 const Far = 2;
 
 /**
- * How many levels of detail of a tree throw their shadows as one, in the shape of the middle one: every shadow map draws each thing that is
- * in it once more. The far ones of the large trees have their own, with a tenth of the triangles
+ * How many levels of detail of a tree throw their shadows as one, in the shape of the last of them: every shadow map draws each thing that is
+ * in it once more. The far ones of the large trees are crossed pictures and have their own, with a tenth of the triangles
  */
 const getShaded = (name: string): number => plants.streetTrees.includes(name) ? 3 : 2;
 
@@ -112,7 +112,7 @@ export default class Plants {
 			}));
 
 			if (group === 'tree' && !plants.farLike[name]) {
-				const {model, picture, foliage, standsFor} = kind.levels[1];
+				const {model, picture, foliage, standsFor} = kind.levels[getShaded(name) - 1];
 
 				kind.shade = Object.assign(new GenericInstancedObject(model), {picture, foliage, standsFor, isShadowOnly: true});
 			}

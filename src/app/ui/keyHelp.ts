@@ -29,7 +29,9 @@ export function getKeys(mode: GameMode, isWalking: boolean, canFly: boolean): Ke
 
 	const fight: Key[] = mode === 'zombie' ? [['K', '推'], ['R', '換彈']] : [];
 
+	// only on the island of the temples there is anywhere to go
+	const go: Key[] = mode === 'relax' ? [['G', '雲蓮島傳送']] : [];
 	const ride: Key[] = canCall(mode, isDebugMode) ? [['B', '叫車']] : [];
 
-	return [...Walk, ['E', '開門、上下車'], ...ride, ...fight, ...Look, Back];
+	return [...Walk, ['E', '開門、上下車'], ...ride, ...fight, ...go, ...Look, Back];
 }

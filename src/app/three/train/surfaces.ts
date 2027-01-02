@@ -22,8 +22,8 @@ const Rough = [255, 230, 0];
 
 interface Later {picture: any; load: () => Promise<void>}
 
-/** A picture of one color that becomes the one of the file, so that no shader has to be built anew for it */
-function createPicture(name: string, [r, g, b]: number[], isColor: boolean): Later {
+/** With a folder in its name, or one of the line. A picture of one color that becomes the one of the file, so that no shader has to be built anew for it */
+export function createPicture(name: string, [r, g, b]: number[], isColor: boolean): Later {
 	const canvas = document.createElement('canvas');
 	canvas.width = canvas.height = 1;
 	const pen = canvas.getContext('2d');
@@ -41,7 +41,8 @@ function createPicture(name: string, [r, g, b]: number[], isColor: boolean): Lat
 	picture.needsUpdate = true;
 
 	return {picture, load: async (): Promise<void> => {
-		const file = await ModelLibrary.loadRemote(`${isPaving(name.replace(/_1024_\w+$/, '')) ? Paving : Folder}${name}.webp`);
+		const folder = name.includes('/') ? '' : isPaving(name.replace(/_1024_\w+$/, '')) ? Paving : Folder;
+		const file = await ModelLibrary.loadRemote(`${folder}${name}.webp`);
 		const image = await openPicture(new Blob([file], {type: 'image/webp'}), {
 			premultiplyAlpha: 'none', colorSpaceConversion: 'none'
 		}, Limits[device].modelPicture);

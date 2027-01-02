@@ -13,6 +13,7 @@ calls are left. Needs numpy, scipy, Pillow and meshoptimizer (pip). Options, all
   error   {"far": 0.03, "near": 0.012}  how far simplifying may move a surface
   thin    0.07  long triangles narrower than this are left as they are: simplifying eats cords and rods (0: none)
   origin  [x,y,z] taken off all places; lift: added to y
+  neon    true: what lights itself in the scene, pictures too, does so at any hour (`neon…`) and not only at night (`glow…`)
 """
 import base64, ctypes, io, json, struct, sys
 import numpy as np
@@ -191,7 +192,7 @@ def main(source, folder, area, options=None):
 		# a picture on something carved, whose corners are smoothed, and not on a wall
 		face = np.cross(position[1::3] - position[::3], position[2::3] - position[::3]); face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)
 		carved = image is not None and not m['flat'] and not lit and np.abs((face * normal[::3]).sum(1)).mean() < 0.97
-		look = (kind, 'glow' if lit and image is None else 'round' if carved else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
+		look = (kind, 'neon' if lit and opt.get('neon') else 'glow' if lit and image is None else 'round' if carved else 'flat' if m['flat'] or image is not None or lit else 'round', metal, bool(m['twoSided'] and image is None) or kind.startswith('tile') and m['twoSided'], bool(m['cutout'] and image is not None and np.asarray(pictures[image])[..., 3].min() < 250))
 		for where, mask in (('far', ~near & ~gone), ('near', near & ~gone)):
 			keep = np.repeat(mask[part], 3)
 			if keep.any():

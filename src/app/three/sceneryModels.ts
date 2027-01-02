@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {attribute, renderGroup, uniform} from 'three/tsl';
+import {attribute, renderGroup, texture, uniform, uv} from 'three/tsl';
 import parseGLB from "~/app/objects/models/parseGLB";
 import type {GLBGeometry, GLBImage, GLBPart} from "~/app/objects/models/parseGLB";
 
@@ -9,6 +9,8 @@ import type {GLBGeometry, GLBImage, GLBPart} from "~/app/objects/models/parseGLB
 const Glow = 0.35;
 /** And so much more of it at night */
 const NightGlow = 1.1;
+/** What is switched on whenever it is there (`neon…`): a sign, a screen */
+const Neon = 0.85;
 
 /** 1 when the lanterns of the island burn, 0 by day (#1194). town.ts sets it */
 export const lanternLight = uniform(0).setGroup(renderGroup);
@@ -200,6 +202,10 @@ export async function buildModel(glb: GLBGeometry, isConverted: boolean = false)
 
 			if (part.name.startsWith('glow')) {
 				material.emissiveNode = attribute('color', 'vec3').mul(lanternLight.mul(NightGlow).add(Glow));
+			} else if (part.name.startsWith('neon')) {
+				const color = attribute('color', 'vec3');
+
+				material.emissiveNode = (material.map ? texture(material.map, uv()).rgb.mul(color) : color).mul(Neon);
 			}
 		}
 

@@ -23,10 +23,26 @@ const Title = readTitle();
 const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
 
+// the modules of /street/, each still a file of its own, without long names and comments (#1194)
+const shrinkStreet = async (content, from) => {
+	const text = withTitle(content, from);
+
+	if (!/\.js$/.test(from)) {
+		return text;
+	}
+
+	// what has to stay with the code: licences
+	const {code} = await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {
+		module: true, format: {comments: /licen[cs]e|copyright|MIT/i}
+	});
+
+	return code;
+};
+
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
-// three.js has its extras only with all their comments, and /street/ is copied as it is written: the same files with the same imports, a smaller download
+// three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
 const smaller = async (content, from, module = true) => {
 	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module});
 
@@ -36,8 +52,21 @@ const smaller = async (content, from, module = true) => {
 
 	return code;
 };
-// the parts of partmoor there are plain scripts, the others modules
-const smallerStreet = (content, from) => /\.js$/.test(from) ? smaller(withTitle(content, from), from, !/[\\/]partmoor[\\/]/.test(from)) : withTitle(content, from);
+
+// pages with their script inside: that script as small as the others
+const shrinkPage = async (content, from) => {
+	const parts = withTitle(content, from).split(/(<script(?![^>]*\bsrc=)[^>]*>)([^]*?)(<\/script>)/);
+
+	for (let i = 1; i < parts.length; i += 4) {
+		const type = /\btype=["']?([^"'\s>]+)/.exec(parts[i])?.[1] ?? 'text/javascript';
+
+		if (type === 'module' || type === 'text/javascript') {
+			parts[i + 1] = await smaller(parts[i + 1], from, type === 'module');
+		}
+	}
+
+	return parts.join('');
+};
 
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
@@ -79,7 +108,9 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\// // browser modules, copied as they are
+				exclude: /^street\//, // browser modules: `shrinkStreet`
+				// the code is written for es2020 already; a second look finds what the first one left
+				terserOptions: {ecma: 2020, compress: {passes: 2}}
 			})
 		]
 	},
@@ -120,7 +151,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: smallerStreet},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: shrinkStreet},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},
@@ -128,8 +159,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
 				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
 				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
-				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
-				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: withTitle},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: shrinkPage},
+				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: shrinkPage},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)

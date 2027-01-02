@@ -25,12 +25,12 @@
 | 段 | 做什麼 | 誰預設 |
 |---|---|---|
 | 輕鬆 `easy` | 入彎前自動減速（按著 W 也一樣），放開方向鍵會跟著路走；彎前有牌子 | 手機、放鬆模式、其他 |
-| 標準 `standard` | 只有彎前的箭頭和建議時速，超過變紅 | 電腦飆車 |
+| 標準 `standard` | 只有彎前的箭頭和建議時速，超過變紅 | 電腦跑山計分 |
 | 硬派 `hard` | 什麼都不幫，也不提示 | 沒有 |
 
 - 有按方向鍵一律聽玩家的，手煞車、倒車、離路太遠時也不插手。直路不管。
 - 算法是 partmoor `bends`（沿路接中心線、下一個彎、減速、跟路），全台的路通用；接線在 `src/app/vehicles/rideGuide.ts`，規則在 `src/lib/game/rideHelp.ts`，牌子在 `src/app/world/story/BendSign.ts`。
-- 現在用哪一段：`RideSystem.helpLevel`，以後計時、排行榜可以分開算。
+- 現在用哪一段：`RideSystem.helpLevel`；跑山計分的成績照它分開記。
 - 反應、路肩減速、摔車畫面、提示文字不算輔助，三段都有。
 
 `config.json` 的 `rideHelp`：
@@ -62,4 +62,5 @@
 
 缺的素材：放下的側柱（模型只有收起來的）、速克達自己的車頭。
 
+從起點騎到終點計分：[`run-score.md`](run-score.md)。
 摔車後車停在哪、怎麼找、怎麼叫：[`own-ride.md`](own-ride.md)。

@@ -136,6 +136,8 @@ export default class Tile extends Object3D {
 	public lanes: Float32Array = null;
 	/** The bays of its parking lots, see `parking.ts`; null without any */
 	public parking: Float32Array = null;
+	/** Where double yellow lines are painted, see `centreLines.ts`; null without any */
+	public centreLines: Float32Array = null;
 	/** How roads change the land here, null where they do not */
 	public earthworks: EarthworksBuffers = null;
 	/** Where the wood stands, see `forestRoom.ts`; null without one */
@@ -217,6 +219,7 @@ export default class Tile extends Object3D {
 		this.roads = buffers.roads;
 		this.lanes = buffers.lanes ?? null;
 		this.parking = buffers.parking ?? null;
+		this.centreLines = buffers.centreLines ?? null;
 		this.earthworks = buffers.earthworks;
 		this.forestRoom = buffers.forestRoom;
 		this.forestTypes = buffers.forestTypes ?? null;

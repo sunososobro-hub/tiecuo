@@ -87,6 +87,7 @@ import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, Rooms, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import {isShutter} from "~/lib/tile-processing/tile3d/wallShutters";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import getCentreLines from "~/lib/tile-processing/tile3d/centreLines";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
@@ -554,6 +555,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.getFittings = (): Promise<TileFittings> => this.getFittings(collection, others, heightPromise, this.params.fittings);
 		}
 
+		collection.centreLines = getCentreLines(collection.projected);
 		collection.bridges = bridges;
 		collection.motorways = motorways;
 

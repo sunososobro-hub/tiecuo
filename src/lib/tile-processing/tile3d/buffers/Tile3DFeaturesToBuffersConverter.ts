@@ -48,6 +48,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			roads: collection.roads ?? new Float32Array(0),
 			lanes: collection.lanes ?? null,
 			parking: collection.parking ?? null,
+			centreLines: collection.centreLines ?? null,
 			earthworks: collection.earthworks ?? null,
 			forestRoom: collection.forestRoom ?? null,
 			forestTypes: collection.forestTypes ?? null,

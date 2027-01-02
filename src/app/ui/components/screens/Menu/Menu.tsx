@@ -342,8 +342,8 @@ const MenuScreen: React.FC = () => {
 	/** Driving keeps nothing: the kept game is left as it is */
 	const play = (mode: GameMode): void => {
 		// a game is going on in this page
-		if (mode === 'infect' && Menu.started) {
-			playInfectNext();
+		if (Menu.started) {
+			(mode === 'infect' ? playInfectNext : playRaceNext)();
 			reloadOffIsland();
 			return;
 		}

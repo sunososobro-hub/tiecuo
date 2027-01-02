@@ -78,13 +78,17 @@ const town = (site: Site): CollisionTile => ({
 });
 
 beforeAll(() => {
+	// what is spread over frames is done in one, however slow the machine is
+	jest.spyOn(performance, 'now').mockReturnValue(0);
 	const nothing = (): void => undefined;
 
-	(global as any).window = {addEventListener: nothing, matchMedia: () => ({matches: false}), location: {search: ''}};
+	(global as any).window = {addEventListener: nothing, matchMedia: (): object => ({matches: false}), location: {search: ''}};
 	(global as any).document = {addEventListener: nothing, activeElement: {attributes: {getNamedItem: (): null => null}}};
 	(global as any).HTMLInputElement = (global as any).HTMLTextAreaElement = class {};
 });
 afterAll(() => {
+	jest.restoreAllMocks();
+
 	for (const name of ['window', 'document', 'HTMLInputElement', 'HTMLTextAreaElement']) {
 		delete (global as any)[name];
 	}
@@ -94,7 +98,7 @@ function createGame({site}: Place): {navigator: FreeControlsNavigator; collision
 	const collision = new WalkCollision(() => [town(site)], TileSize);
 	const camera = new PerspectiveCamera({fov: 60, near: 0.1, far: 1000, aspect: 1});
 	const navigator = new FreeControlsNavigator(
-		{addEventListener: (): void => undefined, style: {}} as any, camera, {getHeightGlobalInterpolated: () => 0} as any, collision, {getNear: (): [] => []} as any
+		{addEventListener: (): void => undefined, style: {}} as any, camera, {getHeightGlobalInterpolated: (): number => 0} as any, collision, {getNear: (): [] => []} as any
 	);
 
 	collision.sites?.push(site);

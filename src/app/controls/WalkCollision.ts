@@ -68,8 +68,8 @@ const Boxes: Record<string, readonly [number, number, number]> = {
 const ObstacleReach = 4;
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
-/** From here to there when looking for a way out of a landmark: less than a step between two walls of one could be jumped */
-const WayStep = 1;
+/** From one place to the next when looking for a way out of a landmark, in a small one and in those that reach farther. Walls in between count */
+const [WayStep, LongWayStep, LongWay] = [1, 2, 30];
 /** Buildings this near to the walking person get a door and a hollow ground floor */
 const OpenRadius = 25;
 /** How near the middle of a doorway is under its lintel */
@@ -1786,6 +1786,7 @@ export default class WalkCollision {
 	 */
 	public *isShutInSteps(x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number): Generator<void, boolean> {
 		const site = this.getSite(x, z);
+		const step = site?.reach > LongWay ? LongWayStep : WayStep;
 		const seen = new Set(['0 0']);
 		const todo = [[0, 0]];
 
@@ -1793,7 +1794,7 @@ export default class WalkCollision {
 			yield;
 
 			const [i, j] = todo.pop();
-			const from = {x: x + i * WayStep, z: z + j * WayStep};
+			const from = {x: x + i * step, z: z + j * step};
 
 			if (!isOnSite(site, from.x, from.z)) {
 				return false;
@@ -1804,16 +1805,17 @@ export default class WalkCollision {
 
 			for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
 				const key = `${i + di} ${j + dj}`;
-				const to = {x: from.x + di * WayStep, z: from.z + dj * WayStep};
+				const to = {x: from.x + di * step, z: from.z + dj * step};
 
 				if (seen.has(key) || !this.isClear({...from, y}, {...to, y})) {
 					continue;
 				}
 
 				const pushed = this.push(to.x, to.z, feet, radius);
+				const moved = Math.hypot(pushed.x - to.x, pushed.z - to.z);
 
 				// it may touch a wall, but not be on the other side of it
-				if (Math.hypot(pushed.x - to.x, pushed.z - to.z) < radius && this.isClear({...from, y}, {...pushed, y})) {
+				if (moved < 0.01 || moved < radius && this.isClear({...from, y}, {...pushed, y})) {
 					seen.add(key);
 					todo.push([i + di, j + dj]);
 				}

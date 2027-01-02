@@ -49,6 +49,20 @@
 		"花博_玻璃": {"key": "glass", "color": "#8c9ca0"},
 		"花博_金格柵": {"key": "ribbed", "color": "#8f7b55"},
 		"花博_記分板": {"color": "#2c7f58"},
+		"明治橋_石": {"color": "#bdb7a8"},
+		"明治橋_混凝土": {"key": "concrete"},
+		"明治橋_青銅": {"color": "#4a685c"},
+		"明治橋_燈室": {"color": "#f4e2aa"},
+		"明治橋_欄杆": {"color": "#beb9ac", "card": {"bars": {"across": [0.07, 0.93], "every": 0.4, "wide": 0.12}, "thick": 0.25}},
+		"明治橋_小拱": {"key": "concrete", "card": {"thick": 0.4, "outline": [[0, 0], [0.11, 0], [0.14, 0.283], [0.224, 0.523], [0.351, 0.684], [0.5, 0.74], [0.649, 0.684], [0.776, 0.523], [0.86, 0.283], [0.89, 0], [1, 0], [1, 1], [0, 1]]}},
+		"廣場磚": {"color": "#a9a49b"},
+		"水管橋_紅": {"color": "#a8282e"},
+		"水管橋_青": {"color": "#5c8e94"},
+		"水管橋_水管": {"color": "#7e746e"},
+		"水管橋_鋼索": {"color": "#d6d0be"},
+		"水管橋_欄杆": {"color": "#a02c32", "card": {"bars": {"across": [0.06, 0.5, 0.94], "every": 2, "wide": 0.08}}},
+		"高架護欄": {"key": "concrete"},
+		"河岸_欄杆": {"color": "#767a7a", "card": {"bars": {"across": [0.12, 0.34, 0.54, 0.74], "every": 1.6, "wide": 0.07}, "thick": 0.1}},
 		"橘瓦屋頂": {"key": "orange"},
 		"metal": {"color": "#a9adaf"}
 	},
@@ -109,6 +123,30 @@
 		},
 		{"name": "expo_dome", "files": ["花博爭豔館.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2500, "near": 300},
 		{"name": "expo_market", "files": ["花博農民市集.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2000, "near": 250},
-		{"name": "expo_pavilion", "files": ["花博流行館.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2000, "near": 250}
+		{"name": "expo_pavilion", "files": ["花博流行館.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2000, "near": 250},
+		{
+			"name": "meiji_bridge",
+			"files": ["明治橋.txt"],
+			"leave": ["汽車_*"],
+			"ground": {"y": 0, "ends": 1.5},
+			"decks": {"明治橋_路面": {"lanes": [2, 2], "walk": [[10, 3.5]], "add": 3.5}},
+			"bends": {"across": 0.2, "up": 0.04},
+			"ways": [49795831, 50289964, 1553438355, 1553438356, 1553438354, 1517674960, 49795872, 1553438358, 1553438357, 266052139, 241536929],
+			"trim": true, "within": 3000, "near": 300
+		},
+		{"name": "yuanshan_water_pipe_bridge", "files": ["中山水管橋.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2500, "near": 300},
+		{
+			"name": "chengde_bridge",
+			"files": ["承德橋.txt"],
+			"leave": ["汽車_*"],
+			"ground": {"y": 0, "ends": 1.5},
+			"decks": {
+				"承德橋_路面": {"lanes": [4, 0], "walk": [], "keepsRight": true},
+				"廣場磚": {"lanes": [0, 0], "walk": [], "sheet": true}
+			},
+			"bends": {"across": 0.2, "up": 0.04},
+			"ways": [24006864, 33072372, 783222595, 783222597],
+			"within": 3000, "near": 300
+		}
 	]
 }

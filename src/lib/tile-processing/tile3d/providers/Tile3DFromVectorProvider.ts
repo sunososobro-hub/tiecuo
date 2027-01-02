@@ -15,6 +15,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isChannel, isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import digTrenches, {ChannelBarriers, isCover} from "~/lib/tile-processing/tile3d/trenches";
 import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
+import trimOwnWays from "~/lib/tile-processing/tile3d/trimOwnWays";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -133,6 +134,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const vectorTile = await this.vectorProvider.getCollection({x, y, zoom});
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
+
+		if (this.params.hooks?.ownDecks?.isPast && this.params.roadBridges?.own?.length) {
+			const at = [this.params.hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)] as const;
+
+			vectorTile.polylines = trimOwnWays(vectorTile.polylines, ...at);
+			vectorTile.bridges = trimOwnWays(vectorTile.bridges ?? [], ...at);
+		}
 
 		const map = getMapmoor();
 		const shore = map.getShoreOnTile(vectorTile);

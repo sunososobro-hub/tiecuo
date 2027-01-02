@@ -1,6 +1,6 @@
 name: daily
 # Once a day: the live site against what was live the day before, on one machine in turns (tools/promotegate.mjs, docs/perf-gate.md).
-# Holds nothing. What is worse twice in a row opens an issue that names the merges in between; otherwise not a word.
+# And all the tests. Holds nothing. What is worse twice in a row opens an issue that names the merges in between; otherwise not a word.
 on:
   schedule:
     - cron: '23 20 * * *' # 04:23 in Taiwan
@@ -67,6 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: 【效能】正式站比前一天差（${{ matrix.part }}）
+          LABELS: P1,bug
           BEFORE: ${{ needs.versions.outputs.before }}
           NOW: ${{ needs.versions.outputs.now }}
         run: |
@@ -80,7 +81,20 @@ jobs:
 
           這段時間合進來、碰得到遊戲的：
           $(git log --first-parent -m --format='- %s（%b）' "$BEFORE..$NOW" -- $([ "$ONLY" = files ] && echo src/resources || echo src partmoor mapmoor) | grep -v '^$' | head -60)"
-          body=$(sed 's/^          //' <<<"$body")
-          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=P1,bug&per_page=100" --jq '[.[]|select(.title==env.TITLE).number][0]//empty')
-          if [ -n "$open" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body"
-          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$body" -f 'labels[]=P1' -f 'labels[]=bug'; fi
+          sed 's/^          //' <<<"$body" | bash .github/tell.sh
+  # A pull request leaves the slow tests out where it does not touch what they look at (tools/slow-tests.js)
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test -- --maxWorkers=100%
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 【測試】每天的全套測試有紅
+          LABELS: P1,bug
+        run: echo "$GITHUB_SHA 紅了，看 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 的 tests。修好就關這張。" | bash .github/tell.sh

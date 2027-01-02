@@ -28,7 +28,7 @@ const Many = 6000;
 interface Standing {
 	group: any;
 	shapes: LandmarkShapes;
-	meshes: {mesh: any; far: number; count: number}[];
+	meshes: {mesh: any; far: number; only: number; count: number}[];
 	/** What of the map's heights was there when it was last set on them, null before: they come finer as one comes nearer */
 	land: string | null;
 	key: number | null;
@@ -52,7 +52,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 		const {x, z, scale} = getPlace(landmark);
 		const group = new THREE.Group();
 		const color = new THREE.Color();
-		const meshes = shapes.groups.map(({key, far, runs, first, count}) => {
+		const meshes = shapes.groups.map(({key, far, only, runs, first, count}) => {
 			const own = shapes.position.subarray(first * 3, (first + count) * 3);
 			const geometry = new THREE.BufferGeometry();
 
@@ -88,7 +88,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 			mesh.castShadow = mesh.receiveShadow = true;
 			group.add(mesh);
 
-			return {mesh, far, count};
+			return {mesh, far, only, count};
 		});
 
 		group.position.set(x, 0, z);
@@ -227,11 +227,11 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 
 				one.group.visible = one.land !== null && context.mapShare < 1;
 
-				for (const {mesh, far, count} of one.meshes) {
-					const shown = away < landmark.near + landmark.reach ? count : far;
+				for (const {mesh, far, only, count} of one.meshes) {
+					const [from, shown] = away < landmark.near + landmark.reach ? [only, count - only] : [0, far];
 
 					mesh.visible = shown > 0;
-					mesh.geometry.setDrawRange(0, shown);
+					mesh.geometry.setDrawRange(from, shown);
 				}
 
 				if (!isLook || isBusy) {

@@ -12,13 +12,14 @@ import getStance from "../world/street/stance";
 import ModelLibrary from "../world/ModelLibrary";
 import {isPhone} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
+import Vec3 from "~/lib/math/Vec3";
 import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import {createKept, KeptRide} from "../../lib/game/ownRide";
-import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
+import LaneTraffic, {Beyond, LaneTile} from "../../lib/game/laneTraffic";
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
@@ -36,6 +37,8 @@ const MaxDeltaTime = 0.1;
 const RiderNearDistance = 35;
 /** 估：藏起來的車要離別台這麼遠才再出現，公尺 */
 const ShowAgain = 0.5;
+/** 估：a little more than the picture, half a width of which is 1: what stands there reaches into it */
+const PictureEdge = 1.15;
 
 /** A car as it stands on the road */
 export interface CarView {
@@ -196,6 +199,33 @@ export default class StreetSystem extends System {
 		return this.motorcyclists !== null;
 	}
 
+	/** Only tiles the camera sees are fetched: one that is not even asked for stays away as long as nobody turns round (#1460) */
+	private getBeyond(x: number, z: number): Beyond {
+		const size = MathUtils.getTileSizeInMeters(16);
+
+		for (const {position, roads, lanes} of this.systemManager.getSystem(TileSystem).tiles.values()) {
+			if (x >= position.x && z >= position.z && x < position.x + size && z < position.z + size) {
+				return roads && !lanes ? 'nothing' : 'coming';
+			}
+		}
+
+		return 'unseen';
+	}
+
+	/** Is this place on the ground in the picture. What stands before it does not count */
+	private isInPicture(x: number, z: number): boolean {
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+		const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
+
+		if (ground === null) {
+			return false;
+		}
+
+		const at = Vec3.project(new Vec3(x + wrapper.position.x, ground, z + wrapper.position.z), camera);
+
+		return at.z <= 1 && Math.abs(at.x) < PictureEdge && Math.abs(at.y) < PictureEdge;
+	}
+
 	/** The roads of the loaded tiles that come near the point, and their traffic */
 	private look(x: number, z: number, scale: number, isStopped: boolean): void {
 		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
@@ -297,7 +327,7 @@ export default class StreetSystem extends System {
 				}
 
 				return this.mountains.get(key);
-			});
+			}, {getBeyond: (px, pz) => this.getBeyond(px, pz), isSeen: (px, pz) => this.isInPicture(px, pz)});
 		}
 	}
 

@@ -73,3 +73,9 @@ it('a run is kept only when the thumb went far ahead', () => {
 	expect(locksRun(100, -130, 60)).toBe(false);
 	expect(locksRun(0, 200, 60)).toBe(false);
 });
+
+it('the radio of a vehicle does not take the place of the tongue, which is on the brake (#1307)', () => {
+	expect(getOwnPlace('T', true)).toBe('tongue');
+	expect(getOwnPlace('T', true, false, true)).toBe(null);
+	expect(getOwnPlace('X', false, false, true)).toBe(null);
+});

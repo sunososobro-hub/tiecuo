@@ -13,20 +13,20 @@
 		},
 		"selected": "infect",
 		"modes": [
-			{"id": "resume", "label": "繼續", "stat": "home-resume"},
+			{"id": "resume", "label": "繼續", "stat": "home-resume", "background": "keep"},
 			{"id": "zombie", "label": "殭屍模式", "items": [
 				{"id": "infect", "label": "當殭屍", "sub": "▶\ufe0e 點這裡開始", "stat": "home-infect"},
 				{"id": "survival", "label": "打殭屍", "sub": "測試中", "stat": "home-survival"},
 				{"id": "duel", "label": "雙人連線", "sub": "測試中", "hidden": true},
 				{"id": "board", "label": "排行榜", "stat": "home-board"}
 			]},
-			{"id": "calm", "label": "放鬆模式", "items": [
+			{"id": "calm", "label": "放鬆模式", "background": {"image": "home-dive.jpg", "at": "70% 50%", "upright": "91% 50%"}, "items": [
 				{"id": "relax", "label": "浮潛", "stat": "home-relax"},
-				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess"},
+				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess", "background": {"image": "home-guess.jpg", "at": "70% 50%", "upright": "80% 50%"}},
 				{"id": "guess-board", "label": "排行榜", "stat": "guess-board"}
 			]},
 			{"id": "race", "label": "飆車", "stat": "home-race", "hidden": true},
-			{"id": "settings", "label": "設定", "stat": "home-settings"}
+			{"id": "settings", "label": "設定", "stat": "home-settings", "background": "keep"}
 		],
 		"foot": [{"node": "progress"}, {"node": "credit"}],
 		"corners": {
@@ -1145,6 +1145,8 @@
 		"grandpaDeadNormal": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp", "zh": "阿公的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
 		"grandpaDeadSurface": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp", "zh": "阿公的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeDive": {"file": "home-dive.jpg", "zh": "首頁・放鬆模式背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeGuess": {"file": "home-guess.jpg", "zh": "首頁・看點猜點背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

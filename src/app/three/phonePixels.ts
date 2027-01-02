@@ -1,7 +1,7 @@
 // How much finer a phone may draw than its picture quality says, when there is time to spare (#1464). The numbers are `phonePixels`
-// in src/resources/config.json, see docs/tuning.md. The judging is partmoor's `resolution`; it is not in partmoorLocal.ts, so it always
-// comes with the game
-import '../../../partmoor/smooth/resolution.js';
+// in src/resources/config.json, see docs/tuning.md. The judging is partmoor's `resolution`, as source with export: one place uses it,
+// so it comes with the game and is not read online (partmoorLocal.ts)
+import {createResolution, Resolution} from '../../../partmoor/resolution/resolution.js';
 import * as all from "~/resources/config.json";
 import type {DeviceClass} from "~/app/device";
 
@@ -31,5 +31,5 @@ export function readFixedPixels(search: string): number | null {
 
 export const FixedPixels = readFixedPixels(typeof location === 'undefined' ? '' : location.search);
 
-export const createPhonePixels = (of: DeviceClass, base: number): ReturnType<typeof Partmoor.createResolution> | null =>
-	of === 'computer' ? null : Partmoor.createResolution({...readPhonePixels((all as any).phonePixels, of), base});
+export const createPhonePixels = (of: DeviceClass, base: number): Resolution | null =>
+	of === 'computer' ? null : createResolution({...readPhonePixels((all as any).phonePixels, of), base});

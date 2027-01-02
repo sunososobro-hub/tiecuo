@@ -24,6 +24,8 @@ const settle = async (quiet, atMost) => {
 	}
 };
 await settle(12000, 90000);
+// On a busy machine the game itself may begin later than the pictures are there (mapmoor#214)
+await p.waitForFunction(() => window.__qa?.game, null, {timeout: 120000, polling: 500});
 // The rules of the game move people, scare them and put new ones on the street: all of that is written over in every frame
 await p.evaluate(() => {
 	const {game} = window.__qa, people = Array.from({length: 16}, () => ({}));

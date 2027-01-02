@@ -1,7 +1,7 @@
 // An ordinary person rides the motorcycle down a road, again and again (#1408): whole keys only, 0.3 s late, W held wherever the road is straight.
 //   REAL=1 WALK=link NODRAW=1 GPU=webgl QUERY='debug&day=1&ride=moto&nostats=1' PROBE=tools/systems-probe.js PLAY=tools/moto-people.play.js node tools/preview.mjs <folder> run=24.84278,121.33326,5,330,0
 // That is 台 7 乙. 北宜公路: run=24.85907,121.79025,5,330,0 and MOTO_ROUTE=tools/moto-route-beiyi.json.
-// MOTO_LEVELS='easy standard hard' how much help, MOTO_RUNS=10 rides each, MOTO_LATE=0.3 s. MOTO_HANDS=1: nobody steers at all. MOTO_STEP=0.4 the most seconds of riding between two frames of the map
+// MOTO_LEVELS='easy standard hard' how much help, MOTO_RUNS=10 rides each, MOTO_LATE=0.3 s. MOTO_HANDS=1: nobody steers at all. MOTO_FAST=4 times as fast as the clock, MOTO_STEP=1 the most seconds of riding between two frames of the map
 // Told for each level: time, crashes (thrown off), seconds beside the road; for each bend: radius, speed into it, seconds beside the road, rides that ended there
 // The camera: how far it was beside the road while the wheels were on it. An older build without the help: MOTO_LEVELS=hard
 // How they ride: they see the road as it was 0.3 s ago, press for as long as they think the bend needs (up to 20 % wrong, other at every bend), look again
@@ -11,7 +11,7 @@ const route = JSON.parse(readFileSync(E.MOTO_ROUTE || 'tools/moto-route.json', '
 await p.waitForFunction(() => window.gameSystems?.ride?.driven && window.gameSystems.street.nearLanes.length, null, {timeout: 600000});
 // the game keeps its `bends` to itself: the same file once more
 await p.evaluate(code => { window.bends = new Function(code + '; return {traceRoad, findOnRoad, getNextBend};')(); }, readFileSync('partmoor/bends/bends.js', 'utf8').replace(/^export /gm, ''));
-await p.evaluate(({route, levels, runs, late, hands, most}) => {
+await p.evaluate(({route, levels, runs, late, hands, most, fast}) => {
 	const {ride, controls, street, tiles} = window.gameSystems, nav = controls.freeNavigator, owned = ride.driven, {pose: state} = owned, scale = nav.ride.scale, R = 20037508.342789244;
 	const points = route.map(([lat, lon]) => [Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, lon / 180 * R]), first = Math.atan2(points[2][0] - points[0][0], points[2][1] - points[0][1]);
 	const line = bends.traceRoad([{points, half: 3 * scale, oneway: false}], ...points[0], first, {scale, reach: 1e6, behind: 0}), long = (line.points.length - 1) * line.every;
@@ -54,7 +54,7 @@ await p.evaluate(({route, levels, runs, late, hands, most}) => {
 		if (!one) return own.call(this, 1e-5);
 		if (one.wait) { Object.assign(pads, {throttle: 0, steer: 0}); own.call(this, 1e-5); settle = isThere(0) ? settle + 1 : 0; if (settle > 5) one.wait = false; return; }
 		for (const lane of street.nearTraffic) lane.vehicles = [];
-		for (let left = Math.min(seconds, most); left > 1e-6 && this.ride; left -= 1 / 60) {
+		for (let left = Math.min(seconds * fast, most); left > 1e-6 && this.ride; left -= 1 / 60) {
 			const step = Math.min(left, 1 / 60); ask(one.time); own.call(this, step); one.time += step;
 			const isOn = street.isOnRoad(state.x, state.z); one.log.push([one.time, at, state.speed, isOn ? 0 : 1, state.hit?.speed ?? 0, state.lean, isOn && left <= 1 / 60 ? beside(nav.camera.position) : 0].map(n => +n.toFixed(3)));
 			if (!this.ride) return end('thrown off');
@@ -64,7 +64,7 @@ await p.evaluate(({route, levels, runs, late, hands, most}) => {
 		}
 	};
 	begin();
-}, {route, levels: (E.MOTO_LEVELS || 'easy standard hard').split(' '), runs: +(E.MOTO_RUNS || 10), late: +(E.MOTO_LATE || 0.3), hands: !!E.MOTO_HANDS, most: +(E.MOTO_STEP || 0.4)});
+}, {route, levels: (E.MOTO_LEVELS || 'easy standard hard').split(' '), runs: +(E.MOTO_RUNS || 10), late: +(E.MOTO_LATE || 0.3), hands: !!E.MOTO_HANDS, most: +(E.MOTO_STEP || 1), fast: +(E.MOTO_FAST || 4)});
 for (let was = -1; ; await p.waitForTimeout(1000)) { const now = await p.evaluate(() => ({done: people.done, n: people.rides.length, last: people.rides.at(-1) && (({level, seed, how, time, at}) => [level, seed, how, time.toFixed(1) + ' s', at + ' m'].join(' '))(people.rides.at(-1))})); if (now.n !== was && now.last) console.log(now.last); was = now.n; if (now.done) break; }
 const {rides, bends} = await p.evaluate(() => { const {line, long} = people, found = []; for (let at = 0; ;) { const b = bends.getNextBend(line, {at, aside: 0, askew: 0, half: 3}, {hold: 6, below: 62 / 3.6, least: 0.35}); if (!b || at > long) break; found.push({from: at + b.distance, to: at + b.distance + b.length, radius: b.radius, turn: b.turn * 180 / Math.PI}); at += b.distance + b.length + 2; } return {rides: people.rides, bends: found}; });
 writeFileSync(out + '/moto-people.json', JSON.stringify({bends, rides}));

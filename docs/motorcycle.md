@@ -52,6 +52,8 @@
 - 出了路面先慢下來、晃，撞到樹、牆、護欄才看 `tuning.moto.crashAt` 決定摔不摔。
 - 摔車鏡頭後面被擋住時往上抬，不鑽進人和地面。騎車時鏡頭留在路面上方，不進路邊的樹叢。
 
+圖：[過彎](shots/1408/bend.jpg)、[摔車](shots/1408/crash.jpg)、[手機直拿、橫拿](shots/1408/phone.jpg)。
+
 ## 試騎腳本
 
 - `tools/moto-run.play.js`：會騎的人，慢慢轉方向。

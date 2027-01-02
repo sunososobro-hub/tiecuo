@@ -12,6 +12,7 @@ export interface VectorReader {
 
 let filledWoods = false;
 let forestTypes = false;
+let kerbPaint = false;
 
 /** Whether the woods the map itself does not have are read as well (mapmoor#121, `woods` of config.json) */
 export function setFilledWoods(isOn: boolean): void {
@@ -23,8 +24,17 @@ export function setForestTypes(isOn: boolean): void {
 	forestTypes = isOn;
 }
 
-const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> =>
-	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods, forestTypes});
+/** Whether the tiles also give the red and yellow lines a city has mapped (mapmoor#175, `kerbPaint` of config.json) */
+export function setKerbPaint(isOn: boolean): void {
+	kerbPaint = isOn;
+}
+
+const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => {
+	// A copy of the map code from before one of them was added takes no notice of it
+	const options = {filledWoods, forestTypes, kerbPaint};
+
+	return (await whenMapmoor()).createVectorTileReader(fetchVectorTile, options);
+};
 
 /**
  * The island has a harbor and paths of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that, and its

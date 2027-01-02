@@ -54,6 +54,8 @@ export const ProjectedTextures = {
 	RoadPaint: 45,
 	/** The same in red, along kerbs */
 	RedPaint: 46,
+	/** And in yellow, where a city has mapped such lines (mapmoor#175) */
+	YellowPaint: 47,
 	/** Not a picture: water whose U is the distance to the bank in meters, see mapmoor's shores.ts */
 	Shore: 255
 } as const satisfies Record<string, number>;

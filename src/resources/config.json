@@ -156,7 +156,8 @@
 		"shore": {"on": true, "add": 0.15, "reach": 600},
 		"seen": {"on": true, "strength": 0.8, "least": 0.82, "most": 1.1},
 		"regions": [
-			{"name": "全台預設", "concrete": {"light": 1, "warm": 0, "damp": 1}}
+			{"name": "全台預設", "concrete": {"light": 1, "warm": 0, "damp": 1}},
+			{"name": "金門", "places": [[24.45, 118.37, 16]], "fade": 4, "concrete": {"warm": 0.15}}
 		]
 	},
 	"groundMarks": {

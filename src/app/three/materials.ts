@@ -476,7 +476,7 @@ export default class MapMaterials {
 			// Share the existing named noise function with the other terrain layers.
 			const noises = {groundHash, groundNoise, groundTexture, groundYard};
 			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
-				max(smoothstep(0.25, 0.5, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), this.snow.getAmountNode(vPlace, vHeight))
+				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), this.snow.getAmountNode(vPlace, vHeight))
 			)}, soil, noises);
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
 				...input, land: land.texture, grass: grass.texture, usage, groundGrime

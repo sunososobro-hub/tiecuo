@@ -158,9 +158,9 @@
 	"closeGround": {
 		"soil": {
 			"on": true,
-			"all": {"packed": 1, "clodColor": [0.74, 0.69, 0.65], "clodTop": [1.34, 1.32, 1.3]},
+			"all": {"packed": 1, "stones": 0.5, "clodColor": [0.74, 0.69, 0.65], "clodTop": [1.34, 1.32, 1.3]},
 			"looks": {
-				"natural": {"clods": [0.3, 0.05], "cracked": 0.2},
+				"natural": {"clods": [0.42, 0.15], "cracked": 0.25},
 				"dirtRoad": {"clods": 0, "cracked": 0.15, "craze": 0.6},
 				"site": {"clods": 0.65, "cracked": 0, "craze": 0.55, "clodDepth": 0.04, "clodColor": [0.68, 0.62, 0.57], "clodTop": [1.42, 1.4, 1.37]}
 			},

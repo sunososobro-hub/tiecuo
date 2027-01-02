@@ -6,7 +6,10 @@
 - **自拍**：按「自拍」，第一次先說明鏡頭畫面怎麼處理，同意才開前鏡頭；人從自己的房間裡切出來，疊在遊戲風景前面。風景是「站在這裡往後看」的那一面；坐列車時背對窗，背景是原本看出去的窗外。手機轉方向，背景跟著轉（陀螺儀，iPhone 會另外問一次）。
   - 單指拖、兩指縮放人像，翻轉、大小、亮度、柔膚；人的亮度和色調自動靠近風景的光。
   - 預設只有真人和風景；「角色入鏡」打開，遊戲的人也站進來，滑桿改成調遠近。坐車時沒有這顆。
-  - 開不了鏡頭（沒有鏡頭、不給權限、LINE／Threads 的內建瀏覽器、被嵌在別站）會說一句原因，照樣能拍風景照。
+    - 去背分兩份（#1441）：預覽用快的（`cutout`，約 2 MB）；按快門那一張用細的（`portrait`，約 14 MB，預覽好了才在背景下載），髮絲和肩膀的邊清楚、沒有原本房間的顏色。按下去人和預覽一起定格，快門鈕轉圈、寫「照片處理中…」。
+  - 開著省流量（瀏覽器回報的）、裝置說記憶體不到 4 GB，就不下載細的。還沒下載完、抓不到、超過 5 秒、壞掉，都用預覽那張出圖，不卡住。
+  - 鏡頭拍得太亮的臉會收回一點亮部；光線正常的人不動。
+- 開不了鏡頭（沒有鏡頭、不給權限、LINE／Threads 的內建瀏覽器、被嵌在別站）會說一句原因，照樣能拍風景照。
 - 出圖右下角有小字：地名、網址、地圖出處（© OpenStreetMap 等，ODbL 要標；完整清單在網站上）。不出現遊戲名稱。
 - 分享用系統的分享；不支援就下載。照片只在玩家的裝置上，遊戲不存、不上傳。
 - 手機直拿時頁面不轉橫（`sideways.hold('portrait')`），所以能拍直的照片；離開就恢復。
@@ -15,10 +18,10 @@
 ## 隱私
 
 - 鏡頭、去背、照片都留在這台裝置：不上傳、不存檔、不進統計、不進問題回報的截圖（回報只讀遊戲那張畫布，人像在另一張）。
-- 只有按了自拍才要權限、才下載去背的程式和模型；之前對外沒有任何請求。
+- 只有按了自拍才要權限、才下載去背的程式和模型（兩份都鎖版本、逐檔比對雜湊）；之前對外沒有任何請求。
 - 關鏡頭、離開拍照、切到別的分頁或 App、離開頁面，鏡頭的每個 track 都停掉。
 - 統計只有「開、拍、分享」按過沒有。
-- 以上都有測試：`src/app/photo/selfie.test.ts`、partmoor `test/selfie.mjs`。
+- 以上都有測試：`src/app/photo/selfie.test.ts`、`selfieShot.test.ts`（快門到出圖的每一種失敗）、partmoor `test/selfie.mjs`。
 
 ## 程式
 
@@ -27,9 +30,10 @@
 | `src/app/photo/PhotoMode.ts` | 進出、快門、縮放、按鍵；按了相機鈕才下載 |
 | `src/app/photo/PhotoScreen.ts`、`.scss` | 按鈕和剛拍的照片 |
 | `src/app/photo/Selfie.ts`、`SelfiePanel.ts` | 自拍：開關鏡頭、每格去背和疊圖；按鈕和說明 |
+| `src/app/photo/portraitPart.ts` | 出圖的去背，partmoor `portrait`：不隨網站打包，跟它要的模型一起下載；鎖一個 commit、比對雜湊。換版改這裡的網址和雜湊，`tools/selfie.play.js` 那行也要改 |
 | `src/app/photo/lens.ts` | 鏡頭的約定：`FreeControlsNavigator` 每格收尾問一次，走路和坐車都經過。鏡頭移開的距離算在 `boom` 裡，所以人站在哪、別的系統看到的都不變 |
 | `src/lib/photo/` | 地名、縮放的換算、設定值、自拍時鏡頭站哪（`selfieView.ts`） |
-| `partmoor/selfie/` | partmoor 的 `photo`（出圖、小字、下載、人像圖層）、`frontcam`（前鏡頭）、`cutout`（去背和柔邊）、`phoneturn`（轉手機），隨網站打包，不走線上版 |
+| `partmoor/selfie/` | partmoor 的 `photo`（出圖、小字、下載、人像圖層）、`frontcam`（前鏡頭）、`cutout`（預覽的去背和邊緣）、`phoneturn`（轉手機），隨網站打包，不走線上版 |
 
 快門會先用這台裝置最清楚的解析度畫幾格（`photoFrame.isSharp`，不管當時畫質降到哪一級），再存下一格：`screenshot.ts` 的 `onNextFrame` 在畫完的同一段程式裡交出畫布，晚一點讀就是黑圖。WebGPU 和 WebGL2 都走這裡。
 
@@ -46,6 +50,10 @@
 | `selfie.clear` | 鏡頭離地至少多高，公尺 |
 | `selfie.figure` | 角色站在畫面左邊算起的哪裡，0～1 |
 | `selfie.bright`、`size` | 亮度、人像大小的上下限 |
+| `selfie.camera` | 跟鏡頭要多大的畫面，px（橫放算）：寬、高。出圖的細節看它 |
+| `selfie.edge` | 預覽的邊緣，partmoor `cutout` 的參數 |
+| `selfie.calm` | 太亮的皮膚收回多少，0～1，0 不收 |
+| `selfie.still` | 出圖的去背：`size` 模型看的短邊 px（大的更細、更慢）、`timeout` 最多等幾毫秒、`memory` 裝置至少幾 GB 才下載 |
 
 ## 怎麼拍圖檢查
 
@@ -55,7 +63,9 @@ REAL=1 ENGINE=three MESHMOOR=../meshmoor WALK=link QUERY='mode=relax&nostats=1' 
 
 加 `GPU=webgl` 是 WebGL2；`PHONE=1 SIZE=390x760` 直拿、`SIZE=844x390` 橫拿。會檢查按鈕互不相蓋、沒有別的介面、照片不是一片同色、離開後介面回來。
 
-自拍用 `PLAY=tools/selfie.play.js CAMERA=<影片.mjpeg>`（Chromium 的假鏡頭）：會檢查按下去之前沒有請求、先出現說明、按鈕互不相蓋、離開後鏡頭關了、沒有送出像照片那麼大的東西。`BOARD=1` 先上列車，`FIGURE=1` 多拍一張角色入鏡。
+自拍用 `PLAY=tools/selfie.play.js CAMERA=<影片.mjpeg>`（Chromium 的假鏡頭）：會檢查按下去之前沒有請求、先出現說明、按鈕互不相蓋、離開後鏡頭關了、沒有送出像照片那麼大的東西、只抓了鎖定版本的檔，並印出按快門到出圖幾秒。`BOARD=1` 先上列車，`FIGURE=1` 多拍一張角色入鏡。
+
+假鏡頭影片要先把亮度壓成 16～235（顏色 16～240）再存成 mjpeg：Chromium 的假鏡頭把 JPEG 的全範圍當成影片的窄範圍，直接餵會亮 16%、淺色皮膚整片變白（#1405 的圖就是這樣，#1441 查到）。真的鏡頭沒有這件事。前後對照要用同一格重複的影片。
 
 ## 還不知道的
 

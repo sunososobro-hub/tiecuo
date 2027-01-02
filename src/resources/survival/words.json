@@ -571,7 +571,7 @@
 		"to": "去{kind}",
 		"along": "沿路 {distance}",
 		"straight": "直線 {distance}",
-		"noSignal": "沒有訊號，店家的狀況不會再更新"
+		"noSignal": "沒有訊號，沒去過的店不會再有消息"
 	},
 	"talk": {
 		"unheard": [

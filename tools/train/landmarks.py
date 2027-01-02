@@ -37,6 +37,9 @@ CARD = 0.05
 # metres: ends of decks closer than this are one, and a deck that ends lower over the land than `LAND` stands on it
 JOINT = 1.2
 LAND = 0.25
+# metres: two decks over each other that differ by less are one road, and how much the narrower one goes below the other
+LAYERED = 0.4
+LOWER = 0.05
 
 
 def mercator(lat, lon):
@@ -216,6 +219,18 @@ def main(ref, out, any_commit):
                     last['points'].append(b)
                     continue
             chains.append({'half': half, 'picture': picture, 'points': [a, b]})
+        # where a ramp leaves a road both lie at one height: the narrower one a little lower, or they would flicker
+        for i, chain in enumerate(chains):
+            for j, wider in enumerate(chains):
+                if (-wider['half'], j) >= (-chain['half'], i):
+                    continue
+                for p in chain['points']:
+                    for a, b in zip(wider['points'], wider['points'][1:]):
+                        way, off = (b - a)[[0, 2]], (p - a)[[0, 2]]
+                        t = min(1, max(0, off @ way / (way @ way)))
+                        top = a[1] + (b[1] - a[1]) * t
+                        if np.linalg.norm(off - way * t) < wider['half'] + chain['half'] and -LAYERED < p[1] - top < LAYERED:
+                            p[1] = min(p[1], top - LOWER)
         anchors, decks = [], []
         for chain in chains:
             deck = decks_of[chain['picture']]

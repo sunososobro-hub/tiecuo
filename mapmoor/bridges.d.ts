@@ -65,6 +65,8 @@ export interface BridgeSegment {
 	/** The way to its edge at a and b, one side, where it does not go straight across: at the bends */
 	sideA?: [number, number];
 	sideB?: [number, number];
+	/** It ends straight across at a and b. Without this its round ends reach half a width farther, a step where a steep ramp bends */
+	square?: boolean;
 }
 
 /** One bridge that hangs from cables, from bank to bank */

@@ -22,14 +22,14 @@ const Deep = 1;
 /** Meters over the floor: what is between these one walks into */
 const WalkedInto = [0.4, 2];
 /** Corners worked on between two looks at the time */
-const Many = 6000;
+const Many = 1500;
 
 interface Standing {
 	group: any;
 	shapes: LandmarkShapes;
 	meshes: {mesh: any; far: number; count: number}[];
-	/** The heights it was last set on: nothing else says whether the land has changed */
-	land: string;
+	/** What of the map's heights was there when it was last set on them, null before: they come finer as one comes nearer */
+	land: string | null;
 	walls: any[];
 }
 
@@ -90,7 +90,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 		group.scale.setScalar(scale);
 		group.visible = false;
 
-		return {group, shapes, meshes, land: '', walls: []};
+		return {group, shapes, meshes, land: null, walls: []};
 	};
 
 	const removeWalls = ({walls}: Standing): void => {
@@ -220,7 +220,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 					continue;
 				}
 
-				one.group.visible = one.land !== '' && context.mapShare < 1;
+				one.group.visible = one.land !== null && context.mapShare < 1;
 
 				for (const {mesh, far, count} of one.meshes) {
 					const shown = away < landmark.near + landmark.reach ? count : far;
@@ -233,13 +233,11 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 					continue;
 				}
 
-				const land = createLand(landmark, getGround);
-				const places = landmark.anchors ?? [[0, 0]];
-				// the land below its feet comes finer as one comes nearer: that changes with these
 				const {height0, height1} = systemManager.getSystem(TerrainSystem).areaLoaders;
-				const now = land && `${places.map(([px, pz]) => land(px, pz).toFixed(2)).join()} ${height0.loadedCount} ${height1.loadedCount}`;
+				const now = `${height0.loadedCount} ${height1.loadedCount}`;
+				const land = now !== one.land && createLand(landmark, getGround);
 
-				if (land && now !== one.land) {
+				if (land) {
 					isBusy = true;
 					context.work.add(function *(): Generator<void> {
 						try {

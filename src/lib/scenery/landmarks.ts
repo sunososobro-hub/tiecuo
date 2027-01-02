@@ -62,12 +62,79 @@ export function getPlace(landmark: LineLandmark): Place {
 /** Height of the land there, in map units; null where it is not known yet */
 export type GetGround = (x: number, z: number) => number | null;
 
+/** Numbers of a deck before its bends */
+const Head = 4;
+
+/** The bends of a deck: x, z and height over the land */
+export const getBends = (deck: number[]): number[][] =>
+	Array.from({length: (deck.length - Head) / 3}, (_, i) => deck.slice(Head + i * 3, Head + i * 3 + 3));
+
 /** Places around a landmark that stands on one spot, as shares of its reach */
 const Around = [[0, 0], ...Array.from({length: 8}, (_, k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)])];
 
+/** Meters a deck is over the land below it, at least, where the reference has it over flat land */
+const Over = 0.3;
+/** Rise per meter of a ramp to where the land takes it up */
+const Climb = 0.25;
+/** Meters beside a deck that go up with it */
+const Beside = 2;
+
+/** One stretch of a deck that the land takes up: from a to b in plan, half as wide, and how far up at both */
+interface Lift {ax: number; az: number; bx: number; bz: number; half: number; a: number; b: number}
+
+/**
+ * Where a hill that the reference does not have stands higher than a deck, the deck goes over it as the road of the map does
+ * @param base height of the land the bridge was drawn on, meters
+ */
+function getLifts(deck: number[], base: (x: number, z: number) => number, getHeight: (x: number, z: number) => number): Lift[] {
+	const bends = getBends(deck);
+	const ups = bends.map(([x, z, y], i) => {
+		const [[ax, az], [bx, bz]] = [bends[Math.max(0, i - 1)], bends[Math.min(bends.length - 1, i + 1)]];
+		const length = Math.hypot(bx - ax, bz - az);
+		// its ends lie on the ground as they are, whatever is beside them
+		const sides = y > 1 ? [-1, 0, 1] : [0];
+		const top = Math.max(...sides.map(side => getHeight(x - (bz - az) / length * deck[0] * side, z + (bx - ax) / length * deck[0] * side)));
+
+		return Math.max(0, top + Math.min(Over, y) - y - base(x, z));
+	});
+	const climb = (i: number, from: number): void => {
+		ups[i] = Math.max(ups[i], ups[from] - Climb * Math.hypot(bends[i][0] - bends[from][0], bends[i][1] - bends[from][1]));
+	};
+
+	for (let i = 1; i < ups.length; i++) {
+		climb(i, i - 1);
+	}
+
+	for (let i = ups.length - 2; i >= 0; i--) {
+		climb(i, i + 1);
+	}
+
+	return bends.slice(1).map(([bx, bz], i) => ({ax: bends[i][0], az: bends[i][1], bx, bz, half: deck[0], a: ups[i], b: ups[i + 1]}));
+}
+
+/** How far up the deck nearest to a place is taken */
+function getLift(lifts: Lift[], x: number, z: number): number {
+	let nearest = Infinity;
+	let up = 0;
+
+	for (const {ax, az, bx, bz, half, a, b} of lifts) {
+		const [dx, dz] = [bx - ax, bz - az];
+		const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+		const away = Math.hypot(x - ax - dx * t, z - az - dz * t) - half;
+
+		if (away < Beside && away < nearest) {
+			nearest = away;
+			up = a + (b - a) * t;
+		}
+	}
+
+	return up;
+}
+
 /**
  * How high the land is that a landmark stands on, in meters, anywhere in it. The reference has flat land: a bridge is lifted as its feet
- * are, the nearer the more; what stands on one spot is lifted as a whole, out of the highest ground below it. Null: not known yet
+ * are, the nearer the more, and over the hills in its way; what stands on one spot is lifted as a whole, out of the highest ground below
+ * it. Null: not known yet
  */
 export function createLand(landmark: LineLandmark, getGround: GetGround): ((x: number, z: number) => number) | null {
 	const {x: atX, z: atZ, scale} = getPlace(landmark);
@@ -84,7 +151,7 @@ export function createLand(landmark: LineLandmark, getGround: GetGround): ((x: n
 		return () => top;
 	}
 
-	return (x, z): number => {
+	const base = (x: number, z: number): number => {
 		let [sum, weights] = [0, 0];
 
 		for (let i = 0; i < places.length; i++) {
@@ -96,14 +163,21 @@ export function createLand(landmark: LineLandmark, getGround: GetGround): ((x: n
 
 		return sum / weights / scale;
 	};
+	let isKnown = true;
+	const lifts = (landmark.decks ?? []).flatMap(deck => getLifts(deck, base, (x, z) => {
+		const height = getGround(atX + x * scale, atZ + z * scale);
+
+		isKnown &&= height !== null;
+
+		return height / scale;
+	}));
+
+	if (!isKnown) {
+		return null;
+	}
+
+	return lifts.some(({a, b}) => a || b) ? (x, z): number => base(x, z) + getLift(lifts, x, z) : base;
 }
-
-/** Numbers of a deck before its bends */
-const Head = 4;
-
-/** The bends of a deck: x, z and height over the land */
-export const getBends = (deck: number[]): number[][] =>
-	Array.from({length: (deck.length - Head) / 3}, (_, i) => deck.slice(Head + i * 3, Head + i * 3 + 3));
 
 export type GetPaint = (lanesForward: number, lanesBackward: number, walk: number) => BridgeSegment['paint'];
 
@@ -147,7 +221,7 @@ export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPai
 
 			return {
 				ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, half, riseA: a.rise, riseB: b.rise, groundA: a.ground, groundB: b.ground,
-				flags: 0, paint, sideA: across[i], sideB: across[i + 1]
+				flags: 0, square: true, paint, sideA: across[i], sideB: across[i + 1]
 			};
 		});
 	});

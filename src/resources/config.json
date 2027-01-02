@@ -888,7 +888,10 @@
 			"streetLampPower": 90,
 			"streetPoolStrength": 0.28,
 			"carFirePower": 60,
-			"film": {"saturation": 1.04, "curve": 0.2, "shadows": [0.985, 0.995, 1.03], "highlights": [1.03, 1, 0.965]}
+			"film": {"saturation": 1.04, "curve": 0.2, "shadows": [0.985, 0.995, 1.03], "highlights": [1.03, 1, 0.965]},
+			"dayHeights": [-6, 4],
+			"overcast": {"clouds": 0.85, "sky": 1.8, "rainSky": 0.75, "grey": 0.7, "fill": 1, "exposure": 1, "rises": [8, 36]},
+			"night": {"lift": 1.4, "moonColor": [0.25, 0.34, 0.54], "fill": {"-3": 0.7, "-8": 0.42, "-14": 0.36}}
 		},
 		"choose": {"shade": 0, "standX": 0, "standBottom": 4.5, "standSize": 1, "personX": 0, "personY": 0, "personSize": 1, "panelWidth": 42, "panelDark": 0.92}
 	},

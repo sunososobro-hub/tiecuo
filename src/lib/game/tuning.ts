@@ -1,6 +1,7 @@
 // The numbers one tunes often (#416). src/resources/config.json, "tuning", changes them;
 // docs/tuning.md says what each one does. Read them when they are used, not when a module loads.
 import {setDay, setNight} from '../../street/story';
+import {SkyLook, takeSky} from "~/lib/game/skyTuning";
 
 /** [usual, least, most] */
 const Ranges = {
@@ -461,8 +462,12 @@ function takeFilm(raw: unknown): typeof Film {
 /** Every share at 1: the player is the only one alive, indoors and out (#499) */
 export const nobodyAlive = (): boolean => [Tuning.start.hotDead, Tuning.start.homeDead, Tuning.start.ruralDead].every(part => part === 1);
 
+/** The grey day and the night (#524) */
+export let Sky: SkyLook;
+
 export function applyTuning(raw?: unknown): void {
 	take(Tuning, Ranges, raw);
+	Sky = takeSky(raw);
 	LightKeys = takeKeys(raw);
 	Film = takeFilm(raw);
 	setDay(Tuning.game.daySeconds);

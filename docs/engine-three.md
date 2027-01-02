@@ -162,7 +162,7 @@
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 | `mist.ts` | 霧和飄動的霧粒子（#489），濃度在齒輪的設定（#693，預設濃）；網址 `?mist=` 優先：`0` 關（遠景霧氣也一起關，#694），`1`、`2`、`3` 是淡、中、濃，`4` 遠景（天候空氣散射的 1.8 倍，2.5 公里外幾乎不再變濃，所以近的山一層比一層淡、遠山還在；原本的四分之一在 2 公里外只差 4%，看不出來，#1207；不畫近地霧與粒子，第一個 100 m 照舊清楚），`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
 | `rain.ts`（狀態在 `app/world/weather/Weather.ts`，規則在 `lib/game/weather.ts`） | 下雨（#1298）：雨滴、雲量、霧、風、濕路面都讀同一份 `weather.state`（partmoor `weatherstate`），不要各算各的。雨是 partmoor `rain`，一次繪製；沒下過雨就不建、不編著色器。車內（第一人稱）、屋頂下、水裡、離地 500 公尺以上不畫。濕路面怎麼畫在 `materials.ts`，之後搬去 partmoor#101 |
-| `cockpit.ts`（擺動算法在 `lib/game/wipers.ts`） | 開車第一人稱的車內（#569）：方向盤跟著轉；下雨時兩支雨刷擺，雨越大越快，雨停擺完這一下就歸位 |
+| `cockpit.ts`（擺動算法在 `lib/game/wipers.ts`） | 開車第一人稱的車內（#569）：方向盤繞自己的軸轉，不隨車寬變形（`steeringWheel.ts`，軸跟著 meshmoor 的模型走，測試拿內附副本對；meshmoor#581）；下雨時兩支雨刷擺，雨越大越快，雨停擺完這一下就歸位 |
 | `mistWood.ts`、`mistWoodNodes.ts` | 飄霧片碰到樹林怎麼辦（#1005）：林內和林邊約 9 公尺不放（平面片切進樹冠，葉子像懸空），再外到約 27 公尺壓低成貼地薄霧，不蓋到樹冠；空曠處照舊。頂點階段查 `BuiltUpLand` 的樹林圖，逐像素不多查。規則在 `mistWood.ts`（有測試），節點在 `mistWoodNodes.ts`，兩邊共用同一組數字。改前改後 `docs/shots/1005-mist.jpg`、夜間 `1005-mist-night.jpg` |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 
@@ -215,6 +215,8 @@
 列車軌道（#1282）：`three/train/tracks.ts` 沿軌道中線鋪道床（一張 3.6 公尺）、放兩條鋼軌，形狀在 `lib/scenery/trainTracks.ts`；250 公尺外只畫軌頭。貼圖在 `three/train/surfaces.ts`，用到那段才抓，記憶體少的手機只抓顏色圖。中線由 `tools/train/tracks.py` 從轉換結果算出，不用手改。
 
 列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
+
+列車的水泥（#1392）：`three/train/castConcrete.ts`，高架橋、橋墩、柱子、月台側面、隧道同一個材質（meshmoor `surface/concrete_formed*`，一張 2.4 公尺），數值在 `materials.trainConcrete`。貼圖怎麼鋪在 `lib/scenery/trainConcrete.ts` 的 `layCast`：牆從上緣往下量、橋沿著線往前接，圓柱一圈剛好整數張，方柱的中線落在接縫中間。`tools/train/concrete.py` 在 `stations.py` 之後跑：參考專案的橋墩有的用素面、有的用金屬，照 `train.json` 的 `concrete.piers` 依尺寸認出來改成水泥；它也把 `line.json` 的 `materials` 更新成 `train.json` 的，只改材質時單獨跑這支就好，重跑結果不變。沿線地標的水泥（關渡大橋的橋墩、引道）也是同一個材質，寫在 `landmarks.json` 的 `materials`；因為它平常也在，走近橋就會抓這幾張圖（電腦 144 KB，手機 23 KB）。
 
 列車沿線地標（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
 - **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。

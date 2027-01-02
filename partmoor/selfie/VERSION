@@ -1,4 +1,4 @@
-partmoor 0.79.0
-5978a1177d2cd7f038e667eb0c22b0cadedefbae
+partmoor 0.93.0
+f9d5639c147ac38e7294f4fe35ee4e4342ac922f
 photo, frontcam, cutout, phoneturn (the source from src/av/selfie/ as scripts/strip.mjs leaves it, its exports in one line at the end: bundled with the game, not read online)
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)

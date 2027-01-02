@@ -228,10 +228,18 @@ export default class PhotoMode implements Lens {
 
 		this.isShooting = true;
 		photoFrame.isSharp = true;
-		this.takeIn(FramesToSettle);
+
+		const {isOn} = this.selfie;
+
+		if (isOn) {
+			this.screen.setBusy(true);
+		}
+
+		this.takeIn(FramesToSettle, isOn ? this.selfie.hold() : null);
 	}
 
-	private takeIn(frames: number): void {
+	/** `person` is there in a selfie, and comes when they are cut out */
+	private takeIn(frames: number, person: Promise<void>): void {
 		// a canvas is empty outside of the task that drew it
 		onNextFrame(canvas => {
 			// closed meanwhile
@@ -240,24 +248,46 @@ export default class PhotoMode implements Lens {
 			}
 
 			if (frames > 0) {
-				this.takeIn(frames - 1);
+				this.takeIn(frames - 1, person);
 				return;
 			}
 
-			const picture = composePhoto(canvas, {layers: this.selfie.layers, lines: [this.place, `${PhotoConfig.mark}　${Credit}`], shadow: '#000', blur: 7});
-
-			this.isShooting = false;
 			photoFrame.isSharp = false;
 
-			if (!picture) {
-				this.screen.say('拍不出來，再試一次');
-				return;
-			}
+			if (person) {
+				// the scenery of now; the person may take a few seconds more
+				const scenery = composePhoto(canvas);
 
-			pressed(this.selfie.isOn ? 'selfie-shot' : 'photo-shot');
-			const isSelfie = this.selfie.isOn;
-			photoFile(picture, PhotoConfig.file).then(file => this.screen.show(file, isSelfie), () => this.screen.say('拍不出來，再試一次'));
+				person.then(() => this.finish(scenery, true));
+			} else {
+				this.finish(canvas, false);
+			}
 		});
+	}
+
+	private finish(scenery: HTMLCanvasElement, isSelfie: boolean): void {
+		// closed meanwhile
+		if (this.controls.navigator.lens !== this) {
+			return;
+		}
+
+		const picture = composePhoto(scenery, {layers: this.selfie.layers, lines: [this.place, `${PhotoConfig.mark}　${Credit}`], shadow: '#000', blur: 7});
+		const fail = (): void => this.screen.say('拍不出來，再試一次');
+
+		this.isShooting = false;
+		this.selfie.letGo();
+
+		if (isSelfie) {
+			this.screen.setBusy(false);
+		}
+
+		if (!picture) {
+			fail();
+			return;
+		}
+
+		pressed(isSelfie ? 'selfie-shot' : 'photo-shot');
+		photoFile(picture, PhotoConfig.file).then(file => this.screen.show(file, isSelfie), fail);
 	}
 
 	public close(): void {

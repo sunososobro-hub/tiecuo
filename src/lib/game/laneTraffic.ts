@@ -84,7 +84,8 @@ export interface Track extends Lane {
 	share: number;
 	/**
 	 * Ways through the same junction from other lanes that come too near this one, each with the metres along it from which on
-	 * one has passed this one (#1460); null until somebody asks
+	 * one has passed this one, or, where both lead to the same lane, is far enough ahead to be followed (#1460); null until
+	 * somebody asks
 	 */
 	conflicts: Map<Track, number> | null;
 	/** m/s: how fast one drives through it */
@@ -102,10 +103,11 @@ interface DriverState {
 	speed: number;
 	/** The way through a junction it has been let into */
 	pass: Track | null;
-	/** The one it waits for while others cross, and for how many seconds it has stood at the line with no red light, one green after the other */
+	/** The one it waits for while others cross, and for how many seconds it has stood at the line with no red light */
 	wanted: Track | null;
 	waited: number;
-	isAtRed: boolean;
+	/** The same with the red lights: of those who have waited too long, who goes first (#1460) */
+	stood: number;
 	/** The way it would take if there were room behind the junction. Who leads to the same lane lets it go first in time */
 	crowded: Track | null;
 	/** What `waited` was when it last thought of another way */
@@ -222,7 +224,7 @@ interface Waiting {
 	vehicle: Vehicle;
 	wanted: Track | null;
 	crowded: Track | null;
-	waited: number;
+	stood: number;
 }
 
 const getHeading = ([ax, az]: [number, number], [bx, bz]: [number, number]): number => Math.atan2(bx - ax, bz - az);
@@ -639,13 +641,13 @@ export default class LaneTraffic {
 				vehicle.route ??= {ahead: [], behind: []};
 
 				if (!this.states.has(vehicle)) {
-					this.states.set(vehicle, {speed: Speed, pass: null, wanted: null, waited: 0, isAtRed: false, crowded: null, rethought: 0});
+					this.states.set(vehicle, {speed: Speed, pass: null, wanted: null, waited: 0, stood: 0, crowded: null, rethought: 0});
 				}
 
-				const {pass, wanted, crowded, waited} = this.states.get(vehicle);
+				const {pass, wanted, crowded, waited, stood} = this.states.get(vehicle);
 
 				if ((wanted || crowded) && waited > Patience) {
-					patient.push({vehicle, wanted, crowded, waited});
+					patient.push({vehicle, wanted, crowded, stood});
 				}
 
 				all.push({track, vehicle});
@@ -690,11 +692,13 @@ export default class LaneTraffic {
 			}
 
 			state.wanted = state.crowded = null;
-			state.isAtRed = false;
 
 			const [free, most] = this.getFree(track, vehicle, users, use, scale, patient);
 
-			state.waited = state.pass || state.speed > 0.5 ? 0 : state.waited + (state.isAtRed ? 0 : seconds);
+			const isGoing = state.pass !== null || state.speed > 0.5;
+
+			state.waited = isGoing ? 0 : state.waited + seconds;
+			state.stood = isGoing ? 0 : state.stood + seconds;
 			state.rethought = Math.min(state.rethought, state.waited);
 
 			state.speed = Math.min(state.speed + Pull * seconds, most, Math.sqrt(2 * Brake * Math.max(0, free)));
@@ -767,6 +771,17 @@ export default class LaneTraffic {
 				}
 			}
 
+			// so is whoever comes out of another way into the same lane, and has less to go until there
+			for (const way of piece.way && piece.conflicts ? piece.conflicts.keys() : []) {
+				for (const other of way.next[0] === piece.next[0] ? way.vehicles : []) {
+					const at = start + piece.length - way.length + other.s;
+
+					if (at > 0) {
+						free = Math.min(free, at - half - other.length / 2 - StopGap);
+					}
+				}
+			}
+
 			if (i >= 0 && piece.way && start > 0) {
 				most = Math.min(most, Math.sqrt(piece.pace ** 2 + 2 * Brake * start));
 
@@ -803,7 +818,7 @@ export default class LaneTraffic {
 		const state = this.states.get(vehicle);
 
 		if (!this.isGreen(from)) {
-			state.isAtRed = true;
+			state.waited = 0;
 
 			return false;
 		}
@@ -826,7 +841,7 @@ export default class LaneTraffic {
 		state.wanted = way;
 
 		return !Array.from(way.conflicts).some(([other, past]) => users.get(other)?.some(one => one.vehicle !== vehicle && one.tail < past)) &&
-			!patient.some(({vehicle: one, wanted, crowded, waited}) => one !== vehicle && waited > state.waited &&
+			!patient.some(({vehicle: one, wanted, crowded, stood}) => one !== vehicle && stood > state.stood &&
 				(way.conflicts.has(wanted) || crowded !== null && crowded !== way && crowded.next[0] === way.next[0]));
 	}
 
@@ -951,14 +966,14 @@ function getConflicts(way: Track, scale: number): Map<Track, number> {
 		const gap = isPassing ? Math.min(ConflictGap * scale, way.road.half * 1.8, other.road.half * 1.8) : ConflictGap * scale;
 
 		if (other.before[0] !== way.before[0] && getGap(way.road.points, other.road.points) < gap) {
-			conflicts.set(other, getPast(other, way, gap));
+			conflicts.set(other, other.next[0] === way.next[0] ? other.length - way.length + StopGap : getPast(other, way, gap));
 		}
 	}
 
 	return conflicts;
 }
 
-/** Metres along a way from which on it is no longer near to the other one; its whole length where it leads to the same lane */
+/** Metres along a way from which on it is no longer near to the other one */
 function getPast({road: {points}, length}: Track, other: Track, gap: number): number {
 	const total = getLength(points, 1);
 	let past = length;

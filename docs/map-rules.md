@@ -491,7 +491,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
-**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林還沒有模型（sunososobro-hub/meshmoor#552），先用柳杉和闊葉樹暫代，模型好了改那幾行就換。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
+**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林是另一套貼圖（meshmoor `nature/forest_trees/`），附近（電腦 1,600、手機 1,000 公尺內）有這些林才下載；載到以前、抓不到的時候種 `standIn` 那一行的樹（所以這套沒有隨遊戲附備份，省 3.5 MB）。每種樹的間距在 `woods.spacings`（公尺，沒寫的是 4.5），樹幹多粗、走路會撞到在 `woods.trunks`（半徑，沒寫的是 0.28）。改前改後：[圖](shots/1426.jpg)（#1426）。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
 
 ## 路旁的坡
 
@@ -561,7 +561,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 大小、位置、密度、碰撞照圖磚給的，沒改。四種各自看到才下載；共用一張葉子圖、一張遠景圖。
 - 遠景圖集是一列 4 格，山林的是 8 格：第四格是俯視圖，只有它投影，所以著色器要知道是哪一種（`Plants.ts` 把 4 格的 `uv.y` 加 2）。
 - 遠級、平面圖的亮度要跟前一級接得起來：水稻在 `plantPlacing.ts` 的 `FarTints`，平面圖在 `flatPlants.ts` 的 `tint`。數字是同機位量像素定的，換模型或改光要重量。
-- 平面圖重烤後先看檔案大小：`not-worse files` 跟線上那張比，多一成就紅，而這一關進了 `dev` 才跑（#1352 因此退回）。開 PR 前本機跑 `LIVE=<main 的 checkout> MESHMOOR=<checkout> ONLY=files node tools/promotegate.mjs <資料夾>`。大的多半是透明度（無損存），不是顏色：減階、補葉縫針孔的數字在素材庫 `tools/billboards/bake.mjs` 的 `LIGHT`。
+- 平面圖重烤後先看檔案大小：比線上那張多一成，每天的比較就會開單（#1352 因此退回）。開 PR 前本機跑 `LIVE=<main 的 checkout> MESHMOOR=<checkout> ONLY=files node tools/promotegate.mjs <資料夾>`。大的多半是透明度（無損存），不是顏色：減階、補葉縫針孔的數字在素材庫 `tools/billboards/bake.mjs` 的 `LIGHT`。
 - 改前改後：`docs/shots/1301-farm.jpg`（左改前、右改後；假地圖，`GROVES=1`）。三角形（含影子，WebGL2）：檳榔林 1290 萬 → 247 萬、相思樹林 1259 萬 → 235 萬、水稻田 649 萬 → 142 萬、香蕉園 732 萬 → 189 萬；繪製次數多 1～6 次。
 - 遠景（關霧 `?mist=0`，左起：低模版、第一版平面圖、減重後）：`docs/shots/1301-far-light.jpg`。關霧俯看還看得到一條換級線：遠級模型的樹冠從上面看是平的，平面圖不是；低模版也有。
 
@@ -655,7 +655,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 每一塊地面照這個順序決定，全台一樣。規則在 mapmoor 的 `src/materials.ts`（要改到那邊改，換版見 `mapmoor-release.md`）；哪個材質用哪張貼圖在 `tile3d/groundMaterials.ts`：
 
-1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `dev`、過關自動上線後生效。
+1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `main` 上線後生效。
 2. **物件有 `surface=paving_stones`／`concrete`／`asphalt`**：鋪面、停車場、行人廣場、步道用對應的材質。車道的柏油、水泥本來就照標籤（有標線的版本）；`paving_stones` 的車道改成路磚。自行車道保留自己的顏色。
 3. **沒有標籤**：同一種地面共用的預設材質。
 

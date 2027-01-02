@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {float, floor, Fn, If, mix, mod, renderGroup, select, smoothstep, texture, uniform, vec2, vec3} from 'three/tsl';
 import {ShoreCell, ShoreLand, ShoreSquares} from "~/lib/scenery/shoreLand";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
-import {chooseSea, SeaConfig} from "~/lib/scenery/seaState";
+import {isSurfWanted, SeaConfig} from "~/lib/scenery/seaState";
 
 // Where the waves come ashore (#1400), for all that has to agree about it: the sheet of water (surf.ts), the sea of the tiles, which ends
 // there, and the ground with the sand on it, which goes down below it. Meters, x and z from the pivot. The land itself: shoreLand.ts
@@ -29,21 +29,8 @@ export const SurfPlace = {
 let isPossible: boolean = null;
 
 /** Whether there ever is any on this device. Where not, no shader knows of it */
-export function canSurf(): boolean {
-	return isPossible ??= SeaConfig.surf.on && 'gpu' in navigator && !isWebGLForced(location.search) &&
-		(!isPhone() || SeaConfig.surf.phone || asksForSurf(location.search)) && isAsked(location.search);
-}
-
-const getSurfWish = (search: string): string => new URLSearchParams(search).get('surf');
-/** `?surf=phone`: the surf of a phone, also on a computer, to see what it costs there */
-export const asksForSurf = (search: string): boolean => getSurfWish(search) === 'phone';
-
-/** `?surf=off` leaves it out */
-function isAsked(search: string): boolean {
-	const sea = chooseSea(search, SeaConfig, navigator.webdriver);
-
-	return getSurfWish(search) !== 'off' && sea !== null && (!sea.isLight || asksForSurf(search));
-}
+export const canSurf = (): boolean => isPossible ??= 'gpu' in navigator && !isWebGLForced(location.search) &&
+	isSurfWanted(location.search, SeaConfig, isPhone(), navigator.webdriver);
 
 export function fillSurfPicture({ground, beach, room, share}: ShoreLand): void {
 	const {data} = SurfPlace.picture.image;

@@ -11,14 +11,14 @@ import {groundNoise} from "~/app/three/groundNodes";
 import type {ThreeContext} from "~/app/three/parts";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
 import {getLandDistance, getWaveDepth, getWayOut, WaveReach} from "~/app/three/seaDepth";
-import {asksForSurf, fillSurfPicture, getSurfWater, SurfPlace} from "~/app/three/surfPlace";
+import {fillSurfPicture, getSurfWater, SurfPlace} from "~/app/three/surfPlace";
 import type {SnowedGround} from "~/app/three/snow";
 import {getIslandFloor} from "~/app/terrain/islandLand";
 import getMapmoor from "~/lib/mapmoor";
 import MathUtils from "~/lib/math/MathUtils";
 import {readSeaCells} from "~/lib/scenery/sea";
 import {isUnderSea} from "~/lib/scenery/seaLift";
-import {SeaConfig} from "~/lib/scenery/seaState";
+import {asksForSurf, SeaConfig} from "~/lib/scenery/seaState";
 import {readShoreLand, ShoreCell, ShoreLand, ShoreSquares, workShoreLand} from "~/lib/scenery/shoreLand";
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 
@@ -187,21 +187,24 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 		asked = {x, z, tiles: names};
 		isWorking = true;
 		context.work.add(function* (): Generator<void> {
-			for (const entry of near) {
-				entry.index ??= yield* GroundIndex.build(entry.pieces);
-			}
+			try {
+				for (const entry of near) {
+					entry.index ??= yield* GroundIndex.build(entry.pieces);
+				}
 
-			const next = yield* workShoreLand(
-				{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat)), {bed, rise, calm, runUp}
-			);
+				const next = yield* workShoreLand(
+					{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat)), {bed, rise, calm, runUp}
+				);
 
-			// the picture and its place belong together
-			fillSurfPicture(next);
-			land = next;
-			isWorking = false;
+				// the picture and its place belong together
+				fillSurfPicture(next);
+				land = next;
 
-			if (isOther) {
-				surf?.groundChanged();
+				if (isOther) {
+					surf?.groundChanged();
+				}
+			} finally {
+				isWorking = false;
 			}
 		}, {order: 0, key: 'shore'});
 	};

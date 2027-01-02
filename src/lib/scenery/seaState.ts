@@ -63,3 +63,14 @@ export function chooseSea(search: string, {on, live, state, states, most}: SeaSe
 		state: {...states[named ?? state], most}, isLive: live && !named && (!isDriven || asked.includes('live')), isLight: asked.includes('light')
 	};
 }
+
+/** `?surf=phone`: the surf of a phone, also on a computer, to see what it costs there */
+export const asksForSurf = (search: string): boolean => new URLSearchParams(search).get('surf') === 'phone';
+
+/** Whether waves come ashore on a device that could draw them (#1400). `?surf=off` leaves them out */
+export function isSurfWanted(search: string, settings: SeaSettings, isPhone: boolean, isDriven: boolean = false): boolean {
+	const sea = chooseSea(search, settings, isDriven);
+
+	return settings.surf.on && sea !== null && new URLSearchParams(search).get('surf') !== 'off' &&
+		(asksForSurf(search) || !sea.isLight && (!isPhone || settings.surf.phone));
+}

@@ -13,6 +13,8 @@ import {setViews, Views} from "~/app/three/views";
 const BlockSize = 6 * Config.TileSize;
 /** After what stands on the land, before the land itself (1) */
 const CoverOrder = 0.5;
+/** Meters to a tile from where on its roads are not worth a second drawing: the land under them is a few lines of pixels */
+const CoverReach = 150;
 
 export interface PageOptions {
 	/** For whoever counts what is drawn */
@@ -63,6 +65,8 @@ interface Page {
 	twin: any;
 	/** What each view sees of it. Empty after a change */
 	ranges: Map<Views, number[]>;
+	/** What the twin draws of that, null after a change */
+	covered: number[];
 	/** By where they start */
 	sorted: Lot[];
 	places: Places;
@@ -85,6 +89,8 @@ export interface Lot {
 	isFar?: boolean;
 	/** Its tile is drawn with the other one */
 	isSwapped: boolean;
+	/** Within `CoverReach` */
+	isClose: boolean;
 }
 
 /** Small gaps between two lots are drawn with them, which does no harm but where a tile would be there twice, near and far */
@@ -133,7 +139,7 @@ export default class TilePages {
 			start = page.places.take(count);
 		}
 
-		const lot: Lot = {page, start, count, owner, views: 0, leastHeight: 0, pieces, isFar, isSwapped: false};
+		const lot: Lot = {page, start, count, owner, views: 0, leastHeight: 0, pieces, isFar, isSwapped: false, isClose: false};
 
 		for (const [name, size] of Object.entries(this.options.layout)) {
 			page.mesh.geometry.attributes[name].array.set(arrays[name], start * size);
@@ -235,6 +241,7 @@ export default class TilePages {
 
 		for (const page of this.pages) {
 			let views = 0;
+			let isCovered = false;
 
 			for (const lot of page.sorted) {
 				const {ring, distance, isFlat, leastHeight} = lot.owner;
@@ -246,15 +253,22 @@ export default class TilePages {
 					lot.leastHeight = leastHeight;
 					lot.isSwapped = isSwapped;
 					page.ranges.clear();
+					page.covered = null;
+				}
+
+				if (lot.isClose !== distance < CoverReach) {
+					lot.isClose = !lot.isClose;
+					page.covered = null;
 				}
 
 				views |= seen;
+				isCovered ||= lot.isClose && (seen & 1) > 0;
 			}
 
 			setViews(page.mesh, this.options.castShadow ? views : views & 1);
 
 			if (page.twin) {
-				setViews(page.twin, views & 1);
+				setViews(page.twin, isCovered ? 1 : 0);
 			}
 		}
 	}
@@ -262,24 +276,32 @@ export default class TilePages {
 	private sortLots(page: Page): void {
 		page.sorted = [...page.lots].sort((a, b) => a.start - b.start);
 		page.ranges.clear();
+		page.covered = null;
 	}
 
 	/** Only the tiles this camera sees: a page is three and a half kilometers long, most of it lies behind the player */
 	private chooseRanges(page: Page, camera: any): void {
-		const {geometry} = page.mesh;
 		const view = this.options.getView(camera);
 		let ranges = page.ranges.get(view);
 
 		if (!ranges) {
-			ranges = splitAtSwapped(page.sorted).flatMap(lots => joinRanges(lots
-				.filter(({views}) => (views & view) > 0)
-				.flatMap(lot => lot.pieces && lot.leastHeight > 0 ?
-					lot.pieces.filter(({height}) => height >= lot.leastHeight).map(({start, count}) => ({start: lot.start + start, count})) :
-					[lot])
-			));
+			ranges = this.findRanges(page, ({views}) => (views & view) > 0);
 			page.ranges.set(view, ranges);
 		}
 
+		this.setRanges(page, ranges);
+	}
+
+	private findRanges(page: Page, isSeen: (lot: Lot) => boolean): number[] {
+		return splitAtSwapped(page.sorted).flatMap(lots => joinRanges(lots
+			.filter(isSeen)
+			.flatMap(lot => lot.pieces && lot.leastHeight > 0 ?
+				lot.pieces.filter(({height}) => height >= lot.leastHeight).map(({start, count}) => ({start: lot.start + start, count})) :
+				[lot])
+		));
+	}
+
+	private setRanges({mesh: {geometry}}: Page, ranges: number[]): void {
 		const parts: DrawParts = geometry.userData.parts ??= {};
 		const start = ranges[0] ?? 0;
 
@@ -319,21 +341,23 @@ export default class TilePages {
 			geometry.setAttribute(name, new THREE.BufferAttribute(array, numbers, !isFloat));
 		}
 
-		const create = (own: any, order: number): any => {
+		const create = (own: any, order: number, choose: (camera: any) => void): any => {
 			const mesh = new THREE.Mesh(geometry, own);
 
 			allowAlike(mesh);
 			mesh.frustumCulled = false;
 			mesh.matrixAutoUpdate = false;
 			mesh.renderOrder = order;
-			mesh.onBeforeRender = (_renderer: any, _scene: any, camera: any): void => this.chooseRanges(page, camera);
+			mesh.onBeforeRender = (_renderer: any, _scene: any, camera: any): void => choose(camera);
 			this.scene.add(mesh);
 
 			return mesh;
 		};
-		const mesh = create(material, renderOrder);
-		const twin = cover ? create(cover, CoverOrder) : null;
-		const page: Page = {mesh, twin, places: new Places(size), origin, lots: new Set(), sorted: [], ranges: new Map()};
+		const mesh = create(material, renderOrder, camera => this.chooseRanges(page, camera));
+		const twin = cover ? create(cover, CoverOrder, () => this.setRanges(
+			page, page.covered ??= this.findRanges(page, ({views, isClose}) => isClose && (views & 1) > 0)
+		)) : null;
+		const page: Page = {mesh, twin, places: new Places(size), origin, lots: new Set(), sorted: [], ranges: new Map(), covered: null};
 
 		mesh.name = meshName;
 		mesh.receiveShadow = true;

@@ -34,6 +34,29 @@ test('a cover draws the same corners in the picture before the land, and goes wi
 	expect(scene.children).toEqual([]);
 });
 
+test('only of what lies near: farther off the land below is a few lines of pixels', () => {
+	const {scene, pages} = add(new THREE.MeshBasicMaterial());
+	const far = {...owner, x: 620, distance: 149};
+	const [road, twin] = scene.children as any[];
+	const drawn = (mesh: any): number[] => {
+		pages.update();
+		mesh.onBeforeRender(null, null, {});
+
+		return mesh.geometry.userData.parts.ranges;
+	};
+
+	pages.add(3, far, {position: new Float32Array(9).fill(1)});
+	expect([drawn(road), drawn(twin)]).toEqual([[0, 6], [0, 6]]);
+
+	far.distance = 151;
+	expect([drawn(road), drawn(twin)]).toEqual([[0, 6], [0, 3]]);
+
+	// behind the camera, and only in a shadow map
+	far.distance = 10;
+	far.views = 2;
+	expect([drawn(road), drawn(twin)]).toEqual([[0, 3], [0, 3]]);
+});
+
 test('without one there is one mesh', () => {
 	expect(add().scene.children.length).toBe(1);
 });

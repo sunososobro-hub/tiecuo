@@ -103,7 +103,9 @@ export const AreaNames = [
 	// the trail up the mountain, and the two great figures in its cliffs
 	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs',
 	// the road round the island by the sea, a stretch after another
-	...Array.from({length: 15}, (_, i) => `coast${i + 1}`)
+	...Array.from({length: 15}, (_, i) => `coast${i + 1}`),
+	// the park by the sea, north of the ring road
+	'park'
 ];
 
 const Corners = 8;

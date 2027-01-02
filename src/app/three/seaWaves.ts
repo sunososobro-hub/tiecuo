@@ -132,7 +132,12 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			]);
 
 			Object.assign(Partmoor, part);
-			surf = createShoreSurf(context, tiles, isBySea, (x, z) => readSeaField(field, x, z) > 0);
+			surf = createShoreSurf(context, tiles, {
+				isBySea, isSea: (x, z) => readSeaField(field, x, z) > 0,
+				get known(): SeaField {
+					return field;
+				}
+			});
 		} catch (e) {
 			// the sea stays as it is, and is not asked again
 			console.warn('No waves come ashore', e);

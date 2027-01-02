@@ -60,6 +60,15 @@ test('tetrapods stand in the way of the water and are struck on the side of the 
 	expect(land.faces.filter(({kind, ax}) => kind === 'wall' && Math.abs(ax) < 30)).toEqual([]);
 });
 
+test('a heap out in the sea, with no land near it, is struck on both sides', () => {
+	const armour = [-1, 1].flatMap(z => Array.from({length: 30}, (_, i) => ({x: (i - 15) * 2, z, radius: 1.3, top: 1.7})));
+	const land = work({isSea: () => true, isBelowWall: (x, z) => Math.abs(z) < 3 && Math.abs(x) < 32, getLand: () => -0.15, armour});
+
+	expect(land.hasBeach).toBe(true);
+	expect(readShoreLand(land, 0, -5)).toBeGreaterThan(-2.6);
+	expect(land.faces.some(({ax, bx}) => bx < ax) && land.faces.some(({ax, bx}) => bx > ax)).toBe(true);
+});
+
 test('by rock the water is deep sooner, and it is struck; by sand nothing is', () => {
 	const natural: Partial<ShoreAround> = {isBelowWall: () => false, isHard: () => false, getLand: (_, z) => z < 0 ? -0.15 : z * 0.1};
 	const [rock, sand] = [work({...natural, isRock: () => true}), work(natural)];

@@ -259,7 +259,8 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 			const [x, z] = [(x0 + i) * ShoreCell, (z0 + j) * ShoreCell];
 			const way = readCorner(out, i, j);
 			const land = around.getLand(x, z);
-			const byWall = 1 - smoothstep(ByWall[0], ByWall[1], readCorner(toWall, i, j) * FineCell);
+			const toWallHere = readCorner(toWall, i, j) * FineCell;
+			const byWall = 1 - smoothstep(ByWall[0], ByWall[1], toWallHere);
 			const byRock = (1 - smoothstep(ByRock[0], ByRock[1], readCorner(toRock, i, j) * FineCell)) * (1 - byWall);
 			const mixed = (soft: number[][], steep: number[][], away: number): number => getSeaDepth(away, soft) * (1 - byRock) + getSeaDepth(away, steep) * byRock;
 
@@ -267,7 +268,7 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 
 			if (way > 0) {
 				const floor = around.getFloor(x, z);
-				const slope = mixed(rules.bed, rules.rockBed, way / scale) * (1 - byWall) + getSeaDepth(way / scale, rules.wallBed) * byWall;
+				const slope = mixed(rules.bed, rules.rockBed, way / scale) * (1 - byWall) + getSeaDepth(Math.min(way, toWallHere) / scale, rules.wallBed) * byWall;
 				const depth = Math.max(floor !== null && floor < 0 ? -floor : slope * scale, byWall * rules.wallBed[0][1] * scale);
 
 				ground[at] = Math.min(land, -Math.max(depth, LeastDepth * scale));
@@ -278,16 +279,23 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 			}
 
 			// the water goes on a bit below the edge of a quay, which hides where it ends
-			const isQuay = way <= 0 && readCorner(toWall, i, j) * FineCell < ShoreCell * 1.5;
+			const isQuay = way <= 0 && toWallHere < ShoreCell * 1.5;
 
 			beach[at] = way > 0 ? ground[at] : isQuay ? -rules.wallBed[0][1] * scale : Math.max(land, mixed(rules.rise, rules.rockRise, -way / scale) * scale);
-			quay[at] = isQuay || way > 0 && readCorner(toWall, i, j) * FineCell < ShoreCell * 1.5 ? 1 : 0;
+			quay[at] = isQuay || way > 0 && toWallHere < ShoreCell * 1.5 ? 1 : 0;
 		}
 
 		if (i % RowsAtOnce === RowsAtOnce - 1) {
 			yield;
 		}
 	}
+
+	// a heap far out in the sea is a shore too
+	hasBeach ||= (around.armour ?? []).some(({x, z, top}) => {
+		const [i, j] = [Math.round(x / ShoreCell) - x0, Math.round(z / ShoreCell) - z0];
+
+		return top > Emerged * scale && i >= 0 && j >= 0 && i < Corners && j < Corners && share[i * Corners + j] > 0.5;
+	});
 
 	const hard = new Uint8Array(FineSide ** 2);
 

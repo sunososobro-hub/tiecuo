@@ -99,9 +99,18 @@ const getArmour = ({position, instanceBuffers}: Tile): ArmourBlock[] => (['tetra
 	});
 });
 
-export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles, isBySea: (x: number, z: number) => boolean, isOpenSea: (x: number, z: number) => boolean): ShoreSurf {
+/** The sea all around, places of the map */
+export interface SeaAround {
+	/** A shore that the surf reaches */
+	isBySea(x: number, z: number): boolean;
+	isSea(x: number, z: number): boolean;
+	/** Another object each time more of it is known */
+	readonly known: object;
+}
+
+export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles, around: SeaAround): ShoreSurf {
 	const {look, sound, ...rules} = SeaConfig.surf;
-	const {openReach} = SeaConfig.spray;
+	const {on: hasSpray, openReach} = SeaConfig.spray;
 	const {camera, pivot, view, heights, systemManager} = context;
 	const tier = isPhone() || asksForSurf(location.search) ? 'phone' : 'auto';
 	const center = uniform(new THREE.Vector2());
@@ -110,7 +119,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	let mesh: any = null;
 	let isReady = false;
 	let land: ShoreLand = null;
-	let asked = {x: Infinity, z: Infinity, tiles: ''};
+	let asked = {x: Infinity, z: Infinity, tiles: '', sea: null as object};
 	let isWorking = false;
 	let amount = 0;
 	let sinceLook = Look;
@@ -176,20 +185,25 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			},
 			getLand: (x, z): number => heights.getHeightAt(x, z),
 			isOpen(x, z): boolean {
+				// without it a wall is a place the surf keeps away from
+				if (!hasSpray) {
+					return false;
+				}
+
 				// the same for all that lies so near together
 				const [i, j] = [Math.round(x / OpenStep), Math.round(z / OpenStep)];
 				const key = `${i},${j}`;
 
 				if (!isOpen.has(key)) {
-					isOpen.set(key, isOpenWater(i * OpenStep, j * OpenStep, isOpenSea, OpenFrom, openReach * scale));
+					isOpen.set(key, isOpenWater(i * OpenStep, j * OpenStep, around.isSea, OpenFrom, openReach * scale));
 				}
 
 				return isOpen.get(key);
 			},
-			isRock: (x, z): boolean => getTextureAt(x, z) === T.Rock,
+			isRock: (x, z): boolean => hasSpray && getTextureAt(x, z) === T.Rock,
 			isHouse: (x, z): boolean => collision.getRoofHeight(x, z) !== null,
-			armour: near.flatMap(({tile}) => getArmour(tile)),
-			seaWalls: near.flatMap(({tile: {position, seaWalls}}) => Array.from({length: (seaWalls?.length ?? 0) / 6}, (_, i) => {
+			armour: hasSpray ? near.flatMap(({tile}) => getArmour(tile)) : [],
+			seaWalls: !hasSpray ? [] : near.flatMap(({tile: {position, seaWalls}}) => Array.from({length: (seaWalls?.length ?? 0) / 6}, (_, i) => {
 				const [ax, az, bx, bz, , top] = seaWalls.subarray(i * 6, i * 6 + 6);
 
 				return [ax + position.x, az + position.z, bx + position.x, bz + position.z, top];
@@ -225,13 +239,13 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 		const near = [...tiles.values()].filter(({tile}) => isNear(tile, x, z, reach));
 		const names = near.map(({tile}) => tile.localId).sort().join();
 
-		if (isWorking || !isBySea(x, z) || !heights.isKnown(x, z) || names === asked.tiles && Math.hypot(x - asked.x, z - asked.z) < Drift) {
+		if (isWorking || !around.isBySea(x, z) || !heights.isKnown(x, z) || names === asked.tiles && asked.sea === around.known && Math.hypot(x - asked.x, z - asked.z) < Drift) {
 			return;
 		}
 
 		const isOther = names !== asked.tiles;
 
-		asked = {x, z, tiles: names};
+		asked = {x, z, tiles: names, sea: around.known};
 		isWorking = true;
 		context.work.add(function* (): Generator<void> {
 			try {
@@ -411,7 +425,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			SurfPlace.amount.value = amount;
 			mesh.visible = surf.object.visible = amount > 0;
 
-			if (SeaConfig.spray.on && amount > 0 && land.faces.length > 0 && !isSprayAsked) {
+			if (hasSpray && amount > 0 && land.faces.length > 0 && !isSprayAsked) {
 				createSpray();
 			}
 

@@ -79,7 +79,7 @@
 			"sound": {"least": 0.15, "gap": 1.1, "breaks": 0.5, "near": 12, "same": {"reach": 15, "seconds": 2.2}, "back": {"after": 1.9, "loud": 0.5}}
 		},
 		"spray": {
-			"on": true, "openReach": 350, "look": {"amount": 1, "height": 1, "gentle": 0.18, "far": 46},
+			"on": false, "openReach": 350, "look": {"amount": 1, "height": 1, "gentle": 0.18, "far": 46},
 			"kinds": {"sun": 1, "sky": 1, "wall": {"rough": 0.1}, "rock": {"rough": 0.6, "slope": 0.5}, "armour": {"rough": 1, "slope": 0.9, "thick": 3}}
 		},
 		"offshore": {"on": true, "phone": false, "streaks": 1, "look": {"offshore": 1}},

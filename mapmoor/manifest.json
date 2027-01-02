@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "1acd30f9dacd24ef",
+  "build": "65a730d9000e09fe",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -83,6 +83,7 @@
     "getBuildingParams",
     "getCornerWeights",
     "getDeckEdge",
+    "getDeckOuterEdge",
     "getDeckWalk",
     "getFinerMaterials",
     "getFirstCell",
@@ -101,6 +102,10 @@
     "getLandForm",
     "getLanePaint",
     "getLaneTilesAround",
+    "getMotorwayEdges",
+    "getMotorwayEdgesInSteps",
+    "getMotorwayRules",
+    "getMotorways",
     "getNeighbourTileTypes",
     "getOccupant",
     "getOccupantRules",
@@ -180,9 +185,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 693774,
-      "gzip": 249446,
-      "sha256": "33b55e064ce8f83834d7b5d9385689fe5edbd7ecacdaf856977b561f02f1f6b4"
+      "bytes": 717548,
+      "gzip": 259456,
+      "sha256": "e57e92e68ec3016c0ab05fcadd55cb5c42bfbd5f527f20ccf7faac130c967218"
     },
     "loader.js": {
       "bytes": 8946,
@@ -220,9 +225,14 @@
       "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
     },
     "bridges.d.ts": {
-      "bytes": 10168,
-      "gzip": 3540,
-      "sha256": "e69807cfb399aa0aae0e88547295d086beebe135673c322159652688d1f43665"
+      "bytes": 11967,
+      "gzip": 4138,
+      "sha256": "8650ea9c13d3b08c9dfb9bcdba14932d97245bdb931f30f7b31f74cc5e38172f"
+    },
+    "motorways.d.ts": {
+      "bytes": 5554,
+      "gzip": 2126,
+      "sha256": "2d92aec334e23520bc495a05e18fd5e5d128b0c4d773a981317a4b596ef36131"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,
@@ -230,9 +240,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 772,
-      "gzip": 306,
-      "sha256": "c6242a67a6039fdd7ef958b04c152b5fb750dc44d56f0ebae544f8fa3fd50fdb"
+      "bytes": 804,
+      "gzip": 312,
+      "sha256": "c70e5ddf235ca0582e248025fa15053007739e507773e5e10c842928c0a9af6b"
     },
     "loader.d.ts": {
       "bytes": 3503,

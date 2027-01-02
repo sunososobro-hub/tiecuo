@@ -24,6 +24,32 @@ export interface BridgeRules {
 	 * comes down from a deck of the game's own beside a ramp. Give them to the rules of both kinds of bridges
 	 */
 	apart?: readonly number[];
+	/**
+	 * Lays the decks of motorways smooth (docs/motorways.md): give the same to `getRoadBridges` and `buildBridgeDecks`, `{}` will do. Left out:
+	 * they go up and down with the map and the ground, as all others do
+	 */
+	motorways?: MotorwayDeckRules;
+}
+
+/** All in meters, and all with a usual value */
+export interface MotorwayDeckRules {
+	/** OSM highway values of the carriageways (motorway) and of their ramps (motorway_link) */
+	main?: readonly string[];
+	links?: readonly string[];
+	/** The roundest a deck may bend up or down, 400: radius of the curve its slope changes along */
+	minRadius?: number;
+	/** The same where the ground below leaves no room for that, 120: never less than this */
+	leastRadius?: number;
+	/** Rise per meter at most, 0.06, where the heights to go over and the ends allow it */
+	steepest?: number;
+	/** Bumps shorter than about six times this, 70, are levelled out */
+	reach?: number;
+	/** Carriageways whose edges are no further apart than this, 14, are equally high */
+	sideBySide?: number;
+	/** Of two decks that are one surface the lesser lies this much lower, 0.02, so that neither shows through the other */
+	under?: number;
+	/** Places this far beside the roadway are below the deck too (`isBelow`), 3: its shoulder */
+	shoulder?: number;
 }
 
 /** What people walk and cycle over. `clearance` is that of a boardwalk */
@@ -72,6 +98,9 @@ export interface BridgeSegment {
 	sideB?: [number, number];
 	/** It ends straight across at a and b. Without this its round ends reach half a width farther, a step where a steep ramp bends */
 	square?: boolean;
+	/** Of a motorway, from `getMotorwayEdges`: how much pavement there is beside the roadway at a and at b. As high as the roadway */
+	shoulderRight?: [number, number];
+	shoulderLeft?: [number, number];
 }
 
 /** One bridge that hangs from cables, from bank to bank */
@@ -152,6 +181,9 @@ export interface BridgeMarks {
 	landEnd: number;
 	beside: number;
 	hung: number;
+	/** Only with `motorways` of the rules: a carriageway of a motorway, a ramp of one */
+	motorway: number;
+	motorwayLink: number;
 }
 
 /**
@@ -189,6 +221,8 @@ export declare function createDeckIndex(options?: {segments?: BridgeSegment[]; s
 export declare function getDeckWalk(segment: BridgeSegment, right: number): number;
 /** From the middle of the deck to its edge on the right (1) or the left (-1), at a and at b. `more`: that much further out */
 export declare function getDeckEdge(segment: BridgeSegment, side: number, more?: number): [number, number][];
+/** As `getDeckEdge`, out to the edge of its sidewalk or its shoulder */
+export declare function getDeckOuterEdge(segment: BridgeSegment, side: number, more?: number): [number, number][];
 /**
  * The stretches of one side of a deck (1 or -1) that get a parapet, each as shares of the way from a to b. None where another deck joins
  * or forks off. `index`: one of `createDeckIndex`

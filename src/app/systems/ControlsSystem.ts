@@ -442,6 +442,13 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	/** Through a telescope, 1 without one */
+	public setLens(lens: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.lens = lens;
+		}
+	}
+
 	public get walkPitch(): number {
 		return this.freeNavigator?.pitch ?? 0;
 	}

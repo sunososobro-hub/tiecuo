@@ -291,6 +291,14 @@ export default class Cast {
 			role.costume = this.lighten(role.costume);
 		}
 
+		this.keepPose(role, pose, isWalking, start, shift);
+
+		return man;
+	}
+
+	/** One of `FolkPoses` over and over, or what the legs say */
+	private keepPose(role: Role, pose: string | null, isWalking: boolean, start: number, shift: number): void {
+		const {man} = role;
 		const motion = pose && this.motions[folkMotion(pose)];
 		const doing = motion ? `${pose} ${isWalking}` : null;
 		// what it plays and how far it is; the part has no round of its own
@@ -311,8 +319,6 @@ export default class Cast {
 		} else if (motion && playing.once) {
 			playing.once.t %= motion.seconds;
 		}
-
-		return man;
 	}
 
 	/** Without its finest body: where fifty stand around, the next one does for those close by, and the last for everybody else */
@@ -439,7 +445,7 @@ export default class Cast {
 	}
 
 	/** The player's own body */
-	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
+	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place, pose: string | null = null): void {
 		// the fall says where the body is, until it stands again
 		const at = this.doll ? {...place, x: this.doll.man.x, y: this.doll.man.y, z: this.doll.man.z, turn: this.doll.man.turn} : place;
 		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, at);
@@ -448,6 +454,11 @@ export default class Cast {
 		this.playerBones = (hero ?? this.people.models[look]).bones;
 
 		role.worn = hero?.outfit;
+
+		// sat down on the island (#1194), or up again from there
+		if (pose || role.doing) {
+			this.keepPose(role, pose, false, 0, 0);
+		}
 	}
 
 	/**

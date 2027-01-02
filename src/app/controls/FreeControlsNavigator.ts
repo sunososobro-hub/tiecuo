@@ -248,6 +248,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public pitch: number = MathUtils.toRad(45);
 	/** The dead have hold (#543): one looks about, but goes nowhere */
 	public isHeld: boolean = false;
+	/** Through a telescope (#1194): how many times nearer it all is, and as many times slower the eye goes over it */
+	public lens: number = 1;
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
@@ -1169,7 +1171,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private look(dx: number, dy: number, sensitivity: number): void {
-		const turn = sensitivity * getAimTurn(this.aim);
+		const turn = sensitivity * getAimTurn(this.aim) / this.lens;
 
 		if (sensitivity === TouchSensitivity) {
 			this.fingerTurned += Math.hypot(dx, dy) * turn;
@@ -1656,7 +1658,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateFieldOfView(): void {
 		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov + this.rideWide : 0;
 
-		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
+		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) * this.lens : 1;
 
 		const isChanged = this.camera.minFov !== minFov || this.camera.zoomFactor !== zoom;
 		this.camera.minFov = minFov;

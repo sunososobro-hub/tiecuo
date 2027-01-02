@@ -41,6 +41,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyK', 'push', Story, ['world/story/StoryView.ts']],
 	['KeyX', 'change weapon', Story, ['world/story/StoryView.ts']],
 	['KeyG', 'eat', Story, ['world/story/StoryView.ts']],
+	['KeyG', 'go to a place of the island', ['relax'], ['three/islandPlay.ts']],
 	['KeyG', 'climb', Dead, ['world/infection/ZombieMoves.ts']],
 	['KeyH', 'go home', Story, ['world/story/StoryView.ts']],
 	['KeyH', 'leap', Dead, ['world/infection/Leap.ts']],

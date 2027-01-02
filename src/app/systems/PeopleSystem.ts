@@ -305,6 +305,9 @@ export default class PeopleSystem extends System {
 		say: (line, name): void => this.view.say(line, name)
 	}) : null;
 
+	/** What the player does instead of standing there, one of `FolkPoses`; map units above the sea, and where to (#1194) */
+	public posing: {pose: string; y: number; turn: number} | null = null;
+
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
 		return this.story?.time ?? 0;
@@ -2305,6 +2308,12 @@ export default class PeopleSystem extends System {
 		this.player = {x: body.x, z: body.z, heading};
 
 		if (body.cameraDistance < HideBodyDistance) {
+			return;
+		}
+
+		if (this.posing) {
+			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: this.posing.y, z: body.z, turn: this.posing.turn, scale}, this.posing.pose);
+			this.cast.playerGunPose = null;
 			return;
 		}
 

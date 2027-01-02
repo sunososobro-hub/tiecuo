@@ -37,6 +37,8 @@ const Yield = 0.45;
 /** Paving lies this little above or below where the file has somebody, hills a little more; what is farther is another floor. Meters */
 const FloorReach = 0.45;
 const GroundReach = 1.5;
+/** Nobody sits down on somebody. Meters */
+const SeatRoom = 0.55;
 /** With the eyes on what they do */
 const Absorbed = ['kneel', 'kneelStill', 'toss', 'meditate', 'strike', 'chant', 'bow', 'burn'];
 
@@ -86,6 +88,11 @@ export default class IslandFolk {
 
 	public getDistance(x: number, z: number): number {
 		return Math.hypot(this.me.x - x, this.me.z - z);
+	}
+
+	/** Whether somebody sits there already. The island's own meters */
+	public isTaken(x: number, z: number): boolean {
+		return this.near.some(({place}) => Math.hypot(place.x - x, place.z - z) < SeatRoom);
 	}
 
 	public isHour(hours?: number[]): boolean {

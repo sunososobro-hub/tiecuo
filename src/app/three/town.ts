@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
-import {positionView} from 'three/tsl';
+import {attribute, positionView, texture, uv, vec3} from 'three/tsl';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
+import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
-import {buildModel, fetchReserved, joinPlain, mergePlaced} from "~/app/three/sceneryModels";
+import {buildModel, fetchReserved, joinPlain, lanternLight, mergePlaced} from "~/app/three/sceneryModels";
 import {placeIslandGround} from "~/app/three/islandGround";
 import buildTownWater from "~/app/three/townWater";
 import {buildClouds, townMist} from "~/app/three/townMist";
@@ -32,6 +33,10 @@ const RetryAfter = 30;
 
 /** Meters from the eye: what hangs closer over the street is left out. The camera behind somebody under a lantern saw nothing else */
 const LanternClear = 1.1;
+/** Of its own color what a lantern gives off at night */
+const LanternGlow = 0.95;
+/** The sun sinks below the horizon: they come on over the next four degrees, as the street lamps do */
+const Dusk = 0.07;
 
 /** The map: x to the north, z to the east; the island: x to the east, z to the south */
 const Turn = -Math.PI / 2;
@@ -98,7 +103,10 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 
 	for (const {geometry, material} of model.children) {
 		if (/Lantern$/.test(slot)) {
+			const color = attribute('color', 'vec3').mul(material.map ? texture(material.map, uv()).rgb : vec3(1));
+
 			material.maskNode = positionView.length().greaterThan(LanternClear);
+			material.emissiveNode = color.mul(lanternLight).mul(LanternGlow);
 		}
 
 		const mesh = new THREE.InstancedMesh(geometry, material, places.length);
@@ -300,6 +308,8 @@ export default function createTown(context: ThreeContext): ThreePart {
 	return {
 		update(deltaTime: number): void {
 			placeIslandGround(context.pivot);
+			// the sun's way, so less than 0 is down from above
+			lanternLight.value = THREE.MathUtils.clamp(context.systemManager.getSystem(MapTimeSystem).sunDirection.y / Dusk, 0, 1);
 
 			const camera = context.systemManager.getSystem(SceneSystem).objects.camera.position;
 			const {x, z} = toIsland(camera.x, camera.z);

@@ -396,6 +396,8 @@
 	"styles/modern/realistic/billboards/farm_betel_palm_c.webp": "/library/farm_betel_palm_c.webp",
 	"base/sfx/battle/gong.mp3": "/library/gong.mp3",
 	"base/sfx/fight/crate_knock.wav": "/library/crate_knock.wav",
+	"base/sfx/fight/bowl_clatter.wav": "/library/bowl_clatter.wav",
+	"base/voice/wallman_young/pour_water.mp3": "/library/pour_water.mp3",
 	"styles/modern/realistic/nature/forest/street_tree.glb": "/library/plants/forest/street_tree.glb",
 	"styles/modern/realistic/nature/forest/street_tree_mid.glb": "/library/plants/forest/street_tree_mid.glb",
 	"styles/modern/realistic/nature/forest/street_tree_far.glb": "/library/plants/forest/street_tree_far.glb",

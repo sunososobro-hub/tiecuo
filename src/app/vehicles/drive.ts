@@ -12,6 +12,11 @@ export type VehicleSpec = PartmoorVehicleSpec & {
 	lookBehind?: number;
 	/** Share of the grip that is left beside the road */
 	offRoad?: number;
+	/** Beside the road it slows down to this, m/s, and rolls out this hard, m/s² (#1408) */
+	offSpeed?: number;
+	offDrag?: number;
+	/** Run into something this hard the rider comes off, m/s. Left out: `tuning.game.crashSpeed` */
+	crashAt?: number;
 };
 export type Pose = PartmoorPose;
 export type DriveState = PartmoorDriveState;

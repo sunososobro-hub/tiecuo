@@ -152,8 +152,8 @@ export default class Cast {
 	private readonly deadRoles: WeakMap<object, Role> = new WeakMap();
 	private readonly dolls: PartmoorRagdolls;
 	/** Those on a saddle in this frame */
-	private readonly riders: {role: Role; look: number; place: Saddle}[] = [];
-	private readonly ridingPoses: Map<number, PartmoorSitPose> = new Map();
+	private readonly riders: {role: Role; person: PartmoorPerson; place: Saddle}[] = [];
+	private readonly ridingPoses: Map<object, PartmoorSitPose> = new Map();
 	private player: Role = null;
 	private playerBones: PartmoorPerson['bones'] = null;
 	/** The player's body while it falls, lies and gets up (#529) */
@@ -438,7 +438,30 @@ export default class Cast {
 		role.costume = costume;
 		role.worn = undefined;
 		role.man.look = null;
-		this.riders.push({role, look, place});
+		this.riders.push({role, person, place});
+	}
+
+	/** The player on two wheels, seen from behind (#1408): the same body and clothes that are thrown off. False until it can be drawn */
+	public putPlayerRider(who: object, hero: HeroBody | null, look: number, place: Saddle): boolean {
+		const body = hero ?? this.people.models[look];
+		const person = {...body, tall: body.tall ?? 1} as unknown as PartmoorPerson;
+
+		this.putPlayer(who, hero, look, place);
+
+		const role = this.player;
+		const key = hero ? 'rider hero' : `rider plain ${look}`;
+		let costume = this.costumes.get(key);
+
+		if (!costume) {
+			costume = {...role.costume, mesh: {...role.costume.mesh, position: closeHands(person)}};
+			this.costumes.set(key, costume);
+		}
+
+		role.costume = costume;
+		role.man.look = null;
+		this.riders.push({role, person, place});
+
+		return role.man.ready;
 	}
 
 	/** Somebody of the player's family, each in their own body */
@@ -553,18 +576,17 @@ export default class Cast {
 	}
 
 	private seatRiders(): void {
-		for (const {role: {man}, look, place} of this.riders) {
+		for (const {role: {man}, person, place} of this.riders) {
 			if (!man.ready) {
 				continue;
 			}
 
-			const person = this.people.models[look];
 			// a few dozen sums: no need to keep one for every lean
-			let pose = place.over === undefined ? this.ridingPoses.get(look) : getMotorcyclePose(person, place.over);
+			let pose = place.over === undefined ? this.ridingPoses.get(person.bones) : getMotorcyclePose(person, place.over);
 
 			if (!pose) {
 				pose = getRidingPose(person);
-				this.ridingPoses.set(look, pose);
+				this.ridingPoses.set(person.bones, pose);
 			}
 
 			// no step of its own: it is where the scooter is

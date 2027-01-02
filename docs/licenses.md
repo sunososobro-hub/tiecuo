@@ -14,6 +14,7 @@
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
 | `colors.json`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
+| `partmoor/look/concrete.js` 的近景立體（`concreteClose`、`createConcreteGrit`，#1375） | 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS) `8313d356eb0eb00d8fe7a4a8529641349895d24f`，只有程式，沒有收它的貼圖、字型、影片、圖片；改了什麼寫在 partmoor 的原始檔開頭。聲明在 `partmoor/look/NOTICE`，全文在 `partmoor/look/groundsjs.LICENSE`，網站上是 `/licenses/groundsjs.txt`。遊戲執行時算出來的顆粒圖也是它的衍生物，**不可以放進 meshmoor**（整庫 CC0） | Apache-2.0，Copyright 2026 Max Liebscher | 可，附聲明和全文 |
 | `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118），打包時改它的載入方式（`abyssal-garden/README.md`）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
@@ -27,6 +28,7 @@
 - 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄、車站在 `base/textures/railway/`，地磚在 `base/textures/paving/`，CC0）。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
+- `src/resources/landmarks/`（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬。同一個 commit，`tools/train/landmarks.py` 呼叫對方自己的 `scene_parser.py`、`renderer.py` 轉出來；形狀 MIT，平面位置 © OpenStreetMap contributors（ODbL）。一樣沒有收對方的圖：水泥用 meshmoor 的（CC0），其他是純色，木馬、星芒的輪廓是自己寫的。
 
 起站代號（網址 `?train=<代號>` 直接站在那站月台；只寫 `?train` 從關渡開始；清單在 `src/resources/config.json` 的 `train.starts`）：
 

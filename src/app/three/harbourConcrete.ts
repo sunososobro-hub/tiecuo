@@ -1,11 +1,14 @@
 // The old concrete of harbours (#1334): quays, the tops of breakwaters, the wall down to the water and the wall against the sea. Its picture has the
 // stones and the small cracks (meshmoor `concrete_aged`), partmoor `concrete` the stains, worn places, joints, water, streaks and moss. All numbers
-// are "materials.quay", "breakwater", "quayWall" and "seaWall" of config.json (docs/tuning.md). Concrete before houses is not drawn here
+// are "materials.quay", "breakwater", "quayWall" and "seaWall" of config.json (docs/tuning.md). Concrete before houses is not drawn here.
+// Close to the camera joints go down, edges are broken and stones stick out (#1375, `concreteClose`, partly rewritten from GroundsJS, Apache-2.0)
+import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {float, select, smoothstep, vec2, vec3} from 'three/tsl';
+import {cameraPosition, float, mix, positionWorld, select, smoothstep, vec2, vec3} from 'three/tsl';
 import {GroundPlace, groundNoise, groundTexture} from "~/app/three/groundNodes";
 import {isPhone} from "~/app/three/engineChoice";
 import {MaterialScale} from "~/app/three/materialScale";
+import {HarbourPatternSize} from "~/app/three/harbourPattern";
 
 /** One repeat of the picture. Meters */
 const PictureSize = 3;
@@ -32,6 +35,21 @@ const colour = ({red, green, blue}: {red: any; green: any; blue: any}): any => (
 );
 /** A phone draws fewer sizes of each pattern and leaves out the finest layers */
 const getQuality = (): 'low' | 'high' => isPhone() ? 'low' : 'high';
+/** What lies in the joints, times `quay.seamShade` and `quay.openShade` */
+const SeamDirt = [1, 0.97, 0.9];
+/** The sun's shade in a joint darkens all of the colour: the light that comes from the sky is still there */
+const SunShare = 0.75;
+
+let grit: any = null;
+/** Stones and soft noise, worked out here once for the whole game: 2.8 MB of the graphics card, nothing to download. Apache-2.0, as what it comes from */
+const getGrit = (): any => grit ??= Partmoor.createConcreteGrit(THREE);
+
+/** Where a pixel is in the pattern of harbours, see `toHarbourPattern`. meters: from the pivot */
+export function getHarbourPlace(place: GroundPlace, meters: any, {harbourOffset}: {harbourOffset: any}): GroundPlace {
+	const at = meters.add(harbourOffset).toVar();
+
+	return {...place, at: at.sub(at.div(HarbourPatternSize).add(0.5).floor().mul(HarbourPatternSize)).toVar()};
+}
 
 /** What the material has read already, once and with the UV of the map */
 export interface PlainPicture {
@@ -55,24 +73,45 @@ function readPictures(
 	};
 }
 
-/** Lying concrete. May stand inside an If(), as long as `place` is made outside. wetness: `view.wetness`, as on the roads; isSea: on top of a sea wall */
-export function getHarbourFloor(pictures: Pictures, place: GroundPlace, isBreakwater: any, wetness: any, plain: PlainPicture, isSea: any = false): Concrete {
+/**
+ * Lying concrete. May stand inside an If(), as long as the derivatives of `place` are made outside. wetness: `view.wetness`, as on the roads
+ * @param isSea on top of a sea wall
+ * @param near the sun, where it is also to be drawn close by. Not on phones: a pixel there would read the pictures up to five times more
+ */
+export function getHarbourFloor(
+	pictures: Pictures, ground: GroundPlace, isBreakwater: any, wetness: any, plain: PlainPicture,
+	{isSea = false, near = null}: {isSea?: any; near?: {sun: any; sunlit: any}} = {}
+): Concrete {
 	const {quay, breakwater, seaWall} = MaterialScale;
 	const phone = isPhone();
-	const picture = readPictures(pictures, place, plain);
 	const only = (share: any): any => isBreakwater === false ? 1 : select(isBreakwater, share, 1);
-	const {color, roughness, slope, water} = kit().concreteFloor({at: place.at, pixel: place.pixel, wetness}, {
-		quality: getQuality(), roughness: picture.roughness, tone: quay.tone,
+	// both layers have to be told the same about the joints, or they come out in two places
+	const joints = {
+		turn: quay.turn, seamEvery: [quay.seamX, quay.seamZ], seamColor: vec3(...SeamDirt).mul(quay.seamShade),
+		gap: quay.gap, gapColor: vec3(...SeamDirt).mul(quay.openShade)
+	};
+	const close = near && !phone ? kit().concreteClose({
+		...ground, grit: getGrit(), view: cameraPosition.sub(positionWorld).normalize(), sun: near.sun
+	}, {
+		...joints, grain: quay.grain, bare: quay.bare.mul(only(breakwater.bare)).min(1), gapDepth: quay.gapDepth, chip: quay.chip, step: quay.step,
+		corner: quay.corner, cornerDrop: quay.cornerDrop, crack: quay.crack
+	}) : null;
+	const place = close ? {...ground, at: close.at} : ground;
+	const picture = readPictures(pictures, place, plain);
+	const {color, roughness, slope, water} = kit().concreteFloor({at: place.at, pixel: place.pixel, wetness, ...(close && {close})}, {
+		...joints, quality: getQuality(), roughness: picture.roughness, tone: quay.tone,
 		stain: quay.stain.mul(only(breakwater.stain)).min(1), stainSize: quay.stainSize, stainShare: quay.stainShare,
+		stainEdge: quay.stainEdge, stainStretch: quay.stainStretch,
 		standing: quay.standing,
 		// with these a phone would take longer than with the old concrete
 		worn: phone ? 0 : quay.worn.mul(only(breakwater.worn)).min(1),
 		ring: phone ? 0 : quay.ring, salt: phone ? 0 : quay.salt, patch: phone ? 0 : quay.patch,
-		seam: phone ? 0 : quay.seam, seamEvery: [quay.seamX, quay.seamZ], turn: quay.turn
+		seam: phone ? 0 : quay.seam, open: phone ? 0 : quay.seam
 	});
+	const sunny = close ? mix(1, close.lit, near.sunlit.mul(SunShare)) : 1;
 
 	return {
-		color: picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color),
+		color: picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color).mul(sunny),
 		roughness,
 		bump: picture.bump.mul(quay.normal).mul(water.oneMinus()).sub(slope)
 	};

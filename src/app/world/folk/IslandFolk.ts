@@ -93,6 +93,8 @@ export default class IslandFolk {
 	public held: HeldThing[] = [];
 	/** The player, in the island's own meters, and the hour there */
 	public me: {x: number; z: number} = {x: Infinity, z: Infinity};
+	/** Nobody says anything for now */
+	public isHushed: boolean = false;
 	private hour: number = 12;
 
 	public constructor(private readonly ground: FolkGround) {}
@@ -264,7 +266,7 @@ export default class IslandFolk {
 	private talk(x: number, z: number, up: number, deltaTime: number): void {
 		this.talkWait -= deltaTime;
 
-		if (this.talkWait > 0) {
+		if (this.talkWait > 0 || this.isHushed) {
 			return;
 		}
 

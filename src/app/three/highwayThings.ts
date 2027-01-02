@@ -12,7 +12,7 @@ import {isPhone} from "~/app/three/engineChoice";
 import HighwayClearing from "~/app/three/highwayClearing";
 import HighwayWords, {SignGlow, WordsPlate} from "~/app/three/highwayWords";
 import {PoolSides, StreetPower} from "~/app/three/streetLights";
-import createSurface from "~/app/three/train/surfaces";
+import type {Surface} from "~/app/three/train/surfaces";
 import {setViews} from "~/app/three/views";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getHighwayRules} from "~/app/world/bridgeRules";
@@ -62,6 +62,8 @@ const Models = {
 } as unknown as Record<StandModel, Model>;
 const Names = Object.keys(Models) as StandModel[];
 const Levels = ['', '_mid', '_far'];
+/** The level that comes with the game */
+const Bundled = '_mid';
 
 /** A phone shows the finer ones half as far */
 const ReachOnPhone = 0.6;
@@ -127,7 +129,7 @@ function mirror(glb: GLBGeometry): GLBGeometry {
 	return turned;
 }
 
-function createMaterials(scale: any, night: any, power: any): {looks: Record<Look, any>; request: () => void} {
+function createMaterials({material: {map, normalMap, roughnessMap}}: Surface, scale: any, night: any, power: any): Record<Look, any> {
 	const {attribute, cameraViewMatrix, cross, float, normalize, positionGeometry, texture, uv, varying, vec2, vec3, vec4} = TSL;
 	const way = attribute('way', 'vec3');
 	const out = normalize(vec3(way.z.negate(), 0, way.x));
@@ -144,8 +146,6 @@ function createMaterials(scale: any, night: any, power: any): {looks: Record<Loo
 		return material;
 	};
 
-	const wall = createSurface('viaduct_parapet');
-	const {map, normalMap, roughnessMap} = wall.material;
 	const along = varying(normalize(way));
 	const bump = normalMap ? texture(normalMap, uv()).xy.mul(2).sub(1) : vec2(0);
 	const concrete = create({}, normal.add(along.mul(bump.x)).add(cross(normal, along).mul(bump.y)).normalize());
@@ -165,19 +165,21 @@ function createMaterials(scale: any, night: any, power: any): {looks: Record<Loo
 	lamp.colorNode = vec4(1, 0.96, 0.88, 1);
 	lamp.emissiveNode = vec3(1, 0.8, 0.5).mul(power).mul(4);
 
-	return {looks: {concrete, steel, sign, lamp}, request: wall.request};
+	return {concrete, steel, sign, lamp};
 }
 
-export default async function createHighwayThings(context: ThreeContext): Promise<ThreePart> {
+/** @param wall the concrete of the barriers, which the viaducts of the train have too */
+export default async function createHighwayThings(context: ThreeContext, wall: Surface): Promise<ThreePart> {
 	const {systemManager, work} = context;
 	const rules = getHighwayRules(location.search);
 	const isSmall = isPhone();
 	const reach = isSmall ? ReachOnPhone : 1;
 	/** `night`: 1 once the sun is down. `power`: the same where the lamps burn */
 	const [scale, night, power] = [1, 0, 0].map(value => TSL.uniform(value));
-	const {looks, request} = createMaterials(scale, night, power);
-	const loaded = Names.map(name => Promise.all(Levels.map(async level =>
-		parseGLB(await ModelLibrary.loadRemote(`${Folder}${Models[name].file}${level}.glb`)))));
+	const looks = createMaterials(wall, scale, night, power);
+	const load = async (file: string, level: string): Promise<GLBGeometry> => parseGLB(await ModelLibrary.loadRemote(`${Folder}${file}${level}.glb`, level !== Bundled));
+	// without the library there is only the middle one
+	const loaded = Names.map(name => Promise.all(Levels.map(level => load(Models[name].file, level).catch(() => load(Models[name].file, Bundled)))));
 	const words = new HighwayWords(night);
 	const fetchOwn = async <T>(file: string): Promise<T> => {
 		const response = await fetch(`./${file}`);
@@ -194,7 +196,7 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 	const clearing = new HighwayClearing(context.heights);
 	let signs: HighwayData = null;
 
-	request();
+	wall.request();
 
 	const createBatch = (glb: GLBGeometry, room: number, level: number): Batch => {
 		const create = (size: number): any => {
@@ -372,7 +374,7 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 				yield* putLights(camera);
 			}
 
-			yield* clearing.fill(edges, meter);
+			yield* clearing.fill(edges);
 		} finally {
 			drawn = version;
 			isBusy = false;

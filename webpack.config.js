@@ -66,7 +66,9 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\// // browser modules, copied as they are
+				exclude: /^street\//, // browser modules, copied as they are
+				// the second time it finds what the first one left over: 3 KB less to download (#1440)
+				terserOptions: {ecma: 2020, compress: {passes: 2}}
 			})
 		]
 	},

@@ -21,6 +21,7 @@ import Menu from "~/app/menu/menuState";
 import session from "~/app/duel/session";
 import gameHud from "~/app/gameHud";
 import sideways from "~/app/sideways";
+import {isStoryMode, storyRestart} from "~/app/storyMode";
 import {GameName} from "~/app/title";
 import {canFly, isHudHidden} from "~/app/firstVersion";
 import {getKeys} from "~/app/ui/keyHelp";
@@ -71,6 +72,21 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 	// where one is as the menu opens, and what that place is called (the columns of a wide screen, partmoor#152)
 	const view = useRef<Viewpoint | null>(null);
 	const area = useRef('');
+	/** 「重新開始劇本」 has been tapped: once more to mean it (#1148) */
+	const isRestarting = useRef(false);
+	// in the survival story nobody is taken elsewhere: that would skip the drive and the petrol (#1148)
+	const isStory = (): boolean => isStoryMode && Menu.mode === 'zombie';
+	const restart = (): PartmoorMenuItem[] => {
+		const ask = (is: boolean): void => {
+			isRestarting.current = is;
+			menu.current.refresh();
+		};
+
+		return isRestarting.current ? [
+			{label: '確定重新開始？進度會清掉', keep: true, stat: 'story-restart-yes', onClick: (): void => storyRestart.run?.()},
+			{label: '不要，留著', keep: true, stat: 'story-restart-no', onClick: (): void => ask(false)}
+		] : [{label: '重新開始劇本', keep: true, stat: 'story-restart', onClick: (): void => ask(true)}];
+	};
 	const travel = useRef<((lat: number, lon: number) => Promise<void>) | null>(null);
 	// what the menu asks for when it is drawn: always of the newest render
 	const latest = useRef<PartmoorMenuOptions>(null);
@@ -82,13 +98,14 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 			const {view: look, sound} = tools();
 
 			// with the search box on the screen the place to go to would be there twice (#1084); in the columns it has its own
-			return [look, sound, desk && {node: boxes.full}, !desk && isHudHidden && {node: boxes.goTo}];
+			return [look, sound, desk && {node: boxes.full}, !desk && isHudHidden && !isStory() && {node: boxes.goTo}];
 		},
 		more: ({desk} = {desk: false}): PartmoorMenuItem[] => [
 			{label: '回主選單', stat: 'nav-home', onClick: (): void => Menu.reopen()},
+			...(isStory() ? restart() : []),
 			{label: '設定', stat: 'nav-settings', onClick: (): void => onWindow('settings')},
 			tools().shot,
-			devTools && {label: '收藏地點', onClick: (): void => onWindow('savedPlaces')},
+			devTools && !isStory() && {label: '收藏地點', onClick: (): void => onWindow('savedPlaces')},
 			{label: '關於', stat: 'nav-about', onClick: (): void => onWindow('info')},
 			!desk && {node: boxes.full},
 			!desk && {node: boxes.here}
@@ -96,8 +113,8 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 		panels: {
 			nav: {
 				compass: () => view.current && {heading: view.current.heading, text: area.current},
-				items: (): PartmoorMenuItem[] => [{node: boxes.here}, {node: boxes.goTo}],
-				places: (): PartmoorMenuItem[] => nearestPlaces(config.places, view.current).map(({name, lat, lon}) => ({
+				items: (): PartmoorMenuItem[] => [{node: boxes.here}, !isStory() && {node: boxes.goTo}],
+				places: (): PartmoorMenuItem[] => nearestPlaces(isStory() ? [] : config.places, view.current).map(({name, lat, lon}) => ({
 					label: name, keep: true, stat: 'goto-quick', onClick: (): void => {
 						travel.current?.(lat, lon);
 					}
@@ -153,6 +170,8 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 	}, []);
 
 	useEffect(() => {
+		isRestarting.current = false;
+
 		if (!isOpen) {
 			menu.current.close();
 			return;
@@ -188,7 +207,7 @@ const GameMenu: React.FC<GameMenuProps & {pause: ReturnType<typeof Partmoor.crea
 	}
 
 	return <>
-		{createPortal(<GoToPlace
+		{!isStory() && createPortal(<GoToPlace
 			// the map is only fetched and the person only lands while the game runs
 			onStart={(): void => pause.remove('menu')}
 			onFail={(): void => {

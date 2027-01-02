@@ -56,7 +56,8 @@ export const GroundMaterials: GroundMaterial[] = [
 		name: '水', ids: [T.Water, T.Shore], terrain: [], textures: [], places: ['河、湖、海、池塘和岸邊；沒有貼圖檔，波紋由 partmoor 算']
 	},
 	{name: '路面白漆', ids: [T.RoadPaint], terrain: [], textures: [], places: ['斑馬線、停止線、停車格；沒有貼圖，程式畫']},
-	{name: '路面紅漆', ids: [T.RedPaint], terrain: [], textures: [], places: ['路緣紅線；沒有貼圖，程式畫']},
+	{name: '路面紅漆', ids: [T.RedPaint], terrain: [], textures: [], places: ['路緣紅線，台北有路緣石的漆在石頭上；沒有貼圖，程式畫']},
+	{name: '路面黃漆', ids: [T.YellowPaint], terrain: [], textures: [], places: ['路緣黃線，只有台北有圖資；沒有貼圖，程式畫']},
 	own('修剪草皮', T.ManicuredGrass, ['公園、草坪類用地', '分隔島的草']),
 	own('花園', T.Garden, ['leisure=garden']),
 	own('工地土', T.Soil, ['construction、brownfield、蓋到一半的房子'], {recipe: 'soil', look: 'site'}),

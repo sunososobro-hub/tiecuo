@@ -13,7 +13,7 @@ import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {StairRules} from "../../../../mapmoor/roads";
-import {setFilledWoods, setForestTypes} from "~/lib/tile-processing/vector/providers/vectorReader";
+import {setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import {getGameParams} from "~/app/world/worker/gameHooks";
@@ -71,6 +71,7 @@ class WorkerInstance {
 				showIsland(data.hasIsland);
 				setFilledWoods(data.filledWoods === true);
 				setForestTypes(data.forestTypes === true);
+				setKerbPaint(data.kerbPaint === true);
 
 				this.fetchTile(
 					x,

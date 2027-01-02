@@ -141,7 +141,15 @@ const Ranges = {
 		motoShare: [0.05, 0, 1],
 		motoMountainShare: [0.3, 0, 1],
 		// of the bays of parking lots (#1324), how many have a car in them
-		parkedShare: [0.45, 0, 1]
+		parkedShare: [0.45, 0, 1],
+		// motorways (#1438): metres of road for each vehicle, m/s on the road itself and on its ramps, how fast a big one
+		// goes of that, m/s² at which they brake, and the seconds they stay behind the one before them
+		motorwaySpacing: [45, 15, 5000],
+		motorwaySpeed: [26.4, 8, 40],
+		rampSpeed: [13.9, 5, 30],
+		heavyPace: [0.87, 0.3, 1],
+		motorwayBrake: [5, 2, 10],
+		motorwayGap: [0.9, 0.3, 4]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them
@@ -274,6 +282,11 @@ const MaterialRanges = {
 	terrain: {...Bumpy, grime: Scale},
 	ground: {...Bumpy, grime: Scale},
 	road: Bumpy,
+	// how the asphalt has aged (#282, app/three/roadWear.ts): 1 is an old street, 0 none of it. Motorways and their ramps are kept well (#1443)
+	roadWear: {piece: Scale, seam: Scale, track: Scale, oil: Scale, repair: Scale, crack: Scale, edge: Scale},
+	motorwayWear: {
+		piece: [0.3, 0, 3], seam: [0, 0, 3], track: [0.35, 0, 3], oil: [0, 0, 3], repair: [0, 0, 3], crack: [0, 0, 3], edge: [0, 0, 3]
+	},
 	paint: Rough,
 	water: Bumpy,
 	house: {...Metal, grime: Scale},

@@ -20,6 +20,9 @@ import StreetDead, {BodyRoom, FieldCell, StreetNow, StreetPlace} from "./StreetD
 // A whole night before the player's house as the map code builds it: the rules, the herd and the door together
 
 const scenario = getSurvival();
+// a fixed spot, wherever outbreak.json has the house: which of the dead comes by a door in the night depends on where the house stands,
+// and a night slept through is only the same as one lain awake when none of them does while somebody waits there
+Object.assign(scenario.outbreak.home, {lat: 25.117100, lon: 121.492738, facing: 17, from: [90, 303]});
 const frame = getHouseFrame(scenario.outbreak.home);
 const {scale} = frame;
 const Ground = 20;

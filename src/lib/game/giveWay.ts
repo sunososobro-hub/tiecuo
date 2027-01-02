@@ -66,12 +66,12 @@ export const isAsked = (own: Footprint, plea: Plea | null, scale: number): boole
 export function giveWay(
 	vehicle: Vehicle, own: Footprint, plea: Plea | null, others: readonly Shown[], roomBehind: () => number, seconds: number, scale: number
 ): boolean {
-	const aside = vehicle.aside ?? 0;
+	const aside = vehicle.gaveWay ?? 0;
 
 	if (isAsked(own, plea, scale)) {
 		// along the road, either way: each to its own right. Across it that would only be farther in the way
 		if (Math.abs(Math.cos(own.heading - plea.heading)) > 0.5) {
-			vehicle.aside = Math.min(plea.aside, aside + Sideways * seconds);
+			vehicle.gaveWay = Math.min(plea.aside, aside + Sideways * seconds);
 
 			return true;
 		}
@@ -101,10 +101,10 @@ export function giveWay(
 		const back = {...own, x: own.x + Math.cos(own.heading) * shift, z: own.z - Math.sin(own.heading) * shift};
 
 		if (!others.some(other => other.vehicle !== vehicle && isOverlapping(back, other, scale, Back) && !isOverlapping(own, other, scale, 0))) {
-			vehicle.aside = next;
+			vehicle.gaveWay = next;
 		}
 
-		return vehicle.aside > 0;
+		return vehicle.gaveWay > 0;
 	}
 
 	return false;

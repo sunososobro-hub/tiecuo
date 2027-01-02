@@ -1,0 +1,100 @@
+name: daily
+# Once a day: the live site against what was live the day before, on one machine in turns (tools/promotegate.mjs, docs/perf-gate.md).
+# And all the tests. Holds nothing. What is worse twice in a row opens an issue that names the merges in between; otherwise not a word.
+on:
+  schedule:
+    - cron: '23 20 * * *' # 04:23 in Taiwan
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      now: ${{ steps.find.outputs.now }}
+      before: ${{ steps.find.outputs.before }}
+    steps:
+      - id: find
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/pages/projects/tiecuo
+        run: |
+          cf() { curl -sS --fail-with-body --retry 3 -H "Authorization: Bearer $TOKEN" "$@"; }
+          now=$(cf "$PROJECT" | jq -r .result.canonical_deployment.deployment_trigger.metadata.commit_hash)
+          yesterday=$(date -u -d '24 hours ago' +%FT%T) before=""
+          for page in $(seq 20); do
+            before=$(cf "$PROJECT/deployments?env=production&per_page=25&page=$page" | jq -r --arg at "$yesterday" '[.result[]
+              | select(.latest_stage.name == "deploy" and .latest_stage.status == "success" and .created_on < $at).deployment_trigger.metadata.commit_hash][0] // empty')
+            [ -z "$before" ] || break
+          done
+          echo "$before -> $now" | tee -a "$GITHUB_STEP_SUMMARY"
+          test -n "$before"
+          printf 'now=%s\nbefore=%s\n' "$now" "$before" >> "$GITHUB_OUTPUT"
+  compare:
+    needs: versions
+    if: needs.versions.outputs.now != needs.versions.outputs.before
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [files, game, enter]
+    env:
+      NO_LINT: '1'
+      ONLY: ${{ matrix.part }}
+      LIVE: live
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.versions.outputs.now }}', fetch-depth: 0, filter: 'blob:none' }
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.versions.outputs.before }}', path: live }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: (cd live && npm ci && npm run build) && npm ci && npm run build
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      # Twice, so that one slow spell of the machine opens no issue
+      - id: compare
+        run: |
+          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
+          node tools/promotegate.mjs against/first || node tools/promotegate.mjs against/again
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'against-yesterday-${{ matrix.part }}', path: against, retention-days: 14, if-no-files-found: ignore }
+      - name: Tell
+        if: failure() && steps.compare.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 【效能】正式站比前一天差（${{ matrix.part }}）
+          LABELS: P1,bug
+          BEFORE: ${{ needs.versions.outputs.before }}
+          NOW: ${{ needs.versions.outputs.now }}
+        run: |
+          # no result: it broke before it measured, which the red run shows
+          worse=$(jq -r '.worse[] | "- \(.)"' against/again/result.json)
+          body="連兩次都量到變差：
+
+          $worse
+
+          前一天 $BEFORE，現在 $NOW。數字和圖：$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          這段時間合進來、碰得到遊戲的：
+          $(git log --first-parent -m --format='- %s（%b）' "$BEFORE..$NOW" -- $([ "$ONLY" = files ] && echo src/resources || echo src partmoor mapmoor) | grep -v '^$' | head -60)"
+          sed 's/^          //' <<<"$body" | bash .github/tell.sh
+  # A pull request leaves the slow tests out where it does not touch what they look at (tools/slow-tests.js)
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test -- --maxWorkers=100%
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 【測試】每天的全套測試有紅
+          LABELS: P1,bug
+        run: echo "$GITHUB_SHA 紅了，看 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 的 tests。修好就關這張。" | bash .github/tell.sh

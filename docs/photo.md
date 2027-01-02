@@ -30,9 +30,10 @@
 | `src/app/photo/PhotoMode.ts` | 進出、快門、縮放、按鍵；按了相機鈕才下載 |
 | `src/app/photo/PhotoScreen.ts`、`.scss` | 按鈕和剛拍的照片 |
 | `src/app/photo/Selfie.ts`、`SelfiePanel.ts` | 自拍：開關鏡頭、每格去背和疊圖；按鈕和說明 |
+| `src/app/photo/portraitPart.ts` | 出圖的去背，partmoor `portrait`：不隨網站打包，跟它要的模型一起下載；鎖一個 commit、比對雜湊。換版改這裡的網址和雜湊，`tools/selfie.play.js` 那行也要改 |
 | `src/app/photo/lens.ts` | 鏡頭的約定：`FreeControlsNavigator` 每格收尾問一次，走路和坐車都經過。鏡頭移開的距離算在 `boom` 裡，所以人站在哪、別的系統看到的都不變 |
 | `src/lib/photo/` | 地名、縮放的換算、設定值、自拍時鏡頭站哪（`selfieView.ts`） |
-| `partmoor/selfie/` | partmoor 的 `photo`（出圖、小字、下載、人像圖層）、`frontcam`（前鏡頭）、`cutout`（預覽的去背和邊緣）、`portrait`（出圖的去背）、`phoneturn`（轉手機），隨網站打包，不走線上版 |
+| `partmoor/selfie/` | partmoor 的 `photo`（出圖、小字、下載、人像圖層）、`frontcam`（前鏡頭）、`cutout`（預覽的去背和邊緣）、`phoneturn`（轉手機），隨網站打包，不走線上版 |
 
 快門會先用這台裝置最清楚的解析度畫幾格（`photoFrame.isSharp`，不管當時畫質降到哪一級），再存下一格：`screenshot.ts` 的 `onNextFrame` 在畫完的同一段程式裡交出畫布，晚一點讀就是黑圖。WebGPU 和 WebGL2 都走這裡。
 

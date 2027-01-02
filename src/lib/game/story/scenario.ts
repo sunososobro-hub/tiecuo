@@ -10,6 +10,7 @@ import {findKnockMistakes, KnockNumbers} from "./knocks";
 import {findPatrolMistakes, PatrolNumbers} from "./patrol";
 import {findSleepMistakes, SleepNumbers} from "./sleep";
 import {DeadNumbers, findDeadMistakes} from "./streetDead";
+import {findSkyMistakes, SkyNumbers} from "./sky";
 import {findTownMistakes, TownNumbers} from "./town";
 import {findTrunkMistakes, TrunkNumbers} from "./trunk";
 
@@ -109,6 +110,8 @@ export interface Outbreak {
 	dead: DeadNumbers;
 	/** Shops, water, light and cars as it all goes down (W6) */
 	town: TownNumbers;
+	/** The weather, day by day */
+	weather: SkyNumbers;
 	/** The boots of cars, sleeping, and the neighbourhood watch (W8) */
 	trunk: TrunkNumbers;
 	sleep: SleepNumbers;
@@ -156,7 +159,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'trunk', 'sleep', 'patrol', 'guide', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'weather', 'trunk', 'sleep', 'patrol', 'guide', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -274,7 +277,7 @@ export function findMistakes(outbreak: any, stages: any, events: any, goals?: an
 	}
 
 	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead), ...findTownMistakes(outbreak?.town, stageIds),
-		...findTrunkMistakes(outbreak?.trunk), ...findSleepMistakes(outbreak?.sleep), ...findPatrolMistakes(outbreak?.patrol), ...findGuideMistakes(outbreak?.guide));
+		...findSkyMistakes(outbreak?.weather), ...findTrunkMistakes(outbreak?.trunk), ...findSleepMistakes(outbreak?.sleep), ...findPatrolMistakes(outbreak?.patrol), ...findGuideMistakes(outbreak?.guide));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

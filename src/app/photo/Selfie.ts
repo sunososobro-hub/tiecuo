@@ -1,10 +1,10 @@
 import {CameraOff, CameraTrouble, createFrontCam} from '../../../partmoor/selfie/frontcam.js';
 import {createCutout, CutoutLook} from '../../../partmoor/selfie/cutout.js';
-import {createPortrait, portraitTrouble} from '../../../partmoor/selfie/portrait.js';
 import {createFigure, PhotoLayer, sceneTone} from '../../../partmoor/selfie/photo.js';
 import {createPhoneTurn} from '../../../partmoor/selfie/phoneturn.js';
 import type {Aim, View} from "./lens";
 import type PhotoScreen from "./PhotoScreen";
+import {loadPortraitPart, Portrait} from "./portraitPart";
 import SelfiePanel from "./SelfiePanel";
 import {getGameStorage} from "~/app/debug";
 import {pressed} from "~/app/playStats";
@@ -40,7 +40,7 @@ export default class Selfie {
 	private readonly camera = createFrontCam({onClose: why => this.cameraOff(why)});
 	private readonly cutout = createCutout(PhotoConfig.selfie.edge);
 	/** Finer and far slower than `cutout`: for the one picture that is kept (#1441) */
-	private readonly portrait = createPortrait(PhotoConfig.selfie.still);
+	private portrait: Portrait = null;
 	private readonly figure = createFigure({min: PhotoConfig.selfie.size[0], max: PhotoConfig.selfie.size[1]});
 	private readonly turn = createPhoneTurn();
 	private readonly over = document.createElement('canvas');
@@ -189,13 +189,21 @@ export default class Selfie {
 	}
 
 	/** Behind the back of the player, who can take pictures before it is there, and where it never comes */
-	private loadPortrait(): void {
-		const trouble = portraitTrouble(PhotoConfig.selfie.still);
+	private async loadPortrait(): Promise<void> {
+		const {still} = PhotoConfig.selfie;
 
-		if (trouble) {
-			console.log(`selfie: the quick cut for photos too (${trouble})`);
-		} else {
-			this.portrait.load().catch(error => console.warn('selfie:', error.message));
+		try {
+			const {createPortrait, portraitTrouble} = await loadPortraitPart();
+			const trouble = portraitTrouble(still);
+
+			if (trouble) {
+				console.log(`selfie: the quick cut for photos too (${trouble})`);
+			} else if (this.isOn) {
+				this.portrait ??= createPortrait(still);
+				await this.portrait.load();
+			}
+		} catch (error) {
+			console.warn('selfie:', error.message);
 		}
 	}
 
@@ -215,7 +223,7 @@ export default class Selfie {
 		this.held.height = picture.height;
 		this.held.getContext('2d').drawImage(picture, 0, 0);
 
-		if (this.portrait.loaded) {
+		if (this.portrait?.loaded) {
 			try {
 				this.held = this.cutout.dress(await this.portrait.cut(this.camera.video, {guard: picture}));
 			} catch (error) {
@@ -232,7 +240,7 @@ export default class Selfie {
 		cancelAnimationFrame(this.frame);
 		this.turn.stop();
 		this.cutout.stop();
-		this.portrait.release();
+		this.portrait?.release();
 		this.over.remove();
 		this.over.width = this.over.height = 0;
 		this.hasFigure = false;
@@ -319,7 +327,7 @@ export default class Selfie {
 	public stop(): void {
 		this.camera.destroy();
 		this.cutout.release();
-		this.portrait.release();
+		this.portrait?.release();
 		this.unbind();
 		this.panel.destroy();
 	}

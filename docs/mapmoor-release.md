@@ -39,6 +39,9 @@
 - 水泥和馬路之間剩的楔形空白（`quayScrap`，mapmoor#152）由 `layQuays` 併進水泥，用的是同一份 `RuleNames`、`RuleNumbers`。`createShoreGround` 有傳 `coast`，碼頭頂上才不會留一塊塊河岸的面。
 - 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
 
+## 紅線、黃線（mapmoor#175）
+線在圖磚的 `kerbPaint` 圖層，`vectorReader.ts` 開了 `kerbPaint` 才讀；對到哪條路緣由 `createRoadSurface` 算，規則在 mapmoor `docs/kerb-paint.md`。Tin 只有開關（`world/kerbPaint.ts`）、黃漆的編號和顏色，以及 `licenses.html` 的出處。路緣石上的漆跟路緣石同一個網格，著色器看編號分。備用副本（937d8bb）還沒有這段：連不上線上版時照舊用猜的，多出來的圖層會略過。換副本要先讓出約 10 KB 的程式大小（`tools/sizegate.mjs`）。
+
 ## 橋（mapmoor#67）
 程式在 mapmoor `src/tile3d/bridges/`，說明在那邊的 `docs/bridges.md`。圖磚 Worker 呼叫 `getRoadBridges`、`getFootbridges`，頁面的 `app/three/bridges.ts` 把周圍圖磚接起來算橋面，`WalkCollision` 用同一份回答人站多高。
 - 留在 Tin：`config.json` 的 `bridges`、開關（`bridgeRules.ts`）、橋面、欄杆、橋墩和吊橋的塔與纜繩怎麼畫。

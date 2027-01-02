@@ -34,7 +34,12 @@ jest.mock('../../../partmoor/selfie/cutout.js', () => ({createCutout: (options: 
 		dress: (person: any): object => ({...person, id: `dressed ${person.id}`}), stop: (): void => { cutout.picture = null; }, release: (): void => {}
 	};
 }}));
-jest.mock('../../../partmoor/selfie/portrait.js', () => ({
+jest.mock('./portraitPart', () => ({loadPortraitPart: async (): Promise<object> => {
+	if (portrait.trouble === 'no part') {
+		throw new Error('portrait: the part did not come');
+	}
+
+	return {
 	portraitTrouble: (): string => portrait.trouble,
 	createPortrait: (options: object): object => {
 		portrait.options = options;
@@ -54,7 +59,8 @@ jest.mock('../../../partmoor/selfie/portrait.js', () => ({
 			release: (): void => { portrait.released++; portrait.loaded = false; }
 		};
 	}
-}));
+	};
+}}));
 jest.mock('../../../partmoor/selfie/photo.js', () => ({
 	createFigure: (): object => ({at: {scale: 1, mirror: true}, bind: () => (): void => {}, place: (): void => {}, draw: (_g: unknown, _w: number, _h: number, {id}: {id: string}): number => drawn.push(id)}),
 	sceneTone: (): object => ({bright: 1, tint: null}),
@@ -171,6 +177,7 @@ test('the careful cut of the moment of the press is in the photo, and until then
 test.each([
 	['the person saves data', (): void => { portrait.trouble = 'saving'; }, 0, 0],
 	['little memory', (): void => { portrait.trouble = 'memory'; }, 0, 0],
+	['the part itself does not come', (): void => { portrait.trouble = 'no part'; }, 0, 0],
 	['not there yet', (): void => { portrait.load = (): Promise<void> => new Promise(() => {}); }, 1, 0],
 	['it cannot be fetched, or is not the file it should be', (): void => { portrait.load = (): Promise<void> => Promise.reject(new Error('HTTP 503')); }, 1, 0],
 	['too slow', (): void => { portrait.cut = (): Promise<object> => Promise.reject(Object.assign(new Error('slow'), {why: 'slow'})); }, 1, 1],

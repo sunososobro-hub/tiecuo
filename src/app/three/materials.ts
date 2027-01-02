@@ -37,7 +37,7 @@ import {paintSideWall} from './wallWear';
 import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
 import {getCloseGround, getCloseLand} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
-import {getRoadWear, TarColor} from './roadWear';
+import {getRoadWear, RoadAmount, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
@@ -144,6 +144,8 @@ interface Surface {
 	forest?: ForestLand;
 }
 
+/** White, red and yellow paint */
+const isPaint = (id: any): any => id.greaterThan(ProjectedTextures.RoadPaint - 0.5).and(id.lessThan(ProjectedTextures.YellowPaint + 0.5));
 /** The old concrete of `harbourConcrete.ts` */
 const isHarbour = (id: any): any => id.greaterThan(ProjectedTextures.QuayConcrete - 0.5).and(id.lessThan(ProjectedTextures.SeaWall + 0.5));
 
@@ -729,7 +731,8 @@ export default class MapMaterials {
 		const id = varying(packed.w).mul(255).round();
 
 		if (isFence) {
-			material.maskNode = this.getGroundPicture(id).color.a.greaterThan(0.5);
+			// Paint has no picture
+			material.maskNode = isPaint(id).or(this.getGroundPicture(id).color.a.greaterThan(0.5));
 		}
 
 		setSurface(material, () => {
@@ -816,6 +819,14 @@ export default class MapMaterials {
 						roughness.assign(side.roughness);
 						normal.assign(normal.add(vec3(normal.z.negate(), 0, normal.x).mul(side.bump.x)).add(vec3(0, side.bump.y, 0)).normalize());
 					});
+				});
+
+				// Lines along the road that are painted on the stone (mapmoor#175)
+				If(isPaint(id), () => {
+					const paint = this.getPaint(at, id, normal);
+
+					curb.assign(paint.color);
+					roughness.assign(paint.roughness);
 				});
 
 				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
@@ -982,13 +993,21 @@ export default class MapMaterials {
 			const across = place.x.sub(code.mul(3)).sub(1).toVar();
 			const edge = across.sub(left).min(right.sub(across)).mul(width).toVar();
 			const road = vec2(across.sub(left).mul(width), place.y.mul(12)).toVar();
+			// The seed counts to 8, streets without a line in the middle add 8 to it. Motorways and their ramps have -1, or -2 without that line
+			const look = floor(code.div(81)).toVar();
+			const isMotorway = look.lessThan(-0.5).toVar();
+			const isDivided = look.greaterThan(-1.5).and(look.lessThan(7.5)).toVar();
+			const {roadWear, motorwayWear} = MaterialScale;
+			const amount = Object.fromEntries(Object.entries(roadWear).map(([name, value]) => [
+				name, select(isMotorway, motorwayWear[name as keyof typeof motorwayWear], value).toVar()
+			])) as unknown as RoadAmount;
 
 			If(isAsphalt, () => {
-				const seed = mod(floor(code.div(81)), 8);
-				const busy = select(isMarked.and(code.lessThan(81 * 8)), 1, 0);
-				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel});
+				const seed = mod(look, 8);
+				const busy = select(isMarked.and(isDivided), 1, 0);
+				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel, amount});
 				// Wheels and repairs leave less of the stones to see
-				const smooth = wear.track.mul(0.35).add(wear.repair.mul(0.3)).toVar();
+				const smooth = wear.polish.mul(0.35).add(wear.repair.mul(0.3)).toVar();
 				// Rain stands in the tracks first
 				const water = smoothstep(0, 0.35, wetness.sub(wear.track.mul(0.5).add(0.15).oneMinus().mul(0.65))).toVar();
 
@@ -996,15 +1015,13 @@ export default class MapMaterials {
 				color.mulAssign(wear.crack.mul(0.62).oneMinus());
 				color.assign(mix(color, TarColor, wear.tar.mul(0.82)));
 				color.mulAssign(wetness.mul(0.4).oneMinus());
-				roughness.assign(mix(wear.track.mul(-0.2).add(0.9), 0.5, wear.tar));
+				roughness.assign(mix(wear.polish.mul(-0.2).add(0.9), 0.5, wear.tar));
 				roughness.assign(mix(roughness, 0.08, water));
 				bump.assign(mix(smooth.oneMinus(), 0, max(wear.tar.mul(0.8), water)));
 			});
 
 			If(isMarked, () => {
 				const middle = across.sub(0.5).mul(width).toVar();
-				// The seed counts to 8, streets without a line in the middle add 8 to it
-				const isDivided = code.lessThan(81 * 8);
 				const isTwoWay = isDivided.and(forward.greaterThan(0)).and(backward.greaterThan(0));
 				const yellow = select(isTwoWay, paintLine(middle.abs().sub(0.12).abs(), 0.06, sidePixel), 0);
 				// Between lanes of one direction: 4 m of line, 6 m without
@@ -1025,11 +1042,11 @@ export default class MapMaterials {
 			});
 
 			// The edge crumbles, dust and small stones collect there; they do not reach the line
-			If(edge.lessThan(0.5), () => {
+			If(edge.lessThan(0.5).and(amount.edge.greaterThan(0)), () => {
 				const ragged = groundNoise(road.mul(vec2(3.1, 2.3))).sub(0.5).mul(0.34).add(groundNoise(road.mul(11)).sub(0.5).mul(0.1));
 				const dust = smoothstep(0.2, 0.04, edge.add(ragged)).add(smoothstep(0.3, 0, edge).mul(0.25)).clamp(0, 1).toVar();
 
-				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8)));
+				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8).mul(amount.edge.min(1))));
 			});
 		});
 
@@ -1053,7 +1070,10 @@ export default class MapMaterials {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
 
 		return {
-			color: select(id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03), vec3(0.82, 0.815, 0.79)).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
+			color: select(
+				id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03),
+				select(id.equal(ProjectedTextures.YellowPaint), vec3(0.8, 0.6, 0.1), vec3(0.82, 0.815, 0.79))
+			).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
 			roughness: float(0.85),
 			normal: up
 		};

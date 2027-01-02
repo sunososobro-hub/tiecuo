@@ -3,7 +3,7 @@
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
 - 目前遊戲用到 253 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
-- **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
+- **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `main` 就上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號找檔、換檔、遠近三級、連不到用備份，算法在 partmoor 的 `assets`，要改去那裡改；這邊 `src/app/world/ModelLibrary.ts` 只有代號表、備份清單和接線（#1388）。換進來的檔素材庫沒有，就用原模型和它的尺寸。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -13,6 +13,7 @@
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
+- 換駕駛艙（`cockpitCar`）或機車車頭（`cockpitScooter`）不用改程式：眼睛、方向盤、雨刷的位置和轉軸寫在模型的 `extras.sockets`（meshmoor `docs/vehicle-sockets.md`，缺了那邊的檢查不過），遊戲用 `src/app/vehicles/cockpitMounts.ts` 讀；節點名要照舊（#1467）。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tin.jovenven.com/models.html
 
@@ -21,6 +22,8 @@
 模型和貼圖不公開：`src/resources/landmarks-enc/` 是加密檔（AES-256-GCM，每檔前 12 bytes 是 IV，後面密文加 tag）。金鑰是 Actions secret `LANDMARK_KEY`（base64，32 bytes），只在 `deploy.yml` 的 build 步驟傳入，前端載入時解密；金鑰會進打包結果，so 哥接受。沒有金鑰（PR 檢查、別人 fork）就照常建置，地圖留原本的建物。清單（位置、基地範圍）在 `src/app/world/landmarks/list.ts`，101 的在 `taipei101.ts`。101 以外的檔案照地圖方向畫：原點在地面正中、+X 東、+Z 南；貼圖用相對路徑 `tex/<名字>.webp`（加密存 `landmarks-enc/tex/`）。明文檔絕不放進任何倉庫、單子或附件。
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
+
+地標佔的地（#1459）：`src/app/world/landmarks/outlines.json`，由模型算出來的外框，模型還沒下載就知道，落地一律避開；牆後到、人已經被關在裡面，就移到最近的戶外（`FreeControlsNavigator.leaveLandmark`），走得出去的（台階、屋簷、摩天輪下）不動。新增、移動、轉向或換模型後跑 `node tools/landmark-outlines.mjs`，換了檔沒跑 `outlines.test.ts` 會紅；移動和轉向測不出來，要記得跑。沿線的地標（`src/resources/landmarks/`）一起算，橋沒有外框。
 
 ## 地圖上的東西、店面、公共建築（101）
 
@@ -93,6 +96,9 @@
 | `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
 | `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |
 | `dolphin` | 海豚 | `styles/taiwan/lowpoly/animals/dolphin.glb` |
+| `puppetHero` | 布袋戲偶：少俠（廟埕戲台，#1194） | `styles/taiwan/lowpoly/festival/puppet_hero_far.glb` |
+| `puppetRival` | 布袋戲偶：紅袍對手 | `styles/taiwan/lowpoly/festival/puppet_rival_far.glb` |
+| `puppetElder` | 布袋戲偶：丑角 | `styles/taiwan/lowpoly/festival/puppet_elder_far.glb` |
 | `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
 | `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
 | `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |
@@ -341,6 +347,19 @@
 | `cryptomeria_a` | 柳杉 | `styles/modern/realistic/nature/forest/cryptomeria_a.glb` |
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
+| `taiwan_red_pine_a` | 台灣二葉松 | `styles/modern/realistic/nature/forest_trees/taiwan_red_pine_a.glb` |
+| `taiwan_red_pine_b` | 台灣二葉松（矮、傘形） | `styles/modern/realistic/nature/forest_trees/taiwan_red_pine_b.glb` |
+| `taiwan_cypress_a` | 檜木 | `styles/modern/realistic/nature/forest_trees/taiwan_cypress_a.glb` |
+| `taiwan_cypress_b` | 檜木（老樹） | `styles/modern/realistic/nature/forest_trees/taiwan_cypress_b.glb` |
+| `taiwan_hemlock_a` | 鐵杉 | `styles/modern/realistic/nature/forest_trees/taiwan_hemlock_a.glb` |
+| `taiwan_hemlock_b` | 鐵杉（矮） | `styles/modern/realistic/nature/forest_trees/taiwan_hemlock_b.glb` |
+| `taiwan_fir_a` | 冷杉 | `styles/modern/realistic/nature/forest_trees/taiwan_fir_a.glb` |
+| `taiwan_fir_b` | 冷杉（矮） | `styles/modern/realistic/nature/forest_trees/taiwan_fir_b.glb` |
+| `taiwan_fir_dead` | 冷杉枯立木 | `styles/modern/realistic/nature/forest_trees/taiwan_fir_dead.glb` |
+| `casuarina_a` | 木麻黃 | `styles/modern/realistic/nature/forest_trees/casuarina_a.glb` |
+| `casuarina_b` | 木麻黃（被海風吹斜） | `styles/modern/realistic/nature/forest_trees/casuarina_b.glb` |
+| `mangrove_a` | 水筆仔（紅樹林） | `styles/modern/realistic/nature/forest_trees/mangrove_a.glb` |
+| `mangrove_b` | 水筆仔（矮） | `styles/modern/realistic/nature/forest_trees/mangrove_b.glb` |
 | `street_tree` | 行道樹（6.9 公尺，最低葉離地 2.55 公尺） | `styles/modern/realistic/nature/forest/street_tree.glb` |
 | `farm_betel_palm` | 檳榔樹 | `styles/modern/realistic/nature/farm/betel_palm.glb` |
 | `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |
@@ -469,7 +488,7 @@
 
 代號、檔案、中文名、分類在 `src/resources/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
 
-- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），合進 `dev`、過關自動上線，不用改程式。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），合進 `main` 就上線，不用改程式。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
 - **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
 - `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
 

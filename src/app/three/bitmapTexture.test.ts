@@ -5,7 +5,7 @@ jest.mock('three/webgpu', () => ({
 	Texture: class {
 		public constructor(public readonly image: unknown) {}
 	}
-}));
+}), {virtual: true});
 
 it('is one texture for each picture and color space (#1082)', () => {
 	const [leaves, litter] = [{}, {}] as ImageBitmap[];

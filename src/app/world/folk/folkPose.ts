@@ -134,6 +134,12 @@ export const FolkPoses: Record<string, Pose> = {
 			'UpperArm.R': [-0.55 - 0.45 * reach, 0, -0.03], 'Forearm.R': [-0.95 + 0.45 * reach, 0, -0.3]
 		};
 	}},
+	/** Standing, something in the right hand that goes up to the mouth and down again */
+	snack: {seconds: 3, bones: t => {
+		const bite = Math.sin(t / 1.5 * Math.PI) ** 2;
+
+		return {'UpperArm.R': [-0.45 - 0.35 * bite, 0, -0.1], 'Forearm.R': [-1.3 - 0.75 * bite, 0, -0.4], Head: [0.05 + 0.08 * bite]};
+	}},
 	/** Sat reading aloud, turning a page now and then, tapping a small bell */
 	chant: {seconds: 9.6, sink: SeatSink, back: 0.1, bones: t => ({
 		...Seated, Chest: [0.16], Head: [0.3 + breath(t, 9.6)], 'UpperArm.L': [-0.5, 0, 0.05], 'Forearm.L': [-1.25, 0, 0.3],

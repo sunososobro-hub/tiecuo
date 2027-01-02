@@ -92,6 +92,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 					console.warn('No trees of the high mountains, others stand in for them. Trying again', error);
 					setTimeout(() => {
 						isLateAsked = false;
+						late.want();
 					}, RetryAfter);
 				});
 			}

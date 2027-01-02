@@ -450,7 +450,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
-**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林是另一套貼圖（meshmoor `nature/forest_trees/`），附近（電腦 1,600、手機 1,000 公尺內）有這些林才下載；載到以前、抓不到的時候種 `standIn` 那一行的樹。每種樹的間距在 `woods.spacings`（公尺，沒寫的是 4.5），樹幹多粗、走路會撞到在 `woods.trunks`（半徑，沒寫的是 0.28）。改前改後：[圖](shots/1426.jpg)（#1426）。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
+**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林是另一套貼圖（meshmoor `nature/forest_trees/`），附近（電腦 1,600、手機 1,000 公尺內）有這些林才下載；載到以前、抓不到的時候種 `standIn` 那一行的樹（所以這套沒有隨遊戲附備份，省 3.5 MB）。每種樹的間距在 `woods.spacings`（公尺，沒寫的是 4.5），樹幹多粗、走路會撞到在 `woods.trunks`（半徑，沒寫的是 0.28）。改前改後：[圖](shots/1426.jpg)（#1426）。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
 
 ## 路旁的坡
 

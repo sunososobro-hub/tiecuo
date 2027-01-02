@@ -59,7 +59,7 @@ describe('Which plants stand for the trees of a wood (mapmoor#141)', () => {
 		}
 	});
 	it('should have a file, a code name and a distance to the next tree for each of them', () => {
-		const files = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/libraryFiles.json'), 'utf8'));
+		const files = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../tools/library-list.json'), 'utf8')).files;
 
 		expect(getLateKinds().length).toBe(13);
 

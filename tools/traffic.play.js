@@ -1,6 +1,6 @@
-// The traffic for SECONDS=10 seconds of its own time (#1460): a picture every tenth of a second with PICTURES=1, and what went wrong.
+// The traffic for SECONDS=10 seconds of its own time (#1460): a picture every EVERY=4 tenths of a second with PICTURES=1, and what went wrong.
 //   REAL=1 WAIT=60000 STEP=100 PICTURES=1 QUERY='mode=relax&nostats=1&day=1' PROBE=tools/systems-probe.js PLAY=tools/traffic.play.js node tools/preview.mjs <folder> yuanshan=25.07480,121.52640,24,115,45
-// NODRAW=1 SECONDS=300 without PICTURES: for long, no pictures. HOLD=45 seconds before it begins: traffic on its way, models there.
+// NODRAW=1 draws nothing until the pictures begin, many times faster. SECONDS=300 without PICTURES: for long. HOLD=45 seconds before it begins: traffic on its way, models there.
 // Told: how many vehicles, how many of them move; jumps, those that came or went nearer than SIGHT=120 metres, two in each other, who stood for longer than STUCK=60 seconds
 const E = process.env, seconds = +(E.SECONDS || 10), hold = +(E.HOLD || 0);
 await p.waitForFunction(() => window.gameSystems?.street?.nearLanes.length && window.gameSystems.street.isTuned, null, {timeout: 900000});
@@ -33,14 +33,18 @@ await p.evaluate(([sight, stuck]) => {
 	};
 }, [+(E.SIGHT || 120), +(E.STUCK || 60)]);
 // the systems move by a tenth of a second in each frame at the most
-const go = () => p.evaluate(() => new Promise(y => { stepClock(100); let n = 0; const f = () => ++n < 3 ? requestAnimationFrame(f) : y(); requestAnimationFrame(f); }));
+const go = () => p.evaluate(() => new Promise(y => { stepClock(100); let n = 0; const f = () => ++n < 2 ? requestAnimationFrame(f) : y(); requestAnimationFrame(f); }));
 for (let i = 0; i < hold * 10; i++) await go();
 await p.evaluate(() => { window.trafficWatch(0.1, true); });
+if (E.PICTURES) await p.evaluate(async () => { window.drawNow = true; for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame); const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth - a.clientWidth)[0]; for (let e = c; e && e !== document.body; e = e.parentElement) for (const o of e.parentElement.children) if (o !== e) o.style.display = 'none'; });
 for (let i = 0; i < seconds * 10; i++) {
+	const isShot = E.PICTURES && i % +(E.EVERY || 4) === 0;
+	// only what is photographed has to be drawn
+	await p.evaluate(isShot => { window.drawNow = isShot; }, isShot);
 	await go();
 	await p.evaluate(() => { window.trafficWatch(0.1); });
 	if (i % 300 === 299) console.log(`${(i + 1) / 10} s`);
-	if (E.PICTURES && i % +(E.EVERY || 2) === 0) await shot(`f${String(i).padStart(3, '0')}`);
+	if (isShot) await shot(`f${String(i).padStart(3, '0')}`);
 }
 const told = await p.evaluate(() => { const t = window.trafficWatch(0.1); return {...t, shown: +(t.sum / t.steps).toFixed(1), moving: +(t.moving / t.steps).toFixed(1)}; });
 for (const key of ['jumps', 'came', 'went', 'overlaps', 'stuck']) told[key] = [told[key].length, ...told[key].slice(0, 12)];

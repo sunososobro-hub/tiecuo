@@ -15,4 +15,6 @@ export default interface VectorFeatureCollection {
 	bridges?: VectorPolyline[];
 	/** What kind of wood grows where, for mapmoor's `readForestType`. Absent in older tiles */
 	forestTypes?: Uint8Array | null;
+	/** Red and yellow lines a city has mapped, which only mapmoor's `createRoadSurface` looks into (mapmoor#175). Absent where there are none */
+	kerbPaint?: object | null;
 }

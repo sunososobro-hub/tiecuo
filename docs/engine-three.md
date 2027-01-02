@@ -216,11 +216,13 @@
 
 列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
 
-列車沿線地標（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
+列車沿線地標（#1356、#1435）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬、臺北表演藝術中心（只有主建築）、臺北市立美術館、花博的爭豔館、農民市集、流行館，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
 - **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。
-- **下載**：走到 `within` 公尺內才抓程式和形狀（橋 6 公里 135 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每座最多兩次繪製（水泥、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
+- **下載**：走到 `within` 公尺內才抓程式和形狀（橋 6 公里 135 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每種材質一次繪製，一座一到四次（水泥、玻璃、浪板、金屬板、橘瓦、純色）。#1435 的五座 9～33 KB，2～4 公里內才抓。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
 - **橋讓位**：`landmarks.json` 的 `ways` 寫哪些 OSM 路（橋、引道、人行道）交給地標，`bridgeRules.ts` 傳給 mapmoor 的 `own`，地圖就不畫。橋面分段由 `lib/scenery/landmarks.ts` 的 `getOwnDecks` 算，交給 `three/bridges.ts` 跟其他橋一起用：路面、車道線、擋人的牆、人和車的高度都走原本那套；形狀還沒載到時照一般的橋畫。
 - **高度**：橋照落地的幾個點抬；真實地形比橋面高的地方（東岸兩個迴圈在山坡上）順著山坡爬過去。樂園放在腳下最高的地上，底座往下伸到地面。
+- **房子讓位**（#1435）：那座寫 `clear`（公尺），工具就照形狀從上面看的輪廓往外留這麼寬，存成 `outline`。OSM 房子被蓋到一半以上就不畫，裡面不長樹、不蓋路邊補的房子；只碰到邊的留著，不用寫 OSM 編號。沒寫 `clear` 的用圓圈（樂園兩座）。房子放在輪廓腳下最高的地上，底往下伸進地面。`solid` 是擋人。
+- **材質**：`landmarks.json` 的 `materials`：`texture`（資源名）或 `surface`（`three/train/surfaces.ts`），`tile` 幾公尺一張，`roughness` 粗糙度，`tinted` 是同一張圖照 `pictures` 的 `color` 染成好幾種顏色，仍然只畫一次。`smooth` 是幾度以內的折角畫成圓的（北藝的球）。`leave` 是不收的圖；`圖名 9` 只不收色票的第 9 格。
 - **車**：引道上的路圖和形狀差到 1～3 公尺，車道搬到橋面上（`tile3d/moveOntoDecks.ts`），跟別條路共用的點不動。
 - 關掉比較：網址 `?landmarks=0`，或 `config.json` 的 `landmarks.on`。
 

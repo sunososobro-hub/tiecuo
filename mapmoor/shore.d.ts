@@ -192,6 +192,10 @@ export declare function createWaterFlow(options: {
 	loadAround: () => Promise<WaterOnTile[]>;
 	getHeights: GetHeights;
 	scale: number;
+	/** The fourth byte of `flowBuffer` says how narrow a brook is: 0 from 4 m to the bank on, near 127 for a rill. Left out: always 0 */
+	tellsWidth?: boolean;
+	/** Heights with the beds of the streams (`getStreamBeds`) in the land: how steep the water is goes by them on this tile. Left out: by `getHeights` */
+	getBedHeights?: GetHeights | null;
 }): Promise<WaterFlow | null>;
 /**
  * Streams, the banks of all water, and the middle of rivers; it asks for no heights. `flow`: null where all water stands still.
@@ -205,6 +209,11 @@ export declare function createShoreGround(options: {
 	scale: number;
 	materialNumbers: ShoreMaterialNumbers;
 	coast?: Pick<Coast, 'getSea' | 'isAtWall'> | null;
+	/**
+	 * The way to the bank is right all over a narrow stream, with corners along its middle (tin-apocalypse#1508). Left out: the middle counts as
+	 * 4 m deep, and between the corners beside it a brook comes out as a string of puddles
+	 */
+	exactBrooks?: boolean;
 }): {getRequestedHeightPositions(): null; getFeatures(): ShoreGround[]};
 
 /**

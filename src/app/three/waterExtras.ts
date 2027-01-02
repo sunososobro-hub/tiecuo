@@ -10,20 +10,31 @@ import {isPhone} from "~/app/three/engineChoice";
 export interface WaterExtras {
 	foam: boolean;
 	mirror: boolean;
+	/** White water down a hill as threads that run with it, more in the middle and along the banks (#1508). Without it: spread evenly */
+	rapids: boolean;
 }
+
+/** Meters one thread of white water is wide */
+const ThreadWidth = 0.4;
+/** Of partmoor's `clearWaterNodes`. The slope comes as its square root, see mapmoor's `flowBuffer`: from 6 % on, full at 52 % */
+const Rapids = {rapids: 1, rapidSlopes: [0.24, 0.72]};
 
 /** Reads of the depth for the mirrored bank, by picture quality from the best to the lightest. None: only the sky, as on phones */
 export const MirrorSteps = [16, 8, 0, 0];
 /** Asked for in the address it is there at any quality: to measure it on a phone */
 const LeastAsked = 8;
 
-/** Not on phones until a real one has been measured. `?foam=1`, `?mirror=1` ask for one of them, 0 takes it away */
+/** Not on phones until a real one has been measured. `?foam=1`, `?mirror=1`, `?rapids=1` ask for one of them, 0 takes it away */
 export function chooseExtras(search: string, phone: boolean): WaterExtras {
 	const asked = new URLSearchParams(search);
 	const isOn = (name: string): boolean => asked.has(name) ? asked.get(name) !== '0' : !phone;
 
-	return {foam: isOn('foam'), mirror: isOn('mirror')};
+	return {foam: isOn('foam'), mirror: isOn('mirror'), rapids: isOn('rapids')};
 }
+
+/** Only for water that runs down the land: three reads of the picture of ripples more. `deeper`: a node, by how much the way to the bank is stretched */
+export const getRapids = (deeper: any): object => chooseExtras(location.search, isPhone()).rapids ?
+	{...Rapids, rapidWidth: deeper.mul(ThreadWidth)} : {};
 
 export function getMirrorSteps(quality: number, search: string): number {
 	const steps = MirrorSteps[quality] ?? 0;

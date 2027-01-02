@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "f27f931d74b43b14",
+  "build": "77b64dd5ae6c3ae3",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -56,6 +56,7 @@
     "createRoadBarriers",
     "createRoadSpace",
     "createRoadSurface",
+    "createRoadWalls",
     "createSeaWalls",
     "createShoreGround",
     "createSnowMap",
@@ -85,6 +86,7 @@
     "getBuildingParams",
     "getCornerWeights",
     "getDeckEdge",
+    "getDeckOuterEdge",
     "getDeckWalk",
     "getFinerMaterials",
     "getFirstCell",
@@ -102,6 +104,11 @@
     "getKeptGround",
     "getLandForm",
     "getLanePaint",
+    "getLaneTilesAround",
+    "getMotorwayEdges",
+    "getMotorwayEdgesInSteps",
+    "getMotorwayRules",
+    "getMotorways",
     "getNeighbourTileTypes",
     "getOccupant",
     "getOccupantRules",
@@ -116,7 +123,11 @@
     "getReach",
     "getRoadBridges",
     "getRoadStrips",
+    "getRoadWallDefaults",
     "getSeaWallTypes",
+    "getSettlement",
+    "getSettlementDefaults",
+    "getSettlementTilesToAsk",
     "getShoreMarks",
     "getShoreOnTile",
     "getSnowAmount",
@@ -126,6 +137,7 @@
     "getSurroundings",
     "getTilesToAsk",
     "getToneSources",
+    "getVillageDefaults",
     "getWaterMap",
     "getYearlyRain",
     "harbourRoadRule",
@@ -181,9 +193,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 686589,
-      "gzip": 246142,
-      "sha256": "aa4fa4fb1acd8b66676841a4b7d98d08e6ee554a96193603380157086c0f80f6"
+      "bytes": 742257,
+      "gzip": 268850,
+      "sha256": "bed9715a43be5f17daa4fb5665ab0b89b9325be7b069a16299d99b4723a61aaf"
     },
     "loader.js": {
       "bytes": 8946,
@@ -206,9 +218,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 21725,
-      "gzip": 7406,
-      "sha256": "5b8ec581d1f890ef2af198e6b89db30f21240c90a9845a89b83ff5d017719b3a"
+      "bytes": 27175,
+      "gzip": 9054,
+      "sha256": "5417e4388467a1653e903df84ac8cd8f8fff09a1982cd082f0371f49dc528a17"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -221,9 +233,14 @@
       "sha256": "59260ed9036e8c1e0d2ec16063e2a61756b237b8bcff31095403680645a0baf0"
     },
     "bridges.d.ts": {
-      "bytes": 9814,
-      "gzip": 3472,
-      "sha256": "d90f1c2b02aae5547ccd09592b3220c32af1e9a2723cf8e2d0f816d767e5fe38"
+      "bytes": 11967,
+      "gzip": 4138,
+      "sha256": "8650ea9c13d3b08c9dfb9bcdba14932d97245bdb931f30f7b31f74cc5e38172f"
+    },
+    "motorways.d.ts": {
+      "bytes": 5554,
+      "gzip": 2126,
+      "sha256": "2d92aec334e23520bc495a05e18fd5e5d128b0c4d773a981317a4b596ef36131"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,
@@ -231,9 +248,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 772,
-      "gzip": 306,
-      "sha256": "c6242a67a6039fdd7ef958b04c152b5fb750dc44d56f0ebae544f8fa3fd50fdb"
+      "bytes": 834,
+      "gzip": 317,
+      "sha256": "03e99ed0bb9a60bf46bdc61f0b853c474d921a9ea52567a47e07f4978fdd4613"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -284,6 +301,11 @@
       "bytes": 903,
       "gzip": 445,
       "sha256": "d85f31940278eceb7af93842e18dff1b7c451fcbb4d346ccb2865afc05f79a2f"
+    },
+    "settlement.d.ts": {
+      "bytes": 3667,
+      "gzip": 1463,
+      "sha256": "8884c8502882caf1a5afb7f22323c3f017d9714646373e2ce97f27dbfc58df8a"
     }
   }
 }

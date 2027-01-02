@@ -1,7 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import {FolkPoses} from "~/app/world/folk/folkPose";
-import {Folk, FolkFile, getHour, getPlace, isOut, pickBody, planRound} from "./folk";
+import {Folk, FolkFile, getHour, getMost, getPlace, isOut, pickBody, planRound} from "./folk";
 import {toMap} from "./island";
 import {Area, AreaNames, getDistance, getFloor, LandFiles, readLands, setPaving} from "./town";
 
@@ -79,4 +79,9 @@ test('a body of the sex and about the age', () => {
 	expect(pickBody('female old', 1, bodies)).toBe(2);
 	expect(pickBody('male old', 1, bodies)).toBe(3);
 	expect(pickBody('male old', 2, bodies)).toBe(0);
+});
+
+test('a lighter picture has fewer of them, the lightest as few as a phone', () => {
+	expect([8, 6, 4, 2].map(detail => getMost(detail, false).all)).toEqual([56, 56, 36, 20]);
+	expect(getMost(2, false)).toEqual(getMost(5, true));
 });

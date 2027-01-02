@@ -1,8 +1,8 @@
-import Cast, {Eye} from "../people/Cast";
+import Cast, {Eye, PeopleDetail} from "../people/Cast";
 import {PhoneLike} from "../people/modelPeople";
 import readPerson from "../people/readPerson";
 import openPicture from "../openPicture";
-import {Folk, FolkFile, getHour, getPlace, getReach, isOut, pickBody, planRound, Round} from "~/lib/scenery/folk";
+import {Folk, FolkFile, getHour, getMost, getPlace, getReach, isOut, pickBody, planRound, Round} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
 import type {Opened} from "../people/neighbour";
 import type WalkCollision from "~/app/controls/WalkCollision";
@@ -20,9 +20,6 @@ const AskWithin = 2700;
 const RetryAfter = 30;
 /** Nobody is shown farther away, meters */
 const ShownWithin = PhoneLike ? 38 : 60;
-/** So many at once: of those who come and go, and of all. The nearest ones */
-const MostInCrowd = PhoneLike ? 10 : 28;
-const MostAtOnce = PhoneLike ? 20 : 56;
 /** How often it is looked who is near, seconds */
 const LookEvery = 0.5;
 /** Who is passed this close looks up, and may say something. Meters */
@@ -188,9 +185,10 @@ export default class IslandFolk {
 
 		found.sort((a, b) => a.away - b.away);
 
+		const most = getMost(PeopleDetail.near, PhoneLike);
 		let crowd = 0;
 
-		this.near = found.filter(({folk}) => !folk.crowd || crowd++ < MostInCrowd).slice(0, MostAtOnce);
+		this.near = found.filter(({folk}) => !folk.crowd || crowd++ < most.crowd).slice(0, most.all);
 	}
 
 	private move(one: Shown, x: number, z: number, deltaTime: number): void {

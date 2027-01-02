@@ -164,6 +164,18 @@ export function getReach({at, line}: Folk): {x: number; z: number; radius: numbe
 }
 
 /**
+ * How many are there at once, by how finely people are drawn (`people` of `PictureQuality.ts`): a light picture has as few as a phone.
+ * `crowd`: those of them who only come by
+ */
+export function getMost(detail: number, isPhone: boolean): {all: number; crowd: number} {
+	if (isPhone || detail < 4) {
+		return {all: 20, crowd: 10};
+	}
+
+	return detail < 6 ? {all: 36, crowd: 16} : {all: 56, crowd: 28};
+}
+
+/**
  * Which of the bodies there are somebody has: of their sex and nearest to their age. Phones have fewer bodies, and no old ones
  * @returns an index of `bodies`
  */

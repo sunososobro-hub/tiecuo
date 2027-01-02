@@ -12,7 +12,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
+import {NarrowRiverFlag, RiverLevelFlag, SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {Nobody} from "~/app/three/vertexPacking";
@@ -303,9 +303,9 @@ export class GroundShape {
 	}
 
 	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
-	public getSeaHeight(level: any, xz: any, ground: any): any {
+	public getSeaHeight(level: any, xz: any, ground: any, ring: any = FineRings - 1): any {
 		const away = xz.sub(this.view.camera).abs();
-		const part = max(away.x, away.y).div(this.cells.element(FineRings - 1).mul(RingCells / 2)).mul(2).sub(1);
+		const part = max(away.x, away.y).div(this.cells.element(ring).mul(RingCells / 2)).mul(2).sub(1);
 
 		return mix(level, ground, smoothstep(0, 1, part.sub(0.1).mul(1.25)));
 	}
@@ -849,9 +849,14 @@ export default class MapMaterials {
 				}
 
 				const onGround = positionGeometry.y.add(kind === 'surface' && canSurf() ? shape.x.sub(getSurfRoomBelow(xz)) : shape.x);
+				// 0: it lies on the ground. Else the sea, a river, or a narrow one, which is on the ground again one ring nearer
+				const levelled = kind === 'water' ? positionGeometry.y.div(SeaLevelFlag).round().toVar() : null;
 				const height = kind === 'water' ? select(
-					positionGeometry.y.greaterThan(SeaLevelFlag / 2),
-					this.shape.getSeaHeight(positionGeometry.y.sub(SeaLevelFlag), xz, shape.x), onGround
+					levelled.greaterThan(0.5),
+					this.shape.getSeaHeight(
+						positionGeometry.y.sub(levelled.mul(SeaLevelFlag)), xz, shape.x,
+						int(select(levelled.greaterThan(NarrowRiverFlag / SeaLevelFlag - 0.5), FineRings - 2, FineRings - 1))
+					), onGround
 				) : onGround;
 
 				position.assign(vec3(positionGeometry.x, height, positionGeometry.z));
@@ -889,7 +894,12 @@ export default class MapMaterials {
 					Discard(id.equal(ProjectedTextures.Shore).and(uv().y.greaterThan(1.5)).and(uv().y.lessThan(TrenchFlag - 0.5))
 						.and(isLandOpen(view.opening, vPlace, true)));
 					// Corners of a coast tile say how high the sea lies there, see positionNode
-					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
+					const level = varying(positionGeometry.y).toVar();
+					const isRiver = step(RiverLevelFlag - SeaLevelFlag / 2, level).toVar();
+					const isSea = step(SeaLevelFlag / 2, level).sub(isRiver).toVar();
+
+					// It is level, whatever its bed does
+					up.assign(mix(up, vec3(0, 1, 0), isRiver));
 
 					// The waves are drawn there instead (`seaWaves.ts`)
 					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));

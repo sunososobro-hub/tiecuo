@@ -5,6 +5,7 @@ import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
+import type {RiverRules} from "~/lib/tile-processing/tile3d/rivers";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
@@ -36,6 +37,8 @@ export interface TileRequestParams {
 	stairs: Partial<StairRules> | null;
 	/** Null where the water of canals leans with the land (`canalRules.ts`) */
 	canals: CanalRules | null;
+	/** Null where rivers and wide water lie on the land (`riverRules.ts`) */
+	rivers: RiverRules | null;
 	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
 	filledWoods: boolean;
 	/** What kind of wood grows where (`filledWoods.ts`) */

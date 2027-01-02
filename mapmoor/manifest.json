@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "5fca5e9a5b136b9e",
+  "build": "82756c69bfdc2332",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -54,6 +54,7 @@
     "createOverpassReader",
     "createParks",
     "createPowerlines",
+    "createRivers",
     "createRoadBarriers",
     "createRoadSpace",
     "createRoadSurface",
@@ -128,6 +129,10 @@
     "getQuayWalls",
     "getRailSpan",
     "getReach",
+    "getRiverDefaults",
+    "getRiverEdges",
+    "getRiverSides",
+    "getRiverWalls",
     "getRoadBridges",
     "getRoadStrips",
     "getRoadWallDefaults",
@@ -140,6 +145,7 @@
     "getSnowAmount",
     "getSnowDefaults",
     "getStairDefaults",
+    "getStreamBeds",
     "getSurface",
     "getSurroundingRules",
     "getSurroundings",
@@ -164,6 +170,7 @@
     "keepWeedsOffDitches",
     "layQuays",
     "layoutParkingLot",
+    "levelRivers",
     "levelSea",
     "loadFineLand",
     "loadLandHeights",
@@ -206,9 +213,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 795055,
-      "gzip": 276128,
-      "sha256": "29d966eea183c4680fa7af9e68ad19d3b6f2fefcc0b20d1c9b0a35e178cf5199"
+      "bytes": 813836,
+      "gzip": 282567,
+      "sha256": "643dcffed61baa94e48e17020b198cbab98b85d45ab84f6e962863b9cc1112b7"
     },
     "loader.js": {
       "bytes": 10016,
@@ -221,9 +228,9 @@
       "sha256": "72267616b017f249f23ba72790a470186e9f084f4d37d46963e5d991e84c2c61"
     },
     "earthworks.d.ts": {
-      "bytes": 9173,
-      "gzip": 3131,
-      "sha256": "04869bda01611f876cca197406b98a77760209e6dabb42af00ae431c3743e3f6"
+      "bytes": 12072,
+      "gzip": 4034,
+      "sha256": "a9dcf66a8e2a7c89e8469bd1fafab683ff13de4b74a268fae5cb4795260bfdf3"
     },
     "terrain.d.ts": {
       "bytes": 5830,
@@ -241,9 +248,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 24212,
-      "gzip": 7737,
-      "sha256": "b5adec3f086e28278b2f9fd7df516a4fd5f4b9471295055887796b0d970322e4"
+      "bytes": 29242,
+      "gzip": 9042,
+      "sha256": "391a9d6b82cada860661667d8a8ad03edcae679652984d4fb8664670fbe71257"
     },
     "bridges.d.ts": {
       "bytes": 12712,

@@ -47,8 +47,28 @@ export interface EarthworksBuffers extends Partial<WallBuffers> {
 /** A line that something runs along at a height of its own; the land is brought to it */
 export interface Strip {
 	/** share: 0 leaves the land as it is, 1 gives it the height */
-	points: {x: number; z: number; height: number; share: number}[];
+	points: {x: number; z: number; height: number; share: number; /** Where it is not as wide as the whole strip */ halfWidth?: number}[];
 	halfWidth: number;
+}
+/** What may look right at other numbers, see `getStreamBeds` and docs/ground.md. Meters */
+export interface StreamBedRules {
+	/** The water lies so far below the land in its middle. 0.6 */
+	depth: number;
+	/** 0: as high as the land in the middle of the stream, filled up towards the valley. 1: as low as the land at its lower bank, all of it cut. 0.5 */
+	toLowerBank: number;
+	/** Land that falls less than the first, across or along the stream, is left alone; from the second on the bed is made. Rise per meter. 0.04, 0.1 */
+	slopes: [from: number, to: number];
+	/** The bed is not further than this from the land. 9 */
+	maxChange: number;
+	/** Where the land along a stream goes up and down: 0 fills the hollows, 1 cuts through what is in the way. 0.7 */
+	cut: number;
+	/** Half the width of a river that is left alone: from the first on less and less is made of its bed, none from the second. 22, 30 */
+	wide: [from: number, to: number];
+}
+/** Beds of streams, and the roads they may not touch */
+export interface StreamBeds {
+	strips: Strip[];
+	roads: RoadLine[];
 }
 
 /** The middle of a road as the map has it */
@@ -76,8 +96,16 @@ export interface CoastSource {
 	getNatural: GetHeight;
 	/** Mercator meters in a meter */
 	scale: number;
+	/** Rivers that stand lower than their banks (#214): `createTileCoast` fills it in from `createRivers`. Left out: only the sea has a height of its own */
+	rivers?: RiverLand | null;
 }
-export interface CoastEdge {a: GroundPoint; b: GroundPoint; isQuay: boolean}
+export interface RiverLand {
+	getAt(x: number, z: number): {height: number; share: number; isNarrow: boolean} | null;
+	isWall(x: number, z: number): boolean;
+	still: Set<GroundPoint[]>;
+	bank: [from: number, to: number];
+}
+export interface CoastEdge {a: GroundPoint; b: GroundPoint; isQuay: boolean; isStill?: boolean}
 export interface CoastCorner {
 	/** What to add to the height of the untouched land */
 	change: number;
@@ -86,6 +114,8 @@ export interface CoastCorner {
 	toWall: GroundPoint;
 	/** Out on the water beside a wall the ground is so much lower than `change` says */
 	drop: number;
+	/** Made by a river and not by the sea */
+	isRiver?: boolean;
 }
 
 /** How the land of a tile meets the sea */
@@ -108,6 +138,19 @@ export interface Coast {
 	getHeight(x: number, z: number): number;
 	/** 0 to 1: how much of a quay, or of the slope behind it, there is */
 	getQuay(x: number, z: number): number;
+	/** Whether there is any sea on the tile, and any river with a height of its own (#214): a coast is there for either */
+	readonly hasSea: boolean;
+	readonly hasRivers: boolean;
+	/** 0 to 1, as `getSea`: how much the water there, or beside it, is that of such a river */
+	getRiver(x: number, z: number): number;
+	/** Is that river drawn on the land from afar */
+	isNarrowRiver(x: number, z: number): boolean;
+	/** In the water of the map or right at its edge */
+	isInWater(x: number, z: number): boolean;
+	/** As `getQuayEdges`: where a river runs beside a way or a house */
+	getRiverWalls(): CoastEdge[];
+	/** From the land beside a river down to its bed */
+	getBankHeight(x: number, z: number): number;
 }
 
 /** How the land of a tile is changed by what is built into it */
@@ -140,6 +183,8 @@ export interface EarthworksOptions {
 	 * Only down, never up; `kept` and the shore keep their heights. Left out: as before
 	 */
 	houses?: HousesOnLand | null;
+	/** Sets streams into the hill (tin-apocalypse#1508, docs/ground.md). Left out: as before */
+	beds?: StreamBeds | null;
 }
 
 /** A house as the ground knows it: `getBuildingPads` makes them from a town */
@@ -190,6 +235,11 @@ export declare function createCoast(source: CoastSource): Coast | null;
 export declare function createBumps(originX: number, originZ: number, land: CalmLand): GetBump;
 /** Roads as they are built: level from side to side, and even along the way. `quays`: a `Coast` */
 export declare function getRoadStrips(roads: RoadLine[], tileSize: number, getNatural: GetHeight, quays?: Pick<Coast, 'getQuay'> | null): Strip[];
+/**
+ * Beds for streams and rivers that come down a hill: level from bank to bank, and along the way only down. Flat land stays (share 0).
+ * `lines`: the middles of the water, downstream. `areas`: water the map has as an area, outlines with their holes: a river is as wide as that
+ */
+export declare function getStreamBeds(lines: RoadLine[], areas: Rings[], tileSize: number, getNatural: GetHeight, rules?: Partial<StreamBedRules>): Strip[];
 /** The untouched land of a tile, asked for once */
 export declare function loadLandHeights(getHeights: GetHeights): Promise<{getAt(x: number, z: number): number}>;
 /** The same four times as fine. NaN in the answer means nothing finer is known; null if that is so everywhere */

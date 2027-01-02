@@ -48,6 +48,58 @@ export interface ShoreOnTile {
 	barriers?: BarrierOnTile[];
 	/** Only where there are some: see `createSeaWalls` */
 	seaWalls?: SeaWallOnTile[];
+	/** Only when asked for: see `createRivers` */
+	rivers?: RiverOnTile[];
+}
+
+/** A river or canal of the map (#214) */
+export interface RiverOnTile {
+	points: GroundPoint[];
+	halfWidth: number;
+	/** A canal counts inside of an outline of water only: elsewhere it is a channel of its own (`digDitches`) */
+	needsArea?: boolean;
+}
+
+/** What stands or runs beside the water on one tile */
+export interface RiverSides {
+	ways: {points: GroundPoint[]; halfWidth: number}[];
+	houses: GroundPoint[][];
+}
+
+/** Meters */
+export interface RiverRules {
+	/** From the lower bank down to the water, by how wide the water is: [width, drop], in between what lies between */
+	drops: [width: number, drop: number][];
+	/** The water is no higher than so far above the land in its middle: where the heights know the bed of a wide river it lies in that */
+	overMiddle: number;
+	/** What the next six are: `WaterLevelRules` */
+	most: number;
+	beside: number;
+	step: number;
+	level: number;
+	reach: number;
+	ease: number;
+	/** Three ways to tell a river of the hills, which has `getStreamBeds`: all is done up to the first number, nothing from the second. The highest land over the lowest, `around` meters beyond its edge */
+	relief: [from: number, to: number];
+	around: number;
+	/** Rise per meter from one bank to the other, and along the river over `along` meters to either side */
+	tilt: [from: number, to: number];
+	fall: [from: number, to: number];
+	along: number;
+	/** A bank that is no wall is level with the bed up to the first, and as high as the land from the second, from the edge of the water */
+	bank: [from: number, to: number];
+	/** With a way or a house so near the bank is a wall */
+	wallBesideWay: number;
+	wallBesideHouse: number;
+	/** Less wide ones lie on the land from some 300 m on */
+	narrow: number;
+	/** An outline is no wider than this to either side of the line in it */
+	widest: number;
+}
+
+/** For `createTileCoast`; nothing in it is for a game */
+export interface Rivers {
+	readonly rules: RiverRules;
 }
 
 export interface FlowLine {
@@ -93,6 +145,8 @@ export interface WaterLevelRules {
 	reach: number;
 	/** Where one runs into another it comes down to that one by so much for each meter */
 	ease: number;
+	/** The water is no higher than so far above the land in its middle. null (the default): that is not asked */
+	overMiddle: number | null;
 }
 export declare function getWaterLevelDefaults(): WaterLevelRules;
 /**
@@ -156,6 +210,10 @@ export interface ShoreMarks {
 	trenchEarth: number;
 	/** Added to that depth in the mouth of a pipe at the end of a trench: to be drawn black */
 	pipe: number;
+	/** As `seaLevel`, for the water of a river (`levelRivers`): it has a height of its own and is drawn as any river */
+	riverLevel: number;
+	/** The same of a narrow one: it has to come down to the land where the squares of the ground are ten meters wide */
+	narrowRiverLevel: number;
 }
 
 export declare function getShoreMarks(): ShoreMarks;
@@ -165,7 +223,7 @@ export declare function getBarrierTypes(): string[];
 /** The same for `ShoreOnTile.seaWalls` */
 export declare function getSeaWallTypes(): string[];
 /** Before `layQuays`, which takes the harbours out. Without `polylines` there are no `seaWalls` */
-export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'> & Partial<Pick<VectorFeatureCollection, 'polylines'>>): ShoreOnTile;
+export declare function getShoreOnTile(map: Pick<VectorFeatureCollection, 'areas' | 'seaBarriers'> & Partial<Pick<VectorFeatureCollection, 'polylines'>>, hasRivers?: boolean): ShoreOnTile;
 export declare function moveShore(shore: ShoreOnTile, x: number, z: number): ShoreOnTile;
 /** The areas with ground on the land of harbours in place of the harbours; the same list where there is none */
 export declare function layQuays(options: {
@@ -185,13 +243,44 @@ export declare function createTileCoast(options: {
 	around: ShoreOnTile[];
 	getNatural: GetHeight;
 	scale: number;
+	/** From `createRivers`, of the same `own` and `around`: then there is a coast for them too, see `Coast.hasSea`. Left out: rivers lie on the land */
+	rivers?: Rivers | null;
 }): Coast | null;
+export declare function getRiverDefaults(): RiverRules;
+export declare function getRiverSides(options: {map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>; scale: number}): RiverSides;
+/**
+ * Rivers on flat land, lower than their banks, level from side to side and never up the way they run (#214). `own`, `around`: from `getShoreOnTile`
+ * with `hasRivers`. `sides`: of this tile and the eight around it, and how far each is to be moved. `getHeights`: in meters, of the land without what is
+ * built into it. null where there is none
+ */
+export declare function createRivers(options: {
+	own: ShoreOnTile;
+	around: ShoreOnTile[];
+	sides: {sides: RiverSides; x: number; z: number}[];
+	getHeights: GetHeights;
+	scale: number;
+	rules?: Partial<RiverRules>;
+}): Promise<Rivers | null>;
+/** Lifts their water off the ground, in the buffers themselves and in those for afar: see `ShoreMarks.riverLevel`. After `levelSea` */
+export declare function levelRivers(options: {
+	projected: (FarGround & {far?: FarGround})[];
+	coast: Coast;
+	materialNumbers: Pick<ShoreMaterialNumbers, 'water' | 'shore'>;
+}): void;
+/** Of concrete, where one runs beside a way or a house. Its V is that of a trench (`ShoreMarks.trenchWall`). null where there are none */
+export declare function getRiverWalls(options: {coast: Coast; scale: number; materialNumbers: Pick<ShoreMaterialNumbers, 'concrete'>}): QuayWalls | null;
+/** The tops of those walls as lines, `outset` meters (0.2) from the edge of the water: for `edges` of `createRoadBarriers` */
+export declare function getRiverEdges(options: {coast: Coast; scale: number; outset?: number}): GroundPoint[][];
 /** null where no water of the tile runs. `loadAround`: as for the coast, asked for only when it matters. `getHeights`: in meters */
 export declare function createWaterFlow(options: {
 	own: WaterOnTile;
 	loadAround: () => Promise<WaterOnTile[]>;
 	getHeights: GetHeights;
 	scale: number;
+	/** The fourth byte of `flowBuffer` says how narrow a brook is: 0 from 4 m to the bank on, near 127 for a rill. Left out: always 0 */
+	tellsWidth?: boolean;
+	/** Heights with the beds of the streams (`getStreamBeds`) in the land: how steep the water is goes by them on this tile. Left out: by `getHeights` */
+	getBedHeights?: GetHeights | null;
 }): Promise<WaterFlow | null>;
 /**
  * Streams, the banks of all water, and the middle of rivers; it asks for no heights. `flow`: null where all water stands still.
@@ -205,6 +294,11 @@ export declare function createShoreGround(options: {
 	scale: number;
 	materialNumbers: ShoreMaterialNumbers;
 	coast?: Pick<Coast, 'getSea' | 'isAtWall'> | null;
+	/**
+	 * The way to the bank is right all over a narrow stream, with corners along its middle (tin-apocalypse#1508). Left out: the middle counts as
+	 * 4 m deep, and between the corners beside it a brook comes out as a string of puddles
+	 */
+	exactBrooks?: boolean;
 }): {getRequestedHeightPositions(): null; getFeatures(): ShoreGround[]};
 
 /**
@@ -321,6 +415,8 @@ export declare function createRoadBarriers(options: {
 	covers?: VectorPolyline[];
 	scale: number;
 	rules?: Partial<RoadBarrierRules>;
+	/** Of drops that are no lines, as `getRiverEdges` gives them: where the wall itself goes. They count as wide (#214) */
+	edges?: GroundPoint[][];
 }): RoadBarriers;
 /** What `createDitches` made */
 export declare function isDitchGround(options: {

@@ -14,6 +14,7 @@
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
 | `colors.json`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
+| `partmoor/look/concrete.js` 的近景立體（`concreteClose`、`createConcreteGrit`，#1375） | 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS) `8313d356eb0eb00d8fe7a4a8529641349895d24f`，只有程式，沒有收它的貼圖、字型、影片、圖片；改了什麼寫在 partmoor 的原始檔開頭。聲明在 `partmoor/look/NOTICE`，全文在 `partmoor/look/groundsjs.LICENSE`，網站上是 `/licenses/groundsjs.txt`。遊戲執行時算出來的顆粒圖也是它的衍生物，**不可以放進 meshmoor**（整庫 CC0） | Apache-2.0，Copyright 2026 Max Liebscher | 可，附聲明和全文 |
 | `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118），打包時改它的載入方式（`abyssal-garden/README.md`）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
@@ -134,3 +135,12 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 首頁招牌的字：Yuji Boku（SIL OFL 1.1，Copyright 2021 The Yuji Project Authors），打包時由 `tools/title.js` 抽出 `title` 用到的字的外框。
 
 招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。
+
+### 自拍的去背（#1405）
+
+[@mediapipe/selfie_segmentation](https://www.npmjs.com/package/@mediapipe/selfie_segmentation) 0.1.1675465747，Google 官方套件，Apache-2.0，可商用。
+
+- 程式、執行檔（wasm）和模型（`selfie_segmentation.tflite`，249 KB）都在同一個套件，授權寫在它的 `package.json`；用到的函式庫有 TensorFlow Lite、XNNPACK 等，沒有查到 GPL。
+- **不隨網站打包**：玩家按了自拍、同意開鏡頭後，瀏覽器才從 jsDelivr（備援 unpkg）抓這個固定版本，傳輸約 2 MB。每個檔比對雜湊（partmoor `cutout` 的 `CUTOUT_FILES`），不對就不執行。
+- 沒有用較新的 `@mediapipe/tasks-vision`：它要另外抓模型檔，1.x 版的說明寫會把使用數據送回 Google。
+- 測試用的假鏡頭影片是 meshmoor 的人物模型（CC0）算出來的，不是真人。

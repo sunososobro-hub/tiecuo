@@ -426,6 +426,13 @@ interface PartmoorModeList {
 	destroy(): void;
 }
 
+/** A picture behind the home page: an address, or several tried in order; which place of it is seen on a wide and on an upright screen */
+interface PartmoorHomeBackground {
+	image: string | string[];
+	at?: string;
+	upright?: string;
+}
+
 /** partmoor's `homepage`: the whole home page out of one layout (partmoor#169) */
 interface PartmoorHomeMode {
 	id: string;
@@ -437,13 +444,15 @@ interface PartmoorHomeMode {
 	stat?: string;
 	hidden?: boolean;
 	items?: PartmoorHomeMode[];
+	/** What lies behind while it is the chosen one (partmoor#237); 'keep' leaves the picture that is there */
+	background?: PartmoorHomeBackground | 'keep';
 }
 
 type PartmoorHomeAction = (() => void) | {onPick: () => void; hidden?: boolean; sub?: string};
 type PartmoorHomePiece = {text: string; href?: string; stat?: string} | {badge: string[]; label?: string} | {node: string};
 
 interface PartmoorHomeLayout {
-	background?: {image: string; at?: string; upright?: string};
+	background?: PartmoorHomeBackground;
 	title?: string | PartmoorHomePiece;
 	tagline?: string | {text: string; only?: string};
 	colors?: Partial<Record<'accent' | 'accentText' | 'text' | 'tag' | 'shade' | 'panel' | 'edge' | 'badge', string>>;
@@ -602,6 +611,8 @@ declare const Partmoor: {
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
 	/** The list of modes of the home page (partmoor#158) */
 	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
+	/** Which picture lies behind while the row `id` is the chosen one: its own, that of its group, or that of the page */
+	homePicture(modes: PartmoorHomeMode[], page: PartmoorHomeBackground, id: string): PartmoorHomeBackground | 'keep' | null;
 	homeModes(modes: PartmoorHomeMode[], actions: Record<string, PartmoorHomeAction>): PartmoorMode[];
 	createHomePage(options: PartmoorHomeOptions): PartmoorHomePage;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
@@ -630,9 +641,13 @@ declare const Partmoor: {
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
 	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
 	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
-		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any; close?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		/** The floor near the camera: joints that go down, broken edges, stones. What it gives goes to concreteFloor as `close` */
+		concreteClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any}, look?: Record<string, any>): {at: any; lit: any; [name: string]: any};
 		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
 	};
+	/** The picture concreteClose reads, worked out while it is called (0.15 s): one for the whole game */
+	createConcreteGrit(three: any, options?: {size?: number}): any;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
@@ -663,6 +678,9 @@ declare const Partmoor: {
 	): number;
 	createDriveCamera(pose: {heading: number}): PartmoorDriveCamera;
 	stepDriveCamera(camera: PartmoorDriveCamera, state: PartmoorDriveState, spec: PartmoorVehicleSpec, seconds: number): PartmoorDriveCamera;
+	/** A two-wheeler without its rider falls over and slides until `canLie` says no. True while it slides (0.77.0) */
+	stepFallen(state: {x: number; z: number}, fallen: {share: number; vx: number; vz: number}, seconds: number, scale: number,
+		canLie?: (x: number, z: number) => boolean, options?: {fallSeconds?: number; drag?: number}): boolean;
 	createRagdolls(options: {
 		ground: (x: number, z: number, y: number) => number | null;
 		depth?: (x: number, z: number, radius: number, y: number) => number;
@@ -784,6 +802,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	copyText(text: string): Promise<boolean>;
+	shareIt(what: {title?: string; text?: string; url?: string; files?: File[]}, options?: {sheet?: boolean}): Promise<'shared' | 'copied' | 'closed' | 'failed'>;
 	findSpared(load: {code: number; card: number | null}): 'code' | 'card' | null;
 	createPictures(): PartmoorPictures;
 	fitPicture(width: number, height: number, widest: number): {width: number; height: number};

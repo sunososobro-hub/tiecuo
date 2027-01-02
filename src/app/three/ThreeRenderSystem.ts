@@ -1,3 +1,4 @@
+import {photoFrame} from "~/app/screenshot";
 import {getRiderTilt} from "~/app/three/scooterCockpit";
 import '../../../partmoor/budget.js';
 import {StreetPower} from "~/app/three/streetLights";
@@ -48,6 +49,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
+import {toHarbourPattern} from "~/app/three/harbourPattern";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
 import {createWaterPicture} from "~/app/three/waterSurface";
 import {setWaterQuality, setWaterRenderer} from "~/app/three/waterExtras";
@@ -264,6 +266,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly viewMatrix: any = new THREE.Matrix4();
 	/** Pixels of the page, kept from the last `resize` */
 	private screenHeight: number = window.innerHeight;
+	/** For a photo (#1405) */
+	private isSharp: boolean = false;
 	private pixelsPerRadian: number = 1;
 	/** `PictureLevel.coarse` on a phone */
 	private coarse: number = 1;
@@ -718,7 +722,8 @@ export default class ThreeRenderSystem extends System {
 
 	private resize(): void {
 		// A phone has three, half of them is a fair middle
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
+		this.isSharp = photoFrame.isSharp;
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * (this.isSharp ? 1 : this.quality.level.pixels));
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
 	}
@@ -737,6 +742,10 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private draw(deltaTime: number): void {
+		if (photoFrame.isSharp !== this.isSharp) {
+			this.resize();
+		}
+
 		const now = performance.now();
 
 		// Behind the home page nothing is drawn: at its few frames there is nothing to learn (#843)
@@ -756,6 +765,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
+		this.view.sunlit.value = this.light.sunlit;
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		this.view.windowGlow.value = Tuning.light.windowGlow;
 		// The power is cut: no window is lit and no town glows on the walls (#584)
@@ -837,6 +847,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.pivot.set(Math.round(x / Config.TileSize) * Config.TileSize, Math.round(z / Config.TileSize) * Config.TileSize);
 		this.view.patternOffset.value.set(this.pivot.x % PatternSize, this.pivot.y % PatternSize);
+		this.view.harbourOffset.value.set(toHarbourPattern(this.view.patternOffset.value.x), toHarbourPattern(this.view.patternOffset.value.y));
 		this.world.position.set(-this.pivot.x, 0, -this.pivot.y);
 		this.chosen.x = Infinity;
 

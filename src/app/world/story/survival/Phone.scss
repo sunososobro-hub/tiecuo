@@ -244,8 +244,16 @@
 		right: calc(124px + env(safe-area-inset-right));
 	}
 
+	// under the line of what to do, and at the wheel under the gauge as well (W9)
 	:global(html.phone-hud) .notice {
-		top: calc(8px + env(safe-area-inset-top));
-		right: calc(180px + env(safe-area-inset-right));
+		top: calc(84px + env(safe-area-inset-top));
+		right: calc(76px + env(safe-area-inset-right));
+	}
+}
+
+// a computer has the small map under the phone (W9): beside it
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	.notice {
+		right: calc(216px + env(safe-area-inset-right));
 	}
 }

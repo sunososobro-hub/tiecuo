@@ -23,9 +23,12 @@ const at = (day: number, other = scenario): Story => {
 };
 const begunAt = (day: number): Record<string, number> => at(day).areas.suburb.begun;
 const shops = Array.from({length: 300}, (_, id) => id);
-const faces = (day: number, kind: ShopKindName, numbers: TownNumbers = town, seed: number = 7): string[] => (
-	shops.map(id => getShopFace(numbers, begunAt(day), day, seed, id, kind))
-);
+const faces = (day: number, kind: ShopKindName, numbers: TownNumbers = town, seed: number = 7): string[] => {
+	// once for all of them: the story takes some milliseconds to come this far
+	const begun = begunAt(day);
+
+	return shops.map(id => getShopFace(numbers, begun, day, seed, id, kind));
+};
 const countOf = (list: string[], face: string): number => list.filter(one => one === face).length;
 
 test('a shop only gets worse, and is the same one each time for the same seed', () => {

@@ -16,6 +16,8 @@ import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getIslandSteep} from "~/app/three/islandGround";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
+import createSteepSquares from "~/app/three/steepSquares";
+import {isStoryMode} from "~/app/storyMode";
 import createYardLayers, {getSizes, YardRules} from "~/app/three/yards";
 import config from "~/resources/config.json";
 import getMapmoor from "~/lib/mapmoor";
@@ -36,6 +38,8 @@ const RetryAfter = 20000;
 const KeepFor = 1500;
 /** Whether a square is steep is measured again after so long, and when a tile comes or goes. Milliseconds */
 const KeepSteepFor = 10000;
+/** Measuring in one frame of the survival story (#1148); the other games measure all at once. Milliseconds */
+const SteepBudget = 2;
 
 type AroundReady = (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 
@@ -67,18 +71,10 @@ export default function createBank(context: ThreeContext): ThreePart {
 	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0), getIslandSteep);
 	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean; highest: number}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
-	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();
-	const isSteep = (x0: number, z0: number, x1: number, z1: number): boolean => {
-		const key = `${x0},${z0}`;
-		const now = performance.now();
-		let known = steep.get(key);
-
-		if (!known || now - known.at > KeepSteepFor) {
-			steep.set(key, known = {isSteep: faces.hasSteepLand(x0, z0, x1, z1), at: now});
-		}
-
-		return known.isSteep;
-	};
+	const steep = createSteepSquares(KeepSteepFor, isStoryMode ? SteepBudget : 0);
+	const isSteep = (x0: number, z0: number, x1: number, z1: number): boolean | null => (
+		steep.get(`${x0},${z0}`, () => faces.hasSteepLand(x0, z0, x1, z1))
+	);
 	const rules = ForestParts.bankRules({
 		seed: 297,
 		// the sun of `outdoor` is strong
@@ -176,8 +172,15 @@ export default function createBank(context: ThreeContext): ThreePart {
 	tryToAdd(plants.bank.faces, {big: (...square) => faces.grow(...square), under: () => []}, {
 		solid: true, sway: 0, levels: reach(36, 100, 300), underLevels: [1, 2, 3], most: [16000],
 		// Level land need not be measured to know that there is no rock on it
-		ready: (x0: number, z0: number, x1: number, z1: number) => heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) &&
-			(isSteep(x0, z0, x1, z1) ? getLandState(x0, z0, x1, z1) : 'level')
+		ready: (x0: number, z0: number, x1: number, z1: number) => {
+			if (!heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
+				return false;
+			}
+
+			const is = isSteep(x0, z0, x1, z1);
+
+			return is === null ? false : is ? getLandState(x0, z0, x1, z1) : 'level';
+		}
 	}, WidestRockShadow);
 	let forgotten = 0;
 
@@ -212,15 +215,16 @@ export default function createBank(context: ThreeContext): ThreePart {
 	return {
 		addTile: (tile, _group, ground): void => {
 			tiles.set(tile, {ground, isDrawn: false});
-			steep.clear();
+			steep.age();
 		},
 		removeTile: (tile): void => {
 			tiles.delete(tile);
 			work.drop(`land${tile.localId}`);
 			land.removeTile(...middle(tile));
-			steep.clear();
+			steep.age();
 		},
 		update: (deltaTime): void => {
+			steep.step();
 			updateLand();
 
 			if (performance.now() - forgotten > KeepFor) {

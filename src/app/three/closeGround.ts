@@ -1,14 +1,14 @@
 // What the ground is like near the camera (#1420): lumps, stones and cracks with a height of their own, which fade into the usual ground some meters away.
 // The one place where the materials of the map and the recipes of partmoor meet: groundCatalog.ts says which ground has which recipe and look, the
-// numbers are "closeGround" of config.json (docs/tuning.md), how it is drawn is partmoor's `concrete` (soilClose, asphaltClose, pavingClose, gravelClose, partly
-// rewritten from GroundsJS, Apache-2.0). Another ground: one more entry in `Recipes`, in the catalog and in config.json. A recipe that is off is not in any shader
+// numbers are "closeGround" of config.json (docs/tuning.md), how it is drawn is partmoor's `concrete` (soilClose, asphaltClose, pavingClose, gravelClose,
+// fieldClose, trackClose, sandClose, woodlandClose, partly rewritten from GroundsJS, Apache-2.0). Another ground: one more entry in `Recipes`, in the catalog and in config.json. A recipe that is off is not in any shader
 import * as TSL from 'three/tsl';
-import {cameraPosition, dFdx, dFdy, float, fwidth, mix, positionWorld, select, smoothstep, vec2, vec3} from 'three/tsl';
+import {cameraPosition, cameraWorldMatrix, dFdx, dFdy, float, fwidth, If, mix, positionView, positionWorld, select, smoothstep, vec2, vec3, vec4} from 'three/tsl';
 import {device} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
-import {CloseRecipe, GroundMaterials} from "~/app/three/groundCatalog";
+import {CloseRecipe, GroundMaterials, TerrainKind} from "~/app/three/groundCatalog";
 import type {GroundPlace} from "~/app/three/groundNodes";
 import {getHarbourPlace} from "~/app/three/harbourConcrete";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
@@ -22,12 +22,17 @@ export interface CloseState {
 	view: {harbourOffset: any; wetness: any; sun: any; sunlit: any};
 	/** How much something else hides it: snow, paving, a wood. From 0.6 on nothing of it is left, and nothing is worked out */
 	getCover(): any;
-	/** Where its picture is read, for a ground that is drawn with one and its UV */
+	/** Where its picture is read, for a ground that is drawn with one and its UV; and the color there (sRGB). dx, dy: how the UV changes to the next pixels */
 	uv?: any;
+	readPicture?(dx: any, dy: any): any;
+	/** Of the ground under everything: which of its looks is asked about, `natural` if not said */
+	land?: TerrainKind;
+	/** Meters above the sea */
+	height?: any;
 	/** How much grows there, how hard it has been trodden on for years, and what feet pressed just now */
 	grass?: any;
 	trodden?: any;
-	pressed?: any;
+	getPressed?(): any;
 	/** Of the material of roads: without it the recipes of roads are left out, with it all others, so that no shader has what it never draws */
 	road?: CloseRoad;
 }
@@ -65,6 +70,8 @@ export interface CloseGround {
 	near: any;
 	/** How the picture of the ground is to be read; null where it stays as it is */
 	picture: ClosePicture | null;
+	/** Bark and leaves the picture beneath must not show through, 0 to 1: it is this color there, before all else is multiplied */
+	plain?: {color: any; share: any};
 }
 
 /** The joints and stones of a picture would lie across those that have a height */
@@ -90,20 +97,53 @@ const SeamSoft = 2;
 const Lawn = [0.5, 0.85];
 
 interface Recipe {
+	/** place: what partmoor is told, and `uv`, `toUV`, `hand` (1, or -1 where the picture lies mirrored), `height` and `readPicture` as far as there are any */
 	draw(place: any, look: object, road?: CloseRoad): any;
 	/** What a look does not say */
 	getUsual(): Look & {waterRoughness: number};
 	isOfRoads?: boolean;
-	/** From `uv` to where the picture is to be read, and over how much more of it; near: what `draw` gave */
-	getPicture?(near: any, place: any, look: any, toUV: (meters: any) => any): {shift: any; dx?: any; dy?: any};
+	/** What feet press into it lasts: groundMarks.ts */
+	isMarked?: boolean;
+	/** Its colors are to multiply light with. Without it they multiply the sRGB of a picture, and are tuned for that */
+	isLight?: boolean;
+	/** From `uv` to where the picture is to be read, over how much more of it, and how much of its bumps is gone (`near` if not said). near: what `draw` gave */
+	getPicture?(near: any, place: any, look: any): {shift: any; dx?: any; dy?: any; flat?: any};
+}
+
+const getNoises = (): any => Partmoor.groundNodes(TSL);
+const toSRGB = (light: any): any => light.max(0).pow(1 / 2.2);
+
+/** What a place has for the recipes here; partmoor is not told */
+const forPartmoor = ({uv, toUV, hand, height, readPicture, ...place}: any): any => place;
+
+/** So much wider than the map says mapmoor draws a road of sand; its picture is as long as the road is wide there (`getPathParams`) */
+const SandRoadStretch = 1.7;
+/** Map units of a meter in the middle of Taiwan */
+const MetersStretch = 1 / Math.cos(23.7 * Math.PI / 180);
+/** From the edge of a road to the middle of a track, both sides together. Meters */
+const TrackMargin = 0.7;
+
+/**
+ * How wide a road is drawn, where U goes from 0 to 1 across it. Its corners do not say: taken from how U changes to the next pixels, which are a millimeter
+ * apart. Roads have half or whole meters, rounded to those it is the same from pixel to pixel
+ */
+function getRoadWidth(uv: any): any {
+	const level = (v: any): any => cameraWorldMatrix.mul(vec4(v, 0)).xz.toVar();
+	const [a, b] = [level(dFdx(positionView)), level(dFdy(positionView))];
+	const [x, y] = [dFdx(uv.x).toVar(), dFdy(uv.x).toVar()];
+	const area = a.x.mul(b.y).sub(a.y.mul(b.x)).abs();
+	const rise = vec2(x.mul(b.y).sub(y.mul(a.y)), y.mul(a.x).sub(x.mul(b.x))).length();
+	const half = SandRoadStretch * MetersStretch / 2;
+
+	return area.div(rise.max(1e-9)).div(half).round().clamp(2, 24).mul(half);
 }
 
 /** Loose stones of its own: near the camera only the plain color of the picture is left */
 const getGravel = (getUsual: () => Record<string, any>, isBroken: boolean): Recipe => ({
-	draw: (place, look) => Partmoor.gravelNodes(TSL, Partmoor.groundNodes(TSL)).gravelClose(place, {...getUsual(), ...look, broken: isBroken}),
+	draw: (place, look) => Partmoor.gravelNodes(TSL, getNoises()).gravelClose(forPartmoor(place), {...getUsual(), ...look, broken: isBroken}),
 	getUsual: getUsual as Recipe['getUsual'],
-	getPicture: (near, place, look, toUV) => ({
-		shift: toUV(near.at.sub(place.at)), dx: toUV(near.dx.sub(place.dx)), dy: toUV(near.dy.sub(place.dy))
+	getPicture: (near, place) => ({
+		shift: place.toUV(near.at.sub(place.at)), dx: place.toUV(near.dx.sub(place.dx)), dy: place.toUV(near.dy.sub(place.dy))
 	})
 });
 
@@ -112,25 +152,81 @@ const TrackLow = [0.15, 0.5];
 
 const Recipes: Record<CloseRecipe, Recipe> = {
 	soil: {
-		draw: (place, look) => Partmoor.soilNodes(TSL, Partmoor.groundNodes(TSL)).soilClose(place, look),
+		draw: (place, look) => Partmoor.soilNodes(TSL, getNoises()).soilClose(forPartmoor(place), look),
 		getUsual: () => Partmoor.SOIL as ReturnType<Recipe['getUsual']>
 	},
 	asphalt: {
 		isOfRoads: true,
 		draw: (place, look: any, {road, hasLanes, laneMeters, seed, track, tired, holes, mend}) =>
-			Partmoor.asphaltNodes(TSL, Partmoor.groundNodes(TSL)).asphaltClose({
-				...place, road: select(hasLanes, road, place.at).toVar(), seed, track, tired, low: track.mul(TrackLow[1]).add(TrackLow[0]), ...(look.quality === 'high' && {mend})
+			Partmoor.asphaltNodes(TSL, getNoises()).asphaltClose({
+				...forPartmoor(place), road: select(hasLanes, road, place.at).toVar(), seed, track, tired, low: track.mul(TrackLow[1]).add(TrackLow[0]), ...(look.quality === 'high' && {mend})
 			}, {...look, lane: laneMeters, holes: look.holes === 0 ? 0 : holes.mul(look.holes)}),
 		getUsual: () => Partmoor.ASPHALT as ReturnType<Recipe['getUsual']>
 	},
 	// `stones`: how many the picture has each way, its joints are where theirs are
 	paving: {
-		draw: ({uv, ...place}, {stones, ...look}: any) => Partmoor.pavingNodes(TSL, Partmoor.groundNodes(TSL)).pavingClose({...place, tile: uv.mul(stones)}, look),
+		draw: (place, {stones, ...look}: any) => Partmoor.pavingNodes(TSL, getNoises()).pavingClose({...forPartmoor(place), tile: place.uv.mul(stones)}, look),
 		getUsual: () => Partmoor.PAVING as ReturnType<Recipe['getUsual']>,
 		getPicture: (near, {uv}, {stones}) => ({shift: near.tile.div(stones).sub(uv)})
 	},
 	gravel: getGravel(() => Partmoor.GRAVEL, false),
-	ballast: getGravel(() => ({...Partmoor.GRAVEL, ...Partmoor.BALLAST}), true)
+	ballast: getGravel(() => ({...Partmoor.GRAVEL, ...Partmoor.BALLAST}), true),
+	// The furrows are where the picture has its dark lines. `picture`: map units one of it is laid over, `rows`: how many lines it has, `top`: on which the
+	// first ridge is, `green`: how much what is green on it holds the earth together
+	field: {
+		isLight: true,
+		draw(place, {picture, rows, top, green, ...look}: any) {
+			const {uv, hand, cover, pixel, readPicture} = place;
+			const spacing = float(picture).div(rows).toVar();
+			const grass = float(0).toVar();
+			const [dx, dy] = [dFdx(uv).toVar(), dFdy(uv).toVar()];
+
+			If(cover.lessThan(0.6).and(pixel.lessThan(look.fade?.[1] ?? Partmoor.FIELD.fade[1])), () => {
+				const seen = readPicture(dx, dy).toVar();
+
+				grass.assign(smoothstep(0, 0.1, seen.g.sub(seen.r)).mul(green));
+			});
+
+			return Partmoor.fieldNodes(TSL, getNoises()).fieldClose({
+				...forPartmoor(place), grass, run: vec2(uv.x.mul(rows).sub(top).mul(spacing), uv.y.mul(picture).mul(hand)).toVar()
+			}, {...look, spacing});
+		},
+		getUsual: () => ({...Partmoor.SOIL, ...Partmoor.FIELD}) as ReturnType<Recipe['getUsual']>,
+		getPicture: (near, {uv, hand}, {picture, rows, top}) => ({
+			shift: vec2(near.run.x.div(picture).add(float(top).div(rows)), near.run.y.mul(hand).div(picture)).sub(uv)
+		})
+	},
+	// Two tracks of wheels. `sandy`: how much of the small bumps of the picture is left beside them
+	track: {
+		isLight: true,
+		draw(place, {sandy, gauge, ...look}: any) {
+			const {uv, hand} = place;
+			const width = getRoadWidth(uv).toVar();
+			const size = vec2(width, width.div(SandRoadStretch).mul(hand)).toVar();
+			const run = vec2(uv.x.sub(0.5), uv.y).mul(size).toVar();
+			const near = Partmoor.fieldNodes(TSL, getNoises()).trackClose({...forPartmoor(place), run}, {...look, gauge: width.sub(TrackMargin).min(gauge)});
+
+			return {...near, moved: near.run.sub(run).div(size)};
+		},
+		getUsual: () => ({...Partmoor.SOIL, ...Partmoor.TRACK}) as ReturnType<Recipe['getUsual']>,
+		getPicture: (near, _, {sandy}) => ({shift: near.moved, flat: near.near.mul(float(1).sub(sandy))})
+	},
+	// `shore`: up to that high above the sea waves have washed it flat, and from there on not at all. Meters
+	sand: {
+		isLight: true, isMarked: true,
+		draw: (place, {shore, sandy, ...look}: any) => Partmoor.sandNodes(TSL, getNoises()).sandClose({
+			...forPartmoor(place), washed: smoothstep(shore[0], shore[1], place.height).oneMinus()
+		}, look),
+		getUsual: () => ({...Partmoor.SAND as ReturnType<Recipe['getUsual']>, shore: [0, 0]}),
+		getPicture: (near, {at, toUV}, {sandy}) => ({shift: toUV(near.at.sub(at)), flat: near.near.mul(float(1).sub(sandy))})
+	},
+	// `plain`: what its picture is on average, as light
+	woodland: {
+		isLight: true,
+		draw: (place, {plain, ...look}: any) => Partmoor.woodlandNodes(TSL, getNoises()).woodlandClose(forPartmoor(place), look),
+		getUsual: () => Partmoor.WOODLAND as ReturnType<Recipe['getUsual']>,
+		getPicture: (near, {at, toUV}) => ({shift: toUV(near.at.sub(at))})
+	}
 };
 
 const isLow = (): boolean => isPhone() || device === 'weak' || startRecord.isLight;
@@ -183,10 +279,10 @@ function getClosePlace({place, view}: CloseState, ground: GroundPlace): GroundPl
 }
 
 /** Each ground with a look of its own: `close.look` may say one for each of its textures */
-function findGrounds(id: any, ofRoads: boolean): {ids: number[]; recipe: CloseRecipe; look: string}[] {
+function findGrounds(id: any, ofRoads: boolean, land: TerrainKind = 'natural'): {ids: number[]; recipe: CloseRecipe; look: string}[] {
 	const open = getOpenRecipes(location.search).filter(recipe => Boolean(Recipes[recipe].isOfRoads) === ofRoads);
 
-	return GroundMaterials.filter(({close, ids}) => close && open.includes(close.recipe) && (id ? ids.length > 0 : ids.length === 0))
+	return GroundMaterials.filter(({close, ids, terrain}) => close && open.includes(close.recipe) && (id ? ids.length > 0 : terrain.includes(land)))
 		.flatMap(({close: {recipe, look}, ids}) => typeof look === 'string' ? [{ids, recipe, look}] :
 			ids.map(one => ({ids: [one], recipe, look: look[one]})));
 }
@@ -194,13 +290,16 @@ function findGrounds(id: any, ofRoads: boolean): {ids: number[]; recipe: CloseRe
 /** Is there anything of it on a road? Asked before what it has to be told is worked out */
 export const hasCloseRoad = (): boolean => findGrounds(true, true).length > 0;
 
-/** From meters on the ground to the UV there, whichever way the picture lies: by how both change to the next pixels */
-function getWayToUV(uv: any, {dx, dy}: GroundPlace): (meters: any) => any {
+/** From meters on the ground to the UV there, whichever way the picture lies: by how both change to the next pixels. hand: -1 where it lies mirrored */
+function getWayToUV(uv: any, {dx, dy}: GroundPlace): {toUV(meters: any): any; hand: any} {
 	const [x, y] = [dFdx(uv).toVar(), dFdy(uv).toVar()];
 	const area = dx.x.mul(dy.y).sub(dx.y.mul(dy.x)).toVar();
 	const share = select(area.abs().greaterThan(1e-12), area.reciprocal(), 0).toVar();
 
-	return meters => x.mul(meters.x.mul(dy.y).sub(meters.y.mul(dy.x)).mul(share)).add(y.mul(meters.y.mul(dx.x).sub(meters.x.mul(dx.y)).mul(share)));
+	return {
+		toUV: meters => x.mul(meters.x.mul(dy.y).sub(meters.y.mul(dy.x)).mul(share)).add(y.mul(meters.y.mul(dx.x).sub(meters.x.mul(dx.y)).mul(share))),
+		hand: select(x.x.mul(y.y).sub(x.y.mul(y.x)).mul(area).lessThan(0), -1, 1).toVar()
+	};
 }
 
 /**
@@ -208,13 +307,13 @@ function getWayToUV(uv: any, {dx, dy}: GroundPlace): (meters: any) => any {
  * id: which texture it is, or null for the ground under everything
  */
 export function getCloseGround(id: any, ground: GroundPlace, state: CloseState): CloseGround {
-	const found = findGrounds(id, Boolean(state.road));
+	const found = findGrounds(id, Boolean(state.road), state.land);
 
 	if (!found.length) {
 		return null;
 	}
 
-	const {view, slope, getCover, uv, grass, trodden, pressed} = state;
+	const {view, slope, getCover, uv, grass, trodden, getPressed, height, readPicture} = state;
 	const low = isLow();
 	const spot = getClosePlace(state, ground);
 	// The ground of a recipe is level: on a slope one looks at it so much more or less aslant
@@ -222,10 +321,10 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 	const toEye = lean(cameraPosition.sub(positionWorld).normalize()).toVar();
 	const toSun = lean(view.sun).toVar();
 
-	const toUV = uv && found.some(({recipe}) => Recipes[recipe].getPicture) ? getWayToUV(uv, spot) : null;
+	const way = uv && found.some(({recipe}) => Recipes[recipe].getPicture) ? getWayToUV(uv, spot) : null;
 
 	const all = [...new Set(found.map(({recipe}) => recipe))].map((recipe): CloseGround => {
-		const {draw, getUsual, getPicture} = Recipes[recipe];
+		const {draw, getUsual, getPicture, isMarked, isLight} = Recipes[recipe];
 		const usual = getUsual();
 		const grounds = found.filter(one => one.recipe === recipe).map(({ids, look}) => ({
 			is: id ? ids.map(one => id.equal(one)).reduce((a, b) => a.or(b)) : null, look: getLook(recipe, look, low)
@@ -235,25 +334,30 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 		const hidden = getCover().max(spot.seam).toVar();
 		const place = {
 			at: spot.at, dx: spot.dx, dy: spot.dy, pixel: spot.pixel, grit: getGrit(), view: toEye, sun: toSun, wetness: view.wetness,
-			cover: isHere ? select(isHere, hidden, 1) : hidden, ...(grass && {grass}), ...(pressed && {pressed}), ...(getPicture && {uv})
+			cover: isHere ? select(isHere, hidden, 1) : hidden, ...(grass && {grass}), ...(getPressed && isMarked && {pressed: getPressed()}),
+			...(getPicture && way && {uv, ...way, readPicture}), ...(height && {height})
 		};
 		const look = {
 			quality: low ? 'low' : 'high', ...Object.fromEntries(names.map(name => [name, pickNumber(grounds, name, usual, trodden)]))
-		};
+		} as Record<string, any>;
 		const near = draw(place, look, state.road);
-		const read = toUV && getPicture?.(near, place, look, toUV);
+		const read = way && getPicture?.(near, place, look);
+		const color = low ? near.color : near.color.mul(mix(1, near.lit, view.sunlit.mul(SunShare)));
+		// the materials of pictures mix in sRGB, a wood under everything is light already
+		const toMaterial = isLight && id ? toSRGB : (v: any): any => v;
 
 		return {
 			shift: near.at.sub(spot.at),
-			color: low ? near.color : near.color.mul(mix(1, near.lit, view.sunlit.mul(SunShare))),
+			color: toMaterial(color),
 			wetRoughness: (dry): any => mix(dry.add(near.roughness), usual.waterRoughness, near.water),
 			slope: near.slope, water: near.water, near: near.near, ...(state.road && {road: near.road, paint: near.paint}),
-			picture: read ? {uv: read.shift, dx: read.dx ?? vec2(0), dy: read.dy ?? vec2(0), flat: near.near} : null
+			picture: read ? {uv: read.shift, dx: read.dx ?? vec2(0), dy: read.dy ?? vec2(0), flat: read.flat ?? near.near} : null,
+			...(look.plain && {plain: {color: toMaterial(look.plain), share: near.bare}})
 		};
 	}).reduce((all, one) => ({
 		// a pixel is of one ground only, the others are as if they were not there. Roads have one recipe
 		...one, shift: all.shift.add(one.shift), color: all.color.mul(one.color), slope: all.slope.add(one.slope), water: all.water.max(one.water),
-		near: all.near.max(one.near),
+		near: all.near.max(one.near), plain: all.plain ?? one.plain,
 		wetRoughness: (dry): any => one.wetRoughness(all.wetRoughness(dry)),
 		picture: all.picture && one.picture ? {
 			uv: all.picture.uv.add(one.picture.uv), dx: all.picture.dx.add(one.picture.dx), dy: all.picture.dy.add(one.picture.dy),
@@ -273,7 +377,7 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 export function getCloseLand(
 	ground: GroundPlace, state: Omit<CloseState, 'grass' | 'trodden'>, profile: PartmoorSoilProfile, noises: any
 ): {close: CloseGround | null; input: {ground: GroundPlace; grown?: any}} {
-	if (!findGrounds(null, false).length) {
+	if (!findGrounds(null, false, 'natural').length) {
 		return {close: null, input: {ground}};
 	}
 

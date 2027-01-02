@@ -206,7 +206,28 @@
 			"phone": {}
 		},
 		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {}},
-		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {}}
+		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {}},
+		"field": {
+			"on": true,
+			"all": {"picture": 50, "green": 0.6},
+			"looks": {
+				"farmland0": {"rows": 28, "top": 0.223, "depth": 0.1, "bed": 0.3, "drills": 4, "drillDepth": 0.04},
+				"farmland1": {"rows": 20, "top": 0.23, "depth": 0.04, "bed": 0.3, "drills": 6, "drillDepth": 0.06},
+				"farmland2": {"rows": 10, "top": 0.241, "depth": 0.13, "bed": 0.5, "drills": 8, "drillDepth": 0.035}
+			},
+			"phone": {}
+		},
+		"track": {"on": true, "all": {"sandy": 0.4, "gauge": 1.5}, "looks": {"sandRoad": {}}, "phone": {}},
+		"sand": {"on": true, "all": {"sandy": 0.5, "shore": [0.3, 1]}, "looks": {"sand": {"turn": 0.8}}, "phone": {}},
+		"woodland": {
+			"on": true,
+			"all": {"plain": [0.067, 0.07, 0.022]},
+			"looks": {
+				"forest": {},
+				"scrub": {"roots": 0}
+			},
+			"phone": {}
+		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,

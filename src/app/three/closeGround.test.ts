@@ -20,7 +20,7 @@ describe('the ground near the camera (#1420)', () => {
 			expect(used.filter(({close}) => close.recipe === recipe).flatMap(({close: {look}}) => typeof look === 'string' ? [look] : Object.values(look)).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '鐵道道碴', '泥土路', '碎石', '底層地面（土和草）']);
+		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '沙地', '灌木叢地面', '農田（甲）', '農田（乙）', '農田（丙）', '鐵道道碴', '泥土路', '沙土路', '碎石', '底層地面（土和草）', '樹林地面']);
 	});
 
 	it('has a look for each texture where they differ, and for no other', () => {
@@ -31,7 +31,9 @@ describe('the ground near the camera (#1420)', () => {
 
 	it('only says numbers that partmoor knows', () => {
 		const known: Record<CloseRecipe, object> = {
-			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL
+			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL,
+			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, sandy: 0},
+			sand: {...Partmoor.SAND, sandy: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: []}
 		};
 
 		for (const recipe of recipes) {

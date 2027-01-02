@@ -12,7 +12,7 @@ export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as c
 export type TerrainKind = typeof TerrainKinds[number];
 
 /** What it is like near the camera (#1420): which recipe of closeGround.ts, and which of its `looks` in "closeGround" of config.json */
-export type CloseRecipe = 'soil' | 'asphalt' | 'paving' | 'gravel' | 'ballast';
+export type CloseRecipe = 'soil' | 'asphalt' | 'paving' | 'gravel' | 'ballast' | 'field' | 'track' | 'sand' | 'woodland';
 
 export interface GroundMaterial {
 	name: string;
@@ -64,11 +64,11 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('工地土', T.Soil, ['construction、brownfield、蓋到一半的房子'], {recipe: 'soil', look: 'site'}),
 	own('草地', T.Grass, ['landuse=grass 等草地']),
 	own('岩石地', T.Rock, ['natural=bare_rock 等']),
-	own('沙地', T.Sand, ['沙灘、沙地']),
-	own('灌木叢地面', T.ForestFloor, ['scrub 灌木叢']),
-	own('農田（甲）', T.Farmland0, ['農地，三種隨機挑一']),
-	own('農田（乙）', T.Farmland1, ['農地，三種隨機挑一']),
-	own('農田（丙）', T.Farmland2, ['農地，三種隨機挑一']),
+	own('沙地', T.Sand, ['沙灘、沙地'], {recipe: 'sand', look: 'sand'}),
+	own('灌木叢地面', T.ForestFloor, ['scrub 灌木叢'], {recipe: 'woodland', look: 'scrub'}),
+	own('農田（甲）', T.Farmland0, ['農地，三種隨機挑一'], {recipe: 'field', look: 'farmland0'}),
+	own('農田（乙）', T.Farmland1, ['農地，三種隨機挑一'], {recipe: 'field', look: 'farmland1'}),
+	own('農田（丙）', T.Farmland2, ['農地，三種隨機挑一'], {recipe: 'field', look: 'farmland2'}),
 	own('足球場', T.FootballPitch, ['足球場']),
 	own('籃球場', T.BasketballPitch, ['籃球場']),
 	own('網球場', T.TennisCourt, ['網球場']),
@@ -80,7 +80,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('鋼軌', T.Rail, ['鐵路、輕軌的軌']),
 	own('木棧道', T.WoodRoad, ['木頭材質的步道和路']),
 	own('泥土路', T.DirtRoad, ['dirt 材質的路'], {recipe: 'soil', look: 'dirtRoad'}),
-	own('沙土路', T.SandRoad, ['sand 材質的路']),
+	own('沙土路', T.SandRoad, ['sand 材質的路'], {recipe: 'track', look: 'sandRoad'}),
 	own('碎石', T.Gravel, ['鋪碎石的地方'], {recipe: 'gravel', look: 'gravel'}),
 	own('碼頭水泥', T.QuayConcrete, ['港口的碼頭和港區地面（圖磚的 harbour 層，quays.ts）', '碼頭邊的直牆和緣石', '水漬、磨白、縫是 partmoor concrete 畫的（harbourConcrete.ts）']),
 	own('堤頂水泥', T.BreakwaterConcrete, ['防波堤的堤頂，和走在上面的車道、步道']),
@@ -111,7 +111,8 @@ export const GroundMaterials: GroundMaterial[] = [
 	},
 	{
 		name: '樹林地面', ids: [], terrain: ['forest'], textures: ['forestFloorDiffuse'],
-		places: ['有樹林的山坡（底層地面）', '富士山遠景林帶依坡度及高度過渡至火山岩屑']
+		places: ['有樹林的山坡（底層地面）', '富士山遠景林帶依坡度及高度過渡至火山岩屑'],
+		close: {recipe: 'woodland', look: 'forest'}
 	}
 ];
 

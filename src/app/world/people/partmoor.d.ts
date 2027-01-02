@@ -671,6 +671,14 @@ declare const Partmoor: {
 	};
 	GRAVEL: Record<string, any>;
 	BALLAST: Record<string, any>;
+	/** Fields, tracks, sand and the floor of a wood near the camera. Forwarded by three/closeGround.ts */
+	fieldNodes(tsl: any, noises: {groundHash: any}): Record<'fieldClose' | 'trackClose', (place: {run?: any; [name: string]: any}, look?: object) => {run: any; near: any; [name: string]: any}>;
+	FIELD: Record<string, any>;
+	TRACK: Record<string, any>;
+	sandNodes(tsl: any, noises: {groundHash: any}): {sandClose(place: {washed?: any; [name: string]: any}, look?: object): {at: any; near: any; [name: string]: any}};
+	SAND: Record<string, any>;
+	woodlandNodes(tsl: any, noises: {groundHash: any}): {woodlandClose(place: {[name: string]: any}, look?: object): {at: any; near: any; bare: any; [name: string]: any}};
+	WOODLAND: Record<string, any>;
 	/** Where groundSoil has grass, and where its earth is trodden: hand it over as `grown` */
 	groundSoilCover(tsl: any, input: {ground: any}, profile: {cover: number}, kit: {groundNoise: any}): {trodden: any; cover: any};
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; grown?: any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):

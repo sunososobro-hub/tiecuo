@@ -182,6 +182,16 @@
 				"site": {"clods": 0.65, "cracked": 0, "craze": 0.55, "clodDepth": 0.04, "clodColor": [0.68, 0.62, 0.57], "clodTop": [1.42, 1.4, 1.37]}
 			},
 			"phone": {"cracked": 0, "stones": 0.35, "skinColor": [1.24, 1.22, 1.21], "bareColor": [0.98, 0.94, 0.91]}
+		},
+		"asphalt": {
+			"on": true,
+			"all": {"mends": 0},
+			"looks": {
+				"street": {"holes": 0.03},
+				"alley": {"holes": 0.06},
+				"yard": {"holes": 0.03}
+			},
+			"phone": {}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

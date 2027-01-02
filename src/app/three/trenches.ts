@@ -4,7 +4,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
-import {drawOpening, isInTriangles, OpeningReach, OpeningStep} from "~/app/three/openingPicture";
+import {drawOpening, findTriangle, OpeningReach, OpeningStep} from "~/app/three/openingPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
 import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
@@ -49,13 +49,14 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 
 	/** The bed, in map units. Asked for everybody in the street */
 	const getBed = (x: number, z: number): number | null => {
-		for (const {tile: {position}, triangles, box} of trenches.values()) {
+		for (const {tile: {position, trenchDepths}, triangles, box} of trenches.values()) {
 			const [localX, localZ] = [x - position.x, z - position.z];
+			const found = localX > box[0] && localX < box[2] && localZ > box[1] && localZ < box[3] ? findTriangle(triangles, localX, localZ) : -1;
 
-			if (localX > box[0] && localX < box[2] && localZ > box[1] && localZ < box[3] && isInTriangles(triangles, localX, localZ)) {
+			if (found >= 0) {
 				const ground = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 
-				return ground === null ? null : ground - TrenchDepth * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+				return ground === null ? null : ground - (trenchDepths?.[found] ?? TrenchDepth) * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 			}
 		}
 

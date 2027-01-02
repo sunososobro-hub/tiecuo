@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "2a2e7def63671438",
+  "build": "d9b51a60633cc0f9",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -19,6 +19,7 @@
     "build",
     "buildBridgeDecks",
     "buildBridgeDecksInSteps",
+    "channelRule",
     "classifyGround",
     "clearWeedClumps",
     "clearWindows",
@@ -52,6 +53,7 @@
     "createOccupied",
     "createOverpassReader",
     "createPowerlines",
+    "createRoadBarriers",
     "createRoadSpace",
     "createRoadSurface",
     "createSeaWalls",
@@ -179,9 +181,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 678822,
-      "gzip": 243268,
-      "sha256": "2c444eff16148ca330b9753d467eb77256717542aae4fc8167505e11228359ee"
+      "bytes": 685823,
+      "gzip": 245825,
+      "sha256": "8e7bd27f1bac4741039f626aeb4e448915658c5ed6da115f1b4adb25aa5f2e38"
     },
     "loader.js": {
       "bytes": 8946,
@@ -204,9 +206,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 21456,
-      "gzip": 7295,
-      "sha256": "088fca937812c81ef815de4a8d31bde5a4f845dd522001ea28cf4c9f70b364e8"
+      "bytes": 21725,
+      "gzip": 7406,
+      "sha256": "5b8ec581d1f890ef2af198e6b89db30f21240c90a9845a89b83ff5d017719b3a"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -214,14 +216,14 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 19034,
-      "gzip": 6157,
-      "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
+      "bytes": 21421,
+      "gzip": 6921,
+      "sha256": "bcc5b83de2e4edffc790774b9ff49d5fb3bb9ef6a9f687e906e5594c18dacd88"
     },
     "bridges.d.ts": {
-      "bytes": 9703,
-      "gzip": 3427,
-      "sha256": "87e4271be20c76ae88ae2be32afc37640594250ca19f6226087699625a987a85"
+      "bytes": 9814,
+      "gzip": 3472,
+      "sha256": "d90f1c2b02aae5547ccd09592b3220c32af1e9a2723cf8e2d0f816d767e5fe38"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,
@@ -244,9 +246,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 15675,
-      "gzip": 5216,
-      "sha256": "1b8a11511a2fae4308a358c5b663b369b61246dd5cb760311fb316fc80c4fd2c"
+      "bytes": 16033,
+      "gzip": 5324,
+      "sha256": "b8b8fe45e28512a63868b2d20740d602628605de8863631b2040920ed044fb5d"
     },
     "placement.d.ts": {
       "bytes": 2995,

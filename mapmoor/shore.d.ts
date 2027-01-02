@@ -1,7 +1,7 @@
 // Types of what lies along the water. Places are map units in the tile, x to the north and z to the east; `scale` is how many of them
 // make a meter. `map` is a tile with its nodes moved to such places, as in roads.d.ts. Tiles are of zoom 16.
 import type {Coast, GetHeight, GetHeights, GroundPoint} from './earthworks.js';
-import type {Box, FarGround, GroundMaterialNumbers} from './roads.js';
+import type {BarrierGapRules, Box, FarGround, GroundMaterialNumbers} from './roads.js';
 import type {Rule} from './neighbours.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
@@ -117,6 +117,8 @@ export interface ShoreMarks {
 	trench: number;
 	/** The V of the concrete of a trench is this, less a quarter of its depth below the land in meters */
 	trenchWall: number;
+	/** In the place of `trenchWall` where the sides and the bed are of earth (`look` of `DitchSizes`) */
+	trenchEarth: number;
 	/** Added to that depth in the mouth of a pipe at the end of a trench: to be drawn black */
 	pipe: number;
 }
@@ -191,6 +193,12 @@ export interface DitchSizes {
 	lip: number;
 	/** Beside `others` so much land belongs to their bank: the trench ends before it, and what is left is for the flat strip */
 	bank: number;
+	/** How far the foot of a wall stands in from its top: 0 (the default) for one that is upright */
+	batter: number;
+	/** How big the mouth of the pipe at an end is, its radius. 0 for none */
+	pipe: number;
+	/** What the sides and the bed are made of: says which mark the V has, `trenchWall` or `trenchEarth` */
+	look: 'concrete' | 'earth';
 }
 
 export interface DugDitches {
@@ -200,6 +208,8 @@ export interface DugDitches {
 	concrete: QuayWalls | null;
 	/** Triangles (x, z of each corner) where the land must not be drawn, or it covers the trench. Their edge is hidden by the rim */
 	opening: Float32Array;
+	/** Meters from the land to the bed, one for each triangle of `opening` */
+	depths: Float32Array;
 	/** Takes the opening out of the ground that is drawn before a ditch; what is drawn later, as a road that crosses, stays. A new list */
 	cutGround<T extends Omit<ShoreGround, 'boundingBox'> & {boundingBox: Box}>(projected: T[]): T[];
 }
@@ -217,7 +227,47 @@ export declare function digDitches(options: {
 	sizes?: Partial<DitchSizes>;
 	/** Streams and rivers of the tile that are no ditches */
 	others?: VectorPolyline[];
+	/**
+	 * Ditches of several kinds (#171): a row of sizes for each `type` of `descriptor.judged`, on top of `sizes`. Lines of a type that has no row are
+	 * left out. The narrower end at the deeper. Left out: all are alike
+	 */
+	profiles?: Readonly<Record<string, Partial<DitchSizes>>> | null;
 }): DugDitches;
+
+/** Meters, if nothing else is said */
+export interface RoadBarrierRules {
+	/** A way needs one where the edge of its roadway is no further from the drop */
+	beside: number;
+	/** From the edge of the drop to the middle of the wall: negative is out on the land */
+	inset: number;
+	wallHeight: number;
+	wallWidth: number;
+	/** Railings on top of it, so high, where the drop is at least `railFrom` wide. 0 for none */
+	railHeight: number;
+	railFrom: number;
+	railMaterial: 'metal' | 'chainLink' | 'wood' | 'concrete';
+	/** A shorter piece is not built, and a shorter gap between two is closed */
+	leastPiece: number;
+	/** How walls are cut open where a way goes through */
+	gaps?: Partial<BarrierGapRules>;
+}
+/** A drop, or water, along a line: `width` meters across, in its descriptor */
+export interface RoadBarriers {
+	/** Walls and fences, cut open already: to be drawn with the lines of the map (`createMapObjects`) */
+	lines: VectorPolyline[];
+	/** Of those walls, as the faces of `createSeaWalls`: x, z, x, z and the height at both ends, map units. With the railings on top */
+	faces: Float32Array;
+}
+/**
+ * Low walls, and railings on them, between a road and a drop beside it (#171): a channel, or whatever has such a line. Only where a road runs along, and
+ * open where a way goes over
+ */
+export declare function createRoadBarriers(options: {
+	drops: VectorPolyline[];
+	map: {polylines: VectorPolyline[]; bridges?: VectorPolyline[]};
+	scale: number;
+	rules?: Partial<RoadBarrierRules>;
+}): RoadBarriers;
 /** What `createDitches` made */
 export declare function isDitchGround(options: {
 	ground: Pick<FarGround, 'uvBuffer' | 'textureIdBuffer'>;

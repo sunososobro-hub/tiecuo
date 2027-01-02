@@ -144,6 +144,8 @@ export default class Tile extends Object3D {
 	public forestTypes: Uint8Array = null;
 	/** Where a ditch opens the land, see `tile3d/trenches.ts`; null without any */
 	public trenches: Float32Array = null;
+	/** How deep, for each triangle of it. Meters */
+	public trenchDepths: Float32Array = null;
 	/** Where water is seen, see mapmoor's `getWaterMap`; null without any */
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
@@ -212,6 +214,7 @@ export default class Tile extends Object3D {
 		this.forestRoom = buffers.forestRoom;
 		this.forestTypes = buffers.forestTypes ?? null;
 		this.trenches = buffers.trenches;
+		this.trenchDepths = buffers.trenchDepths ?? null;
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
 		this.seaWalls = buffers.seaWalls ?? null;

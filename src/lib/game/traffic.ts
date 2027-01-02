@@ -155,10 +155,10 @@ export function createVehicle(rank: RoadRank, isMountain: boolean, random: () =>
 	const {scooterShare, motoShare, motoMountainShare} = Tuning.traffic;
 	const roll = random();
 	const scooter = roll < scooterShare;
-	// out of the same number: everything else on the road stays as it was
+	// out of the same number, and with the room of a scooter: everything else on the road stays as it was
 	const moto = roll < scooterShare * (isMountain ? motoMountainShare : motoShare);
 	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain);
-	const length = moto ? MotoLength : scooter ? ScooterLength : CarKinds[kind].length;
+	const length = scooter ? ScooterLength : CarKinds[kind].length;
 
 	return {
 		type: moto ? 'moto' : scooter ? 'scooter' : 'car',

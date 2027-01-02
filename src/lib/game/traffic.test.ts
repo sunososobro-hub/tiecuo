@@ -189,5 +189,5 @@ test('some of the scooters are motorcycles, more of them in the mountains, and n
 	applyTuning({});
 
 	expect(without.some(({type}) => type === 'moto')).toBe(false);
-	expect(withThem.map(({type, kind, rider}) => [type === 'moto' ? 'scooter' : type, kind, rider])).toEqual(without.map(({type, kind, rider}) => [type, kind, rider]));
+	expect(withThem.map(one => one.type === 'moto' ? {...one, type: 'scooter'} : one)).toEqual(without);
 });

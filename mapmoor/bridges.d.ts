@@ -154,10 +154,14 @@ export interface BridgeMarks {
 	hung: number;
 }
 
-/** `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same */
+/**
+ * `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same. `markMotorways`: see `createMapObjects`,
+ * for the U in the paint of the decks
+ */
 export declare function getRoadBridges(options: {
 	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: BridgeRules;
 	materialNumbers: Pick<GroundMaterialNumbers, 'asphalt_road' | 'asphalt_unmarked_road' | 'concrete_road' | 'concrete_unmarked_road'>;
+	markMotorways?: boolean;
 }): RoadBridges;
 /** Stairs and what runs along a bridge for cars are none of these */
 export declare function getFootbridges(options: {

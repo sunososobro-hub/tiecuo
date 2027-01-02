@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "8893d63e3ca0b3f9",
+  "build": "f0a8273101d893dc",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -142,7 +142,9 @@
     "loadFineLand",
     "loadLandHeights",
     "mapmoorInfo",
+    "mappedDrainRule",
     "mayStand",
+    "measureLand",
     "moleRule",
     "movePolesOffRoads",
     "moveShore",
@@ -158,6 +160,7 @@
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
+    "roadDrainRule",
     "setSkeletonBuilder",
     "shoreRule",
     "stackArmour",
@@ -176,9 +179,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 674788,
-      "gzip": 241751,
-      "sha256": "e4e803680ba1c9e104eafeb6e81bdc54b71334bee037e452846302f893430c07"
+      "bytes": 679168,
+      "gzip": 243506,
+      "sha256": "600be41d89070bc442fd6544d0d2f01c1a52a8ac806120d374e9ced0a9fd9fe5"
     },
     "loader.js": {
       "bytes": 8946,
@@ -201,9 +204,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 21456,
-      "gzip": 7295,
-      "sha256": "088fca937812c81ef815de4a8d31bde5a4f845dd522001ea28cf4c9f70b364e8"
+      "bytes": 21725,
+      "gzip": 7406,
+      "sha256": "5b8ec581d1f890ef2af198e6b89db30f21240c90a9845a89b83ff5d017719b3a"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -216,9 +219,9 @@
       "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
     },
     "bridges.d.ts": {
-      "bytes": 10057,
-      "gzip": 3497,
-      "sha256": "d2cacd158171cd07216e7e33dabd70de0cce3512c311805aded05173791b5c7c"
+      "bytes": 10168,
+      "gzip": 3540,
+      "sha256": "e69807cfb399aa0aae0e88547295d086beebe135673c322159652688d1f43665"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,
@@ -241,9 +244,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 13122,
-      "gzip": 4452,
-      "sha256": "ef91279aa38bd94d838354dd31d2345d3f1521bc4726e4ef77b0d9b24b9f5f45"
+      "bytes": 15675,
+      "gzip": 5216,
+      "sha256": "1b8a11511a2fae4308a358c5b663b369b61246dd5cb760311fb316fc80c4fd2c"
     },
     "placement.d.ts": {
       "bytes": 2995,

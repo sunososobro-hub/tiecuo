@@ -28,11 +28,7 @@ interface Pictures {
 }
 
 const kit = (): any => Partmoor.concreteNodes(TSL, Partmoor.groundNodes(TSL));
-/** The light of a phone has no glow and nothing thrown back from sunlit ground (`MapLight.draw`): the same grey came out blue there. Measured at 10:30 */
-const PhoneTint = [1.05, 1, 0.945];
-const colour = ({red, green, blue}: {red: any; green: any; blue: any}): any => (
-	isPhone() ? vec3(red, green, blue).mul(vec3(...PhoneTint)) : vec3(red, green, blue)
-);
+const colour = ({red, green, blue}: {red: any; green: any; blue: any}): any => vec3(red, green, blue);
 /** A phone draws fewer sizes of each pattern and leaves out the finest layers */
 const getQuality = (): 'low' | 'high' => isPhone() ? 'low' : 'high';
 /** What lies in the joints, times `quay.seamShade` and `quay.openShade` */

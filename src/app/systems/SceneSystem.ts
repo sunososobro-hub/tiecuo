@@ -26,7 +26,7 @@ import Utils from "~/app/Utils";
 import {HandPart} from "~/app/systems/HandsSystem";
 import {FlatBorder, FlatPlants, loadFlatPlant} from "~/app/objects/models/flatPlants";
 import Plants, {TileInstances} from "~/app/objects/Plants";
-import {FarmSizes, FarmSource, PlantSets, PlantSource, PlantSources} from "~/app/objects/models/plantPlacing";
+import {FarmSizes, FarmSource, PlantSets, PlantSource} from "~/app/objects/models/plantPlacing";
 
 interface SceneObjects {
 	wrapper: Object3D;

@@ -436,6 +436,16 @@
 - 長草的地方起伏變小，草密到看不見土就收掉；鋪面、樹林、陡坡、雪蓋到六成以上也完全收掉，不花時間算。
 - 下雨時水先積在土塊之間和裂縫裡，吃同一個 `view.wetness`。
 
+水泥（`concrete`，partmoor 的 `CONCRETE.close`；#1464）只開顆粒（石子、砂、小孔）。用在屋前的水泥地和水泥鋪面、底層地面的水泥地與碎石過渡帶（`looks.yard`）、水溝壁（`ditch`）、手機的碼頭和防波堤地面（`quay`；電腦的碼頭照 `materials.quay`）：
+
+| 名字 | 是什麼 | 現在 |
+|---|---|---|
+| `all` 的 `gap` `chip` `step` `corner` `crack` `seamCracks` | 縫、崩邊、板高低、缺角、裂縫。**保持 0**：底下的畫面已經有自己的縫，開了會變兩套；手機碼頭整套開會慢超過一成 | 0 |
+| `all` 的 `seamGaps` `seamEvery` `seamColor` | 讓縫不出現用的 | 0、1000 公尺、白 |
+| `grain` `bare` | 石子多強、表皮磨掉幾成（不寫就是 partmoor 的） | 1、0.34 |
+| `ditch` `quay` | 只有水溝壁、手機碼頭要不一樣的數字 | 空 |
+| `phone.fade` | 一個像素幾公尺寬時開始淡、淡完 | 0.01、0.04 |
+
 柏油（`asphalt`）的數字，沒寫的用 partmoor 的 `ASPHALT`。`looks`：`street` 有車道線的路、`alley` 沒有車道線的巷子、`yard` 路口和停車場：
 
 | 名字 | 是什麼 | 現在 |

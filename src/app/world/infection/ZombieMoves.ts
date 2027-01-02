@@ -61,7 +61,8 @@ export default class ZombieMoves implements InfectionPart {
 
 		return {
 			scale, ground: this.getHeight, roof: (x, z): number => collision.getRoofHeight(x, z),
-			isClear: (from, to): boolean => collision.isClear(chest(from), chest(to))
+			isClear: (from, to): boolean => collision.isClear(chest(from), chest(to)),
+			isInRoom: ({x, z, feet}): boolean => collision.isInRoom(x, z, feet)
 		};
 	}
 

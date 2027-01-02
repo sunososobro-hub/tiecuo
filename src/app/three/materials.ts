@@ -29,14 +29,14 @@ import {getRock} from './rock';
 import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
-import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getSeaSurface, getStream, getFlow, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWet, hasOffshore} from "~/app/three/surfPlace";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
-import {CloseGround, ClosePicture, getCloseGround, getCloseLand, hasCloseRoad} from './closeGround';
+import {CloseGround, ClosePicture, getCloseGround, getCloseLand, getCloseWall, getConcreteLook, hasCloseRoad} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, RoadAmount, RoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, getWoodAmount, guessWood, toRoom} from "~/app/three/forestLand";
@@ -47,6 +47,7 @@ import type {SkyUniforms} from "~/app/three/parts";
 import {isDebugMode} from "~/app/debug";
 import {lightById, lightTerrain} from "~/app/three/materialPick";
 import {YardJoints} from "~/app/three/grassLand";
+import {isPhone} from "~/app/three/engineChoice";
 import {ConcreteTint, YardPaving} from "~/app/three/yardColour";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
@@ -597,12 +598,21 @@ export default class MapMaterials {
 			const closeWood = getCloseGround(null, ground, {land: 'forest', place: vPlace, slope: vSlope, view, getCover: () => max(
 				max(getWoodAmount(room).oneMinus(), smoothstep(0.8, 1.2, vSlope.length())), getLying()
 			)});
+			// Grains of the concrete before houses and of the gravel between it and the earth (#1464). Before any `If()`, as the earth
+			const closePaved = getCloseGround(null, ground, {land: 'apron', place: vPlace, slope: vSlope, view, getCover: () => max(
+				smoothstep(0.2, 0.4, usage).oneMinus(), max(smoothstep(0.5, 1, vSlope.length()), getLying())
+			)});
+			const paved = closePaved && smoothstep(0.3, 0.55, reached).toVar();
 			/** How much of the bare earth is left to see: paving lies on it, then what follows here */
 			const seen = close && smoothstep(0.45, 0.8, reached).oneMinus().toVar();
 
 			if (close) {
 				color.mulAssign(mix(vec3(1), close.color, seen));
 				bump.assign(mix(bump, vec3(0.5, 0.5, 1), close.water.mul(seen)));
+			}
+
+			if (closePaved) {
+				color.mulAssign(mix(vec3(1), closePaved.color, paved));
 			}
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
@@ -648,10 +658,19 @@ export default class MapMaterials {
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
 			const roughness = float(0.9).toVar();
 
+			/** What of the ground is left under banks, rocks and meadows */
+			const uncovered = (): any => bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(meadow ? meadow.amount.oneMinus() : 1);
+
 			if (close) {
-				seen.mulAssign(bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(meadow ? meadow.amount.oneMinus() : 1));
+				seen.mulAssign(uncovered());
 				normal.assign(tilt(normal, close.slope.mul(seen).negate()));
 				roughness.assign(mix(roughness, close.wetRoughness(roughness), seen));
+			}
+
+			if (closePaved) {
+				paved.mulAssign(uncovered());
+				normal.assign(tilt(normal, closePaved.slope.mul(paved).negate()));
+				roughness.assign(mix(roughness, closePaved.wetRoughness(roughness), paved));
 			}
 
 			const washed = marks?.soak?.({color, roughness, normal}, vPlace, vSurf, up, () => this.getBareSand(ground, up));
@@ -954,6 +973,19 @@ export default class MapMaterials {
 				const roughness = picture.mask.x.toVar();
 				const normal = select(isTop, up, vNormal.normalize()).toVar();
 
+				// Grains of the walls of a ditch (#1464), not of its bed
+				If(isTrench.and(isTop.not()), () => {
+					// not far from 0, or the numbers of a graphics card lose the millimeters
+					const along = vPlace.add(view.harbourOffset).dot(vec2(vNormal.z.negate(), vNormal.x));
+					const grains = getCloseWall({...wall, at: vec2(along, uv().y.sub(TrenchMark).mul(TrenchPicture))});
+
+					if (grains) {
+						curb.mulAssign(grains.color);
+						normal.assign(normal.sub(vec3(normal.z.negate(), 0, normal.x).mul(grains.slope.x))
+							.sub(vec3(0, grains.slope.y, 0)).normalize());
+					}
+				});
+
 				If(isHarbour(id), () => {
 					const isSea = id.equal(ProjectedTextures.SeaWall);
 					const tone = this.tones.read('concrete', vPlace);
@@ -1021,7 +1053,7 @@ export default class MapMaterials {
 			If(isHarbour(id), () => {
 				const floor = getHarbourFloor(
 					this.harbourPictures, getHarbourPlace(place, vPlace, view), id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture,
-					{near: view, tone: this.tones.read('concrete', vPlace)}
+					{near: view, tone: this.tones.read('concrete', vPlace), grains: isPhone() ? getConcreteLook('quay') : null}
 				);
 
 				color.assign(floor.color);
@@ -1363,9 +1395,10 @@ export default class MapMaterials {
 		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
 
 		// V: how much of a town it is there. Plain water has other things in its UV
-		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0));
+		const flow = getFlow();
+		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0), flow.w);
 
-		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, isSea, up, this.getSky());
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, flow, isSea, up, this.getSky());
 	}
 
 	/**

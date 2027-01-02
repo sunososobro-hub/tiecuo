@@ -204,7 +204,7 @@
 				"pavement": {"stones": 10, "size": [0.175, 0.175]},
 				"cobblestone": {
 					"stones": 6, "size": [1, 1], "gap": 0.006, "gapDepth": 0.02, "bevel": 0.008, "step": 0.008, "uneven": 0.004, "corner": 0.12,
-					"cornerSize": 0.07, "chipSize": 0.035, "chipDepth": 0.009, "tone": 0.1, "fade": [0.006, 0.034], "gapColor": [1.25, 1.1, 0.9]
+					"cornerSize": 0.07, "chipSize": 0.035, "chipDepth": 0.009, "tone": 0.1, "fade": [0.006, 0.034], "gapColor": [1.1, 1.06, 1]
 				}
 			},
 			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}

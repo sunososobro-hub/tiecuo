@@ -3,21 +3,27 @@
 	position: fixed;
 	inset: 0;
 	z-index: 60;
+	// a phone held upright gets the page turned: what counts is the room here, not the window's
+	container-type: size;
+	background: #0d0a18;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.page {
 	display: grid;
+	height: 100%;
 	grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
 	gap: 8px;
 	box-sizing: border-box;
 	padding:
 		max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
 		max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
-	background: #0d0a18;
 	color: #fff;
 	font: 15px/1.4 sans-serif;
 	touch-action: manipulation;
-
-	&[hidden] {
-		display: none;
-	}
 
 	button {
 		min-height: 40px;
@@ -41,7 +47,7 @@
 }
 
 .screen {
-	width: min(100%, 78vh);
+	width: min(100%, 78cqh);
 	min-width: 200px;
 	min-height: 200px;
 	margin: 0 auto;
@@ -163,14 +169,14 @@
 	font-size: 12px;
 }
 
-@media (min-aspect-ratio: 1/1) {
-	.panel {
+@container (min-aspect-ratio: 1/1) {
+	.page {
 		grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr);
 		column-gap: 14px;
 	}
 
 	.screen {
-		width: min(100%, 110vh);
+		width: min(100%, 110cqh);
 	}
 
 	.now {

@@ -53,6 +53,7 @@ export default class KtvPanel {
 	private asked: number = 0;
 
 	public constructor(private readonly closed: () => void) {
+		const page = create('div', styles.page);
 		const now = create('div', styles.now);
 		const book = create('div', styles.book);
 		const tabs = create('div', styles.tabs);
@@ -94,7 +95,8 @@ export default class KtvPanel {
 			'<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google 隱私權政策</a>';
 		this.element.setAttribute('aria-label', 'KTV 點歌');
 		this.element.hidden = true;
-		this.element.append(this.screen, now, book, terms);
+		page.append(this.screen, now, book, terms);
+		this.element.append(page);
 		document.body.append(this.element);
 
 		// what is typed is not walked, and nobody looks around under it

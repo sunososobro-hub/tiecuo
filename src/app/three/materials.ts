@@ -742,7 +742,7 @@ export default class MapMaterials {
 					const isSea = id.equal(ProjectedTextures.SeaWall);
 
 					If(isTop, () => {
-						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, isSea);
+						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, picture, isSea);
 
 						curb.assign(top.color);
 						roughness.assign(top.roughness);
@@ -780,7 +780,7 @@ export default class MapMaterials {
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
 			If(isHarbour(id), () => {
-				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness);
+				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture);
 
 				color.assign(floor.color);
 				roughness.assign(floor.roughness);

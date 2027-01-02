@@ -25,31 +25,50 @@ interface Pictures {
 }
 
 const kit = (): any => Partmoor.concreteNodes(TSL, Partmoor.groundNodes(TSL));
-const colour = ({red, green, blue}: {red: any; green: any; blue: any}): any => vec3(red, green, blue);
+/** The light of a phone has no glow and nothing thrown back from sunlit ground (`MapLight.draw`): the same grey came out blue there. Measured at 10:30 */
+const PhoneTint = [1.05, 1, 0.945];
+const colour = ({red, green, blue}: {red: any; green: any; blue: any}): any => (
+	isPhone() ? vec3(red, green, blue).mul(vec3(...PhoneTint)) : vec3(red, green, blue)
+);
 /** A phone draws fewer sizes of each pattern and leaves out the finest layers */
 const getQuality = (): 'low' | 'high' => isPhone() ? 'low' : 'high';
 
-/** Sampled twice each (`groundTexture`): a crack of the picture does not come back every three meters */
-function readPictures({texture, layers: [color, normal, mask]}: Pictures, place: GroundPlace): {color: any; bump: any; roughness: any} {
+/** What the material has read already, once and with the UV of the map */
+export interface PlainPicture {
+	normal: any;
+	mask: any;
+}
+
+/**
+ * Sampled twice each (`groundTexture`): a crack of the picture does not come back every three meters. On a phone only the color, where one would
+ * see it; the rest is what has been read anyway, or for a wall, whose UV is stretched, nothing
+ */
+function readPictures(
+	{texture, layers: [color, normal, mask]}: Pictures, place: GroundPlace, plain?: PlainPicture
+): {color: any; bump: any; roughness: any} {
+	const phone = isPhone();
+
 	return {
 		color: groundTexture(texture, color, place, PictureSize).rgb,
-		bump: groundTexture(texture, normal, place, PictureSize).xy.mul(2).sub(1),
-		roughness: isPhone() ? float(0.86) : groundTexture(texture, mask, place, PictureSize).x
+		bump: phone ? plain?.normal.xy ?? vec2(0) : groundTexture(texture, normal, place, PictureSize).xy.mul(2).sub(1),
+		roughness: phone ? plain?.mask.x ?? float(0.86) : groundTexture(texture, mask, place, PictureSize).x
 	};
 }
 
 /** Lying concrete. May stand inside an If(), as long as `place` is made outside. wetness: `view.wetness`, as on the roads; isSea: on top of a sea wall */
-export function getHarbourFloor(pictures: Pictures, place: GroundPlace, isBreakwater: any, wetness: any, isSea: any = false): Concrete {
+export function getHarbourFloor(pictures: Pictures, place: GroundPlace, isBreakwater: any, wetness: any, plain: PlainPicture, isSea: any = false): Concrete {
 	const {quay, breakwater, seaWall} = MaterialScale;
 	const phone = isPhone();
-	const picture = readPictures(pictures, place);
+	const picture = readPictures(pictures, place, plain);
 	const only = (share: any): any => isBreakwater === false ? 1 : select(isBreakwater, share, 1);
 	const {color, roughness, slope, water} = kit().concreteFloor({at: place.at, pixel: place.pixel, wetness}, {
 		quality: getQuality(), roughness: picture.roughness, tone: quay.tone,
 		stain: quay.stain.mul(only(breakwater.stain)).min(1), stainSize: quay.stainSize, stainShare: quay.stainShare,
-		worn: quay.worn.mul(only(breakwater.worn)).min(1), standing: quay.standing,
+		standing: quay.standing,
+		// with these a phone would take longer than with the old concrete
+		worn: phone ? 0 : quay.worn.mul(only(breakwater.worn)).min(1),
 		ring: phone ? 0 : quay.ring, salt: phone ? 0 : quay.salt, patch: phone ? 0 : quay.patch,
-		seam: quay.seam, seamEvery: [quay.seamX, quay.seamZ], turn: quay.turn
+		seam: phone ? 0 : quay.seam, seamEvery: [quay.seamX, quay.seamZ], turn: quay.turn
 	});
 
 	return {
@@ -76,7 +95,7 @@ export function getHarbourWall(pictures: Pictures, place: GroundPlace, above: an
 		streak: pick('streak'), streakShare: pick('streakShare'), streakLength: pick('streakLength').min(above.sub(place.at.y).mul(0.8)),
 		moss: pick('moss').mul(select(isSea, damp, 1)), mossHeight: pick('mossHeight'),
 		mossColor: moss, mossDeep: moss.mul(0.5),
-		form: pick('form'), formHeight: pick('formHeight')
+		form: isPhone() ? 0 : pick('form'), formHeight: pick('formHeight')
 	});
 
 	return {

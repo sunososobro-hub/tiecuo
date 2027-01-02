@@ -55,6 +55,56 @@ describe('FramePace', () => {
 	});
 });
 
+/** Which frames were drawn before partmoor's pace took over (#885): a quarter of a second, a hidden tab, and a clock set back by a little and by much */
+describe('draws the same frames as ever', () => {
+	const jumps = [0, 10000, -50, -5000];
+
+	test.each<[number, number | null, string]>([
+		[60, 60, 'XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX'],
+		[60, 30, 'X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X'],
+		[60, 10, 'X.....X.....X.. X.....X.....X.. ......X.....X.. X.....X.....X..'],
+		[60, null, 'XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX XXXXXXXXXXXXXXX'],
+		[90, 60, 'X.X.X.X.X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X.X.X.X.X X.X.X.X.X.X.X.X.X.X.X.X'],
+		[90, 30, 'X..X..X..X..X..X..X..X. X..X..X..X..X..X..X..X. X..X..X..X..X..X..X..X. X..X..X..X..X..X..X..X.'],
+		[90, 10, 'X........X........X.... X........X........X.... .........X........X.... X........X........X....'],
+		[90, null, 'XXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXX'],
+		[120, 60, 'X.X.X.X.X.X.X.X.X.X.X.X.X.X.X. X.X.X.X.X.X.X.X.X.X.X.X.X.X.X. X.X.X.X.X.X.X.X.X.X.X.X.X.X.X. X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.'],
+		[120, 30, 'X...X...X...X...X...X...X...X. X...X...X...X...X...X...X...X. X...X...X...X...X...X...X...X. X...X...X...X...X...X...X...X.'],
+		[120, 10, 'X...........X...........X..... X...........X...........X..... ............X...........X..... X...........X...........X.....'],
+		[120, null, 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX'],
+		[144, 60, 'X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X..'],
+		[144, 30, 'X....X....X...X....X....X....X....X. X....X....X...X....X....X....X....X. X....X....X...X....X....X....X....X. X....X....X...X....X....X....X....X.'],
+		[144, 10, 'X.............X..............X...... X.............X..............X...... ..............X..............X...... X.............X..............X......'],
+		[144, null, 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX'],
+		[165, 60, 'X..X..X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X..X..X.. X..X..X..X..X..X..X..X..X..X..X..X..X..X..'],
+		[165, 30, 'X....X.....X....X.....X....X.....X....X... X....X.....X....X.....X....X.....X....X... X....X.....X....X.....X....X.....X....X... X....X.....X....X.....X....X.....X....X...'],
+		[165, 10, 'X...............X................X........ X...............X................X........ ................X...............X......... X...............X................X........'],
+		[165, null, 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX']
+	])('%i Hz at %s', (hertz, rate, pattern) => {
+		const pace = new FramePace();
+		let start = 5000;
+		let i = 0;
+		const drawn = jumps.map(jump => {
+			start += jump;
+
+			return Array.from({length: Math.ceil(hertz / 4)}, () => pace.take(start + i++ * 1000 / hertz + (i % 3 - 1) * 0.4, rate) ? 'X' : '.').join('');
+		});
+
+		expect(drawn.join(' ')).toBe(pattern);
+	});
+});
+
+test('the first frame, and one after the clock was set back, have no gap: nobody takes them for a late one', () => {
+	const pace = new FramePace();
+
+	pace.take(5000, SmoothRate);
+	expect(pace.gap).toBe(0);
+	pace.take(5017, SmoothRate);
+	expect(pace.gap).toBe(17);
+	pace.take(100, SmoothRate);
+	expect(pace.gap).toBe(0);
+});
+
 describe('getRate', () => {
 	const facts = {isPhone: true, isHome: false, isPaused: false, isEntering: false, isBuilding: false};
 

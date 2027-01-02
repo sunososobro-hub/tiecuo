@@ -532,7 +532,36 @@ interface PartmoorDrivePad {
 	destroy(): void;
 }
 
+/** Where a file of the model library is, by its path there or its code name (`assets`), see app/world/ModelLibrary.ts */
+interface PartmoorAssets {
+	readonly loaded: {ref: string; date?: string} | null;
+	readonly missing: string[];
+	open(): Promise<PartmoorAssets>;
+	swap(entries: Record<string, any>, table?: Record<string, string>): void;
+	known(name: string, how?: {level?: string; copy?: string}): string[];
+	load<T>(name: string, how: {read: (data: ArrayBuffer) => T | Promise<T>; level?: string; copy?: string}): Promise<T>;
+	shape(name: string): {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>};
+	latest(): Promise<{ref: string; date?: string}>;
+}
+
+/** partmoor's `device`: what the browser tells; what it keeps to itself is undefined */
+interface PartmoorDeviceFacts {
+	/** A finger is the main pointer */
+	isPhone: boolean;
+	/** Gigabytes, at the most 8 */
+	memory?: number;
+	cores?: number;
+	/** Side of the largest picture the graphics card takes */
+	largestPicture?: number;
+}
+
 declare const Partmoor: {
+	createAssets(options: {
+		game: string; newest?: boolean; slots?: Record<string, string>; copies?: Record<string, string>; levelCopyFirst?: boolean;
+		shapes?: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}>;
+		listMs?: number; pinnedMs?: number; setup?: () => Promise<void>;
+		onMissing?: (path: string) => void; onError?: (message: string, error?: unknown) => void;
+	}): PartmoorAssets;
 	/** How far the last start got (`startlog`), see app/startRecord.ts */
 	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
 		readonly last: any; readonly fails: number; readonly safe: boolean; readonly seconds: number; readonly note: string;
@@ -545,6 +574,9 @@ declare const Partmoor: {
 		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
 	};
 	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
+	/** What this device can take (`device`), see app/device.ts */
+	classifyDevice(facts: PartmoorDeviceFacts, options?: {memory?: number; cores?: number; picture?: number}): 'weak' | 'medium' | 'computer';
+	readDevice(options?: {memory?: number}): PartmoorDeviceFacts;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -581,6 +613,11 @@ declare const Partmoor: {
 		groundGrime(at: any, strength: any, look?: Record<string, any>): any;
 	};
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
+	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
+	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
+	};
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},

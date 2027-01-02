@@ -24,7 +24,7 @@ const ShadowName = 'fitting_shadow';
 /** Of each in the instances: x, y, z, scale, turn, wider, higher, deeper */
 const PlaceNumbers = 8;
 
-/** Hangs windows, cages and air conditioners on the plain blocks near the camera, and puts tanks and rooms on their roofs (#1330). What goes where comes with the tile */
+/** Hangs windows, cages, air conditioners and rolling shutters on the plain blocks near the camera, and puts tanks and rooms on their roofs (#1330). What goes where comes with the tile */
 export default class FittingsSystem extends System {
 	private readonly rules: FittingSettings | null = getFittingRules(location.search);
 	/** Empty while loading, or when it could not be loaded: then the painted window is all there is */

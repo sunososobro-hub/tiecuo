@@ -114,6 +114,7 @@ module.exports = (env, argv) => ([{
 				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
 				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
+				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: withTitle},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)

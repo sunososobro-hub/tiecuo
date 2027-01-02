@@ -1,5 +1,6 @@
-import type {BalconyPlace, WallStrip, WindowPlace, RoofPlace, RoofRoom} from "../../../../mapmoor/buildings";
+import type {BalconyPlace, ShutterPlace, WallStrip, WindowPlace, RoofPlace, RoofRoom} from "../../../../mapmoor/buildings";
 import {AddonRules, chooseAddons, TileOrigin, WallRoom} from "~/lib/tile-processing/tile3d/wallAddons";
+import {chooseShutters} from "~/lib/tile-processing/tile3d/wallShutters";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import SeededRandom from "~/lib/math/SeededRandom";
 
@@ -22,6 +23,8 @@ export interface FittingRules extends AddonRules {
 	/** Share of the flat roofs with room for it that have a stair house, and of the homes with a room of sheet metal up there */
 	stairHouses: number;
 	tinRooms: number;
+	/** Rolling shutters in the place of the painted ones */
+	shutters?: boolean;
 	/** Meters over the ground: above it nothing is hung, nobody sees it from the street */
 	highest: number;
 }
@@ -29,7 +32,7 @@ export interface FittingRules extends AddonRules {
 /** The order is the number a fitting has in its tile: only ever added to */
 export const FittingKinds = [
 	'windowWide', 'windowHalf', 'windowBath', 'windowWideCaged', 'windowHalfCaged', 'coolerSplit', 'coolerBox', 'tank', 'tankFlat',
-	'stairHouse', 'tinRoom', 'balcony', 'pipe'
+	'stairHouse', 'tinRoom', 'balcony', 'pipe', 'shutter'
 ] as const;
 export type FittingKind = typeof FittingKinds[number];
 
@@ -147,12 +150,13 @@ function pickWindow(width: number, height: number): {kind: 'windowWide' | 'windo
  * @param buildings the same order as the pieces that were given to `findWallPlaces`
  */
 export function chooseFittings(
-	{windows, roofs, rooms = [], balconies = [], strips = []}: {
-		windows: WindowPlace[]; roofs: RoofPlace[]; rooms?: RoofRoom[]; balconies?: BalconyPlace[]; strips?: WallStrip[];
+	{windows, roofs, rooms = [], balconies = [], strips = [], shutters = []}: {
+		windows: WindowPlace[]; roofs: RoofPlace[]; rooms?: RoofRoom[]; balconies?: BalconyPlace[]; strips?: WallStrip[]; shutters?: ShutterPlace[];
 	}, buildings: Building[], rules: FittingRules, scale: number, origin: TileOrigin = [0, 0]
 ): Fitting[] {
 	const fittings: Fitting[] = [];
 	const walls = new WallRoom(scale);
+	const fronts = rules.shutters ? chooseShutters(shutters, buildings, walls) : [];
 	const addons = chooseAddons({windows, balconies, strips}, buildings, rules, walls, ({width, textureId}) => (
 		Painted[textureId] ? width / (Given.to - Given.from) * (Painted[textureId].to - Painted[textureId].from) : Infinity
 	), origin);
@@ -243,7 +247,7 @@ export function chooseFittings(
 		}
 	}
 
-	return fittings.concat(addons.fittings);
+	return fittings.concat(addons.fittings, fronts);
 }
 
 export function packFittings(fittings: Fitting[]): TileFittings {

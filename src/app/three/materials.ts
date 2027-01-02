@@ -588,9 +588,10 @@ export default class MapMaterials {
 			// Once for both grounds that ask: reading the snow costs more than most of them
 			let lying: any = null;
 			const getLying = (): any => lying ??= this.snow.getAmountNode(vPlace, vHeight).toVar();
+			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope, vHeight);
 			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
 				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), getLying())
-			)}, soil, noises);
+			)}, soil, noises, meadow?.lush);
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
 				...input, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, soil, noises);
@@ -617,16 +618,19 @@ export default class MapMaterials {
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
 
+			/** How much of it is laid from the side, where the land is nearly a wall */
+			const aside = meadow?.draw(land.texture, soil, input.grown.cover.mul(smoothstep(0.2, 0.6, reached).oneMinus()));
+
+			if (meadow) {
+				color.assign(mix(color.mul(aside.tint), aside.color, aside.aside));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), aside.aside));
+				// the dark earth of the banks of Taiwan is for the plants that hide it there
+				bank.amount.mulAssign(wild);
+			}
+
 			// At the very edge of a road there is still some gravel
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
-
-			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope.length(), vHeight);
-
-			if (meadow) {
-				color.assign(mix(color, meadow.color, meadow.amount));
-				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
-			}
 
 			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
 			color.assign(mix(color, rock.color, rock.amount));
@@ -651,7 +655,7 @@ export default class MapMaterials {
 
 			if (meadow) {
 				// where the wood has no trees yet its floor is not seen either
-				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
+				forest.amount = forest.amount.mul(meadow.open.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
 			}
 
 			const up = slopeToNormal(vSlope).toVar();
@@ -659,7 +663,7 @@ export default class MapMaterials {
 			const roughness = float(0.9).toVar();
 
 			/** What of the ground is left under banks, rocks and meadows */
-			const uncovered = (): any => bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(meadow ? meadow.amount.oneMinus() : 1);
+			const uncovered = (): any => bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(aside ? aside.aside.oneMinus() : 1);
 
 			if (close) {
 				seen.mulAssign(uncovered());

@@ -31,12 +31,12 @@ function getReach(kind: FittingKind): [half: number, bottom: number, top: number
 
 /**
  * Of a building that made room for a shop: is there still wall behind all of this (#1330). The floors over the shop keep what hangs there.
- * A pipe goes: it comes down to the ground, and there the shop is
+ * A pipe goes, and a shutter: they come down to the ground, and there the shop is
  *
  * @param left what is left of the building, three for each triangle, in the tile like the thing itself
  */
 export default function isOnCutWall({kind, x, y, z, rotation, wider, higher}: Hung, left: readonly Vertex[], scale: number): boolean {
-	if (kind === 'pipe') {
+	if (kind === 'pipe' || kind === 'shutter') {
 		return false;
 	}
 

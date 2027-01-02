@@ -17,8 +17,9 @@ import {Tile3DFeaturesToBuffersConverter} from "~/lib/tile-processing/tile3d/buf
 import {FittingKind, FittingKinds, FittingNumbers, isOnRoof, isWindowPicture, RoomSizes, TileFittings, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import type Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
-import {Colors, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
+import {SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {getTile3DBuffersTransferables} from "~/lib/tile-processing/tile3d/utils";
+import * as wallShutters from "~/lib/tile-processing/tile3d/wallShutters";
 import MathUtils from "~/lib/math/MathUtils";
 
 const {fittings: {on, ...rules}} = JSON.parse(fs.readFileSync('src/resources/config.json', 'utf8'));
@@ -62,7 +63,7 @@ const Boxes: Record<FittingKind, [half: number, down: number, up: number, out: n
 	windowWide: [1.31, 0.1, 1.54, 0.22], windowHalf: [0.71, 0.1, 1.52, 0.22], windowBath: [0.35, 0, 0.6, 0.13],
 	windowWideCaged: [1.38, 0.14, 1.92, 0.76], windowHalfCaged: [0.78, 0.14, 1.92, 0.76],
 	coolerSplit: [0.52, 0.36, 0.56, 0.5], coolerBox: [0.41, 0.34, 0.68, 0.57], tank: [0.6, 0, 2.5, 0.6], tankFlat: [1.05, 0, 1.55, 0.5],
-	balcony: [1.5, -0.02, 2.62, 1.26], pipe: [0.29, 0, 3.3, 0.17, 0.11],
+	balcony: [1.5, -0.02, 2.62, 1.26], pipe: [0.29, 0, 3.3, 0.17, 0.11], shutter: [wallShutters.ShutterSize.half, 0, wallShutters.ShutterSize.height, 0.19],
 	stairHouse: [RoomSizes.stairHouse.width / 2, 0, 2.64, RoomSizes.stairHouse.depth / 2], tinRoom: [RoomSizes.tinRoom.width / 2, 0, 2.85, RoomSizes.tinRoom.depth / 2]
 };
 
@@ -89,9 +90,20 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 	const [x, y] = tile.split('_').map(Number);
 	const scale = MathUtils.getMercatorScaleFactorForTile(x, y, 16);
 	const {extruded, instances, getFittings} = await ask(x, y, land);
+	const choose = jest.spyOn(wallShutters, 'chooseShutters');
 	const fittings = await getFittings();
+	const [painted] = choose.mock.calls[0];
+	const fates = new Map<string, number>();
+	const panels: {building: string; corners: number[][]}[] = [];
+
+	choose.mockRestore();
+
+	for (const fate of painted.map(wallShutters.fitShutter).map(fit => typeof fit === 'string' ? fit : 'hung')) {
+		fates.set(fate, (fates.get(fate) ?? 0) + 1);
+	}
+
+	process.stdout.write(`${tile} ${land}: ${painted.length} painted shutters, ${[...fates].map(([fate, count]) => `${count} ${fate}`).join(', ')}\n`);
 	const all = unpack(fittings);
-	const isShutter = (r: number, g: number, b: number): boolean => Colors.shutter.some(color => color === (r << 16 | g << 8 | b));
 	const triangles = extruded.flatMap(({positionBuffer: p, colorBuffer: c, textureIdBuffer, idBuffer}) => (
 		Array.from({length: p.length / 9}, (_, i) => {
 			const corners = [0, 1, 2].map(k => [...p.subarray(i * 9 + k * 3, i * 9 + k * 3 + 3)]);
@@ -100,10 +112,15 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 
 			return {
 				corners, isLid, top: Math.max(a[1], b[1], d[1]), building: `${idBuffer[0]},${idBuffer[1]}`,
-				isWindow: isWindowPicture(textureIdBuffer[i * 3]), isShutter: isShutter(c[i * 9], c[i * 9 + 1], c[i * 9 + 2])
+				isWindow: isWindowPicture(textureIdBuffer[i * 3]), isShutter: wallShutters.isShutter(textureIdBuffer[i * 3], c[i * 9] << 16 | c[i * 9 + 1] << 8 | c[i * 9 + 2])
 			};
 		})
 	));
+
+	panels.push(...triangles.filter(t => t.isShutter));
+	// Two triangles each: none is overlooked
+	expect(painted.length).toBe(panels.length / 2);
+
 	const square = (px: number, pz: number): string => `${Math.floor(px / 20)},${Math.floor(pz / 20)}`;
 	const near = new Map<string, typeof triangles>();
 
@@ -176,8 +193,28 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 			say('hangs on nothing');
 		}
 
-		if (around.some(t => t.isShutter && isOn(t) && covers(t))) {
+		const behind = around.filter(t => t.isShutter && isOn(t) && covers(t));
+
+		if (thing.kind !== 'shutter' && behind.length) {
 			say('covers a shutter');
+		}
+
+		if (thing.kind === 'shutter') {
+			// The whole painted one and nothing of the next: two triangles
+			const ends = behind.flatMap(t => t.corners.map(onWall)).map(([along]) => along);
+			const heights = behind.flatMap(t => t.corners.map(corner => corner[1]));
+			const shows = [Math.min(...ends) - box.left, box.right - Math.max(...ends), Math.min(...heights) - box.bottom, box.top - Math.max(...heights)];
+
+			if (behind.length !== 2 || shows.some(over => over < -0.01)) {
+				say(`leaves some of the painted one: ${behind.length} ${shows}`);
+			}
+
+			// From the ground, and no more than its bottom rail in it
+			const grounds = [box.left, box.right].map(side => Lands[land](thing.x + nz * side + nx * 0.3, thing.z - nx * side + nz * 0.3) * scale);
+
+			if (thing.y - Math.min(...grounds) > 0.05 * scale || Math.max(...grounds) - thing.y > 0.55 * scale) {
+				say(`is off the ground: ${grounds.map(ground => thing.y - ground)}`);
+			}
 		}
 
 		for (const side of [box.left, 0, box.right]) {
@@ -200,7 +237,7 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 			say('covers a sign');
 		}
 
-		if (thing.kind !== 'pipe' && thing.y - down - Lands[land](thing.x, thing.z) * scale < 0.1) {
+		if (thing.kind !== 'pipe' && thing.kind !== 'shutter' && thing.y - down - Lands[land](thing.x, thing.z) * scale < 0.1) {
 			say('is in the ground');
 		}
 
@@ -249,6 +286,8 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 		}
 	}
 
+	expect(all.filter(({kind}) => kind === 'shutter').length).toBe(fates.get('hung'));
+	expect(fates.get('hung')).toBeGreaterThan(painted.length * 0.5);
 	expect(all.filter(({kind}) => kind === 'balcony').length).toBeGreaterThan(50);
 	expect(pipes.size).toBeGreaterThan(50);
 	expect([faults.length, faults.slice(0, 12)]).toEqual([0, []]);
@@ -300,11 +339,11 @@ it('leaves the door of an opened house free', async () => {
 		opened++;
 		taken += own.filter(window => isInDoorway(window, interior, scale)).length;
 
-		// Above a door there may be a balcony, a pipe goes down to the ground
-		for (const other of hung.filter(({kind, building}) => /balcony|pipe/.test(kind) && building === `${extruded.idBuffer[i * 2]},${extruded.idBuffer[i * 2 + 1]}`)) {
+		// Above a door there may be a balcony, a pipe and a shutter go down to the ground
+		for (const other of hung.filter(({kind, building}) => /balcony|pipe|shutter/.test(kind) && building === `${extruded.idBuffer[i * 2]},${extruded.idBuffer[i * 2 + 1]}`)) {
 			const [dx, dz] = [other.x - door.x, other.z - door.z];
 			const isInFront = Math.abs(dx * door.inX + dz * door.inZ) < 0.3 && Math.abs(dx * door.inZ - dz * door.inX) < DoorWidth / 2 * scale &&
-				(other.kind === 'pipe' || other.y < floorHeight + DoorHeight * scale);
+				(other.kind !== 'balcony' || other.y < floorHeight + DoorHeight * scale);
 
 			expect(isInFront && !isInDoorway(other, interior, scale)).toBe(false);
 		}

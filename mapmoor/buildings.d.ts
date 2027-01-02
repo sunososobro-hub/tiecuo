@@ -350,13 +350,37 @@ export interface WallStrip {
 	/** From there to the top of the wall, meters */
 	height: number;
 }
+/** A rolling shutter painted on a front: a model as large may take its place */
+export interface ShutterPlace {
+	piece: number;
+	/** The middle of its foot, on the panel, which stands 4 cm off the wall. Of a slanted foot the lower end counts */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	width: number;
+	/** From the lower end of the foot to the top, meters */
+	height: number;
+	/** So much higher the other end of the foot is, meters: it follows the ground */
+	rise: number;
+	/** 0xRRGGBB */
+	color: number;
+	/** Free air in front, no more than `reach` */
+	out: number;
+	/** The lower end of the foot over the lowest ground in front. Painted ones start 8 cm over it */
+	lift: number;
+	/** A sign, a painted window or another shutter reaches over it */
+	isCrossed: boolean;
+}
 /**
  * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
  * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
  * 0.3 m. Doors a game cuts later it has to keep clear itself. Houses of tiles around are not known. Roofs: flat ones of buildings with windows
  */
 export declare function findWallPlaces(options: {
-	pieces: readonly Pick<BuildingPiece, 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer' | 'idBuffer'>[];
+	pieces: readonly (Pick<BuildingPiece, 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer' | 'idBuffer'> &
+		Partial<Pick<BuildingPiece, 'colorBuffer'>>)[];
 	scale: number;
 	/** The pictures with a window in them, by their numbers in `textureIdBuffer` */
 	isWindow: (textureId: number) => boolean;
@@ -395,4 +419,11 @@ export declare function findWallPlaces(options: {
 	 * from the street, and the free air it needs in front, meters. No windows, shutters or signs there. Without it `strips` is empty
 	 */
 	strip?: {left: number; right: number; out: number};
-}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]; balconies: BalconyPlace[]; strips: WallStrip[]}>;
+	/**
+	 * What is a rolling shutter, by its number in `textureIdBuffer` and its color, 0xRRGGBB. Gives every one that is painted, whatever is in its
+	 * way: `isCrossed`, `out`, `lift` and `rise` tell. `pieces` need their `colorBuffer` then. Without it `shutters` is empty
+	 */
+	isShutter?: (textureId: number, color: number) => boolean;
+}): Promise<{
+	windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]; balconies: BalconyPlace[]; strips: WallStrip[]; shutters: ShutterPlace[];
+}>;

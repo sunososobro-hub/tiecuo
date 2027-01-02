@@ -5,6 +5,7 @@ import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {FittingKind} from "~/lib/tile-processing/tile3d/fittings";
+import {ManyColored} from "~/lib/tile-processing/tile3d/wallShutters";
 import houseParts from "~/resources/houseParts.json";
 
 // The parts of the townhouses (meshmoor `house_parts`) as they hang on a plain wall: its front is z = 0
@@ -23,7 +24,8 @@ export const PartsOf: Record<FittingKind, string[]> = {
 	balcony: ['balcony', 'door_balcony'],
 	pipe: ['drain_pipe'],
 	stairHouse: ['stair_house'],
-	tinRoom: ['tin_room']
+	tinRoom: ['tin_room'],
+	shutter: ['shutter']
 };
 /** The windows are made to sit in a hole, 8 to 19 cm behind the front: here they stand on the wall */
 const WindowOut = 0.205;
@@ -34,6 +36,17 @@ const BalconyUp = 0.2;
 /** Its door stands on the wall too, and covers the highest painted windows */
 const DoorOut = 0.16;
 const DoorHigher = 1.09;
+/** A shutter closes a hole, with its curtain 12 cm behind the front: here that is before the painted one, and its box stands on the wall */
+const ShutterOut = 0.14;
+/** The switch beside it is on the wall itself, which is 4 cm behind the painted one */
+const SwitchFrom = 1.855;
+const SwitchOut = -0.035;
+/** Its library model is 2.75 m high, most painted ones 3.3 m: from here on all is six ribs higher up, with as many ribs more */
+const RibHeight = 0.0939;
+const MoreRibs = 6;
+const RibsFrom = 1.64;
+/** Its paint is darker in the library than in the picture of the painted ones */
+const ShutterBrightness = 1;
 /** The rooms have their door at z = 0 and all of them behind it: so far forward their middle is there, as of a tank */
 const RoomOut: Record<string, number> = {stair_house: 1.465, tin_room: 2.56};
 /** As on the townhouses. Rooms of sheet metal are the green of houseRecipes.ts, the low wall of a balcony has tiles */
@@ -51,8 +64,8 @@ const Simple: Record<string, string> = {window_wide: '_mid', door_balcony: '_mid
 
 /** Cages and air conditioners: bars and fins that only flicker from further off */
 export const isFine = (kind: FittingKind): boolean => /Caged$|^cooler|^pipe/.test(kind);
-/** Windows and pipes lie flat on the wall, and of the bars of a cage the shadow is too thin to see */
-export const hasShadow = (kind: FittingKind): boolean => !kind.startsWith('window') && kind !== 'pipe';
+/** Windows, pipes and shutters lie flat on the wall, and of the bars of a cage the shadow is too thin to see */
+export const hasShadow = (kind: FittingKind): boolean => !/^(window|pipe|shutter)/.test(kind);
 /** What of it throws the shadow: of a balcony not the air between its low wall and the rod with the washing */
 export const getShadowBounds = (kind: FittingKind, {min, max}: AABB3D): AABB3D => (
 	kind === 'balcony' ? new AABB3D(min, new Vec3(max.x, BalconyUp + 0.82, max.z)) : new AABB3D(min, max)
@@ -84,6 +97,50 @@ function bend(part: GLBGeometry, move: (x: number, y: number, z: number) => [num
 	return {...part, position};
 }
 
+/** Ribs put in, and the switch on the wall */
+function raiseShutter(part: GLBGeometry): GLBGeometry {
+	const more = RibHeight * MoreRibs;
+	const isRib = (corner: number): boolean => {
+		const [, y, z] = part.position.subarray(corner * 3, corner * 3 + 3);
+
+		return Boolean(part.tint[corner]) && z < -0.09 && y > RibsFrom - more - 0.01 && y < RibsFrom + 0.01;
+	};
+	const ribs: number[] = [];
+
+	for (let i = 0; i < part.indices.length; i += 3) {
+		const corners = part.indices.subarray(i, i + 3);
+
+		if (corners.every(isRib)) {
+			ribs.push(...corners);
+		}
+	}
+
+	const raised = bend(part, (x, y, z) => [x, y > RibsFrom - 0.01 ? y + more : y, x > SwitchFrom ? z + SwitchOut - ShutterOut : z]);
+	const first = part.position.length / 3;
+	const copy = (from: Float32Array, move: number = 0): Float32Array => {
+		const all = new Float32Array(from.length + ribs.length * 3);
+
+		all.set(from);
+		ribs.forEach((corner, i) => {
+			all.set(from.subarray(corner * 3, corner * 3 + 3), from.length + i * 3);
+			all[from.length + i * 3 + 1] += move;
+		});
+
+		return all;
+	};
+
+	// The ribs below the cut stay, their copies go over them: where they come from is not moved, so `raised` has the same there
+	const position = copy(part.position, more);
+
+	position.set(raised.position);
+
+	return {
+		...part, position, normal: copy(part.normal), color: copy(part.color),
+		tint: Uint8Array.from([...part.tint, ...ribs.map(() => 1)]),
+		indices: Uint32Array.from([...part.indices, ...ribs.map((_, i) => first + i)])
+	};
+}
+
 /** As the part hangs on a wall without a hole in it */
 function hang(name: string, part: GLBGeometry): {part: GLBGeometry; out: number} {
 	if (name.startsWith('window_trim')) {
@@ -97,6 +154,10 @@ function hang(name: string, part: GLBGeometry): {part: GLBGeometry; out: number}
 
 	if (name === 'door_balcony') {
 		return {part: bend(dropBack(part), (x, y, z) => [x, y * DoorHigher + BalconyUp, z]), out: DoorOut};
+	}
+
+	if (name === 'shutter') {
+		return {part: raiseShutter(dropBack(part)), out: ShutterOut};
 	}
 
 	return name.startsWith('window') ? {part: dropBack(part), out: WindowOut} : {part, out: RoomOut[name] ?? 0};
@@ -118,7 +179,24 @@ async function loadPart(name: string): Promise<GLBGeometry> {
 }
 
 export function buildFitting(names: string[], parts: GLBGeometry[]): ModelSourceBuffers {
-	return joinParts(parts.map((part, i) => hang(names[i], part)), Colors[names[0]] ?? CageColor);
+	const hung = parts.map((part, i) => hang(names[i], part));
+	const model = joinParts(hung, names[0] === 'shutter' ? 0xFFFFFF : Colors[names[0]] ?? CageColor);
+
+	if (names[0] === 'shutter') {
+		const [{part: {tint}}] = hung;
+
+		tint.forEach((isTint, i) => {
+			if (isTint) {
+				model.uv[i * 2] += ManyColored;
+
+				for (let k = 0; k < 3; k++) {
+					model.color[i * 3 + k] = Math.min(1, model.color[i * 3 + k] * ShutterBrightness);
+				}
+			}
+		});
+	}
+
+	return model;
 }
 
 export default async function loadFitting(kind: FittingKind): Promise<ModelSourceBuffers> {

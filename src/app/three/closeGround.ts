@@ -41,7 +41,7 @@ export interface CloseGround {
 	water: any;
 }
 
-/** One look: a number, or [where nobody treads, where it is trodden] */
+/** One look: a number, a color, or two numbers: where nobody treads, and where it is trodden */
 type Look = Record<string, number | number[]>;
 
 /** The sun's shade between two lumps darkens all of the color: the light that comes from the sky is still there */
@@ -75,14 +75,14 @@ export const getLook = (recipe: CloseRecipe, look: string, low: boolean): Look =
 /** The same number for all of them stays a number: what is plain 0 is not in the shader */
 function pickNumber(grounds: {is: any; look: Look}[], name: string, trodden: any): any {
 	const values = grounds.map(({look}) => look[name] ?? Partmoor.SOIL[name]);
-	const toNode = (value: number | number[]): any =>
-		Array.isArray(value) ? trodden === undefined ? value[0] : mix(value[0], value[1], trodden) : value;
+	const toNode = (value: number | number[]): any => !Array.isArray(value) ? value :
+		value.length === 3 ? vec3(...value) : trodden === undefined ? value[0] : mix(value[0], value[1], trodden);
 
 	if (values.every(value => JSON.stringify(value) === JSON.stringify(values[0]))) {
 		return toNode(values[0]);
 	}
 
-	return grounds.slice(1).reduce((rest, {is}, i) => select(is, float(toNode(values[i + 1])), rest), float(toNode(values[0])));
+	return values.slice(1).reduce((rest: any, value, i) => select(grounds[i + 1].is, toNode(value), rest), toNode(values[0]));
 }
 
 /** Near 0 everywhere, as the grains are millimeters: see harbourPattern.ts */

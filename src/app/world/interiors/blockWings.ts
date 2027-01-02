@@ -37,6 +37,8 @@ const [LeastBeside, MostScrap] = [3.2, 6];
 const LeastFront = InnerDoorWidth + 2 * (Half + JambWidth) + 0.05;
 /** A flat has room for a circle of this radius somewhere, and is no larger than this many squares around that circle */
 const [LeastRadius, MostSquares] = [1.4, 5.5];
+/** Between two walls of a flat: less than this is no way through, and square meters behind it that do not matter */
+const [NeckWidth, LeastCorner] = [1.1, 3];
 /** Nobody has farther from the hall to the far end of a flat */
 const MostDepth = 17;
 /** And no corridor goes into what is less deep than this */
@@ -185,6 +187,41 @@ function hasRoom(sides: Side[], radius: number, unit: number): boolean {
 	return false;
 }
 
+/** Is there a neck in this part that nobody gets through, with more than a corner behind it */
+function hasNeck(sides: Side[], unit: number): boolean {
+	const ring = getCorners(sides);
+	const isLarge = (shape: Point[]): boolean => Math.abs(getSignedArea(shape)) > LeastCorner * unit ** 2;
+
+	return sides.some((side, i) => {
+		const before = sides[(i + sides.length - 1) % sides.length];
+		const [x, z] = ring[i];
+
+		// only a corner that stands out into the room makes one
+		if ((side.bx - side.ax) * before.inX + (side.bz - side.az) * before.inZ > -1e-3) {
+			return false;
+		}
+
+		return sides.some(({ax, az, bx, bz}, k) => {
+			if (k === i || k === (i + sides.length - 1) % sides.length) {
+				return false;
+			}
+
+			const share = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+			const at: Point = [ax + (bx - ax) * share, az + (bz - az) * share];
+
+			if (Math.hypot(at[0] - x, at[1] - z) > NeckWidth * unit || !isInRing((at[0] + x) / 2, (at[1] + z) / 2, ring)) {
+				return false;
+			}
+
+			const count = (k - i + ring.length) % ring.length;
+			const one = [...Array.from({length: count + 1}, (_, n) => ring[(i + n) % ring.length]), at];
+			const other = [at, ...Array.from({length: ring.length - count}, (_, n) => ring[(k + 1 + n) % ring.length])];
+
+			return isLarge(one) && isLarge(other);
+		});
+	});
+}
+
 /** A stretch of wall between a part of the floor and the hall */
 interface Front {
 	from: Point;
@@ -263,7 +300,7 @@ class Cutter {
 			return Math.hypot(x - from[0] - along[0] * s, z - from[1] - along[1] * s);
 		}))));
 		const isFlat = area < MostFlat && depth <= MostDepth * unit && fronts.some(({length}) => length >= LeastFront * unit - 0.1) &&
-			hasRoom(part, Math.max(LeastRadius * unit, Math.sqrt(area / MostSquares) * meter / 2), unit) &&
+			!hasNeck(part, unit) && hasRoom(part, Math.max(LeastRadius * unit, Math.sqrt(area / MostSquares) * meter / 2), unit) &&
 			canConnect(part, hall, unit, this.taken);
 		const flat: Served = {hall, flats: [part], stores: []};
 
@@ -485,7 +522,7 @@ function *cutFloor(sides: Side[], hall: Hall, scale: Scale, door: HouseRequest['
 	const parts = [...carved.parts].sort((a, b) => getArea(b, 1) - getArea(a, 1));
 	const served = yield* cutter.serveAll(parts, shell.hall);
 
-	return served?.flats.length ?
+	return served?.flats.length && !hasNeck(served.hall, unit) ?
 		{hall: straighten(served.hall), flats: served.flats.map(straighten), stores: served.stores.map(straighten), shaft: carved.shaft} : null;
 }
 

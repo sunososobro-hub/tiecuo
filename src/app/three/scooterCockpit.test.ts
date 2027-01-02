@@ -7,7 +7,7 @@ jest.mock('three/tsl', () => {
 	// whatever is asked of a shader gives another piece of shader
 	const node: any = new Proxy((): void => undefined, {get: (_, key) => key === Symbol.toPrimitive ? (): number => 0 : node, apply: () => node});
 
-	return new Proxy({}, {get: (_, key) => key === '__esModule' ? true : node});
+	return new Proxy({}, {get: (_, key): unknown => key === '__esModule' ? true : node});
 }, {virtual: true});
 jest.mock('~/app/systems/ControlsSystem', () => ({__esModule: true, default: class ControlsSystem {}}));
 jest.mock('~/app/systems/RideSystem', () => ({__esModule: true, default: class RideSystem {}}));

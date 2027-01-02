@@ -2,7 +2,7 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 249 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 253 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -93,6 +93,10 @@
 | `townCedar` | 登山步道的柳杉 | `styles/taiwan/lowpoly/nature/cedar.glb` |
 | `townBroadleaf` | 登山步道的闊葉樹 | `styles/taiwan/lowpoly/nature/broadleaf.glb` |
 | `townFern` | 登山步道的蕨 | `styles/taiwan/lowpoly/nature/fern.glb` |
+| `broom` | 竹掃把 | `styles/taiwan/lowpoly/handheld/broom.glb` |
+| `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
+| `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |
+| `dolphin` | 海豚 | `styles/taiwan/lowpoly/animals/dolphin.glb` |
 | `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
 | `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
 | `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |

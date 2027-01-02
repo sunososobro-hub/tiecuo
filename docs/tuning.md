@@ -324,6 +324,10 @@
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
 | `wallGrime` | 牆上髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `footHeight` `footRagged` `foot` `streak` `stain` `footPatchy` | partmoor `grime` |
 | `groundGrime` | 鋪面髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `patch` `spot` | partmoor `grime` |
+| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `grassEdge` `grassSeam` | partmoor `concrete` |
+| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` | 照 `quay` |
+| `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 
@@ -338,6 +342,25 @@
 | `foot` `streak` `stain` | 牆腳泥、雨痕、污漬的強度 | 0.9 0.5 0.3 | － | 0～3 |
 | `footPatchy` | 牆腳泥濺沿牆忽高忽低：最淡的那幾段少掉幾成、濺到的那幾段高一點，0 是等高一條 | 0.7 | － | 0～0.95 |
 | `patch` `spot` | 地面大片、小點的強度 | － | 0.7 0.45 | 0～3 |
+
+### 港口的舊水泥 `materials.quay`、`breakwater`、`quayWall`、`seaWall`（partmoor `concrete`，#1334）
+
+`breakwater` 是乘在 `quay` 上的倍率；另外三塊**不是倍率**，填的就是那個數字。缺漏或超出範圍用預設，`looks` 也能改。屋前水泥地不看這裡。預設值只寫在 `config.json` 和 `tuning.ts`。
+
+| 名字 | 做什麼 | 範圍 |
+|---|---|---|
+| `red` `green` `blue` | 乘在貼圖上的顏色；貼圖偏藍，靠這三個拉回中性冷灰 | 0～2 |
+| `normal` | 貼圖凹凸（骨材、裂縫）的強度，牆也用 `quay` 的 | 0～3 |
+| `tone` | 大片深淺 | 0～2 |
+| `stain` `stainSize` `stainShare` | 乾掉的水漬：多深、多大（公尺）、占幾成地 | 0～1、0.5～20、0～1 |
+| `ring` `salt` | 水漬邊線、白色鹽漬；手機不畫 | 0～1 |
+| `worn` `patch` | 磨白的長痕、後來補的水泥塊；手機不畫 | 0～1 |
+| `seam` `seamX` `seamZ` `turn` | 填過的縫：多明顯（手機不畫）、兩個方向每幾公尺一條、轉幾弧度 | 0～1、1～50、±3.15 |
+| `standing` | 晴天低處剩多少積水；下雨照濕路面的濕度變多（#1298） | 0～1 |
+| `grassEdge` `grassSeam` | 雜草：牆腳、柱子、路邊長多少，縫裡長多少；其他地方一律不長 | 0～1 |
+| `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
+| `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
+| `form` `formHeight` | 模板留下的水平線：多明顯（手機不畫）、每幾公尺一條 | 0～1、0.2～10 |
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 

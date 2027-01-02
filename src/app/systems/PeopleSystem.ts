@@ -95,6 +95,9 @@ import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
 import {Neighbours} from "../world/people/characters";
 import {PhoneLike} from "../world/people/modelPeople";
 import {armBone} from "../world/people/armWear";
+import IslandFolk from "../world/folk/IslandFolk";
+import UISystem from "./UISystem";
+import {isIslandShown} from "~/lib/scenery/island";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -294,6 +297,13 @@ export default class PeopleSystem extends System {
 
 		return spots;
 	}
+
+	/** Those who live on the island and come to it (#1194), in the scenery mode only */
+	public readonly folk: IslandFolk | null = isIslandShown() ? new IslandFolk({
+		getHeight: (x, z): number | null => this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true),
+		getCollision: (): WalkCollision | null => this.systemManager.getSystem(ControlsSystem).collision,
+		say: (line, name): void => this.view.say(line, name)
+	}) : null;
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
@@ -2491,6 +2501,7 @@ export default class PeopleSystem extends System {
 			this.duel?.draw(this.cast, scale);
 
 			this.drawKin(x, y, z, scale);
+			this.folk?.update(this.cast, x, z, y, this.systemManager.getSystem(UISystem).mapTime, step);
 			this.cast.update(step, camera.position);
 			this.hangBags();
 

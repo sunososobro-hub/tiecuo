@@ -48,6 +48,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 看多遠 | 同上 | 到 `far` 公尺，鐵窗、冷氣、水管（細桿會閃）只到 `fine`，鐵窗不見時窗還在；跟著畫質的 `houseReach` 縮，手機再乘 `phone`。一種只有一級模型：素材庫的遠景檔（陽台、窗框、水管是中景檔） |
 | 畫 | `systems/FittingsSystem.ts` | 每種零件一次繪製（`StretchedInstancedObject`：每個實例長寬高各自拉）。影子全部合成一個看不見的方塊物件（`objects/models/shadowBox.ts`），窗、鐵窗、水管不丟。著色器跟零件透天厝同一支（`materials.townhouse`），不多編 |
 | 打開的房子 | `world/fittings/isInDoorway.ts` | 門開在哪扇窗，那扇就不掛；水管碰到門就整條不掛；被店面換掉一樓的房子，後面還有整片牆的照掛（樓上），水管整條不掛（`isOnCutWall.ts`，圖 `docs/shots/1330/shop-cut.jpg`）。窗朝屋裡的那面拿掉，從室內看出去不會多一層玻璃 |
+| 疊在一起的房子 | `world/fittings/isBehindHouse.ts` | 跨兩塊圖磚的房子，可能一塊做成零件透天厝、另一塊當方塊房子，兩棟疊在同一處。掛件被任何一塊的透天厝牆蓋住就不掛（不然只剩窗框露出來），水管整條不掛。圖磚 Worker 看不到隔壁那塊，所以在頁面上擋。圖：`docs/shots/1330/behind-house.jpg`（左改前、右改後） |
 | 什麼時候算 | `world/worker/WorkerInstance.ts` | 圖磚送出去、Worker 手上沒有別的圖磚時才算，再另外送給頁面（`Tile.fittings` 晚一點才有值） |
 
 檢查：`fittingsOnTiles.test.ts` 掃整塊真圖磚，抓懸空、插進隔壁、蓋到鐵捲門、招牌、門，和互相重疊。水管另外查頭尾：從地面起、每節相接、不高過牆。圖：`docs/shots/1330/`（左改前、右改後；`taiwan-*` 是全台打開加屋頂房間，上楊梅、下台北市區，樣品街在最下面；`addons-*` 是陽台、窗框、水管，由上到下台中、楊梅、蘆洲）。
@@ -223,7 +224,24 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 缺口 | 車道、步道穿過的地方留路寬加兩側各 0.6 公尺；圖上本來就斷開的不接起來 |
 | 圖上沒畫的 | `extend`：牆的端點在窄堤的水邊、堤還往前，就沿外海側接到堤頭。推論出來的，不要就拿掉這個開關 |
 | 碰撞 | 2 公尺以上的擋人、殭屍、車、子彈和視線（`tile3d/solidWalls.ts` → `WalkCollision`），不能爬。矮的跟其他圍牆一樣只有畫面（#950） |
-| 貼圖 | 跟水泥圍牆同一張；要跟圍牆分開就在 `materialNumbers.ts` 給 `sea_wall` 編號 |
+| 貼圖 | 有自己的代號 `SeaWall`：舊水泥貼圖加黑水痕、青苔、模板線，見下一節 |
+
+## 碼頭、堤頂、海堤的舊水泥（#1334）
+
+全台同一套規則，不寫地點。mapmoor 說哪一塊是什麼（`quay_concrete`、`breakwater_concrete`、`sea_wall`），`materialNumbers.ts` 給編號；貼圖是 meshmoor `terrain/concrete_aged_*`（三種共用一組，3 公尺一張），畫法是 partmoor `concrete`，接線在 `three/harbourConcrete.ts`，數值在 `config.json` 的 `materials`（[tuning.md](tuning.md)「港口的舊水泥」）。改前改後（左改前、右改後）：[綠島南寮](shots/1334/nanliao.jpg)、[小琉球白沙](shots/1334/baisha.jpg)、[台中港](shots/1334/taichung.jpg)。
+
+| 規則 | 現在的值 |
+|---|---|
+| 屋前空地 | 照舊，還是 `Concrete`（#990 的顏色），不吃這裡的數值（[前後一樣](shots/1334/yard.jpg)） |
+| 碼頭地面 | 骨材顆粒和細裂紋來自貼圖，取樣兩次去重複；乾水漬、磨白、補塊、填過的縫是算的。不再乘 `groundGrime` 的圓斑 |
+| 積水 | 晴天只有少數最低的地方；下雨照濕路面同一個濕度（`weather.roads`，#1298）變多、變亮 |
+| 堤頂 | 同碼頭，暗一點、少一點磨白（`materials.breakwater`） |
+| 碼頭直牆 | 青苔從海面算起，黑水痕從牆頂往下；有車道那邊的黃黑警示條照舊 |
+| 海堤 | 整面較暗、黑水痕較密；青苔只在幾段潮濕的牆腳 |
+| 牆的 V | `tile3d/hangWalls.ts` 改成從牆頂往下算（牆頂是 0），水痕才知道從哪裡開始；每段高度不同也對得上 |
+| 雜草 | 只長在牆腳、柱子、路邊和縫裡，碼頭中間不長（`grassLand.ts` 的 `getQuayGrowth`） |
+| 手機 | 只畫水漬、積水、深淺、黑水痕和青苔，其他幾層不畫（磨白、縫、補塊、邊線、鹽漬、模板線），凹凸只取樣一次；顏色另外校正（手機沒有反彈光，同一個灰會偏藍）。南寮同機位每格時間不比改前慢（軟體繪圖：直拿 6.7 → 6.2 秒、橫拿 6.8 → 6.5 秒）；電腦全開，整片都是碼頭時多約兩成（19.3 → 23.5 秒）。真機未實測 |
+| 晴天以外 | [下雨（濕度 0.75）、WebGPU、手機橫拿](shots/1334/more.jpg) |
 
 ## 防波堤的消波塊（#1069）
 

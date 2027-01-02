@@ -696,7 +696,8 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 					if (freeways.length) {
 						edges = yield* getMotorwayEdgesInSteps({
-							tiles: freeways.map(tile => ({x: tile.position.x, z: tile.position.z, pieces: tile.motorways})), getGround, decks: segments, scale
+							tiles: freeways.map(tile => ({x: tile.position.x, z: tile.position.z, pieces: tile.motorways})), getGround, decks: segments, scale,
+							rules: config.highways.edges
 						});
 						segments = edges.decks;
 					}

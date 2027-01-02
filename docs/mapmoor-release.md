@@ -44,6 +44,7 @@
 
 ## 橋（mapmoor#67）
 程式在 mapmoor `src/tile3d/bridges/`，說明在那邊的 `docs/bridges.md`。圖磚 Worker 呼叫 `getRoadBridges`、`getFootbridges`，頁面的 `app/three/bridges.ts` 把周圍圖磚接起來算橋面，`WalkCollision` 用同一份回答人站多高。
+- 國道路寬變化和匝道貼近處的缺角（#1545）：`config.json` 的 `highways.edges.fillNarrowing`，原樣傳給 `getMotorwayEdgesInSteps` 的 `rules`。
 - 留在 Tin：`config.json` 的 `bridges`、開關（`bridgeRules.ts`）、橋面、欄杆、橋墩和吊橋的塔與纜繩怎麼畫。
 
 ## 怎麼載入

@@ -38,6 +38,8 @@ export interface MotorwayRules {
 	leastPiece?: number;
 	/** Between two points of a line, at most, 4 */
 	step?: number;
+	/** Where the map road gets wider or narrower, begin the shoulders at the narrower width, so that no ground shows between, and pave what is left between two roadways of one way that run into each other. Default false */
+	fillNarrowing?: boolean;
 }
 
 /** The motorways of one tile, and the corner (south-west) it lies at */

@@ -17,7 +17,8 @@ const MostAway = 8;
 const One = 128;
 /** Of `warm`: how much red and blue change */
 const Warmth = 0.15;
-const RowsPerStep = 8;
+/** One step is some milliseconds on a phone */
+const RowsPerStep = 2;
 /** Milliseconds between two looks at new tiles */
 const LookEvery = 1000;
 
@@ -196,10 +197,11 @@ export default class GroundTones {
 	}
 
 	/** What partmoor's `concreteWall` is told of how damp a wall is; nothing when that is off. `pick`: of a wall against the sea or of a quay, by a node */
-	public getDamp(tone: ToneNodes | null, pick: (name: 'damp' | 'strength') => any, facing: any): {place: object; look: object} {
+	public getDamp(tone: ToneNodes | null, pick: (name: 'damp' | 'strength' | 'light') => any, facing: any): {place: object; look: object; light: any} {
 		return tone && this.settings.walls.on ? {
-			place: {damp: tone.damp.mul(pick('damp')).clamp(0, 1), facing}, look: {patina: pick('strength'), sunSide: this.settings.walls.sunSide}
-		} : {place: {}, look: {}};
+			place: {damp: tone.damp.mul(pick('damp')).clamp(0, 1), facing}, look: {patina: pick('strength'), sunSide: this.settings.walls.sunSide},
+			light: pick('light')
+		} : {place: {}, look: {}, light: 1};
 	}
 
 	/**
@@ -219,6 +221,6 @@ export default class GroundTones {
 			quality: isPhone() ? 'low' : 'high', tone: 0, streak: 0, moss: 0, form: 0, ...damp.look
 		});
 
-		return color.mul(tone.color);
+		return color.mul(tone.color).mul(damp.light);
 	}
 }

@@ -147,14 +147,14 @@
 		"on": true,
 		"walls": {
 			"on": true, "sunSide": [-1, 0],
-			"sea": {"damp": 0.8, "strength": 1},
-			"quay": {"damp": 0.8, "strength": 1},
-			"retaining": {"damp": 0.7, "strength": 1},
-			"ditch": {"damp": 0.8, "strength": 0.5}
+			"sea": {"damp": 0.8, "strength": 1, "light": 1.25},
+			"quay": {"damp": 0.8, "strength": 1, "light": 1.1},
+			"retaining": {"damp": 0.7, "strength": 1, "light": 1.1},
+			"ditch": {"damp": 0.8, "strength": 0.5, "light": 1}
 		},
 		"rain": {"on": true, "usual": 2000, "strength": 0.5, "least": 0.8, "most": 1.15},
 		"shore": {"on": true, "add": 0.15, "reach": 600},
-		"seen": {"on": true, "strength": 0.8, "least": 0.82, "most": 1.15},
+		"seen": {"on": true, "strength": 0.8, "least": 0.82, "most": 1.1},
 		"regions": [
 			{"name": "全台預設", "concrete": {"light": 1, "warm": 0, "damp": 1}}
 		]

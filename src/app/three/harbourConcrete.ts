@@ -147,7 +147,7 @@ export function getHarbourWall(
 	});
 
 	return {
-		color: picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color).mul(tone ? tone.color : 1),
+		color: picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color).mul(tone ? tone.color : 1).mul(aged.light),
 		roughness,
 		bump: picture.bump.mul(MaterialScale.quay.normal).sub(slope)
 	};

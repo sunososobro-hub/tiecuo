@@ -34,6 +34,8 @@ interface WallTone {
 	damp: number;
 	/** 0 to 1: how much is seen of it. 0 leaves it out of the shader */
 	strength: number;
+	/** Times the color of a clean one: what makes it dark is the damp now, and no longer that color alone */
+	light: number;
 }
 
 export interface ToneSettings {
@@ -53,11 +55,13 @@ export interface ToneSettings {
 const Plain: ToneSettings = {
 	on: false,
 	walls: {
-		on: true, sunSide: [-1, 0], sea: {damp: 0.8, strength: 1}, quay: {damp: 0.8, strength: 1}, retaining: {damp: 0.7, strength: 1}, ditch: {damp: 0.8, strength: 0.5}
+		on: true, sunSide: [-1, 0], 
+		sea: {damp: 0.8, strength: 1, light: 1.25}, quay: {damp: 0.8, strength: 1, light: 1.1},
+		retaining: {damp: 0.7, strength: 1, light: 1.1}, ditch: {damp: 0.8, strength: 0.5, light: 1}
 	},
 	rain: {on: true, usual: 2000, strength: 0.5, least: 0.8, most: 1.15},
 	shore: {on: true, add: 0.15, reach: 600},
-	seen: {on: true, strength: 0.8, least: 0.82, most: 1.15},
+	seen: {on: true, strength: 0.8, least: 0.82, most: 1.1},
 	regions: []
 };
 

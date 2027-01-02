@@ -1,4 +1,6 @@
 import type {Underpass} from "~/app/world/train/clearDecks";
+import type {DeckIndex} from "../../../mapmoor/bridges";
+import type {MotorwayEdges} from "../../../mapmoor/motorways";
 import SystemManager from "~/app/SystemManager";
 import Vec2 from "~/lib/math/Vec2";
 import createFlatMap from "~/app/three/flatMap";
@@ -21,7 +23,7 @@ import createCockpit from "~/app/three/cockpit";
 import createScooterCockpit from "~/app/three/scooterCockpit";
 import createInteriors from "~/app/three/interiors";
 import createShutters from "~/app/three/shutters";
-import createStreetLights from "~/app/three/streetLights";
+import createStreetLights, {HighwayLamps} from "~/app/three/streetLights";
 import createFlashlight from "~/app/three/flashlight";
 import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
@@ -30,6 +32,7 @@ import createTemple from "~/app/three/temple";
 import createFolkThings from "~/app/three/folkThings";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
+import createHighways from "~/app/three/highways";
 import createTrenches from "~/app/three/trenches";
 import createSeaWaves from "~/app/three/seaWaves";
 import createSeabed from "~/app/three/seabed";
@@ -103,6 +106,10 @@ export interface ThreeContext {
 	isSoft?: (x: number, z: number) => boolean;
 	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
 	underpass?: {version: () => number; road: Underpass; foot: Underpass};
+	/** The edges of the freeways around, and all decks there, as `bridges.ts` drew them last; null without any (#1440). `version` counts up */
+	highways?: {edges: MotorwayEdges; decks: DeckIndex; scale: number; version: number} | null;
+	/** Their lamps, for the light of them: see `HighwayLamps` in streetLights.ts */
+	highwayLamps?: HighwayLamps;
 }
 
 /** One kind of thing on the map, in a file of its own. How to add one: docs/engine-three.md */
@@ -145,6 +152,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['廟', createTemple],
 	['島上的東西', createFolkThings],
 	['橋', createBridges],
+	['國道', createHighways],
 	['水溝', createTrenches],
 	// after the ditches, which choose the material of the land too
 	['踩痕', createGroundMarks],

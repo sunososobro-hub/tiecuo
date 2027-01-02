@@ -1,0 +1,448 @@
+import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import ModelLibrary from "~/app/world/ModelLibrary";
+import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
+import MapTimeSystem from "~/app/systems/MapTimeSystem";
+import SceneSystem from "~/app/systems/SceneSystem";
+import TileSystem from "~/app/systems/TileSystem";
+import Config from "~/app/Config";
+import MathUtils from "~/lib/math/MathUtils";
+import {allowAlike} from "~/app/three/drawAlike";
+import {isPhone} from "~/app/three/engineChoice";
+import HighwayFaces, {Cell} from "~/app/three/highwayFaces";
+import {PoolSides, StreetPower} from "~/app/three/streetLights";
+import createSurface from "~/app/three/train/surfaces";
+import {setViews} from "~/app/three/views";
+import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {getHighwayRules} from "~/app/world/bridgeRules";
+import type {HighwayData, HighwaySign, SignFace} from "~/lib/scenery/highwaySigns";
+import placeHighways, {HighwayStand, StandModel} from "~/lib/scenery/highwayStands";
+
+// Draws what stands along the freeways (#1440): models of meshmoor's `highway/`, many of each, in three levels of detail. Where they stand is
+// in lib/scenery/highwayStands.ts, the words on the plates are in `highwayFaces.ts`
+
+const Folder = 'styles/modern/realistic/highway/';
+
+interface Model {
+	file: string;
+	/** Meters up to which the full model and the middle one are drawn, and where it ends */
+	near: number;
+	mid: number;
+	end: number;
+	/** At most so many of each level */
+	room: [near: number, mid: number, far: number];
+	/** Turned over to its other side: what begins where the model ends */
+	isMirrored?: boolean;
+}
+
+const Barrier = {near: 35, mid: 130, end: 700, room: [160, 640, 3000]} as const;
+const Tip = {near: 35, mid: 130, end: 500, room: [40, 80, 200]} as const;
+const Post = {near: 40, mid: 200, end: 1500, room: [24, 64, 200]} as const;
+const Small = {near: 35, mid: 120, end: 450, room: [24, 64, 120]} as const;
+const Lamp = {near: 30, mid: 170, end: 1200, room: [24, 160, 800]} as const;
+
+const Models = {
+	concreteBarrier: {file: 'concrete_barrier', ...Barrier},
+	concreteBarrierEnd: {file: 'concrete_barrier_end', ...Tip},
+	steelGuardrail: {file: 'steel_guardrail', ...Barrier},
+	steelGuardrailEnd: {file: 'steel_guardrail_end', ...Tip},
+	steelGuardrailStart: {file: 'steel_guardrail_end', ...Tip, isMirrored: true},
+	gantryLeg: {file: 'gantry_leg', ...Post},
+	gantryBay: {file: 'gantry_bay', ...Post, room: [60, 200, 800]},
+	signCantilever: {file: 'sign_cantilever', ...Post},
+	signGreenLarge: {file: 'sign_green_large', ...Post},
+	signGreenMedium: {file: 'sign_green_medium', ...Post},
+	signGreenExit: {file: 'sign_green_exit', ...Small, end: 700},
+	kilometrePlate: {file: 'kilometre_plate', ...Small},
+	speedPlate: {file: 'speed_plate', ...Small},
+	highwayLamp: {file: 'highway_lamp', ...Lamp},
+	highwayLampDouble: {file: 'highway_lamp_double', ...Lamp}
+} as unknown as Record<StandModel, Model>;
+const Names = Object.keys(Models) as StandModel[];
+const Levels = ['', '_mid', '_far'];
+
+/** A phone shows the finer ones half as far */
+const ReachOnPhone = 0.6;
+/** Meters the camera goes until the levels are chosen anew, and seconds at least between two times */
+const Stride = 8;
+const ChooseEvery = 0.2;
+/** Meters within which signs are looked up in the data: as far as their barriers go */
+const SignsWithin = 1700;
+/** Meters within which a plate has its words: the green ones and the small ones */
+const WordsWithin = {big: 420, small: 130};
+/** Meters: how far from its lamp the light reaches on the road, and above it */
+const PoolRadius = 12;
+const PoolLift = 0.2;
+const LightWithin = 500;
+/** How much a plate shines by itself at night: lamps and headlights are thrown back by it */
+const SignGlow = 0.3;
+
+/** What a part of a model is drawn with */
+type Look = 'concrete' | 'steel' | 'sign' | 'face' | 'lamp';
+
+interface Batch {
+	at: any;
+	way: any;
+	cell: any;
+	meshes: any[];
+	count: number;
+}
+
+const getLook = (material: string, node: string): Look => node?.startsWith('face_') ? 'face' :
+	material === 'Concrete' ? 'concrete' : material === 'SignFace' ? 'sign' : material === 'Lamp' ? 'lamp' : 'steel';
+
+/** The same model, seen in a mirror along its x axis */
+function mirror(glb: GLBGeometry): GLBGeometry {
+	const turned = {...glb, position: glb.position.slice(), normal: glb.normal.slice(), indices: glb.indices.slice()};
+
+	for (let i = 0; i < turned.position.length; i += 3) {
+		turned.position[i] *= -1;
+		turned.normal[i] *= -1;
+	}
+
+	for (let i = 0; i < turned.indices.length; i += 3) {
+		[turned.indices[i + 1], turned.indices[i + 2]] = [turned.indices[i + 2], turned.indices[i + 1]];
+	}
+
+	return turned;
+}
+
+function createMaterials(scale: any, night: any, faces: HighwayFaces): {looks: Record<Look, any>; request: () => void} {
+	const {attribute, cameraViewMatrix, cross, float, mix, normalize, positionGeometry, step, texture, uv, varying, vec2, vec3, vec4} = TSL;
+	const way = attribute('way', 'vec3');
+	const out = normalize(vec3(way.z.negate(), 0, way.x));
+	const position = attribute('at', 'vec3').add(way.mul(positionGeometry.x)).add(vec3(0, positionGeometry.y.mul(scale), 0)).add(out.mul(positionGeometry.z.mul(scale)));
+	const turn = (v: any): any => normalize(way).mul(v.x).add(vec3(0, v.y, 0)).add(out.mul(v.z));
+	const normal = varying(turn(attribute('normal', 'vec3'))).normalize();
+	const paint = attribute('color', 'vec3');
+	const create = (settings: object, side: any = normal): any => {
+		const material = new THREE.MeshStandardNodeMaterial(settings);
+
+		material.positionNode = position;
+		material.normalNode = cameraViewMatrix.mul(vec4(side, 0)).xyz.normalize();
+
+		return material;
+	};
+
+	const wall = createSurface('viaduct_parapet');
+	const {map, normalMap, roughnessMap} = wall.material;
+	const along = varying(normalize(way));
+	const bump = normalMap ? texture(normalMap, uv()).xy.mul(2).sub(1) : vec2(0);
+	const concrete = create({}, normal.add(along.mul(bump.x)).add(cross(normal, along).mul(bump.y)).normalize());
+
+	concrete.colorNode = vec4(texture(map, uv()).rgb.mul(paint), 1);
+	concrete.roughnessNode = roughnessMap ? texture(roughnessMap, uv()).g : float(0.9);
+
+	// there is nothing around for the zinc to mirror: as much of a metal as it is, it would be black
+	const steel = create({roughness: 0.5, metalness: 0.25});
+	const sign = create({roughness: 0.45});
+	const face = create({roughness: 0.45});
+	const lamp = create({roughness: 0.35});
+
+	steel.colorNode = vec4(paint, 1);
+	sign.colorNode = vec4(paint, 1);
+	sign.emissiveNode = paint.mul(night).mul(SignGlow);
+
+	const cell = varying(attribute('cell', 'vec4'));
+	const words = texture(faces.texture, cell.xy.add(uv().mul(cell.zw))).rgb;
+	const plate = mix(paint, words, step(0.0001, cell.z));
+
+	face.colorNode = vec4(plate, 1);
+	face.emissiveNode = plate.mul(night).mul(SignGlow);
+	lamp.colorNode = vec4(1, 0.96, 0.88, 1);
+	lamp.emissiveNode = vec3(1, 0.8, 0.5).mul(night).mul(4);
+
+	return {looks: {concrete, steel, sign, face, lamp}, request: wall.request};
+}
+
+export default async function createHighwayThings(context: ThreeContext): Promise<ThreePart> {
+	const {systemManager, work} = context;
+	const rules = getHighwayRules(location.search);
+	const isSmall = isPhone();
+	const reach = isSmall ? ReachOnPhone : 1;
+	const faces = new HighwayFaces(isSmall ? 0.625 : 1);
+	const [scale, night] = [TSL.uniform(1), TSL.uniform(0)];
+	const {looks, request} = createMaterials(scale, night, faces);
+	const loaded = Names.map(name => Promise.all(Levels.map(async level =>
+		parseGLB(await ModelLibrary.loadRemote(`${Folder}${Models[name].file}${level}.glb`)))));
+	const data = fetch('./highways.json').then(async (response): Promise<HighwayData> => {
+		if (!response.ok) {
+			throw new Error(`highways.json: ${response.status}`);
+		}
+
+		return response.json();
+	});
+	const group = new THREE.Group();
+	const batches = new Map<string, Batch>();
+	let signs: HighwayData = null;
+
+	request();
+
+	const createBatch = (glb: GLBGeometry, room: number, level: number): Batch => {
+		const create = (size: number): any => {
+			const list = new THREE.InstancedBufferAttribute(new Float32Array(room * size), size);
+
+			list.setUsage(THREE.DynamicDrawUsage);
+
+			return list;
+		};
+		const batch: Batch = {at: create(3), way: create(3), cell: null, meshes: [], count: 0};
+		const shared = ([['position', glb.position, 3], ['normal', glb.normal, 3], ['color', glb.color, 3], ['uv', glb.uv, 2]] as const)
+			.map(([name, array, size]) => [name, new THREE.BufferAttribute(array, size)] as const);
+		const parts = new Map<Look, number[]>();
+
+		for (const {name, node, start, count} of glb.parts) {
+			const look = getLook(name, node);
+
+			parts.set(look, [...parts.get(look) ?? [], ...glb.indices.subarray(start, start + count)]);
+		}
+
+		for (const [look, index] of parts) {
+			const geometry = new THREE.InstancedBufferGeometry();
+
+			shared.forEach(([name, attribute]) => geometry.setAttribute(name, attribute));
+			geometry.setAttribute('at', batch.at);
+			geometry.setAttribute('way', batch.way);
+
+			if (look === 'face') {
+				batch.cell ??= create(4);
+				geometry.setAttribute('cell', batch.cell);
+			}
+
+			geometry.setIndex(index);
+			geometry.instanceCount = 0;
+
+			const mesh = new THREE.Mesh(geometry, looks[look]);
+
+			// they are put in their places by the graphics card: nothing here knows where they are
+			mesh.frustumCulled = false;
+			mesh.castShadow = level < 2;
+			mesh.receiveShadow = true;
+			mesh.name = 'highways';
+			allowAlike(mesh);
+			setViews(mesh, 0);
+			batch.meshes.push(mesh);
+		}
+
+		return batch;
+	};
+
+	(await Promise.all(loaded)).forEach((levels, i) => levels.forEach((glb, level) => {
+		const {room, isMirrored} = Models[Names[i]];
+
+		batches.set(`${Names[i]}${level}`, createBatch(isMirrored ? mirror(glb) : glb, room[level], level));
+	}));
+
+	// one of each look, so that no shader is made in the middle of the game
+	for (const look of Object.keys(looks) as Look[]) {
+		const sample = [...batches.values()].flatMap(({meshes}) => meshes).find(({material, castShadow}) => material === looks[look] && castShadow);
+
+		setViews(sample, 15);
+		await context.warmup.prepare(sample);
+		setViews(sample, 0);
+	}
+
+	batches.forEach(({meshes}) => meshes.forEach(mesh => group.add(mesh)));
+	context.world.add(group);
+	data.then(came => {
+		signs = came;
+		drawn = 0;
+	}).catch(error => console.error('signs of the freeways:', error));
+
+	let stands: HighwayStand[] = [];
+	let drawn = 0;
+	let isBusy = false;
+	let isNew = false;
+	let wait = 0;
+	const chosen = {x: NaN, y: NaN, z: NaN};
+
+	const getCamera = (): {x: number; y: number; z: number} => {
+		const {x, y, z} = systemManager.getSystem(SceneSystem).objects.camera.position;
+
+		return {x, y, z};
+	};
+
+	/** The lights of the lamps and their patches on the road, for streetLights.ts */
+	const putLights = function *(around: {x: number; z: number}): Generator<void> {
+		const {decks, scale: meter} = context.highways;
+		const lamps = stands.filter(({model, x, z}) => model.startsWith('highwayLamp') && Math.hypot(x - around.x, z - around.z) < LightWithin * meter);
+		const heads: number[] = [];
+		const pools: number[] = [];
+
+		for (const [i, {model, x, y, z, along}] of lamps.entries()) {
+			for (const side of model === 'highwayLampDouble' ? [1, -1] : [1]) {
+				// 2.36 m out at 12.36 m, `head` of its sockets
+				const [hx, hz] = [x - along[2] * 2.36 * side, z + along[0] * 2.36 * side];
+
+				heads.push(hx - around.x, y + 12.3 * meter, hz - around.z);
+
+				const isHigh = decks.getHeights(hx, hz).some(h => Math.abs(h - y) < 2 * meter);
+
+				for (let k = 0; k < PoolSides ** 2; k++) {
+					const [dx, dz] = [Math.floor(k / PoolSides), k % PoolSides].map(v => (v / (PoolSides - 1) * 2 - 1) * PoolRadius * meter);
+					let [px, pz, height] = [hx + dx, hz + dz, y];
+
+					if (isHigh) {
+						// not past the edge of the bridge
+						for (const share of [1, 0.75, 0.5, 0.25, 0]) {
+							[px, pz] = [hx + dx * share, hz + dz * share];
+
+							const on = decks.getHeights(px, pz).find(h => Math.abs(h - y) < 2 * meter);
+
+							if (on !== undefined) {
+								height = on;
+								break;
+							}
+						}
+					} else if (context.heights.isKnown(px, pz)) {
+						height = context.heights.getHeightAt(px, pz);
+					}
+
+					pools.push(px - around.x, height + PoolLift * meter, pz - around.z);
+				}
+			}
+
+			if (i % 10 === 9) {
+				yield;
+			}
+		}
+
+		context.highwayLamps = {
+			version: (context.highwayLamps?.version ?? 0) + 1, position: {x: around.x, z: around.z}, heads: new Float32Array(heads), pools: new Float32Array(pools)
+		};
+	};
+
+	const place = function *(): Generator<void> {
+		const {edges, decks, scale: meter, version} = context.highways;
+		const camera = getCamera();
+		const near: {x: number; z: number; sign: HighwaySign}[] = [];
+		const junctions: {x: number; z: number}[] = [];
+
+		try {
+			if (signs) {
+				const {lat, lon} = MathUtils.meters2degrees(camera.x, camera.z);
+				const [up, aside] = [SignsWithin / 110574 * 1e5, SignsWithin / 111320 / Math.cos(lat * Math.PI / 180) * 1e5];
+				const isNear = ([e, n]: readonly number[]): boolean => Math.abs(e - lon * 1e5) < aside && Math.abs(n - lat * 1e5) < up;
+				const toMap = ([e, n]: readonly number[]): {x: number; z: number} => {
+					const {x, y} = MathUtils.degrees2meters(n / 1e5, e / 1e5);
+
+					return {x, z: y};
+				};
+
+				near.push(...signs.signs.filter(isNear).map(sign => ({...toMap(sign), sign})));
+				junctions.push(...signs.junctions.filter(isNear).map(toMap));
+				yield;
+			}
+
+			const tiles = new Set([...systemManager.getSystem(TileSystem).tiles.values()].filter(tile => tile.extrudedMesh)
+				.map(({position: {x, z}}) => `${Math.round(x / Config.TileSize)} ${Math.round(z / Config.TileSize)}`));
+			const steps = placeHighways({
+				edges, decks, scale: meter, rules, data: signs, signs: near, junctions,
+				isLoaded: (x, z) => tiles.has(`${Math.floor(x / Config.TileSize + 0.001)} ${Math.floor(z / Config.TileSize + 0.001)}`)
+			});
+
+			stands = yield* steps;
+			scale.value = meter;
+			isNew = true;
+			yield;
+			yield* putLights(camera);
+		} finally {
+			drawn = version;
+			isBusy = false;
+		}
+	};
+
+	/** Hands each thing to its level. The nearest plates get words */
+	const choose = (camera: {x: number; y: number; z: number}): void => {
+		const meter = scale.value;
+		const shown: {batch: Batch; at: number; face: SignFace; away: number; isNear: boolean}[] = [];
+
+		batches.forEach(batch => {
+			batch.count = 0;
+		});
+
+		for (const {model, x, y, z, along, face} of stands) {
+			const {near, mid, end, room} = Models[model];
+			const away = Math.hypot(x - camera.x, y - camera.y, z - camera.z) / meter;
+
+			if (away > end * (isSmall ? 0.75 : 1)) {
+				continue;
+			}
+
+			const level = away < near * reach ? 0 : away < mid * reach ? 1 : 2;
+			const batch = batches.get(`${model}${level}`);
+
+			if (batch.count >= room[level]) {
+				continue;
+			}
+
+			batch.at.array.set([x - camera.x, y, z - camera.z], batch.count * 3);
+			batch.way.array.set(along, batch.count * 3);
+
+			if (face) {
+				// seen from the front, or from behind: there only the kilometres have a face
+				const isFront = face.shape === 'km' || -along[2] * (camera.x - x) + along[0] * (camera.z - z) > 0;
+
+				batch.cell.array.fill(0, batch.count * 4, batch.count * 4 + 4);
+				shown.push({batch, at: batch.count, face, away, isNear: isFront && away < (face.shape === 'green' ? WordsWithin.big : WordsWithin.small)});
+			}
+
+			batch.count++;
+		}
+
+		const wanted = shown.filter(({isNear}) => isNear).sort((a, b) => a.away - b.away);
+		const cells = faces.place(wanted.map(({face}) => face));
+
+		wanted.forEach(({batch, at}, i) => {
+			const cell: Cell = cells[i];
+
+			if (cell) {
+				batch.cell.array.set(cell, at * 4);
+			}
+		});
+
+		batches.forEach(({at, way, cell, meshes, count}, key) => {
+			if (count) {
+				[at, way, cell].filter(Boolean).forEach(list => {
+					list.needsUpdate = true;
+				});
+			}
+
+			for (const mesh of meshes) {
+				mesh.geometry.instanceCount = count;
+				mesh.position.set(camera.x, 0, camera.z);
+				setViews(mesh, count ? key.endsWith('2') ? 1 : 15 : 0);
+			}
+		});
+	};
+
+	return {
+		update(deltaTime: number): void {
+			const up = -systemManager.getSystem(MapTimeSystem).sunDirection.y;
+
+			night.value = StreetPower.isOn ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
+			wait -= deltaTime;
+
+			if (context.highways && !isBusy && context.highways.version !== drawn) {
+				isBusy = true;
+				work.add(place, {key: group, order: Config.TileSize / 2});
+			} else if (!context.highways && stands.length) {
+				stands = [];
+				isNew = true;
+			}
+
+			if (wait > 0) {
+				return;
+			}
+
+			const camera = getCamera();
+
+			if (isNew || Math.hypot(camera.x - chosen.x, camera.y - chosen.y, camera.z - chosen.z) > Stride * scale.value) {
+				isNew = false;
+				wait = ChooseEvery;
+				Object.assign(chosen, camera);
+				choose(camera);
+			}
+		}
+	};
+}

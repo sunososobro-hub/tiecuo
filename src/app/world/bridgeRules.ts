@@ -10,7 +10,14 @@ const isOn = (search: string, name: string, usual: boolean): boolean => {
 
 /** Of the bridges for cars (#686), or null without them: `bridges.on` of config.json, `?bridges=0` in the address */
 export function getRoadBridgeRules(search: string): BridgeRules & {pierEvery: number} | null {
-	return isOn(search, 'bridges', config.bridges.on) ? {...config.bridges, own: getOwnWays(search)} : null;
+	// Freeways are smooth and have shoulders: then somebody has to put their barriers there too (three/highways.ts)
+	return isOn(search, 'bridges', config.bridges.on) ?
+		{...config.bridges, own: getOwnWays(search), ...getHighwayRules(search) && {motorways: {}}} : null;
+}
+
+/** Of the national freeways (#1440): barriers, shoulders, signs and lamps, or null without them: `highways.on` of config.json, `?highways=0` in the address */
+export function getHighwayRules(search: string): typeof config.highways | null {
+	return isOn(search, 'highways', config.highways.on) ? config.highways : null;
 }
 
 /** Of the bridges for people (#1160), or null without them: `bridges.foot.on` of config.json, `?footbridges=0` in the address */

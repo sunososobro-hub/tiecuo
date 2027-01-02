@@ -3,7 +3,7 @@
 // numbers are "closeGround" of config.json (docs/tuning.md), how it is drawn is partmoor's `concrete` (soilClose, partly rewritten from GroundsJS, Apache-2.0).
 // Another ground: one more entry in `Recipes`, in the catalog and in config.json. A recipe that is off is not in any shader
 import * as TSL from 'three/tsl';
-import {cameraPosition, dFdx, dFdy, float, mix, positionWorld, select, smoothstep, vec2, vec3} from 'three/tsl';
+import {cameraPosition, dFdx, dFdy, float, fwidth, mix, positionWorld, select, smoothstep, vec2, vec3} from 'three/tsl';
 import {device} from "~/app/device";
 import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
@@ -88,13 +88,16 @@ function pickNumber(grounds: {is: any; look: Look}[], name: string, trodden: any
 	return values.slice(1).reduce((rest: any, value, i) => select(grounds[i + 1].is, toNode(value), rest), toNode(values[0]));
 }
 
-/** Near 0 everywhere, as the grains are millimeters: see harbourPattern.ts */
+/**
+ * Near 0 everywhere, as the grains are millimeters: see harbourPattern.ts. How large a pixel is comes from the place beside the pivot too: in the
+ * pattern of the ground, which goes on for 39 km, it jumps by millimeters, and the edge of a puddle came out as rings
+ */
 function getClosePlace({place, view}: CloseState, ground: GroundPlace): GroundPlace & {seam: any} {
-	const {at, pixel} = getHarbourPlace(ground, place, view);
+	const {at} = getHarbourPlace(ground, place, view);
 	const toSeam = vec2(HarbourPatternSize / 2).sub(at.abs()).toVar();
 
 	return {
-		at, dx: dFdx(place).toVar(), dy: dFdy(place).toVar(), pixel,
+		at, dx: dFdx(place).toVar(), dy: dFdy(place).toVar(), pixel: fwidth(place).length().toVar(),
 		seam: smoothstep(SeamHalf, SeamHalf + SeamSoft, toSeam.x.min(toSeam.y)).oneMinus()
 	};
 }

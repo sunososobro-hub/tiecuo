@@ -3,7 +3,7 @@ import * as TSL from 'three/tsl';
 import evaluateParts from "~/app/partmoorEvaluate";
 import {fetchPart} from "~/app/partmoorRelease";
 import type {ThreeContext} from "~/app/three/parts";
-import type {HardFace, HardKind} from "~/lib/scenery/hardShore";
+import {getStruckFaces, HardFace, HardKind} from "~/lib/scenery/hardShore";
 import {SeaConfig} from "~/lib/scenery/seaState";
 
 // Water that flies up where the waves of surf.ts strike a quay, tetrapods, rock or a wall against the sea (#1400): partmoor's `seaspray`, loaded with the
@@ -11,10 +11,16 @@ import {SeaConfig} from "~/lib/scenery/seaState";
 
 /** How near a strike lies to the face it is told of, map units */
 const Near = 3;
+/** So much the way of the waves changes before it is looked at anew what they strike: a cosine */
+const SameWay = 0.95;
+
+const getMean = (color: number[]): number => color.reduce((sum, v) => sum + v, 0) / color.length;
 
 export interface ShoreSpray {
 	/** What is there now, map units */
 	place(faces: HardFace[]): void;
+	/** `way`: where the waves go, x and z, one long */
+	follow(way: readonly number[]): void;
 	light(sun: number[], sunColor: number[], skyColor: number[]): void;
 	/** As a weather report has it */
 	blow(wind: PartmoorSeaState): void;
@@ -35,6 +41,7 @@ export default function createShoreSpray(context: ThreeContext, surf: PartmoorSu
 	let origin: [number, number] = [pivot.x, pivot.y];
 	let isLoading = false;
 	let isPlaced = false;
+	let way: readonly number[] = [0, 0];
 
 	const getFace = (x: number, z: number, reach: number): HardFace | null => {
 		let [nearest, least]: [HardFace, number] = [null, reach];
@@ -83,8 +90,15 @@ export default function createShoreSpray(context: ThreeContext, surf: PartmoorSu
 			}
 		},
 
+		follow(next): void {
+			if (next[0] * way[0] + next[1] * way[1] < SameWay) {
+				way = [...next];
+				isPlaced = false;
+			}
+		},
+
 		light(sun, sunColor, skyColor): void {
-			spray?.set({sun, sunColor: sunColor.map(v => v * kinds.sun), skyColor: skyColor.map(v => v * kinds.sky)});
+			spray?.set({sun, sunColor: sunColor.map(v => (v + (getMean(sunColor) - v) * kinds.white) * kinds.sun), skyColor: skyColor.map(v => v * kinds.sky)});
 		},
 
 		blow({windSpeed, windFrom}): void {
@@ -111,7 +125,7 @@ export default function createShoreSpray(context: ThreeContext, surf: PartmoorSu
 				isPlaced = true;
 				spray.setOrigin(...origin);
 				spray.place({
-					walls: faces.map(({ax, az, bx, bz, kind, top}) => ({
+					walls: getStruckFaces(faces, way).map(({ax, az, bx, bz, kind, top}) => ({
 						line: [[ax - origin[0], az - origin[1]], [bx - origin[0], bz - origin[1]]], top, ...kinds[kind]
 					}))
 				});

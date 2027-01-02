@@ -160,6 +160,8 @@ interface PartmoorSeaState {
 
 interface PartmoorSea {
 	readonly tier: 'full' | 'light';
+	/** Where all of it goes, [x, z], one long */
+	readonly way: number[];
 	/** Significant height, meters */
 	readonly height: number;
 	/** How long it has gone on */

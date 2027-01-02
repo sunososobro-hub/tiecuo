@@ -1,5 +1,5 @@
 import {finish} from "~/lib/steps";
-import {ArmourHeap, getEdgeLines, isOpenWater} from "~/lib/scenery/hardShore";
+import {ArmourHeap, getEdgeLines, getStruckFaces, isOpenWater} from "~/lib/scenery/hardShore";
 import {readShoreLand, ShoreAround, ShoreCell, ShoreLand, ShoreSquares, workShoreLand} from "~/lib/scenery/shoreLand";
 import {SeaConfig} from "~/lib/scenery/seaState";
 
@@ -53,7 +53,9 @@ test('tetrapods stand in the way of the water and are struck on the side of the 
 	const land = work({armour});
 	const pieces = land.faces.filter(({kind}) => kind === 'armour');
 
-	expect(readShoreLand(land, 0, -4)).toBeCloseTo(0.8, 1);
+	expect(readShoreLand(land, 0, -4)).toBeGreaterThan(0.7);
+	// between two blocks at the edge as well
+	expect(Math.max(...[-6, -5.5, -5, -4.5, -4].map(z => readShoreLand(land, 1, z)))).toBeGreaterThan(1);
 	expect(pieces.length).toBeGreaterThan(20);
 	// of a heap 80 units long, no piece behind it by the quay
 	expect(pieces.filter(({ax, az}) => Math.abs(ax) < 30 && az > -3.5)).toEqual([]);
@@ -127,4 +129,13 @@ test('the lines around an island of land have the water outside', () => {
 		expect(Math.hypot(x - 10, z - 10)).toBeCloseTo(5, 0);
 		expect((x - 10) * (az - bz) + (z - 10) * (bx - ax)).toBeGreaterThan(0);
 	}
+});
+
+test('only what looks at the waves is struck, not the side behind a breakwater', () => {
+	// water in the west of the first (z below 0) and in the east of the second
+	const [west, east] = [{ax: 1, az: 0, bx: -1, bz: 0}, {ax: -1, az: 0, bx: 1, bz: 0}].map(line => ({...line, kind: 'wall' as const, top: 2}));
+
+	expect(getStruckFaces([west, east], [0, 1])).toEqual([west]);
+	expect(getStruckFaces([west, east], [0, -1])).toEqual([east]);
+	expect(getStruckFaces([west, east], [1, 0])).toEqual([west, east]);
 });

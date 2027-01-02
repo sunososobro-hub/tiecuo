@@ -26,8 +26,8 @@ export interface SpraySettings {
 	openReach: number;
 	/** What partmoor's `createSeaSpray` is told */
 	look: {amount: number; height: number; gentle: number; far: number};
-	/** And of each kind of wall; how much of the light of the sun and of the sky it takes */
-	kinds: Record<HardKind, {rough: number; slope?: number; thick?: number}> & {sun: number; sky: number};
+	/** And of each kind of wall; how much of the light of the sun and of the sky it takes, and how much less yellow the first is, 0 to 1 */
+	kinds: Record<HardKind, {rough: number; slope?: number; thick?: number}> & {sun: number; sky: number; white: number};
 }
 
 /** What makes a high sea look heavy (#1400): foam drawn out along the wind, dark troughs, light in the crests. A calm one stays as it is */

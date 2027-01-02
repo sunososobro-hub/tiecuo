@@ -27,7 +27,7 @@ export const Buttons = [
 	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
 	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
-	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
+	'setting-radio', 'setting-fire', 'setting-turn', 'setting-ride-help', 'settings-reset',
 	'entry-zombie', 'entry-guess', 'guess-start', 'guess-board', 'guess-back',
 	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'map-big', 'map-close', 'map-zoom', 'map-home', 'map-google', 'dash-fold', 'mute',
 	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',

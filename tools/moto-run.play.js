@@ -7,6 +7,7 @@ const E = process.env, {readFileSync, writeFileSync} = await import('node:fs');
 const route = JSON.parse(readFileSync(E.MOTO_ROUTE || 'tools/moto-route.json', 'utf8')), places = text => text.trim().split(/\s+/).filter(Boolean).map(p => p.split(',').map(Number));
 const bends = places(E.MOTO_BENDS ?? '24.84887,121.33440 24.84913,121.33516 24.85152,121.33937 24.85101,121.34032 24.85118,121.34332 24.85110,121.34462 24.85392,121.34367 24.85305,121.34464 24.85151,121.34632 24.84995,121.35121 24.85240,121.35371 24.85386,121.35698');
 const stops = places(E.MOTO_SHOTS ?? '');
+// MOTO_LEVEL=easy|standard|hard: how much help in the bends (#1408), hard when left out: the rider of this script needs none
 // MOTO_TYPE=scooter|car puts one at the start instead, also in an older build without &ride=moto
 if (E.MOTO_TYPE) {
 	await p.waitForFunction(() => window.gameSystems?.ride && window.gameSystems.controls?.walkState === 'walking' && window.gameSystems.street.nearLanes.length, null, {timeout: 600000});
@@ -16,7 +17,7 @@ if (E.MOTO_TYPE) {
 	}, [E.MOTO_TYPE, [route[0], route[3]]]);
 }
 await p.waitForFunction(() => window.gameSystems?.ride?.driven, null, {timeout: 600000});
-await p.evaluate(({route, stops, keys, every, hold, race, carry}) => {
+await p.evaluate(({route, stops, keys, every, hold, race, carry, level}) => {
 	const {ride, controls, street, terrain} = window.gameSystems, nav = controls.freeNavigator, {state, spec, scale} = nav.ride, R = 20037508.342789244;
 	const toMap = ([lat, lon]) => ({x: Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, z: lon / 180 * R});
 	// metres from the start, a point every 2 m, 1.1 m to the right of the middle
@@ -33,6 +34,7 @@ await p.evaluate(({route, stops, keys, every, hold, race, carry}) => {
 	const fast = bend.map(k => race ? spec.maxSpeed : Math.min(spec.maxSpeed, Math.sqrt(hold / Math.max(1e-4, Math.abs(k)))));
 	for (let i = fast.length - 2; i >= 0; i--) fast[i] = Math.min(fast[i], Math.sqrt(fast[i + 1] ** 2 + 2 * 5.5 * 2));
 	const where = point => { const q = toMap(point), x = (q.x - zero.x) / scale, z = (q.z - zero.z) / scale; let best = 0; soft.forEach((s, i) => { if (Math.hypot(s[0] - x, s[1] - z) < Math.hypot(soft[best][0] - x, soft[best][1] - z)) best = i; }); return best; };
+	if (ride.guide) Object.defineProperty(ride.guide, 'level', {configurable: true, get: () => level, set: () => {}});
 	const own = Object.getPrototypeOf(nav).updateRide, log = [], waits = stops.map(where), pads = {throttle: 0, steer: 0, handbrake: false};
 	let at = 0, time = 0, stuck = 0, next = 0, clock = 0;
 	const moto = window.moto = {log, line: soft, bend, done: null, paused: false, at: () => at, where, count: 0};
@@ -85,7 +87,7 @@ await p.evaluate(({route, stops, keys, every, hold, race, carry}) => {
 			if (time > 900) { moto.done = 'out of time'; break; }
 		}
 	};
-}, {route, stops, keys: !!E.MOTO_KEYS, every: +(E.MOTO_EVERY || 0), hold: +(E.MOTO_HOLD || 7), race: !!E.MOTO_RACE, carry: +(E.MOTO_CARRY || 0)});
+}, {route, stops, keys: !!E.MOTO_KEYS, every: +(E.MOTO_EVERY || 0), hold: +(E.MOTO_HOLD || 7), race: !!E.MOTO_RACE, carry: +(E.MOTO_CARRY || 0), level: E.MOTO_LEVEL || 'hard'});
 // with NODRAW it draws for the pictures only
 const eyes = async isOwn => { await p.evaluate(isOwn => { window.drawNow = true; const nav = window.gameSystems.controls.freeNavigator; if (nav.isThirdPerson === isOwn) nav.toggleThirdPerson(); }, isOwn); await p.waitForTimeout(+(E.MOTO_SETTLE || 20000)); }, go = () => p.evaluate(() => { window.drawNow = false; moto.paused = false; });
 if (stops.length) { await p.evaluate(() => { moto.paused = true; }); await eyes(true); await shot('moto-start-eyes'); await eyes(false); await shot('moto-start-behind'); await go(); }

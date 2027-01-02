@@ -6,6 +6,7 @@ import {groundNoise, GroundPlace} from "~/app/three/groundNodes";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {updateRock} from "~/app/three/rock";
 import type SnowCover from "~/app/three/SnowCover";
+import type {MarkedKind} from "~/app/three/marks/markedLand";
 import UISystem from "~/app/systems/UISystem";
 import {getMonth} from "~/lib/game/highGround";
 
@@ -41,12 +42,18 @@ export interface SnowedGround {
 	normal: any;
 }
 
+/** What has trodden on it (#1337): changes `on` where something did. Made by marks/imprintKit.ts, only for materials near snow and sand */
+export interface GroundMarks {
+	/** TSL, inside `Fn`. place: from the pivot, pixel: meters, share: how much of that kind of ground is there, 0 to 1 */
+	lay(kind: MarkedKind, on: SnowedGround, place: any, pixel: any, share: any): void;
+}
+
 /**
  * For one material: lays snow over its ground, inside `Fn`, and has that take the light as snow does. Call it before the first picture.
  * up: the normal of the land, wood: how much of the ground is under trees. Returns how much of it is covered
  */
 export function layOnSnow(
-	material: any, cover: SnowCover
+	material: any, cover: SnowCover, marks: GroundMarks = null
 ): (on: SnowedGround, place: any, height: any, up: any, ground: GroundPlace, wood?: any) => any {
 	const amount = property('float');
 	const pixel = property('float');
@@ -76,6 +83,7 @@ export function layOnSnow(
 			on.color.assign(mix(on.color, snow.color, amount));
 			on.roughness.assign(mix(on.roughness, snow.roughness, amount));
 			on.normal.assign(mix(on.normal, snow.normal, amount).normalize());
+			marks?.lay('snow', on, place, ground.pixel, amount);
 		});
 
 		return amount;

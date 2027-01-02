@@ -1,4 +1,4 @@
-// The small part of Japan around Mount Fuji that is on the map besides Taiwan (#668), as tools/map/japan.json cuts it
+// The small part of Japan around Mount Fuji that is on the map besides Taiwan (#668), as tools/map/japan.json of mapmoor cuts it
 
 const [West, South, East, North] = [138.6, 35.3, 138.92, 35.58];
 

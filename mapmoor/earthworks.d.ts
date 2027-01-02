@@ -123,6 +123,8 @@ export interface Earthworks {
 	getChange(x: number, z: number): number;
 	/** Of made ground, 0..1 */
 	getShareAt(x: number, z: number): number;
+	/** Is this on a steep face that was cut for a house (`houses`): too steep for anything to stand on, and steeper than the hill was there */
+	isFace(x: number, z: number): boolean;
 }
 export interface EarthworksOptions {
 	strips: Strip[];
@@ -146,12 +148,18 @@ export interface Pad {
 	outline: GroundPoint[];
 	/** The walls towards the road: the highest ground along them is the floor. None, and nothing is cut for this house */
 	front: [a: GroundPoint, b: GroundPoint][];
+	/** From the floor to the roof. Where a road behind the house is higher than that, the ground at its walls still ends below the roof */
+	walls?: number;
+}
+/** A road or path, and how much along both its sides belongs to it: the sidewalk or the shoulder. `getKeptGround` makes them from a map */
+export interface KeptLine extends RoadLine {
+	beside?: number;
 }
 export interface HousesOnLand {
 	/** All houses, those on flat land too: the ground before their doors stays when one below them is cut into the hill */
 	pads: Pad[];
 	/** What has the say over houses: roads and paths, as wide as they are */
-	kept: RoadLine[];
+	kept: KeptLine[];
 }
 
 /** What was built into the land of all loaded tiles. Cells are counted from Mercator 0 */

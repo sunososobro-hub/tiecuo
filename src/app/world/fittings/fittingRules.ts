@@ -2,9 +2,9 @@ import config from "~/resources/config.json";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 
 export interface FittingSettings extends FittingRules {
-	/** Meters to where the simpler models take over, and to the last one that is drawn; on a phone so much of that */
-	near: number;
+	/** Meters to the last one that is drawn, and to the last of what has thin bars and fins (`isFine`); on a phone so much of that */
 	far: number;
+	fine: number;
 	phone: number;
 }
 

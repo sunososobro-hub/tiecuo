@@ -1,6 +1,6 @@
 // Types of the areas of a tile: buildings, houses made of the game's parts, building sites, fields, woods and all kinds of ground.
 // Places, `map` and `scale` are those of roads.d.ts. Sizes are meters, if nothing else is said.
-import type {GetHeights, GroundPoint, Pad} from './earthworks.js';
+import type {KeptLine, GetHeights, GroundPoint, Pad} from './earthworks.js';
 import type {Box, GroundMask, GroundPiece, GroundSettings, MapObjects, StreetLot, Thing, TilePart} from './roads.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
@@ -90,7 +90,8 @@ export interface BuildingSettings {
 	floorToRoad?: boolean;
 	/**
 	 * With `floorToRoad`, where `createEarthworks` got `houses`: the ground under the houses is cut level, so the hill behind one never lifts its
-	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut
+	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut: a house the map knows no height of
+	 * gets more storeys where that road is higher than its roof, up to the most of `houseLevels`
 	 */
 	isGroundCut?: boolean;
 }
@@ -227,6 +228,11 @@ export declare function getBuildingPads(options: {
 	/** Needed with `lots` */
 	houseSize?: PartHouseSize;
 }): Pad[];
+/**
+ * What keeps its height beside those houses, for `createEarthworks({houses: {kept}})`: every road and path, and along each road its sidewalk
+ * or shoulder, as wide as its class has it in town (#120). The same `polylines` as above
+ */
+export declare function getKeptGround(options: {polylines: VectorPolyline[]; scale: number}): KeptLine[];
 
 /** What can be in a front. The rule for them: docs/d3.md, tile3d/openings.ts */
 export type OpeningKind = 'door' | 'shutter' | 'window';
@@ -307,6 +313,43 @@ export interface RoofPlace {
 	/** To the nearest edge of the roof */
 	clear: number;
 }
+export interface RoofRoom {
+	piece: number;
+	/** The middle of the footprint */
+	x: number;
+	y: number;
+	z: number;
+	/** +x of a model turned by it lies along its `width` */
+	rotation: number;
+	/** Index into `rooms` */
+	room: number;
+}
+export interface BalconyPlace {
+	piece: number;
+	/** Index into `windows`: the one it is in front of */
+	window: number;
+	/** The middle of the foot of the storey under that window, on the wall */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From this floor to the next, meters */
+	storey: number;
+	/** The floor over the ground in front */
+	lift: number;
+}
+export interface WallStrip {
+	piece: number;
+	/** On the wall, where it meets the ground */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From there to the top of the wall, meters */
+	height: number;
+}
 /**
  * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
  * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
@@ -328,4 +371,28 @@ export declare function findWallPlaces(options: {
 	/** Least distance to the edge of a roof in meters, 1.2 when left out, and the most places on one roof, 3 */
 	roofClear?: number;
 	mostOnRoof?: number;
-}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]}>;
+	/** Meters over the foot of a building: windows that start further up are left out, and larger things on roofs up there. With towers that saves much of the work */
+	highest?: number;
+	/**
+	 * Larger things for the roofs, as wide and deep as they are seen from above, meters. Each gets one place on each roof that has room for
+	 * all of it, whatever else is there: `roofs` and the other `rooms` may be in the same spot
+	 */
+	rooms?: readonly {width: number; depth: number}[];
+	/** From such a thing to the edge of the roof at least, meters. 0.4 when left out */
+	roomClear?: number;
+	/**
+	 * Something in front of a window that is wider than it, like a balcony: `half` its width, `bottom` and `top` over the floor of that storey,
+	 * and the free air it needs in front, meters. Given for every window with room for it, so those of two windows side by side may overlap.
+	 * Without it `balconies` is empty
+	 */
+	balcony?: {
+		half: number; bottom: number; top: number; out: number;
+		/** Only for these windows, by their building and the x, z of the middle of their foot: with few of them most of the work is saved */
+		isWanted?: (piece: number, x: number, z: number) => boolean;
+	};
+	/**
+	 * Something from the ground to the top of a wall at either end of it, like a rain pipe: bare wall to the left and right of its place as seen
+	 * from the street, and the free air it needs in front, meters. No windows, shutters or signs there. Without it `strips` is empty
+	 */
+	strip?: {left: number; right: number; out: number};
+}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]; balconies: BalconyPlace[]; strips: WallStrip[]}>;

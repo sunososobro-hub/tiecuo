@@ -36,6 +36,7 @@ import '../../partmoor/look/concrete.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
 import '../../partmoor/sea/seawaves.js';
+import '../../partmoor/sea/weather.js';
 import '../../partmoor/pause.js';
 import '../../partmoor/menu.js';
 import '../../partmoor/modelist/modelist.js';

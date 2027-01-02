@@ -10,6 +10,7 @@
 // SEA_LEVEL=1 with REAL=1: 0 m where our own heights have none, which is the sea and some small islands (#780)
 // ENGINE=three lets the browser have WebGPU, GPU=webgl takes that away from it (docs/engine-three.md)
 // SMALL=1 waits with a small window, which loads many times faster, then grows it, lets a few frames pass and stops the clock for the picture
+// WEATHER=<json file> answers /api/weather with that file; without it there is no such page, as on a server without one. With QUERY=sea=live, or the sea does not ask (#1293)
 // DPR=2 draws as a sharp phone screen does
 // PHONE=1 is a touch screen. FIRST=1 presses V: see through one's own eyes. TURN=600 turns round by that many pixels of mouse, to see the person from the front. WALKWAIT=ms on the ground before the picture
 // MENU=1 goes through the home page (no address is used): a picture of it, then of the game of MODE=打殭屍|當殭屍|浮潛, NAME=<file name>. 打殭屍 (the default) is asked for with ?survival, which shows it whatever config.json sets (#792).
@@ -29,7 +30,7 @@
 // A police station stands at 24.91338,121.14587 and an army post at 24.91338,121.14700
 // CLEAN=1 leaves out the buttons and panels. A second made-up town lies along the real line of the street in Luzhou (issue #91, streetRows.ts): street91 in the views below
 // TILES=src/lib/tile-processing/tile3d/roadScan uses the real tiles (<x>_<y>.pbf) of that folder in the place of made-up ones
-// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views (#994)
+// GROVES=1 plants betel palms (west) and acacias (east) in every tile east of the town: groves=24.9125,121.1500,14,90,60 in the views, and rice (west) and bananas (east) north of their road: rice=24.9152,121.1476,10,60,25 (#1301)
 // TRAIN_LINE=1: open land with the map's two railway ways along the line of the scenery train (#1163) and a road over its tunnel. With QUERY=train
 // HILL=lat,lon,lat,lon,metres: the ground is so much higher within 30 m of the stretch between the two places, as before 90 m from it: a hill over that tunnel
 // STORES=1 adds ?stores: one building of each kind around the start of the game
@@ -100,7 +101,8 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
   if(process.env.LOW_WALLS)[[-55,1],[-10,1.5],[35,2]].forEach(([e,height],i)=>{const c=clipLine(rv(e,150),rv(e+40,150),x,y);if(c)add(2,{type:'wall',osmId:7400000+i,osmType:1,wallType:'concrete',height},c)});
   for(const[c,line]of RV.roads){const l=clipLine(line[0],line[1],x,y);if(l)road(c,l)}
  }else if(process.env.GROVES&&x>cx&&x-cx<=4&&Math.abs(y-cy)<=3){road('unclassified',[[0,.4],[1,.4]]);
-  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]])
+  add(3,{type:'farmland',osmId:7400001,osmType:1},[[.05,.45],[.45,.45],[.45,.9],[.05,.9]]);add(3,{type:'farmland',osmId:7400002,osmType:1},[[.5,.45],[.95,.45],[.95,.9],[.5,.9]]);
+  add(3,{type:'farmland',osmId:7400005,osmType:1},[[.05,.05],[.45,.05],[.45,.35],[.05,.35]]);add(3,{type:'farmland',osmId:7400017,osmType:1},[[.5,.05],[.95,.05],[.95,.35],[.5,.35]])
  }else if(far<=3){road('secondary',[[0,.5],[1,.5]]);for(let k=0;k<4;k++)road('residential',[[.1+k*.25,0],[.1+k*.25,1]]);road('residential',[[0,.2],[1,.2]]);road('residential',[[0,.8],[.5,.82],[1,.8]]);
   // a signalised crossroads (#212), as the map would give it
   if(x===cx&&y===cy)add(1,{type:'trafficSignals',osmId:id++,osmType:1},[[.35,.5]]);
@@ -122,7 +124,7 @@ function tile(x,y){const real=process.env.TILES&&path.join(process.env.TILES,`${
    add(3,{type:'building',buildingType:'construction',osmId:7300002,osmType:1},[[.64,.55],[.72,.55],[.72,.6],[.64,.6]])}
  }else road('unclassified',[[0,.4],[1,.4]]);
  const p=new Pbf();Tile.write({layers:[{version:2,name:'a',features,keys,values,extent:E}]},p);return Buffer.from(p.finish())}
-// The supply layer (zoom 14, tools/map/profile.py): a police station and an army post
+// The supply layer (zoom 14, tools/map/profile.py of mapmoor): a police station and an army post
 const posts=[[24.91338,121.14587,{amenity:'police'}],[24.91338,121.14700,{landuse:'military'}]];
 // Made-up elevation as Terrarium PNG tiles (256 x 256): flat 150 m, a terrace 30 m higher north of the town and a 40 m hill east of it. FLAT=1 to leave it out
 // RIDGE=lat,lon is a steep hillside there, rising to the north, bent: with REAL=1 it fills in what our own heights lack for 9 km around (Guanwu and other restricted mountains, really from Terrain Tiles)
@@ -139,7 +141,7 @@ const FujiSides=[[0,3560],[250,3600],[380,3740],[600,3520],[1000,3180],[2000,256
 const fuji=(la,lo)=>{const e=(lo-138.7274)*111320*Math.cos(35.3606*Math.PI/180),k=(la-35.3606)*111320,r=Math.hypot(e,k),a=Math.atan2(k,e),found=FujiSides.findIndex(s=>s[0]>r),i=found<0?FujiSides.length:Math.max(1,found),[r0,h0]=FujiSides[i-1],[r1,h1]=FujiSides[i]??[1e9,500];return h0+(h1-h0)*Math.min(1,(r-r0)/(r1-r0))+Math.min(1,r/1500)*Math.exp(-r/6000)*(26*Math.sin(a*23+r/900)+14*Math.sin(a*61-r/500))};
 function elevation(z,x,y){const N=256,nz=2**z,m=40075016.7*Math.cos(lat)/2**16,raw=Buffer.alloc(N*(1+N*3));for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=(process.env.FUJI?fuji(Math.atan(Math.sinh(Math.PI*(1-2*(y+j/256)/nz)))*180/Math.PI,(x+i/256)/nz*360-180):height(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m)+mound(((x+i/256)/nz*n-cx-.5)*m,(cy+.5-(y+j/256)/nz*n)*m))+32768,o=j*(1+N*3)+1+i*3;raw[o]=h>>8;raw[o+1]=h&255;raw[o+2]=Math.floor(h%1*256)}
  const head=Buffer.alloc(13);head.writeUInt32BE(N,0);head.writeUInt32BE(N,4);head[8]=8;head[9]=2;return Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',head),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))])}
-// Shops, banks, stations ... for the made-up town, as tools/map/profile.py writes them: layer `supply`, and `shops` for the kinds without supplies (#243). In tiles of level 16
+// Shops, banks, stations ... for the made-up town, as tools/map/profile.py of mapmoor writes them: layer `supply`, and `shops` for the kinds without supplies (#243). In tiles of level 16
 const SITES=[[.18,.47,{railway:'station'}],[.24,.47,{amenity:'fire_station'}],[.43,.47,{shop:'convenience'}],[.43,.55,{shop:'convenience'}],[.49,.47,{amenity:'post_office'}],[.49,.55,{amenity:'bank'}],[.68,.47,{amenity:'police'}],[.74,.47,{shop:'supermarket'}],[.68,.55,{amenity:'cafe'}],[.74,.55,{amenity:'fast_food',cuisine:'burger'}],[.18,.55,{amenity:'fast_food',cuisine:'breakfast'}],[.24,.55,{amenity:'cafe',cuisine:'bubble_tea'}],[.41,.52,{amenity:'restaurant'}],[.53,.52,{amenity:'fuel'}],[.3,.46,{railway:'subway_entrance'}],[.28,.52,{shop:'wholesale'}],
  [.405,.216,{shop:'convenience'}],[.425,.216,{amenity:'pharmacy'}],[.45,.216,{amenity:'cafe'}],[.415,.16,{amenity:'restaurant'}],[.47,.16,{amenity:'cafe',cuisine:'bubble_tea'}]].map(([a,b,tags])=>[cx+a,cy+b,tags]).concat(luzhou.houses.slice(0,60).map((h,i)=>[(h[0][0]+h[2][0])/2,(h[0][1]+h[2][1])/2,[{shop:'convenience'},{amenity:'cafe',cuisine:'bubble_tea'},{amenity:'restaurant'},{shop:'clothes'},{amenity:'bank'},{amenity:'fast_food',cuisine:'breakfast'},{amenity:'cafe'}][i%7]]).filter((_,i)=>i%2)).concat(posts.map(([a,o,tags])=>{const r=a*Math.PI/180;return[(o+180)/360*n,(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,tags]}));
 const hasSupplies=t=>/convenience|supermarket|hardware|grocery|general/.test(t.shop)||/pharmacy|police/.test(t.amenity)||t.landuse==='military'||/breakfast/.test(t.cuisine);
@@ -171,6 +173,7 @@ const step=p=>process.env.STEP?p.evaluate(ms=>new Promise(y=>{stepClock(ms);let 
 if(process.env.REAL)await c.addInitScript(()=>{const wait=window.setTimeout;window.setTimeout=(f,t,...a)=>wait(f,t>=4000&&t<=60000?t*40:t,...a)});if(process.env.SMALL)await c.addInitScript(()=>{const next=window.requestAnimationFrame.bind(window);window.framesLeft=Infinity;window.requestAnimationFrame=f=>window.framesLeft>0?next(t=>{window.framesLeft--;f(t)}):0});
 if(process.env.FRAMES)await c.addInitScript(()=>{const P=WebGL2RenderingContext.prototype;window.__tris=0;for(const[name,count,times]of[['drawElements',1],['drawElementsInstanced',1,4],['drawArrays',2],['drawArraysInstanced',2,3]]){const old=P[name];P[name]=function(...a){if(a[0]===this.TRIANGLES)window.__tris+=a[count]/3*(times===undefined?1:a[times]);return old.apply(this,a)}}});
 // CONFIG=<file> stands in for the config of the build (src/resources/config.json)
+if(process.env.WEATHER)await c.route('**/api/weather?*',r=>r.fulfill({body:fs.readFileSync(process.env.WEATHER),contentType:'application/json'}));
 if(process.env.CONFIG)await c.route('**/config.json',r=>r.fulfill({body:fs.readFileSync(process.env.CONFIG),contentType:'application/json'}));
 const dem=process.env.DEM&&{file:fs.openSync(process.env.DEM),size:fs.statSync(process.env.DEM).size,name:fs.readFileSync(new URL('../src/app/Config.ts',import.meta.url),'utf8').match(/OwnHeightFile: 't\/(.+?)'/)[1]};
 await c.route(/^https:/,async r=>{const u=r.request().url();

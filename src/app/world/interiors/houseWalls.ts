@@ -59,45 +59,63 @@ export const isStoreyNear = ({flats, floorHeight}: Pick<Storey, 'flats' | 'floor
 	!flats || Math.abs(floorHeight - y) < StoreyReach + more
 );
 
-export function getHouseLines({storeys, flights, unit}: House): HouseLine[] {
-	const lines = flights.flatMap((flight, i) => getFlightLines(flight, unit, i === 0));
+const getFlightsTo = ({flights, unit}: House, level: number): HouseLine[] => (
+	level > 0 && flights[level - 1] ? getFlightLines(flights[level - 1], unit, level === 1) : []
+);
 
-	storeys.forEach(({sides, partitions, hole, floorHeight, ceilingHeight}, level) => {
-		for (const {ax, az, bx, bz, from, to, lintel, isSolid} of partitions) {
-			const l = Math.hypot(bx - ax, bz - az);
-			const at = (s: number): [number, number] => [ax + (bx - ax) * s / l, az + (bz - az) * s / l];
+/** The rails around the hole that the steps come through */
+function getRails({storeys, flights, unit}: House, level: number): HouseLine[] {
+	const {hole, floorHeight} = storeys[level];
 
-			for (const [p, q, bottom] of isSolid ? [[0, l, floorHeight]] : [
-				[0, from - JambSlack * unit, floorHeight], [to + JambSlack * unit, l, floorHeight], [from, to, lintel]
-			]) {
-				const [a, b] = [at(p), at(q)];
+	if (!hole) {
+		return [];
+	}
 
-				lines.push({ax: a[0], az: a[1], bx: b[0], bz: b[1], bottom, top: ceilingHeight});
-			}
+	// The corners go: wall side of the foot, wall side of the top, open side of the top, open side of the foot
+	const [a, , c, d] = hole;
+	const rail = {bottom: floorHeight, top: floorHeight + RailHeight * unit, from: floorHeight - 0.05 * unit};
+
+	return [
+		{ax: c[0], az: c[1], bx: d[0], bz: d[1], ...rail},
+		...flights[level] ? [] : [{ax: a[0], az: a[1], bx: d[0], bz: d[1], ...rail}]
+	];
+}
+
+/** The steps that come up to this floor, and the rails where they do. Both are known without its rooms */
+export const getStepLines = (house: House, level: number): HouseLine[] => [...getFlightsTo(house, level), ...getRails(house, level)];
+
+/** The inside walls of this floor */
+export function getWallLines({storeys, unit}: House, level: number): HouseLine[] {
+	const {sides, partitions, floorHeight, ceilingHeight} = storeys[level];
+	const lines: HouseLine[] = [];
+
+	for (const {ax, az, bx, bz, from, to, lintel, isSolid} of partitions) {
+		const l = Math.hypot(bx - ax, bz - az);
+		const at = (s: number): [number, number] => [ax + (bx - ax) * s / l, az + (bz - az) * s / l];
+
+		for (const [p, q, bottom] of isSolid ? [[0, l, floorHeight]] : [
+			[0, from - JambSlack * unit, floorHeight], [to + JambSlack * unit, l, floorHeight], [from, to, lintel]
+		]) {
+			const [a, b] = [at(p), at(q)];
+
+			lines.push({ax: a[0], az: a[1], bx: b[0], bz: b[1], bottom, top: ceilingHeight});
 		}
+	}
 
-		// The walls of a map building go all the way up already
-		for (const {ax, az, bx, bz, inset} of level > 0 ? sides : []) {
-			if (inset < 0.01) {
-				lines.push({ax, az, bx, bz, bottom: floorHeight, top: ceilingHeight});
-			}
+	// The walls of a map building go all the way up already
+	for (const {ax, az, bx, bz, inset} of level > 0 ? sides : []) {
+		if (inset < 0.01) {
+			lines.push({ax, az, bx, bz, bottom: floorHeight, top: ceilingHeight});
 		}
-
-		if (hole) {
-			// The corners go: wall side of the foot, wall side of the top, open side of the top, open side of the foot
-			const [a, , c, d] = hole;
-			const rail = {bottom: floorHeight, top: floorHeight + RailHeight * unit, from: floorHeight - 0.05 * unit};
-
-			lines.push({ax: c[0], az: c[1], bx: d[0], bz: d[1], ...rail});
-
-			if (!flights[level]) {
-				lines.push({ax: a[0], az: a[1], bx: d[0], bz: d[1], ...rail});
-			}
-		}
-	});
+	}
 
 	return lines;
 }
+
+export const getHouseLines = (house: House): HouseLine[] => [
+	...house.storeys.flatMap((_, level) => getFlightsTo(house, level)),
+	...house.storeys.flatMap((_, level) => [...getWallLines(house, level), ...getRails(house, level)])
+];
 
 /**
  * In the walls as one sees them, or this near to them. The walls of a map building are walked against at their outside line
@@ -132,21 +150,21 @@ export const isInFootprint = (house: House, x: number, z: number): boolean => (
 	isNear(house, x, z) && house.storeys.some(({sides}) => isInRing(x, z, getCorners(sides)))
 );
 
-/** The floors and steps over and under the point */
-export function getStandingHeights(house: House, x: number, z: number): number[] {
+/** The floors and steps over and under the point, no farther than `reach` from the height `y` */
+export function getStandingHeights(house: House, x: number, z: number, y: number = 0, reach: number = Infinity): number[] {
 	if (!isNear(house, x, z)) {
 		return [];
 	}
 
 	const {storeys, flights, unit} = house;
-	const heights = storeys.filter(({sides, hole}, level) => (
-		level > 0 && isInRing(x, z, getCorners(sides)) && !isInRing(x, z, hole)
+	const heights = storeys.filter(({sides, hole, floorHeight}, level) => (
+		level > 0 && Math.abs(floorHeight - y) < reach && isInRing(x, z, getCorners(sides)) && !isInRing(x, z, hole)
 	)).map(o => o.floorHeight);
 
 	for (const flight of flights) {
 		const height = getFlightHeight(flight, x, z, StepsSlack * unit, StairWidth * unit * 0.3);
 
-		if (height !== null) {
+		if (height !== null && Math.abs(height - y) < reach) {
 			heights.push(height);
 		}
 	}

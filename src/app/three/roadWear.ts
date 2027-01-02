@@ -1,4 +1,4 @@
-import {float, floor, Fn, fract, If, Loop, max, mix, smoothstep, step, vec2, vec3} from 'three/tsl';
+import {float, floor, Fn, fract, If, Loop, max, mix, select, smoothstep, step, vec2, vec3} from 'three/tsl';
 import {groundHash, groundNoise, paintLine} from "~/app/three/groundNodes";
 
 /**
@@ -29,6 +29,8 @@ export interface RoadPlace {
 	/** Meters one pixel covers */
 	pixel: any;
 	amount: RoadAmount;
+	/** Also say what the layer close to the camera has to know (closeGround.ts) */
+	isClose?: boolean;
 }
 
 /** How much there is of each on this kind of road: `materials.roadWear` and `motorwayWear` of config.json. 1: as an old street has it, 0: none */
@@ -60,7 +62,17 @@ export interface RoadWear {
 	crack: any;
 	/** Repairs have finer stones than the road, 0..1 */
 	repair: any;
+	/** Only if it was asked for, see `RoadPlace.isClose` */
+	close?: {
+		/** Where the net of cracks is, 0..1 */
+		net: any;
+		/** The nearest repair: meters to its border, negative inside; which way those grow, across and along the road; 0..1, how new it is */
+		mend: {edge: any; way: any; fresh: any};
+	};
 }
+
+/** Meters: no repair near */
+const NoMend = 9;
 
 /** Distance to the border between cells of about one unit: the net of cracks in tired asphalt */
 const cellBorder = Fn(([p]: any[]) => {
@@ -82,14 +94,17 @@ const cellBorder = Fn(([p]: any[]) => {
 	return second.sub(nearest);
 }).setLayout({name: 'roadCellBorder', type: 'float', inputs: [{name: 'p', type: 'vec2'}]});
 
-/** Distance to the border of a rectangle, negative inside */
-const toBox = (at: any, center: any, half: any): any => {
+/** Distance to the border of a rectangle, negative inside. way: in which direction it grows there */
+const toBox = (at: any, center: any, half: any): {border: any; getWay(): any} => {
 	const outside = at.sub(center).abs().sub(half);
 
-	return max(outside.x, outside.y);
+	return {
+		border: max(outside.x, outside.y),
+		getWay: () => select(outside.x.greaterThan(outside.y), vec2(at.x.sub(center.x).sign(), 0), vec2(0, at.y.sub(center.y).sign()))
+	};
 };
 
-export function getRoadWear({road, edge, seed, busy, laneMeters, pixel, amount}: RoadPlace): RoadWear {
+export function getRoadWear({road, edge, seed, busy, laneMeters, pixel, amount, isClose}: RoadPlace): RoadWear {
 	const soft = pixel.max(0.015).toVar();
 	// An alley is paved in one go, a big road lane by lane
 	const lane = floor(road.x.div(laneMeters)).toVar();
@@ -113,12 +128,21 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel, amount}:
 	tar.assign(paintLine(seam.abs(), 0.015, pixel).mul(0.6).mul(amount.seam));
 
 	// Repairs. The newer ones are nearly black, the old ones paler than the road
-	const mend = (border: any, exists: any, newness: any): void => {
+	const near = isClose ? {net: float(0).toVar(), mend: {edge: float(NoMend).toVar(), way: vec2(1, 0).toVar(), fresh: float(0.5).toVar()}} : null;
+	const mend = ({border, getWay}: ReturnType<typeof toBox>, exists: any, newness: any): void => {
 		const inside = smoothstep(soft.negate(), soft, border).oneMinus().mul(exists).toVar();
 
 		tone.assign(mix(tone, mix(1.14, 0.68, smoothstep(0.25, 0.75, newness)), inside));
 		repair.assign(max(repair, inside));
 		tar.assign(max(tar.mul(inside.oneMinus()), paintLine(border.abs(), 0.022, pixel).mul(exists)));
+
+		if (near) {
+			If(exists.greaterThan(0.5).and(border.lessThan(near.mend.edge)), () => {
+				near.mend.edge.assign(border);
+				near.mend.way.assign(getWay());
+				near.mend.fresh.assign(newness);
+			});
+		}
 	};
 
 	If(amount.repair.greaterThan(0), () => {
@@ -208,9 +232,10 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel, amount}:
 		});
 
 		crack.mulAssign(whole);
+		near?.net.assign(net.mul(whole));
 	});
 
-	return {tone, track, polish, tar, crack, repair};
+	return {tone, track, polish, tar, crack, repair, ...(near && {close: near})};
 }
 
 /** Bitumen that was poured, not rolled */

@@ -1,4 +1,4 @@
 partmoor 0.37.0
 1a59fd0e9ba82432c2fad4727b3a6d07885ebccc
-rail (the sources with export, from src/people/ride/, src/base/ and vendor/: bundled with the game, not read online)
+rail (the sources with export and without comments, from src/people/ride/, src/base/ and vendor/: bundled with the game, not read online)
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)

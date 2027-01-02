@@ -755,6 +755,7 @@ declare const Partmoor: {
 			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; [name: string]: any};
 	};
 	SOIL: Record<string, any>;
+	CONCRETE: {floor: Record<string, any>; wall: Record<string, any>; close: Record<string, any>};
 	/** Asphalt near the camera, with the same picture: cracks, holes and repairs that go down. Forwarded by three/closeGround.ts */
 	asphaltNodes(tsl: any, noises: {groundHash: any}): {
 		asphaltClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any; cover?: any; wetness?: any; low?: any;

@@ -12,7 +12,7 @@ export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as c
 export type TerrainKind = typeof TerrainKinds[number];
 
 /** What it is like near the camera (#1420): which recipe of closeGround.ts, and which of its `looks` in "closeGround" of config.json */
-export type CloseRecipe = 'soil' | 'asphalt' | 'paving' | 'gravel' | 'ballast' | 'field' | 'track' | 'sand' | 'woodland';
+export type CloseRecipe = 'soil' | 'asphalt' | 'paving' | 'gravel' | 'ballast' | 'field' | 'track' | 'sand' | 'woodland' | 'concrete';
 
 export interface GroundMaterial {
 	name: string;
@@ -45,7 +45,9 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
 		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
-		places: ['房子前的水泥地', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
+		places: ['房子前的水泥地', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）'],
+		// also over the apron and the gravel strip of the ground under everything (`createTerrain`, #1464)
+		close: {recipe: 'concrete', look: 'yard'}
 	},
 	{
 		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],

@@ -12,7 +12,7 @@ jest.mock('~/app/controls/WalkSounds', () => ({__esModule: true, default: class 
 		// nothing is heard here
 	}
 }}));
-jest.mock('~/app/world/story/ActionDock', () => ({__esModule: true, default: () => ({show: jest.fn()})}));
+jest.mock('~/app/world/story/ActionDock', () => ({__esModule: true, default: (): unknown => ({show: jest.fn()})}));
 jest.mock('~/app/controls/stickRing', () => ({__esModule: true, default: class Ring {
 	public update(): void {
 		// no thumb
@@ -45,10 +45,12 @@ function open(search: string, hash: string = '', again: GameMode = null): Game {
 		addEventListener: listen, classList: classes, dataset: {}, clientWidth: 800, clientHeight: 400, getContext: (): null => null,
 		getBoundingClientRect: () => ({left: 0, top: 0, width: 800, height: 400}),
 		style: {setProperty: jest.fn()}, attributes: {getNamedItem: (): null => null}
-	} as Record<string, unknown>, {get: (own, key: string) => key in own ? own[key] : typeof key === 'string' && /^(append|remove|set|query|create)/.test(key) ? () => element : undefined});
+	} as Record<string, unknown>, {
+		get: (own, key: string): unknown => key in own ? own[key] : /^(append|remove|set|query|create)/.test(String(key)) ? (): unknown => element : undefined
+	});
 	const kept = new Map(again ? [['tiecuo-again', again as string]] : []);
 	const storage = {
-		getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value), removeItem: (key: string) => void kept.delete(key)
+		getItem: (key: string): string => kept.get(key) ?? null, setItem: (key: string, value: string): void => void kept.set(key, value), removeItem: (key: string): void => void kept.delete(key)
 	};
 	const location = {pathname: '/', search, hash, href: `http://localhost/${search}${hash}`, hostname: 'localhost'};
 	const window = {

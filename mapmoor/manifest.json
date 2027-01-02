@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "500cbe04cc712f06",
+  "build": "a461dbbee4e4196e",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -84,6 +84,7 @@
     "getBuildingParams",
     "getCornerWeights",
     "getDeckEdge",
+    "getDeckOuterEdge",
     "getDeckWalk",
     "getFinerMaterials",
     "getFirstCell",
@@ -102,6 +103,10 @@
     "getLandForm",
     "getLanePaint",
     "getLaneTilesAround",
+    "getMotorwayEdges",
+    "getMotorwayEdgesInSteps",
+    "getMotorwayRules",
+    "getMotorways",
     "getNeighbourTileTypes",
     "getOccupant",
     "getOccupantRules",
@@ -186,9 +191,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 710453,
-      "gzip": 255841,
-      "sha256": "a36ac6d80b717bcee4326e2ff2357c59d48de747511e5550779568b8dff65a3c"
+      "bytes": 734712,
+      "gzip": 266058,
+      "sha256": "279a7ab3ba1233efef3ac7d2394b2fa608d569c1f86d6aed6e2a7b33c87ed904"
     },
     "loader.js": {
       "bytes": 8946,
@@ -211,9 +216,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 27209,
-      "gzip": 9077,
-      "sha256": "be61b5ecb005b556a34ae7ddb30b204f60a93882c94a7d3f9241e3ed2c434182"
+      "bytes": 27175,
+      "gzip": 9054,
+      "sha256": "5417e4388467a1653e903df84ac8cd8f8fff09a1982cd082f0371f49dc528a17"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -226,9 +231,14 @@
       "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
     },
     "bridges.d.ts": {
-      "bytes": 9814,
-      "gzip": 3472,
-      "sha256": "d90f1c2b02aae5547ccd09592b3220c32af1e9a2723cf8e2d0f816d767e5fe38"
+      "bytes": 11967,
+      "gzip": 4138,
+      "sha256": "8650ea9c13d3b08c9dfb9bcdba14932d97245bdb931f30f7b31f74cc5e38172f"
+    },
+    "motorways.d.ts": {
+      "bytes": 5554,
+      "gzip": 2126,
+      "sha256": "2d92aec334e23520bc495a05e18fd5e5d128b0c4d773a981317a4b596ef36131"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,
@@ -236,9 +246,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 802,
-      "gzip": 310,
-      "sha256": "a967fd76b33dab00e8dfc3dc34917f5d823e70cef4c23bca8b854f475139e152"
+      "bytes": 834,
+      "gzip": 317,
+      "sha256": "03e99ed0bb9a60bf46bdc61f0b853c474d921a9ea52567a47e07f4978fdd4613"
     },
     "loader.d.ts": {
       "bytes": 3503,

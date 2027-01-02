@@ -364,6 +364,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 行政區類型（區、市、鎮、鄉）只移動門檻，查 `src/resources/townKinds.json`：2 公里一格，由 `tools/town-kinds.mjs` 從 `taiwanTowns.json` 做出來。
 - 擋土牆用海堤那種舊水泥（`SeaWall`），跟圍牆同一批畫，不多一次繪製。0.5 公尺以上的牆擋路（`seaWalls`）；從山坡走下來站在牆頂的平台上（`controls/ledges.ts`）。
 - 網址加 `?villages=0` 全部照市區畫，用來比對。
+- 左改前、右改後（真圖磚）：綠島南寮 `docs/shots/mapmoor-162/nanliao.jpg`、金瓜石的擋土牆 `jinguashi.jpg`、王功的農村路 `wanggong.jpg`、蘆洲（不變）`luzhou.jpg`。綠島的高度本機拿不到，圖裡是平的。
 
 ## 分隔島
 

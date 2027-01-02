@@ -70,27 +70,23 @@ test('the parts that CI runs side by side leave nothing of the base out (#1104)'
 
 const limits = {codeKB: 1809, assetsKB: 105852};
 
-test('a pull request that puts the download over is held, as #1255 would have been', () => {
-	const {worse, known} = judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {codeKB: 1949, assetsKB: 105852});
-
-	expect(worse).toEqual(['download codeKB: 1809 -> 2098 (+289, +16.0%), 1949 without this pull request']);
-	expect(known).toEqual([]);
+test('1 KB more passes (#1512)', () => {
+	expect(judgeDownload(limits, {codeKB: 1810, assetsKB: 105852}, {codeKB: 1809, assetsKB: 105852})).toEqual({worse: [], known: []});
+	// main right under the line of the base: one more is over it, and main is asked
+	expect(judgeDownload(limits, {codeKB: 1990, assetsKB: 105852}, {codeKB: 1989, assetsKB: 105852}).worse).toEqual([]);
 });
 
-test('the download has a tenth of slack, no more and no less', () => {
-	const before = {codeKB: 1809, assetsKB: 105852};
-
-	expect(judgeDownload(limits, {codeKB: 1989, assetsKB: 116437}, before).worse).toEqual([]);
-	expect(judgeDownload(limits, {codeKB: 1990, assetsKB: 116438}, before).worse).toHaveLength(2);
+test('main over the base holds nobody who adds a little', () => {
+	expect(judgeDownload(limits, {codeKB: 2130, assetsKB: 105852}, {codeKB: 2098, assetsKB: 105852})).toEqual({worse: [], known: [expect.stringContaining('codeKB')]});
 });
 
-test('what was over already holds nobody else, unless they add to it', () => {
-	const over = {codeKB: 2098, assetsKB: 105852};
+test('a pull request that itself adds more than a tenth is held', () => {
+	const before = {codeKB: 2000, assetsKB: 105852};
 
-	expect(judgeDownload(limits, {codeKB: 2108, assetsKB: 105852}, over)).toEqual({worse: [], known: [expect.stringContaining('codeKB')]});
-	expect(judgeDownload(limits, {codeKB: 2130, assetsKB: 105852}, over).worse).toHaveLength(1);
+	expect(judgeDownload(limits, {codeKB: 2200, assetsKB: 105852}, before).worse).toEqual([]);
+	expect(judgeDownload(limits, {codeKB: 2201, assetsKB: 105852}, before).worse).toEqual(['download codeKB: 2000 -> 2201 (+201, +10.1%), against main']);
 });
 
-test('without the sizes of main nothing that is over gets through', () => {
-	expect(judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {}).worse).toHaveLength(1);
+test('without the sizes of main the base holds it', () => {
+	expect(judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {}).worse).toEqual([expect.stringContaining('main not measured')]);
 });

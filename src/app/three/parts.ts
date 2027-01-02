@@ -30,6 +30,7 @@ import createLandmarks from "~/app/three/landmarks";
 import createLineLandmarks from "~/app/three/lineLandmarks";
 import createTemple from "~/app/three/temple";
 import createFolkThings from "~/app/three/folkThings";
+import createIslandKtv from "~/app/three/islandKtv";
 import createIslandPlay from "~/app/three/islandPlay";
 import createIslandShows from "~/app/three/islandShows";
 import createTown from "~/app/three/town";
@@ -157,6 +158,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['島上的東西', createFolkThings],
 	['島上的玩法', createIslandPlay],
 	['島上的戲', createIslandShows],
+	['包廂點歌', createIslandKtv],
 	['橋', createBridges],
 	['國道', createHighways],
 	['水溝', createTrenches],

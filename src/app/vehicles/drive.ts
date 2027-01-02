@@ -18,8 +18,10 @@ export type DriveState = PartmoorDriveState;
 export type DriveInput = PartmoorDriveInput;
 export type Depth = PartmoorDepth;
 export type DriveCamera = PartmoorDriveCamera;
+/** A two-wheeler without its rider, for `stepFallen` */
+export type Fallen = {share: number; vx: number; vz: number};
 
 export const {
 	createDriveState, getVehiclePoint, getFootprint, stepDrive, getDistanceToVehicle, findVehicle, getExitSpot, getDriveInput,
-	getDriverEye, getChaseCamera, getForwardYaw, createDriveCamera, stepDriveCamera
+	getDriverEye, getChaseCamera, getForwardYaw, createDriveCamera, stepDriveCamera, stepFallen
 } = Partmoor;

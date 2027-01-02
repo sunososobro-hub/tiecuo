@@ -1,0 +1,86 @@
+// Where the own vehicle is (#1401). It only tells: no finger and no mouse ever lands on it
+.find {
+	position: fixed;
+	z-index: 6;
+	top: calc(64px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 14px;
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #fff;
+	font: 600 15px/1.4 sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+	transform: translateX(-50%);
+
+	&[hidden],
+	i[hidden] {
+		display: none;
+	}
+
+	// points up by itself: that is straight ahead
+	i {
+		width: 16px;
+		height: 18px;
+		background: #ffd23a;
+		clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+	}
+}
+
+.mark {
+	position: fixed;
+	z-index: 6;
+	top: 0;
+	left: 0;
+	pointer-events: none;
+
+	&[hidden] {
+		display: none;
+	}
+
+	// its tip is on the vehicle
+	&::before {
+		content: '';
+		position: absolute;
+		left: -11px;
+		top: -26px;
+		width: 22px;
+		height: 18px;
+		background: #ffd23a;
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+		filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+	}
+}
+
+// beside 「E 騎車」 of Interact.ts, in the corner. A phone has the button
+.hint {
+	position: fixed;
+	z-index: 20;
+	left: 16px;
+	bottom: 24px;
+	padding: 5px 14px;
+	border-radius: 10px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #fff;
+	font: 600 17px sans-serif;
+	white-space: nowrap;
+	pointer-events: none;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+@media (pointer: coarse) {
+	.hint {
+		display: none;
+	}
+}
+
+// what is counted and said to one of the dead stands at the top in the middle (#1307)
+:global(html.is-infect) .find {
+	top: calc(134px + env(safe-area-inset-top, 0px));
+}

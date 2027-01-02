@@ -25,7 +25,7 @@ export const Buttons = [
 	'frame-meter', 'copy-perf', 'perf-box-close', 'goto-go', 'goto-place', 'here-copy', 'here-street-view', 'here-link',
 	'menu-resume', 'menu-more', 'menu-github', 'menu-support',
 	'panel-close', 'about-update', 'search-open', 'search-result', 'search-clear',
-	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
+	'setting-quality', 'setting-smooth', 'setting-mist', 'setting-sceneryHour', 'setting-shadows', 'setting-taa', 'setting-dof', 'setting-dofMode',
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'setting-ride-help', 'settings-reset',
 	'entry-zombie', 'entry-guess', 'guess-start', 'guess-board', 'guess-back',

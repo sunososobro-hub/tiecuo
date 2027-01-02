@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import Config from "~/app/Config";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
@@ -24,6 +25,15 @@ const WalkedInto = [0.4, 2];
 /** Corners worked on between two looks at the time */
 const Many = 6000;
 
+/** Sets the normals: each face its own, or round where the landmark is */
+function bend({smooth}: LineLandmark, geometry: any): void {
+	geometry.computeVertexNormals();
+
+	if (smooth) {
+		toCreasedNormals(geometry, smooth * Math.PI / 180);
+	}
+}
+
 interface Standing {
 	group: any;
 	shapes: LandmarkShapes;
@@ -37,6 +47,12 @@ interface Standing {
 export default function createLineLandmarks(context: ThreeContext): ThreePart {
 	const {systemManager} = context;
 	const looks = Object.fromEntries(Object.entries(LandmarkMaterials).map(([key, look]) => [key, {...look, ...createLook({key, ...look})}]));
+
+	// one mesh has the glass or the metal of a house in every color it comes in
+	for (const {tinted, material} of Object.values(looks)) {
+		material.vertexColors = !!tinted;
+	}
+
 	const plain = new THREE.MeshStandardNodeMaterial({vertexColors: true, roughness: 0.7, side: THREE.DoubleSide});
 	const standing: Map<LineLandmark, Standing> = new Map();
 	const loading: Set<LineLandmark> = new Set();
@@ -60,7 +76,9 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 			if (key) {
 				geometry.setAttribute('uv', new THREE.BufferAttribute(layPictures(own, looks[key].tile), 2));
 				looks[key].request();
-			} else {
+			}
+
+			if (!key || looks[key].tinted) {
 				const colors = new Uint8Array(count * 4);
 				let at = 0;
 
@@ -77,7 +95,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 				geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
 			}
 
-			geometry.computeVertexNormals();
+			bend(landmark, geometry);
 
 			const mesh = new THREE.Mesh(geometry, key ? looks[key].material : plain);
 
@@ -128,7 +146,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 			}
 
 			position.needsUpdate = true;
-			geometry.computeVertexNormals();
+			bend(landmark, geometry);
 			geometry.computeBoundingSphere();
 		});
 		one.group.visible = true;

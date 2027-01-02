@@ -2,7 +2,7 @@
 in it © OpenStreetMap contributors, ODbL).
 
   GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/pondahai/train_sim <folder> && git -C <folder> checkout <commit of train.json>
-  pip install numpy scipy pillow numba PyOpenGL pygame
+  pip install numpy scipy pillow numba PyOpenGL pygame shapely
   python3 tools/train/landmarks.py <folder> [out folder, src/resources/landmarks] [--any]     --any takes another commit, to try it
 
 Their scene_parser.py reads the scene, with the place and the turn of every file in it, and the vertex functions of their
@@ -13,6 +13,7 @@ holes) is cut out as `card` says. What landmarks.json does not know is drawn pla
 
 index.json, which the game always has: where each is, how far off it is seen, which ways of the map give way, and its decks.
   decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]
+  outline: rings [x, z, x, z, ...] around all of it, holes as well: what of the map is in there gives way (`clear` of landmarks.json: meters around it)
   anchors: where it stands on the ground [x, z]. Meters north and east of the origin; y over the land of the reference
 <name>.bin.gz: the shapes. Uint32 length of the JSON that follows, the JSON, then int32 (centimetres), little endian: all x, all y, all z, each
 less the one before it, three vertices to a triangle. JSON: `vertices` and `groups`, each [material or "", how many vertices are seen from afar,
@@ -28,6 +29,7 @@ import subprocess
 import sys
 
 import numpy as np
+import shapely
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLD = 20037508.34
@@ -40,6 +42,11 @@ LAND = 0.25
 # metres: two decks over each other that differ by less are one road, and how much the narrower one goes below the other
 LAYERED = 0.4
 LOWER = 0.05
+# metres: openings narrower than twice this, and square metres: yards smaller than this, are part of an outline
+GAP = 1
+HOLE = 60
+# metres: how far an outline may be from what it goes around
+SMOOTH = 0.8
 
 
 def mercator(lat, lon):
@@ -67,6 +74,16 @@ def ears(ring):
     return done + [tuple(points)]
 
 
+def outline_of(triangles, clear):
+    """Rings around what triangles (n, 3, [x, z]) cover from above, `clear` meters away from it."""
+    flat = shapely.polygons(triangles)
+    whole = shapely.unary_union(flat[shapely.area(flat) > 1e-4])
+    # rails and posts that nearly touch are one; no bends that nobody sees
+    whole = whole.buffer(clear + GAP, join_style='mitre').buffer(-GAP, join_style='mitre').simplify(SMOOTH)
+    rings = [ring for part in getattr(whole, 'geoms', [whole]) for ring in (part.exterior, *(hole for hole in part.interiors if shapely.Polygon(hole).area > HOLE))]
+    return [[round(float(c), 1) for point in ring.coords[:-1] for c in point] for ring in rings]
+
+
 def cut_out(card, wide, high):
     """The triangles of a card, 0..1 across and up."""
     if 'outline' in card:
@@ -79,7 +96,9 @@ def cut_out(card, wide, high):
     bars = card['bars']
     half_u, half_v = bars['wide'] / 2 / wide, bars['wide'] / 2 / high
     boxes = [(0, v - half_v, 1, v + half_v) for v in bars['across']]
-    boxes += [(u - half_u, bars['across'][0], u + half_u, bars['across'][-1]) for u in np.linspace(half_u, 1 - half_u, bars['up'])]
+    # `up`: so many of them, `every`: one in so many meters
+    count = bars['up'] if 'up' in bars else max(2, round(wide / bars['every']) + 1)
+    boxes += [(u - half_u, bars['across'][0], u + half_u, bars['across'][-1]) for u in np.linspace(half_u, 1 - half_u, count)]
     return [t for a, b, c, d in boxes for t in (((a, b), (c, b), (c, d)), ((a, b), (c, d), (a, d)))]
 
 
@@ -100,7 +119,8 @@ def main(ref, out, any_commit):
         scene = scene_parser.parse_scene_file(os.path.join(os.path.abspath(ref), rules['scene']), load_textures=False)
 
     # of each kind: what makes its vertices, and where its picture and the place on it stand in the data
-    kinds = {'building': (scene.buildings, renderer.building_world_vertices, 16, 10), 'cylinder': (scene.cylinders, renderer.cylinder_world_vertices, 15, 9)}
+    kinds = {'building': (scene.buildings, renderer.building_world_vertices, 16, 10), 'cylinder': (scene.cylinders, renderer.cylinder_world_vertices, 15, 9),
+             'sphere': (scene.spheres, renderer.sphere_world_vertices, 15, 9), 'flexroof': (scene.flexroofs, renderer.flexroof_world_vertices, 16, None)}
     wanted = {name for landmark in rules['landmarks'] for name in landmark['files']}
     objects, other = {name: [] for name in wanted}, {}
     for attr, listed in vars(scene).items():
@@ -137,7 +157,7 @@ def main(ref, out, any_commit):
                 v = np.asarray(vertices_of(data), dtype=float)[:, :3]
                 if not len(v) or len(v) % 3 or not np.isfinite(v).all():
                     continue
-                shapes.append((kind, data, picture, v, data[uv_at:uv_at + 2]))
+                shapes.append((kind, data, picture, v, data[uv_at:uv_at + 2] if uv_at else (0, 0)))
         land = landmark['ground'].get('y')
         if land is None:
             land = min(v[:, 1].min() for _, _, _, v, _ in shapes) + landmark['ground']['over']
@@ -189,15 +209,21 @@ def main(ref, out, any_commit):
             if 'swatches' in look:
                 n = look['across']
                 color = look['swatches'][int(uv[0] * n) + n * int((1 - uv[1]) * n)]
-            sizes = sorted(data[7:10]) if kind == 'building' else sorted([data[7] * 2, data[7] * 2, data[8]])
-            if 'card' in look and kind == 'building' and data[8] <= CARD:
+            sizes = sorted(data[7:10] if kind == 'building' else [data[7] * 2, data[7] * 2, data[8]] if kind == 'cylinder' else np.ptp(v, axis=0))
+            if 'card' in look and kind == 'building' and min(data[7:9]) <= CARD:
                 # from the box as it lies in itself to where it stands
                 box = np.asarray(kinds[kind][1]((data[0], 0., 0., 0., 0., 0., 0., *data[7:])), dtype=float)[:, :3]
                 # with no turn at all their parser may still turn it half round: both are the same card
                 fit, *_ = np.linalg.lstsq(np.column_stack([box, np.ones(len(box))]), place(v), rcond=None)
                 low, high = box.min(axis=0), box.max(axis=0)
-                points = np.array([[low[0] + p[0] * (high[0] - low[0]), low[1] + p[1] * (high[1] - low[1]), (low[2] + high[2]) / 2, 1]
-                                   for t in cut_out(look['card'], data[7], data[9]) for p in t])
+                # thin from front to back, or from side to side
+                along, thin = (0, 2) if data[8] <= CARD else (2, 0)
+                points = np.ones((0, 4))
+                for t in cut_out(look['card'], high[along] - low[along], data[9]):
+                    corners = np.ones((3, 4))
+                    corners[:, [along, 1]] = low[[along, 1]] + np.array(t) * (high - low)[[along, 1]]
+                    corners[:, thin] = (low[thin] + high[thin]) / 2
+                    points = np.concatenate([points, corners])
                 ours = (points @ fit).reshape(-1, 3, 3)
                 sizes = [sizes[0], *([0.1, 0.1] if 'bars' in look['card'] else sizes[1:])]
             is_small = sizes[1] < rules['small']
@@ -261,6 +287,10 @@ def main(ref, out, any_commit):
         }
         if landmark.get('solid'):
             entry['solid'] = True
+        if 'clear' in landmark:
+            entry['outline'] = outline_of(np.concatenate([part for group in groups.values() for listed_parts in group.values() for part in listed_parts])[:, :, [0, 2]], landmark['clear'])
+        if 'smooth' in landmark:
+            entry['smooth'] = landmark['smooth']
         if decks:
             entry.update(ways=landmark['ways'], anchors=anchors, decks=decks)
         listed.append(entry)

@@ -25,8 +25,15 @@ const Widths = [1, 2.2, 4];
 const Roundabout = 1.9;
 /** What a metre counts for: a through road rather than the lanes beside it, and never a motorway */
 const Costs: Record<string, number> = {motorway: Infinity, motorway_link: Infinity, unclassified: 1.1, residential: 1.3, living_street: 1.6};
-/** Metres wide where the map does not say */
-const RoadWidths: Record<string, number> = {trunk: 14, primary: 13, secondary: 12, tertiary: 7};
+/** One lane where the map does not say how many; every other road has two */
+const Single = /_link$/;
+
+/** Metres, as the road is drawn (mapmoor's `getPathWidth`) */
+function getWidth({width, lanes, pathType}: Record<string, unknown>): number {
+	const count = Number(lanes) || (Single.test(String(pathType)) ? 1 : 2);
+
+	return Number(width) || (count === 1 ? 4 : count * 3);
+}
 
 const toUnits = ({lat, lon}: Spot): {x: number; z: number} => {
 	const {x, y} = MathUtils.degrees2meters(lat, lon);
@@ -56,7 +63,7 @@ async function addTile(net: Net, x: number, y: number): Promise<void> {
 				continue;
 			}
 
-			const width = Number(tags.width) || Math.max(Number(tags.lanes) * 3 || 0, RoadWidths[kind] ?? 6);
+			const width = getWidth(tags);
 
 			for (const line of geometry as [number, number][][]) {
 				for (const points of Partmoor.clipRoad(line, {left: 0, right: 1, top: 0, bottom: 1})) {

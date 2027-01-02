@@ -40,7 +40,7 @@
 	"ownRide": {"callIn": ["relax", "race", "debug"], "kinds": ["moto", "scooter", "car"], "rest": 3, "reach": 150, "findFrom": 3, "findTo": 3000, "slideOff": 2, "slideSteep": 0.6},
 	"rideHelp": {"kinds": ["moto"], "start": {"phone": "easy", "relax": "easy", "race": "standard", "other": "easy"}, "hold": 5, "brake": 4, "follow": 1, "signHold": 5.5, "signBelow": 95, "signTurn": 15, "signSeconds": 4},
 	"run": {
-		"count": 3, "full": 100, "beside": 8, "offBy": 0.5, "least": 300, "most": 8000, "reach": 80,
+		"count": 3, "full": 100, "beside": 8, "offBy": 0.5, "least": 300, "most": 8000, "reach": 150,
 		"faults": {
 			"line": {"once": 5, "each": 2, "rest": 0.4, "after": 0}, "off": {"once": 3, "each": 0, "rest": 0.6, "after": 0.2},
 			"bump": {"once": 10, "each": 0, "rest": 1.5, "after": 0}, "fall": {"once": 15, "each": 0, "rest": 2, "after": 0}

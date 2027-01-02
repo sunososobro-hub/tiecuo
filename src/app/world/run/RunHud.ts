@@ -6,6 +6,8 @@ import styles from './RunHud.scss';
 
 /** Seconds something told stays */
 const ToldFor = 2.6;
+/** Pixels from the top */
+const FlagTop = 92;
 
 interface Place {x: number; y: number; away: number}
 
@@ -55,6 +57,8 @@ export default class RunHud {
 	private readonly score = create(styles.score, this.bar, 'b');
 	private readonly time = create('', this.bar, 'span');
 	private readonly left = create('', this.bar, 'span');
+	/** A phone has the buttons */
+	private readonly keys = create(styles.keys, this.bar, 'small');
 	private readonly warning = create(styles.warning, this.root);
 	private readonly told = create(styles.told, this.root);
 	private readonly count = create(styles.count, this.root);
@@ -65,6 +69,7 @@ export default class RunHud {
 
 	public constructor(private readonly on: {again: () => void; other: () => void; home: () => void}) {
 		this.root.dataset.run = '';
+		this.keys.textContent = 'R 重來　G 換路線';
 		this.warning.setAttribute('role', 'status');
 		this.told.setAttribute('role', 'status');
 		this.card.dataset.runResult = '';
@@ -110,7 +115,8 @@ export default class RunHud {
 			write(element, isSeen ? name === 'start' ? '起點' : `${name === 'finish' ? '終點' : '從這裡繼續'} ${toWay(at.away)}` : null);
 
 			if (isSeen) {
-				element.style.transform = `translate(${at.x.toFixed(0)}px, ${at.y.toFixed(0)}px) translate(-50%, -100%)`;
+				// never over the speed and the marks at the top
+				element.style.transform = `translate(${at.x.toFixed(0)}px, ${Math.max(FlagTop, at.y).toFixed(0)}px) translate(-50%, -100%)`;
 			}
 		}
 	}

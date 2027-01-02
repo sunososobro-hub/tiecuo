@@ -34,7 +34,7 @@ const Usual = {
 	least: 300,
 	most: 8000,
 	/** The next road may be this far from a place that was pointed at, metres */
-	reach: 80,
+	reach: 150,
 	courses: [{id: 'tai7yi', name: '台 7 乙', from: {lat: 24.84278, lon: 121.33326}, to: {lat: 24.857234, lon: 121.359251}}] as RunCourse[]
 };
 

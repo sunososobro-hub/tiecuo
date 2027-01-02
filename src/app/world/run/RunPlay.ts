@@ -18,6 +18,7 @@ import {HelpLevel, HelpLevels} from "../../../lib/game/rideHelp";
 import {askedCourse, Fault, FaultNames, getBestKey, keepBest, readBest, RunCourse, RunRules, toWay} from "../../../lib/game/run";
 import {setRunMap, setRunPicker} from "../../../lib/game/runMap";
 import {getDeckCentreLine} from "../../../lib/tile-processing/tile3d/centreLines";
+import {startOnRoad} from "../../../lib/game/startOnRoad";
 import MathUtils from "../../../lib/math/MathUtils";
 import planRun, {PlannedRun} from "./planRun";
 import RunHud from "./RunHud";
@@ -29,9 +30,8 @@ const NearStart = 400;
 /** Seconds to stand there, and for the street to be in the picture */
 const StandSeconds = 60;
 const BuildSeconds = 45;
-/** Cars that stand at the start get so long to drive on, seconds; this near they are in the way, metres */
-const ClearSeconds = 6;
-const CarRoom = 7;
+/** No car stands or burns this near to the start, metres */
+const StartRoom = 45;
 /** Yellow lines are looked up anew every so many seconds, this far around, metres */
 const LinesEvery = 0.25;
 const LinesReach = 30;
@@ -41,8 +41,10 @@ const LineBeside = 2;
 const AskSeconds = 4;
 /** The flags are seen from so far, metres */
 const FlagFrom = 900;
-/** Rows of cones on both sides of the start and the finish, metres apart */
-const ConeRows = [0, 1.4];
+/** The cones of the start stand so far before the motorcycle, metres, in rows on both sides, at the edge of the road */
+const StartLine = 7;
+const ConeRows = [0, 1.5, 3];
+const ConeInside = 0.25;
 
 export default class RunPlay implements RideWatcher {
 	/** Before the start and after the finish */
@@ -129,15 +131,12 @@ export default class RunPlay implements RideWatcher {
 		this.hud.say('到起點去…');
 		setRunMap({points, back: null});
 
-		const {way} = this.run;
-		const aside = halves[0] / 2 * scale;
-		// right of somebody heading h is (-cos h, sin h)
-		const [x, z] = [points[0][0] - Math.cos(way) * aside, points[0][1] + Math.sin(way) * aside];
+		const {way, place: {x, z}} = this.run;
 		const end = points[points.length - 1];
 		const last = points[points.length - 2];
 
 		this.conesAt = [
-			{x: points[0][0], z: points[0][1], way, half: halves[0]},
+			{x: x + Math.sin(way) * StartLine * scale, z: z + Math.cos(way) * StartLine * scale, way, half: halves[0]},
 			{x: end[0], z: end[1], way: Math.atan2(end[0] - last[0], end[1] - last[1]), half: halves[halves.length - 1]}
 		];
 
@@ -175,13 +174,11 @@ export default class RunPlay implements RideWatcher {
 
 		const street = this.systemManager.getSystem(StreetSystem);
 
-		await this.until(() => street.cars.every(car => Math.hypot(car.x - x, car.z - z) > CarRoom * car.scale), ClearSeconds);
+		// on the right hand side of the road as the game has it
+		const spot = startOnRoad(street.nearLanes, x, z, scale, way) ?? {x, z, heading: way};
 
-		if (isOver()) {
-			return;
-		}
-
-		this.bike = this.ride.putOnNew('moto', {x, z, heading: way});
+		this.ride.clearRoad(spot.x, spot.z, StartRoom);
+		this.bike = this.ride.putOnNew('moto', {x: spot.x, z: spot.z, heading: way});
 		await this.until(() => !Menu.isEntering && isStreetBuilt(), BuildSeconds);
 
 		if (isOver()) {
@@ -427,7 +424,7 @@ export default class RunPlay implements RideWatcher {
 			warning: run.stage !== 'running' ? null :
 				run.isAstray ? `離開路線了，回到離開的地方（${toWay(run.back)}）` : run.isBackwards ? '方向反了' :
 					ride.driven !== this.bike && !this.controls.thrown ? '時間還在跑，回車上繼續' : null,
-			start: flag(points[0], isGoing && run.at < 60),
+			start: flag([this.conesAt[0].x, this.conesAt[0].z], isGoing && run.at < StartLine),
 			finish: flag(points[points.length - 1], isGoing),
 			back: run.stage === 'running' && run.isAstray ? flag([run.place.x, run.place.z], true) : null
 		});
@@ -446,7 +443,7 @@ export default class RunPlay implements RideWatcher {
 			for (const row of ConeRows) {
 				for (const side of [1, -1]) {
 					const {scale} = this.plan;
-					const [along, aside] = [row * scale, side * (half + 0.4) * scale];
+					const [along, aside] = [row * scale, side * (half - ConeInside) * scale];
 					const [px, pz] = [x + Math.sin(way) * along - Math.cos(way) * aside, z + Math.cos(way) * along + Math.sin(way) * aside];
 					const ground = heights.getHeightGlobalInterpolated(px, pz, true);
 
@@ -470,7 +467,8 @@ export default class RunPlay implements RideWatcher {
 		const {wait} = this;
 
 		if (wait) {
-			wait.left -= seconds;
+			// those are for whoever waits: a slow picture makes them no longer
+			wait.left -= Math.min(5, deltaTime || 0);
 
 			if (wait.is()) {
 				this.wait = null;

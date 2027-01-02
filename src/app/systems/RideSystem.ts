@@ -885,6 +885,24 @@ export default class RideSystem extends System {
 		return owned;
 	}
 
+	/** No traffic within so many metres, nor what was left behind on the road there */
+	public clearRoad(x: number, z: number, reach: number): void {
+		const street = this.systemManager.getSystem(StreetSystem);
+		const scale = getScale(x, z);
+
+		for (const lane of street.nearTraffic) {
+			const isNear = (vehicle: Vehicle): boolean => {
+				const at = (vehicle.type === 'car' ? placeCar : place)(lane, vehicle, scale, !street.isTraffic);
+
+				return Math.hypot(at.x - x, at.z - z) < reach * scale;
+			};
+
+			if (lane.vehicles.some(isNear)) {
+				lane.vehicles = lane.vehicles.filter(vehicle => !isNear(vehicle));
+			}
+		}
+	}
+
 	/** The ground there has come, and the roads */
 	public isGroundAt(x: number, z: number): boolean {
 		return this.systemManager.getSystem(ControlsSystem).collision.isLoaded(x, z) && this.systemManager.getSystem(StreetSystem).nearLanes.length > 0 &&

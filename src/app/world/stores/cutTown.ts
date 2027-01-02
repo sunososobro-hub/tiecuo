@@ -13,6 +13,8 @@ import type {Tile3DBuffersExtruded} from "~/lib/tile-processing/tile3d/buffers/T
 // little piece, and `TileCut` is put into the tile in one go
 
 /** Drawn with the map around them; everything else that stands where the shop is goes away */
+/** On the pavement before a shop these may stay */
+const Standing: Tile3DInstanceType[] = ['utilityPole', 'plainPole', 'plainPoleTransformer', 'trafficLight'];
 const Staying: Tile3DInstanceType[] = ['wire', 'transmissionTower', 'windTurbine', 'towerCrane'];
 /** More of a building than this under the shop: nothing worth keeping is left of it */
 const Swallowed = 0.6;
@@ -333,7 +335,7 @@ export function *cutTile(tile: Tile, scale: number, shops: PlacedShop[]): Genera
 
 			// A pole may stand on the pavement before the shop
 			return Math.abs(across) < half && along > shop.back &&
-				along < (type === 'utilityPole' || type === 'trafficLight' ? shop.body.front * shop.scale : shop.edge);
+				along < (Standing.includes(type) ? shop.body.front * shop.scale : shop.edge);
 		});
 	};
 

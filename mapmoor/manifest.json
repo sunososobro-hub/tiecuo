@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "a461dbbee4e4196e",
+  "build": "77b64dd5ae6c3ae3",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -19,6 +19,7 @@
     "build",
     "buildBridgeDecks",
     "buildBridgeDecksInSteps",
+    "channelRule",
     "classifyGround",
     "clearWeedClumps",
     "clearWindows",
@@ -52,6 +53,7 @@
     "createOccupied",
     "createOverpassReader",
     "createPowerlines",
+    "createRoadBarriers",
     "createRoadSpace",
     "createRoadSurface",
     "createRoadWalls",
@@ -191,9 +193,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 734712,
-      "gzip": 266058,
-      "sha256": "279a7ab3ba1233efef3ac7d2394b2fa608d569c1f86d6aed6e2a7b33c87ed904"
+      "bytes": 742257,
+      "gzip": 268850,
+      "sha256": "bed9715a43be5f17daa4fb5665ab0b89b9325be7b069a16299d99b4723a61aaf"
     },
     "loader.js": {
       "bytes": 8946,
@@ -226,9 +228,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 19034,
-      "gzip": 6157,
-      "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
+      "bytes": 21932,
+      "gzip": 7061,
+      "sha256": "59260ed9036e8c1e0d2ec16063e2a61756b237b8bcff31095403680645a0baf0"
     },
     "bridges.d.ts": {
       "bytes": 11967,
@@ -261,9 +263,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 15675,
-      "gzip": 5216,
-      "sha256": "1b8a11511a2fae4308a358c5b663b369b61246dd5cb760311fb316fc80c4fd2c"
+      "bytes": 16033,
+      "gzip": 5324,
+      "sha256": "b8b8fe45e28512a63868b2d20740d602628605de8863631b2040920ed044fb5d"
     },
     "placement.d.ts": {
       "bytes": 2995,

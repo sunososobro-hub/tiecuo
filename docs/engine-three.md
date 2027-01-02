@@ -218,12 +218,18 @@
 
 列車的水泥（#1392）：`three/train/castConcrete.ts`，高架橋、橋墩、柱子、月台側面、隧道同一個材質（meshmoor `surface/concrete_formed*`，一張 2.4 公尺），數值在 `materials.trainConcrete`。貼圖怎麼鋪在 `lib/scenery/trainConcrete.ts` 的 `layCast`：牆從上緣往下量、橋沿著線往前接，圓柱一圈剛好整數張，方柱的中線落在接縫中間。`tools/train/concrete.py` 在 `stations.py` 之後跑：參考專案的橋墩有的用素面、有的用金屬，照 `train.json` 的 `concrete.piers` 依尺寸認出來改成水泥；它也把 `line.json` 的 `materials` 更新成 `train.json` 的，只改材質時單獨跑這支就好，重跑結果不變。沿線地標的水泥（關渡大橋的橋墩、引道）也是同一個材質，寫在 `landmarks.json` 的 `materials`；因為它平常也在，走近橋就會抓這幾張圖（電腦 144 KB，手機 23 KB）。
 
-列車沿線地標（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
+列車沿線地標（#1356、#1434）：關渡大橋、淡江大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
 - **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。
-- **下載**：走到 `within` 公尺內才抓程式和形狀（橋 6 公里 135 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每座最多兩次繪製（水泥、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
+- **下載**：走到 `within` 公尺內才抓程式和形狀（關渡大橋 6 公里 135 KB、淡江大橋 7 公里 220 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每座最多兩次繪製（水泥、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
 - **橋讓位**：`landmarks.json` 的 `ways` 寫哪些 OSM 路（橋、引道、人行道）交給地標，`bridgeRules.ts` 傳給 mapmoor 的 `own`，地圖就不畫。橋面分段由 `lib/scenery/landmarks.ts` 的 `getOwnDecks` 算，交給 `three/bridges.ts` 跟其他橋一起用：路面、車道線、擋人的牆、人和車的高度都走原本那套；形狀還沒載到時照一般的橋畫。
 - **高度**：橋照落地的幾個點抬；真實地形比橋面高的地方（東岸兩個迴圈在山坡上）順著山坡爬過去。樂園放在腳下最高的地上，底座往下伸到地面。
 - **車**：引道上的路圖和形狀差到 1～3 公尺，車道搬到橋面上（`tile3d/moveOntoDecks.ts`），跟別條路共用的點不動。
+- **淡江大橋（#1434）**：一片橋面上有八條各自走的路（車道、公車道、機車道、步道各兩條），所以一條一個 deck，中間由形狀自己的護欄隔開；步道寫 `lanes: [0, 0]`，車不走。大橋用到、別座也能用的設定（寫在 `landmarks.py` 開頭）：
+  - `cut`：那條線以外的形狀不收。參考專案的八里端是估的，沒有下橋匝道，收在匝道分岔的地方，再過去是地圖自己的橋。
+  - `trim`：`ways` 只讓到橋面的盡頭，過了還給地圖（`tile3d/trimOwnWays.ts`，留下的那段編號是負的）。mapmoor 讓它從我們橋面的高度接著走。
+  - `shorten`：某條匝道提早收在這個點，連護欄和橋墩一起拿掉，地圖的路從那裡接。`join`：兩段之間的小縫由橋面補上。`apart`：從橋面自己走下去的步道橋，不跟旁邊匝道的高度。
+  - `ground.ends`：參考專案那裡的地有高低，低於這個高度的端點都算落地。
+  - `thin`：鋼纜在遠處不到一個像素，超過 `near` 時換一份粗的、深一點的，不然只剩橋塔。
 - 關掉比較：網址 `?landmarks=0`，或 `config.json` 的 `landmarks.on`。
 
 ## 起不來、畫到一半斷掉（#593）

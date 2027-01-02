@@ -14,6 +14,7 @@ export * from './buildings.js';
 export * from './shore.js';
 export * from './bridges.js';
 export * from './motorways.js';
+export * from './places.js';
 export declare const version: string;
 export declare const build: string;
 export interface MapmoorInfo {

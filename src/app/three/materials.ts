@@ -39,7 +39,7 @@ import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3
 import {CloseGround, ClosePicture, getCloseGround, getCloseLand, hasCloseRoad} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, RoadAmount, RoadWear, TarColor} from './roadWear';
-import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
+import {ForestLand, getForestLand, getHold, getWoodAmount, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
 import {ownPicture, ownPictureSize} from "~/app/three/ownPicture";
@@ -233,9 +233,13 @@ function setSurface(material: any, getSurface: () => Surface, scale: {roughness:
 		normal.assign(surface.normal);
 
 		if (surface.forest) {
-			const {color, amount, normal: forestNormal} = surface.forest;
+			const {color, amount, normal: forestNormal, roughen} = surface.forest;
 
 			normal.assign(mix(normal, forestNormal, amount).normalize());
+
+			if (roughen) {
+				roughness.assign(mix(roughness, roughen(roughness).min(1), amount));
+			}
 
 			return vec4(mix(toLinear(surface.color), color, amount), 1);
 		}
@@ -570,12 +574,19 @@ export default class MapMaterials {
 			};
 			// Share the existing named noise function with the other terrain layers.
 			const noises = {groundHash, groundNoise, groundTexture, groundYard};
+			// Once for both grounds that ask: reading the snow costs more than most of them
+			let lying: any = null;
+			const getLying = (): any => lying ??= this.snow.getAmountNode(vPlace, vHeight).toVar();
 			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
-				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), this.snow.getAmountNode(vPlace, vHeight))
+				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), getLying())
 			)}, soil, noises);
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
 				...input, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, soil, noises);
+			// Before any `If()`, as the earth. On what is steeper than this there is no floor to walk on
+			const closeWood = getCloseGround(null, ground, {land: 'forest', place: vPlace, slope: vSlope, view, getCover: () => max(
+				max(getWoodAmount(room).oneMinus(), smoothstep(0.8, 1.2, vSlope.length())), getLying()
+			)});
 			/** How much of the bare earth is left to see: paving lies on it, then what follows here */
 			const seen = close && smoothstep(0.45, 0.8, reached).oneMinus().toVar();
 
@@ -611,7 +622,7 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus(),
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus(), close: closeWood,
 				needles: readNeedles
 			});
 
@@ -901,8 +912,11 @@ export default class MapMaterials {
 			const pictureId = select(isFringe, id.sub(FringeFlag), id);
 			const pictureAt = isFence ? select(isTrench.and(vNormal.y.greaterThan(0.99)), at.div(TrenchPicture), uv()) :
 				select(isFringe, at.div(FringeMeters), uv());
+			const isSand = isFence ? null : select(pictureId.equal(ProjectedTextures.Sand), 1, 0);
 			const close = isFence ? null : getCloseGround(pictureId, place, {
-				place: vPlace, slope: vSlope, view, uv: pictureAt, getCover: () => this.snow.getAmountNode(vPlace, vHeight)
+				place: vPlace, slope: vSlope, view, uv: pictureAt, height: vHeight, getCover: () => this.snow.getAmountNode(vPlace, vHeight),
+				readPicture: (dx, dy) => this.readGroundColor(pictureId, pictureAt, dx, dy),
+				...(marks && {getPressed: () => marks.getPressed(vPlace, place.pixel, up, isSand)})
 			});
 			const picture = this.getGroundPicture(pictureId, pictureAt, close?.picture);
 
@@ -985,6 +999,10 @@ export default class MapMaterials {
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
 			if (close) {
+				if (close.plain) {
+					color.assign(mix(color, close.plain.color, close.plain.share));
+				}
+
 				color.mulAssign(close.color);
 				normal.assign(tilt(mix(normal, up, close.water), close.slope.negate()));
 				roughness.assign(close.wetRoughness(roughness));
@@ -1012,8 +1030,7 @@ export default class MapMaterials {
 
 			marks?.soak?.({color, roughness, normal}, vPlace, vSurf, up, () => this.getSand(place, up), select(isGreen(select(isFringe, id.sub(FringeFlag), id)), 1, 0));
 			// Rock and grass that the map has up there
-			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
-				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));
+			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel, isSand);
 			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
 
 			return light({color, roughness, normal});
@@ -1041,6 +1058,14 @@ export default class MapMaterials {
 		const {ground} = this.pictures;
 
 		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
+	}
+
+	/** Only its color. dx, dy: how `place` changes to the next pixels, as inside an `If()` nobody knows */
+	private readGroundColor(id: any, place: any, dx: any, dy: any): any {
+		const {ground} = this.pictures;
+		const layers = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1));
+
+		return texture(ground.texture, place).depth(int(layers.x.round())).grad(dx, dy).rgb;
 	}
 
 	/**

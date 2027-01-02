@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import {attribute, materialRoughness, texture, uv, varying, vec4} from 'three/tsl';
 import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem from "~/app/systems/StreetSystem";
+import PeopleSystem from "~/app/systems/PeopleSystem";
 import RideSystem, {Owned} from "~/app/systems/RideSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
@@ -122,8 +123,9 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 			show(body, ...at);
 		}
 
-		// whoever plays one of the dead is drawn with the other people (world/infection)
-		const rider = isRidden && isSeen && Menu.mode !== 'infect' && street.getModel('rider0');
+		// the player is drawn with the other people (PeopleSystem, world/infection); this one sits there until they have come
+		const isHere = Menu.mode === 'infect' || context.systemManager.getSystem(PeopleSystem).isRiderDrawn;
+		const rider = isRidden && isSeen && !isHere && street.getModel('rider0');
 
 		if (rider) {
 			show(rider, ...at);

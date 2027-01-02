@@ -52,6 +52,8 @@ export interface GroundMarks {
 	 * run, inside `If`, share: how much of it, 0 to 1. Returns how much is that now. Only once there was surf
 	 */
 	soak?(on: SnowedGround, place: any, water: any, up: any, sand: () => SnowedGround, share?: any): any;
+	/** How firm it has been pressed there, 0 to 1. up: the normal of the land */
+	getPressed(place: any, pixel: any, up: any, share: any): any;
 }
 
 /**

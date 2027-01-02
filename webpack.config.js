@@ -68,6 +68,9 @@ const shrinkPage = async (content, from) => {
 	return parts.join('');
 };
 
+// The garden is put together as its author wrote it. Lines that only explain are 7 KB of its download; his license and what says that a part is ours stay
+const withoutNotes = page => page.split('\n').filter(line => !/^\s*\/\/(?! ours, not the author's)/.test(line)).join('\n');
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -145,7 +148,7 @@ module.exports = (env, argv) => ([{
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
 				// the world under water, a page of its own (#1118); asked for as one comes down to the water
-				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => shrinkPage(makeGardenPage(), 'garden.html')},
+				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => withoutNotes(makeGardenPage())},
 				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
 				// part of partmoor's concrete is rewritten from GroundsJS (#1375): its licence goes with the game
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},

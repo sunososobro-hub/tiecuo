@@ -98,7 +98,7 @@ export default function createGroundMarks(context: ThreeContext): ThreePart {
 		try {
 			const made = kit ?? (await import('./marks/imprintKit')).default(quality, view.sun);
 			const {shore} = context;
-			const marks: GroundMarks = {lay: made.lay, soak: shore?.soak};
+			const marks: GroundMarks = {lay: made.lay, getPressed: made.getPressed, soak: shore?.soak};
 			const corners = 3;
 			const flat = packGround({
 				positionBuffer: new Float32Array(corners * 3), normalBuffer: new Float32Array(corners * 3),

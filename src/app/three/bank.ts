@@ -253,7 +253,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 }
 
 /** What stands first in the buffers is nearest: each shadow map draws only as many as it can show */
-function limitShadows({near, within}: AroundForest, widest: number): void {
+export function limitShadows({near, within}: AroundForest, widest: number): void {
 	const {geometry} = near;
 	let all = 0;
 

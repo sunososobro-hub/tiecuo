@@ -104,6 +104,14 @@ test('nothing goes live that did not start', () => {
 	expect(workflow.match(/continue-on-error/g)).toHaveLength(1);
 });
 
+test('the rollback goes before a deploy, running or waiting', () => {
+	const rollback = fs.readFileSync('.github/workflows/rollback.yml', 'utf8');
+
+	// the same queue as deploy.yml has on main
+	expect(fs.readFileSync('.github/workflows/deploy.yml', 'utf8')).toContain('group: deploy-${{ github.ref }}');
+	expect(rollback).toMatch(/group: deploy-refs\/heads\/main\n\s+cancel-in-progress: true/);
+});
+
 test('the shards hold every test once, and the slow ones lie apart', () => {
 	const files = tests.map(file => path.resolve(file));
 

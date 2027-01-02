@@ -26,9 +26,9 @@ const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
-// three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
-const smaller = async (content, from) => {
-	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module: true});
+// three.js has its extras only with all their comments, and /street/ is copied as it is written: the same files with the same imports, a smaller download
+const smaller = async (content, from, module = true) => {
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module});
 
 	if (!code) {
 		throw new Error(`${from}: ${errors}`);
@@ -36,6 +36,8 @@ const smaller = async (content, from) => {
 
 	return code;
 };
+// the parts of partmoor there are plain scripts, the others modules
+const smallerStreet = (content, from) => /\.js$/.test(from) ? smaller(withTitle(content, from), from, !/[\\/]partmoor[\\/]/.test(from)) : withTitle(content, from);
 
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
@@ -118,7 +120,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: smallerStreet},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},

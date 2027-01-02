@@ -14,7 +14,7 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {Outdoor} from "~/app/three/outdoor";
 import createLightTable, {LightTable} from "~/app/three/lightTable";
 import {createFilm} from "~/app/three/film";
-import {LightKeys, Tuning} from "~/lib/game/tuning";
+import {LightKeys, Sky, Tuning} from "~/lib/game/tuning";
 
 import withNightDepth from "~/app/three/nightDepth";
 import {withTownMist} from "~/app/three/townMist";
@@ -22,29 +22,12 @@ import weather from "~/app/world/weather/Weather";
 /** Meters between the sun of the shadows and the camera */
 const SunDistance = 1000;
 
-/**
- * The usual day (issue #473): a white overcast sky. The ground and the shadows are as bright as before #473 (#484). Only by day, the night stays as it was.
- * clouds 0 to 1; the rest is times what partmoor gives: sky how bright it is, grey how much of its colour goes, fill the light in the
- * shadows that does not come from the sky, exposure of the picture
- */
-const Overcast = {clouds: 0.85, sky: 1.8, grey: 0.7, fill: 1, exposure: 1};
-/** In the heaviest rain the sky of `Overcast` is only this bright: wet roads mirror it, and under the usual one they would be white (#1298) */
-const RainySky = 0.75;
-/** Height of the sun in degrees where the grey day starts to come and where it is all there */
-const DayFrom = -6;
-const DayFull = 4;
-/** The overcast leaves the low sun alone (#534): the evening is orange and its shadows long */
-const GreyFrom = 8;
-const GreyFull = 36;
-/** 估（#534）：at night the picture is this much brighter than the sky alone makes it: a phone outdoors must still show the road */
-const NightLift = 1.4;
-
 /** Sun, sky, the light in the shadows and the air: partmoor's `outdoor`, told what time it is */
 export default class MapLight {
 	public readonly sun: any = new THREE.DirectionalLight();
 	/** Not in the scene, `fill` lights that. Sky and ground in two colors, for what is drawn apart from the town (hands) */
 	public readonly skyLight: any = new THREE.HemisphereLight();
-	/** 0 clear sky, 1 overcast, null the usual day. `?cloud=1` in the address, `?cloud=0` is the blue sky. Rain brings clouds of its own on top (#1298) */
+	/** 0 clear sky, 1 overcast, null the usual day: a white overcast sky, the ground and the shadows as bright as before it (#473, #484), the night as it was. `?cloud=1` in the address, `?cloud=0` is the blue sky. Rain brings clouds of its own on top (#1298) */
 	public clouds: number = null;
 	private readonly renderer: any;
 	private readonly outdoor: any;
@@ -111,7 +94,7 @@ export default class MapLight {
 	private takeTuning(): void {
 		if (this.tuned !== Tuning.light) {
 			this.tuned = Tuning.light;
-			this.table.set(LightKeys, Tuning.light.moon);
+			this.table.set(LightKeys, Tuning.light.moon, Sky.night);
 			this.grade.update();
 		}
 	}
@@ -168,8 +151,9 @@ export default class MapLight {
 		this.toSun.set(-sunDirection.x, -sunDirection.y, -sunDirection.z).normalize();
 
 		const sunHeight = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(this.toSun.y, -1, 1)));
-		const day = THREE.MathUtils.smoothstep(sunHeight, DayFrom, DayFull);
-		const usual = this.clouds ?? Overcast.clouds * THREE.MathUtils.smoothstep(sunHeight, GreyFrom, GreyFull);
+		const {dayHeights: [dayFrom, dayFull], overcast, night} = Sky;
+		const day = THREE.MathUtils.smoothstep(sunHeight, dayFrom, dayFull);
+		const usual = this.clouds ?? overcast.clouds * THREE.MathUtils.smoothstep(sunHeight, overcast.rises[0], overcast.rises[1]);
 		const clouds = Math.max(usual, weather.state.clouds);
 		const moment = this.outdoor.apply({
 			toSun: this.toSun,
@@ -177,16 +161,17 @@ export default class MapLight {
 			ground: this.groundHeight,
 			clouds,
 			mist: Tuning.light.mist * weather.state.mist,
-			fillPower: Tuning.light.fill
+			fillPower: Tuning.light.fill,
+			// the white grey day of the usual picture, and the less bright sky of rain (`light.overcast` of the config)
+			overcast,
+			rain: weather.state.rain
 		});
 
 		this.sunlit = day * (1 - clouds);
 		this.night.value = THREE.MathUtils.smoothstep(-sunHeight, -2, 8);
-		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
-
 		// the usual values of the moment, times what the config asks for
 		this.outdoor.uniforms.air.value *= Tuning.light.haze;
-		this.renderer.toneMappingExposure *= Tuning.light.exposure * THREE.MathUtils.lerp(NightLift, 1, day);
+		this.renderer.toneMappingExposure *= Tuning.light.exposure * THREE.MathUtils.lerp(night.lift, 1, day);
 		this.sun.intensity *= Tuning.light.sun;
 
 		this.sun.target.position.copy(position);
@@ -199,26 +184,6 @@ export default class MapLight {
 		this.skyLight.color.setRGB(r, g, b).multiplyScalar(1 / strongest).add(this.spread(moment.fill, strongest));
 		this.skyLight.groundColor.setRGB(moment.ground[0], moment.ground[1], moment.ground[2]).multiplyScalar(1 / strongest)
 			.add(this.spread(moment.fill, strongest));
-	}
-
-	/** @param share 0 leaves the moment as partmoor made it, 1 is all of `Overcast` */
-	private whiten(moment: any, share: number): void {
-		const {lerp} = THREE.MathUtils;
-		const {uniforms} = this.outdoor;
-		const sky = lerp(1, lerp(Overcast.sky, RainySky, weather.state.rain), share);
-		const grey = Overcast.grey * share;
-
-		for (const part of ['zenith', 'horizon']) {
-			const [r, g, b] = moment[part];
-			const light = r * 0.2126 + g * 0.7152 + b * 0.0722;
-
-			moment[part] = [r, g, b].map(v => lerp(v, light, grey) * sky);
-			uniforms[part].value.setRGB(...moment[part]);
-		}
-
-		moment.fill = moment.fill.map((v: number) => v * lerp(1, Overcast.fill, share));
-		uniforms.fill.value.setRGB(...moment.fill);
-		this.renderer.toneMappingExposure *= lerp(1, Overcast.exposure, share);
 	}
 
 	private spread(fill: number[], strongest: number): any {

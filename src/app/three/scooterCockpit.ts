@@ -46,6 +46,9 @@ const BarTurn = 0.3;
 const Shake = 0.0016;
 const ShakeSpeed = 75;
 
+/** Frames until it is shown as it is */
+const MostTries = 900;
+
 const isStill = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /** How far the picture leans to the right, radians */
@@ -76,7 +79,8 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const dials: Map<string, any> = new Map();
 	const painted: {look: any; own: any}[] = [];
 	let paint = -1;
-	let state: 'nothing' | 'asked' | 'loaded' | 'building' | 'ready' = 'nothing';
+	let state: 'nothing' | 'asked' | 'loaded' | 'ready' = 'nothing';
+	let tries = 0;
 	let time = 0;
 	// its own picture over the town's, as the car's inside has
 	const scene = new THREE.Scene();
@@ -146,33 +150,36 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		state = 'loaded';
 	};
 
-	/** One of each kind in a frame, as the same shader does for the rest: to write them all in one would stop a phone for a second */
-	const build = async (target: any): Promise<void> => {
+	/**
+	 * Draws it into the pixel in the corner, as it will be drawn: each frame another shader gets ready. What has none yet is left out
+	 * (partmoor's `keepshaders`), so the draws are counted. 自己寫：`warmup` 編的是城鎮那張畫面用的；這裡直接畫到螢幕，
+	 * 用 `compileAsync` 先編，WebGPU 上有貼圖的零件會變成亮白
+	 */
+	const isComplete = (): boolean => {
 		const {renderer} = context;
-		const meshes: any[] = [];
+		const {render} = renderer.info;
+		const [before, test, {visible}] = [render.drawCalls, renderer.getScissorTest(), holder];
+		const area = renderer.getScissor(new THREE.Vector4());
+		let wanted = 0;
 
-		holder.traverse((object: any) => object.isMesh && meshes.push(object));
+		holder.traverse(({isMesh, material}: any) => {
+			// what one sees through is drawn twice, its back first
+			wanted += isMesh ? material.transparent && material.side === THREE.DoubleSide && !material.forceSinglePass ? 2 : 1 : 0;
+		});
 
-		const kinds: Map<string, any> = new Map(meshes.map(mesh => {
-			const {type, map, normalMap, emissiveMap, transparent} = mesh.material;
+		holder.visible = true;
+		renderer.setScissor(0, 0, 1, 1);
+		renderer.setScissorTest(true);
 
-			return [[type, !!map, !!normalMap, !!emissiveMap, transparent].join(), mesh];
-		}));
-
-		for (const mesh of [...kinds.values(), inside]) {
-			const before = renderer.getRenderTarget();
-			let done: Promise<void>;
-
-			renderer.setRenderTarget(target);
-
-			try {
-				done = renderer.compileAsync(mesh, camera, scene);
-			} finally {
-				renderer.setRenderTarget(before);
-			}
-
-			await done;
+		try {
+			renderer.render(scene, camera);
+		} finally {
+			renderer.setScissor(area);
+			renderer.setScissorTest(test);
+			holder.visible = visible;
 		}
+
+		return render.drawCalls - before >= wanted || ++tries > MostTries;
 	};
 
 	const showSpeed = (speed: number): void => {
@@ -248,12 +255,9 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		},
 
 		draw(): void {
-			if (state === 'loaded') {
-				// its shaders are built for the place it is drawn into: from here. Until the last one is there nothing is shown
-				state = 'building';
-				build(context.renderer.getRenderTarget())
-					.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
-					.then(() => state = 'ready');
+			// until the last piece is there nothing is shown
+			if (state === 'loaded' && context.mapShare < 1 && isComplete()) {
+				state = 'ready';
 			}
 
 			if (!holder.visible || context.mapShare === 1 || state !== 'ready') {

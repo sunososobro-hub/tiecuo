@@ -539,6 +539,12 @@ declare const Partmoor: {
 		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
 		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
 	};
+	/** How often to draw (`pace`), see app/framePace.ts */
+	createPace(options?: {slackMs?: number; under?: number}): {
+		readonly gap: number; take(ms: number, rate?: number | null, how?: {minGapMs?: number} | null): boolean;
+		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
+	};
+	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;

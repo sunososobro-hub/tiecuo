@@ -148,6 +148,16 @@ $down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 
 	}
 }
 
+// the dead count stands at the top there: the speed goes under it, and what is said under the speed (#1307)
+:global(html.phone-hud.is-infect) .bar {
+	top: calc(62px + env(safe-area-inset-top, 0px));
+}
+
+:global(html.phone-hud.is-infect:has([data-mode='drive']) .infect-say),
+:global(html.phone-hud.is-infect:has([data-mode='drive']) .infect-coach) {
+	top: calc(98px + env(safe-area-inset-top, 0px));
+}
+
 // the line at the bottom says the same (RideSystem)
 :global(html.phone-hud [data-ride='']) {
 	display: none;

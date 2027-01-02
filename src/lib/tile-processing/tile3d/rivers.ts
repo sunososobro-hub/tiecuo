@@ -29,7 +29,7 @@ export const getHeightByRiver = (coast: Coast, getHeight: GetHeight, isThere: (x
 export function getHeightsByRiver(
 	coast: Coast | null, getHeights: (positions: Float64Array) => Promise<Float64Array>, scale: number
 ): (positions: Float64Array) => Promise<Float64Array> {
-	return !coast?.hasRivers ? getHeights : async positions => {
+	return !coast?.hasRivers ? getHeights : async (positions): Promise<Float64Array> => {
 		const surfaces = Array.from({length: positions.length / 2}, (_, i) => {
 			const [x, z] = [positions[i * 2], positions[i * 2 + 1]];
 

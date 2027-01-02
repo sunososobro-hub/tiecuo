@@ -1,5 +1,5 @@
 import type {BridgeRules, FootbridgeRules} from "../../../mapmoor/bridges";
-import {getOwnWays} from "~/lib/scenery/landmarks";
+import {getApartWays, getOwnWays} from "~/lib/scenery/landmarks";
 import config from "~/resources/config.json";
 
 /** What the address says, else what is usual: `?name=0` is off */
@@ -11,10 +11,10 @@ export const isOn = (search: string, name: string, usual: boolean): boolean => {
 
 /** Of the bridges for cars (#686), or null without them: `bridges.on` of config.json, `?bridges=0` in the address */
 export function getRoadBridgeRules(search: string): BridgeRules & {pierEvery: number} | null {
-	return isOn(search, 'bridges', config.bridges.on) ? {...config.bridges, own: getOwnWays(search)} : null;
+	return isOn(search, 'bridges', config.bridges.on) ? {...config.bridges, own: getOwnWays(search), apart: getApartWays(search)} : null;
 }
 
 /** Of the bridges for people (#1160), or null without them: `bridges.foot.on` of config.json, `?footbridges=0` in the address */
 export function getFootbridgeRules(search: string): FootbridgeRules & {pierEvery: number; postEvery: number} | null {
-	return isOn(search, 'footbridges', config.bridges.foot.on) ? {...config.bridges.foot, own: getOwnWays(search)} : null;
+	return isOn(search, 'footbridges', config.bridges.foot.on) ? {...config.bridges.foot, own: getOwnWays(search), apart: getApartWays(search)} : null;
 }

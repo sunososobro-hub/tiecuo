@@ -61,6 +61,22 @@ test('a material stays as it is unless its multiplier is a sensible number', () 
 	expect(Materials.road.roughness).toBe(1);
 });
 
+test('a motorway has no repairs, cracks or crumbled edges, other roads are as they were (#1443)', () => {
+	const {materials} = JSON.parse(readFileSync('src/resources/config.json', 'utf8'));
+
+	// with the numbers in the code and with those of the game
+	for (const raw of [undefined, materials]) {
+		applyMaterials(raw);
+
+		expect(Materials.motorwayWear).toMatchObject({seam: 0, oil: 0, repair: 0, crack: 0, edge: 0});
+		expect(Materials.motorwayWear.track).toBeGreaterThan(0);
+		expect(Object.keys(Materials.motorwayWear)).toEqual(Object.keys(Materials.roadWear));
+		expect(new Set(Object.values(Materials.roadWear))).toEqual(new Set([1]));
+	}
+
+	applyMaterials();
+});
+
 test('docs/tuning.md tells every material and its multipliers', () => {
 	const lines = readFileSync('docs/tuning.md', 'utf8').split('\n');
 

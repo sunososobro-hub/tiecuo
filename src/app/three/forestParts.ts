@@ -1,5 +1,13 @@
 import '../../../partmoor/forest.js';
 
+export interface ForestGroup {
+	near: any;
+	far: any;
+	distant: any;
+	/** How many of the instances stand nearer than that */
+	within(meters: number): {near: number; far: number};
+}
+
 /** The wood that grows around the camera, see `createForestAround` in partmoor's `forest` */
 export interface AroundForest {
 	object: any;
@@ -13,6 +21,10 @@ export interface AroundForest {
 	setOrigin(x: number, z: number): void;
 	setAmount(share: number): void;
 	within(meters: number): {near: number; far: number};
+	/** One for each picture the plants have, the first is the one above */
+	groups: ForestGroup[];
+	/** Plants with another picture, which come later. Planted once the promise of `prepare` is done; gives the new groups */
+	add(assets: any, prepare?: (object: any) => Promise<unknown>): Promise<ForestGroup[]>;
 	stats(): {triangles: number; calls: number; pieces: number[]; trees: number};
 	dispose(): void;
 }
@@ -51,6 +63,8 @@ interface ForestParts {
 		edge?: Place;
 		/** Which big trees grow there, and how large; null leaves it to the height */
 		mix?: (x: number, z: number, height: number) => {kinds: Record<string, number>; scale?: number} | null;
+		/** Meters between the big trees of a kind, where it is not the usual */
+		spacings?: Record<string, number>;
 		ready: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 		sun: any;
 		/** Flat trees beyond `levels`, see FOREST_DISTANT in partmoor */

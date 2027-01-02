@@ -1,5 +1,6 @@
-jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
-jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value, setGroup(): unknown { return this; }})}), {virtual: true});
+// both names are one file: the same for both, and not virtual, or it depends on which test ran before in the same process (#1459)
+jest.mock('three/webgpu', () => ({...jest.requireActual<object>('three'), uniform: (value: unknown): unknown => ({value, setGroup(): unknown { return this; }})}));
+jest.mock('three/tsl', () => ({...jest.requireActual<object>('three'), uniform: (value: unknown): unknown => ({value, setGroup(): unknown { return this; }})}));
 
 import MathUtils from "~/lib/math/MathUtils";
 import {Regions} from "~/lib/game/highGround";

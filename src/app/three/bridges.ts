@@ -51,6 +51,9 @@ const LowDeck = 3;
 const Lift = DeckLift;
 /** Meters: the end of a hanging bridge this near to the ground is a bank */
 const BankHeight = 0.3;
+/** Meters: decks of our own this near to each other are one floor, and that far past the end of one there has to be another */
+const Touching = 0.1;
+const EndReach = 1;
 /** Seconds before models that did not come are asked for again */
 const RetryAfter = 30;
 
@@ -256,6 +259,13 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			// none where another deck joins
 			for (const [start, end] of rail ? getParapetSpans(decks, segment, side, scale) : []) {
+				const middle = (start + end) / 2;
+
+				// our own lie edge to edge where one goes from one to the other
+				if (!isSeen && decks.isCovered(a[0] + (b[0] - a[0]) * middle + origin.x, a[2] + (b[2] - a[2]) * middle + origin.z, segment, -Touching * scale, ay + (by - ay) * middle, scale)) {
+					continue;
+				}
+
 				const [from, to] = [Math.max(start, rail[0]), Math.min(end, rail[1])];
 
 				if (from >= to) {
@@ -283,6 +293,30 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			}
 		};
 
+		/** Nobody walks off a deck of our own where it ends high up: what the map has there may be narrower than it */
+		const addEndWalls = (segment: BridgeSegment): void => {
+			const {ax, ay, az, bx, by, bz, half, groundA, groundB} = segment;
+			const length = Math.hypot(bx - ax, bz - az);
+			const [alongX, alongZ] = [(bx - ax) / length, (bz - az) / length];
+			const count = Math.ceil(half * 2 / scale);
+			const [left, right] = [-1, 1].map(side => getDeckEdge(segment, side));
+
+			for (const [end, x, y, z, ground, way] of [[0, ax, ay, az, groundA, -1], [1, bx, by, bz, groundB, 1]]) {
+				if (y - ground < RailFrom * scale) {
+					continue;
+				}
+
+				for (let i = 0; i < count; i++) {
+					const [from, to] = [i, i + 1].map(k => [0, 1].map(v => left[end][v] + (right[end][v] - left[end][v]) * k / count));
+					const beyond = [(from[0] + to[0]) / 2 + x + alongX * way * EndReach * scale, (from[1] + to[1]) / 2 + z + alongZ * way * EndReach * scale];
+
+					if (!decks.isCovered(beyond[0], beyond[1], segment, 0, y, scale)) {
+						addWall([x + from[0], y, z + from[1]], [x + to[0], y, z + to[1]], RailHeight * scale);
+					}
+				}
+			}
+		};
+
 		const addFootbridge = (segment: BridgeSegment): void => {
 			const {ax, ay, az, bx, by, bz, half, flags, groundA, groundB} = segment;
 			const length = Math.hypot(bx - ax, bz - az);
@@ -300,6 +334,17 @@ export default function createBridges(context: ThreeContext): ThreePart {
 
 			// The planks lie across
 			addQuad(deck, [left[0], right[0], right[1], left[1]], [[u0, 0], [u0, wide], [u1, wide], [u1, 0]]);
+
+			if (dressed.has(segment)) {
+				for (const side of isNear((ax + bx) / 2, (az + bz) / 2, RailsWithin) ? [1, -1] : []) {
+					addRailing(segment, side, side === 1 ? right : left, false, solid, 0, false);
+				}
+
+				run += length;
+
+				return;
+			}
+
 			addQuad(solid, [left[0], left[1], right[1], right[0]].map(lower), [[u0, 0], [u1, 0], [u1, wide], [u0, wide]]);
 
 			const [middleX, middleZ] = [(ax + bx) / 2, (az + bz) / 2];
@@ -410,6 +455,10 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				addFootbridge(segments[i]);
 			} else {
 				addRoadBridge(segments[i]);
+			}
+
+			if (dressed.has(segments[i]) && isNear(segments[i].ax, segments[i].az, RailsWithin)) {
+				addEndWalls(segments[i]);
 			}
 
 			if (i % Many === Many - 1) {
@@ -566,10 +615,11 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				try {
 					const {buildBridgeDecksInSteps, getBridgeMarks, getLanePaint} = getMapmoor();
 					const dressed: Set<BridgeSegment> = new Set();
+					const marks = getBridgeMarks();
 					const ownDecks = own.flatMap(landmark => {
 						const decks = getOwnDecks(landmark, getGround, (lanesForward, lanesBackward, walk) => getLanePaint({
 							lanesForward, lanesBackward, walkLeft: walk, walkRight: walk, material: MaterialNumbers.asphalt_road
-						}));
+						}), marks.foot | marks.beside);
 
 						decks.filter(() => Dressed.has(landmark.name)).forEach(deck => dressed.add(deck));
 

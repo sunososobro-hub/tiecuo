@@ -1,6 +1,6 @@
 # 常調參數（#416）
 
-改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `dev`、過關自動上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
+改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `main` 就上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
 讀不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建的預設值（`src/lib/game/tuning.ts`）。改內建預設值時，`config.json` 那邊要一起改。
 
 ## 當殭屍的第一口 `tuning.firstBite`（`ahead`～`reachHalf`）和活人跑累 `tuning.winded`（`after`～`ease`）（#860、#918）
@@ -190,7 +190,7 @@
 
 ## 車流 `tuning.traffic`（#526）
 
-改 `config.json` 這四個數字，上線後重新整理頁面就生效。車距越大車越少。山路：路旁 100 公尺內高低差平均超過 35 公尺；高度還沒載到的路先不放車，載到後才決定用哪個車距。
+改 `config.json` 這些數字，上線後重新整理頁面就生效。車距越大車越少。山路：路旁 100 公尺內高低差平均超過 35 公尺；高度還沒載到的路先不放車，載到後才決定用哪個車距。
 
 | 名字 | 做什麼 | 預設 | 範圍 |
 |---|---|---|---|
@@ -200,6 +200,12 @@
 | `motoShare` | 機車裡大型重機佔幾成，市區（#1335） | 0.05 | 0～1 |
 | `motoMountainShare` | 同上，山路 | 0.3 | 0～1 |
 | `parkedShare` | 停車場的格子幾成有車（#1324） | 0.45 | 0～1 |
+| `motorwaySpacing` | 國道和匝道幾公尺一輛，山區也一樣（#1438） | 45 | 15～5000 |
+| `motorwaySpeed` | 國道主線的車速，公尺／秒（26.4 是時速 95）；每台上下差 5% | 26.4 | 8～40 |
+| `rampSpeed` | 匝道的車速，公尺／秒（13.9 是時速 50） | 13.9 | 5～30 |
+| `heavyPace` | 6 公尺以上的大車開到上面車速的幾成 | 0.87 | 0.3～1 |
+| `motorwayBrake` | 國道的車煞車多用力，公尺／秒²；越小越早開始煞 | 5 | 2～10 |
+| `motorwayGap` | 國道跟車離前車幾秒 | 0.9 | 0.3～4 |
 
 ## 光影 `tuning.light`
 
@@ -389,6 +395,8 @@
 | `terrain` | 地形（土、草、水泥地） | `roughness` `normal` `grime` | 粗糙度寫死 0.9；法線用地面貼圖 |
 | `ground` | 路邊鋪面和圍籬 | `roughness` `normal` `grime` | 貼圖（圍籬沒有法線貼圖，`normal` 只影響鋪面） |
 | `road` | 馬路 | `roughness` `normal` | 粗糙度寫死 0.9（輪印、瀝青、積水在程式裡算）；法線用碎石貼圖 |
+| `roadWear` | 柏油舊化程度：國道以外的路（見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 畫法在 `app/three/roadWear.ts` |
+| `motorwayWear` | 同上，國道和匝道（`motorway`、`motorway_link`；預設見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 同上 |
 | `paint` | 路面白漆 | `roughness` | 寫死 0.85 |
 | `water` | 水 | `roughness` `normal` | 寫死 0.12～0.7（泡沫）；波紋用水的貼圖 |
 | `house` | 房子外牆、屋頂 | `roughness` `metalness` `normal` `grime` | 貼圖（含走近換的高解析牆面） |
@@ -407,6 +415,20 @@
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
+
+### 柏油的舊化程度 `materials.roadWear`、`motorwayWear`（#1443）
+
+依路種各一組，0 是完全沒有，1 是一般馬路原本的樣子，範圍 0～3。規則在 [map-rules.md](map-rules.md)「柏油的舊化」。
+
+| 名字 | 做什麼 | 一般的路 | 國道、匝道 |
+|---|---|---|---|
+| `piece` | 一段一段鋪面的深淺差 | 1 | 0.3 |
+| `seam` | 段和段之間的瀝青接縫 | 1 | 0 |
+| `track` | 輪印多深；下雨先積水的位置不受影響 | 1 | 0.35 |
+| `oil` | 車道中間的滴油 | 1 | 0 |
+| `repair` | 補丁和管線長溝有多少（乘在出現的機會上） | 1 | 0 |
+| `crack` | 瀝青補過的裂縫、龜裂、水溝旁的細縫有多少 | 1 | 0 |
+| `edge` | 路緣崩掉、積沙土碎石多少（超過 1 一樣） | 1 | 0 |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 

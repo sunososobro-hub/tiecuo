@@ -11,7 +11,7 @@ export default class FindRide {
 	private readonly arrow = document.createElement('i');
 	private readonly words = document.createElement('span');
 	private readonly mark = document.createElement('div');
-	/** What the key does, for who has no button for it */
+	/** What the keys do, for who has no buttons for them */
 	private readonly hint = document.createElement('div');
 	private said: number = 0;
 	private text: string = '';
@@ -57,9 +57,9 @@ export default class FindRide {
 	 * Asked every frame
 	 * @param pointer null: nothing to find
 	 * @param at pixels where the vehicle is in the picture, null when it is not in it or needs no mark
-	 * @param hint of the key, null: none now
+	 * @param hints of keys: those that do something now
 	 */
-	public show(name: string, pointer: Pointer | null, at: {x: number; y: number} | null, hint: string | null, seconds: number): void {
+	public show(name: string, pointer: Pointer | null, at: {x: number; y: number} | null, hints: string[], seconds: number): void {
 		this.said -= seconds;
 
 		if (this.said > 0) {
@@ -80,9 +80,11 @@ export default class FindRide {
 			this.mark.style.transform = `translate(${at.x.toFixed(0)}px, ${at.y.toFixed(0)}px)`;
 		}
 
-		this.hint.hidden = hint === null;
+		const hint = hints.join('　');
 
-		if (hint !== null && this.hint.textContent !== hint) {
+		this.hint.hidden = !hint;
+
+		if (hint && this.hint.textContent !== hint) {
 			this.hint.textContent = hint;
 		}
 	}

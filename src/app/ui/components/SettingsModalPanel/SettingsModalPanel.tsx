@@ -22,6 +22,7 @@ import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributio
 
 import {isPaced} from "~/app/framePace";
 import Menu from "~/app/menu/menuState";
+import {isIslandShown} from "~/lib/scenery/island";
 import GoogleMapLink from "~/app/ui/components/Minimap/GoogleMapLink";
 import AboutNotes from "~/app/ui/components/AboutNotes/AboutNotes";
 
@@ -50,6 +51,11 @@ const SettingsModalPanel: React.FC<{
 
 			// a computer draws as often as its screen (#1006)
 			if (key === 'smooth' && !isPaced) {
+				continue;
+			}
+
+			// its clock stands still, everywhere else there is another (#1194)
+			if (key === 'sceneryHour' && !isIslandShown()) {
 				continue;
 			}
 

@@ -100,7 +100,7 @@ export interface CoastSource {
 	rivers?: RiverLand | null;
 }
 export interface RiverLand {
-	getAt(x: number, z: number): {height: number; share: number; isNarrow: boolean} | null;
+	getAt(x: number, z: number): {height: number; share: number; isNarrow: boolean; isIn: boolean} | null;
 	isWall(x: number, z: number): boolean;
 	still: Set<GroundPoint[]>;
 	bank: [from: number, to: number];
@@ -145,8 +145,8 @@ export interface Coast {
 	getRiver(x: number, z: number): number;
 	/** Is that river drawn on the land from afar */
 	isNarrowRiver(x: number, z: number): boolean;
-	/** In the water of the map or right at its edge */
-	isInWater(x: number, z: number): boolean;
+	/** In the water of such a river or right at its edge, also below a road that goes over it */
+	isInRiver(x: number, z: number): boolean;
 	/** As `getQuayEdges`: where a river runs beside a way or a house */
 	getRiverWalls(): CoastEdge[];
 	/** From the land beside a river down to its bed */

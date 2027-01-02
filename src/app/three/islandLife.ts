@@ -17,6 +17,10 @@ interface Viewer {
 	me: {x: number; z: number};
 }
 
+/** Somebody throws food into a basin (islandPlay.ts): where, in the island's own meters, and for how many seconds more they come for it */
+export const koiFood = {x: 0, z: 0, until: 0};
+const KoiCome = 3;
+
 const Day = [5.5, 18.6];
 const NearWater = 70;
 const FarBirds = 420;
@@ -104,14 +108,20 @@ export default function createIslandLife(context: ThreeContext, ground: any, get
 		const tail = many(getThing('koiTail'), fish.length);
 
 		kinds.push({
-			meshes: [body, tail], isNear: viewer => life.koi.some(({x, z}) => viewer.getDistance(x, z) < NearWater), move: t => {
+			meshes: [body, tail], isNear: viewer => life.koi.some(({x, z}) => viewer.getDistance(x, z) < NearWater), move: (t, viewer, deltaTime) => {
+				koiFood.until = Math.max(0, koiFood.until - deltaTime);
 				fish.forEach(({pond: {x, y, z, hx, hz, round}, i}, index) => {
 					const [a, b, c] = [1, 2, 3].map(k => chance(index * 7 + k));
+					const isFed = Math.abs(koiFood.x - x) <= hx && Math.abs(koiFood.z - z) <= hz;
+					const into = Math.max(0, KoiCome - Math.abs(koiFood.until - KoiCome)) / KoiCome;
+					const comes = isFed ? Math.min(1, into * (1.6 + a)) : 0;
 					// slow loops of their own, which never leave the basin
 					const at = (s: number): number[] => {
 						const [u, v] = [Math.sin(s * (0.11 + a * 0.05) + b * Around), Math.sin(s * (0.16 + b * 0.06) + c * Around)];
 
-						return [x + u * hx, z + v * hz * (round ? Math.sqrt(1 - u * u * 0.85) : 1)];
+						const [px, pz] = [x + u * hx, z + v * hz * (round ? Math.sqrt(1 - u * u * 0.85) : 1)];
+
+						return [px + (koiFood.x + Math.cos(index * 2.4 + s * 0.8) * 0.4 - px) * comes, pz + (koiFood.z + Math.sin(index * 2.4 + s * 0.8) * 0.3 - pz) * comes];
 					};
 					const [px, pz] = at(t + i * 9);
 					const [nx, nz] = at(t + i * 9 + 0.4);

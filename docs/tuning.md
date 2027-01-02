@@ -328,6 +328,7 @@
 | `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 
@@ -366,6 +367,10 @@
 | `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
 | `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
 | `form` `formHeight` | 模板留下的水平線：多明顯（手機不畫）、每幾公尺一條 | 0～1、0.2～10 |
+
+### 列車場景的水泥 `materials.trainConcrete`（partmoor `concrete`，#1392）
+
+也是數字本身，意思跟上面同名的一樣；港口的數值改了不影響它。模板接縫和螺桿孔在貼圖裡，所以沒有 `form`；橋墩在陸上，沒有青苔。黑水痕只在直立的面，從每個面的上緣往下。手機只有顏色圖和 `red` `green` `blue`：加上深淺和水痕，柱子佔滿畫面時一格多三成。
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 
@@ -432,6 +437,18 @@
 | `selected` | 一開始亮哪一列；它在的那組先展開 |
 | `background`、`title`、`tagline`、`foot`、`corners`、`colors` | 背景圖（保留素材的檔名，橫的、直的各看哪裡）、招牌、直拿手機的標語、左下、角落、顏色；整段拿掉就不顯示 |
 
+- **選到哪一列就換哪張背景**（#1404）：列或組多寫一個 `background`，格式同整頁的。用這一列的，沒有就用那組的，再沒有就用整頁的；`"keep"` 是沿用目前那張（設定、繼續）。滑鼠移過去、上下鍵、點組名都會換，手機靠點組名。
+
+  | 選到 | 圖 |
+  |---|---|
+  | 殭屍模式整組 | `home-bg.jpg` |
+  | 放鬆模式整組、浮潛 | `home-dive.jpg`（水下世界：海龜、珊瑚、魚） |
+  | 看點猜點 | `home-guess.jpg`（台 7 乙線的山路；入口關著時不下載） |
+  | 設定、繼續 | 沿用目前那張 |
+
+  - 換圖：遠端 `tiecuo-art` 上傳同名檔（先讀遠端，沒有就用隨站的 `src/resources/reserved/`）；換檔名就改 `image`。圖要 1838×856 上下、400 KB 內，左邊三分之一會被選單蓋住，主體放右邊；手機直拿只看得到寬度的四成多，`upright` 第一個數字對準主體。
+  - 其他列的圖等首頁那張出來、瀏覽器閒下來才載，載好才淡入。
+  - 圖：`docs/shots/1404-home-art.jpg`。
 - 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
 - 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
 - 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。

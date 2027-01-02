@@ -932,7 +932,11 @@ export default class MapMaterials {
 				// Between lanes of one direction: 4 m of line, 6 m without
 				const lane = fract(road.x.div(laneMeters).add(0.5)).sub(0.5).abs().mul(laneMeters);
 				const dash = paintLine(mod(road.y, 10).sub(5).abs(), 2, ground.pixel);
-				const white = paintLine(edge.sub(0.7).abs(), 0.075, sidePixel)
+				// 0.7 m from the edge, which is at 0.15 here: `getRoadUV` leaves that much out on either side. A street of one lane is 4 m
+				// wide and not 3, its line is further in anyway. Red lines lie beside it: mapmoor's `getEdgeLine` has to say the same
+				const lanesInAll = forward.add(backward);
+				const inset = select(lanesInAll.greaterThan(1.5), float(0.85).sub(float(0.07).div(lanesInAll.max(1))), 0.7);
+				const white = paintLine(edge.sub(inset).abs(), 0.075, sidePixel)
 					.max(paintLine(lane, 0.05, sidePixel).mul(dash).mul(step(1, edge)).mul(step(1, middle.abs())).mul(select(isDivided, 1, 0)));
 				// Paint fills the gaps between the stones and wears off their tops first
 				const worn = smoothstep(0.62, 0.9, stone.mul(0.55).add(fine.mul(0.25)).add(big.mul(0.35))).mul(0.45).add(0.1).oneMinus();

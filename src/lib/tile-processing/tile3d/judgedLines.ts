@@ -11,7 +11,7 @@ import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 // `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
 
 /** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
-const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron'];
+const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron', 'quayScrap'];
 /** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
 const ShoreRuleName = 'shore';
 /** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */
@@ -45,6 +45,8 @@ export interface JudgedTile {
 	polylines: VectorPolyline[];
 	/** Harbour land the map does not draw, for `layQuays` */
 	quays: VectorArea[];
+	/** For `layQuays` too: what it does with the wedges left between a quay and a road (mapmoor#152) */
+	rules: Rule[];
 	/** @param map as it is drawn: nothing is laid on what it has. isShore: of a place in units of the tile */
 	getShingle(map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>, isShore: (x: number, z: number) => boolean): VectorArea[];
 }
@@ -91,6 +93,7 @@ export default async function judgeTile(
 	const around = asked.filter(({surroundings}) => surroundings !== null);
 
 	return {
+		rules: ownRules,
 		polylines: <VectorPolyline[]>typeLines(map, y, around, {own, rules: ownRules, choices: getGroundChoices()}),
 		quays: <VectorArea[]>typeGround(map, y, around, {own, rules: ownRules}),
 		getShingle: (drawn, isShore) => <VectorArea[]>typeGround(drawn, y, around, {own, rules: shore, isAllowed: (_, px, pz) => isShore(px, pz)})

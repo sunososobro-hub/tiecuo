@@ -47,6 +47,15 @@ export interface Home {
 	top: number;
 	/** The windows of its ground floor one can get out by (#812) */
 	exits?: Exit[];
+	/** The stairs from its ground floor up (#812) */
+	stairs?: Stairs;
+}
+
+/** A flight as one runs it: where one stands before and behind it, and the floor it leads to */
+export interface Stairs {
+	foot: {x: number; z: number};
+	head: {x: number; z: number};
+	floor: number;
 }
 
 /** A window: where one stands before it, where one lands outside, and how high the sill is */
@@ -54,6 +63,8 @@ export interface Exit {
 	inside: {x: number; z: number};
 	outside: {x: number; z: number};
 	sill: number;
+	/** No window but the stairs (#812): the floor at `outside` */
+	up?: number;
 }
 
 /** Getting out by a window when somebody of the house is found (#812). Seconds */
@@ -61,7 +72,9 @@ export const Bolt = {
 	/** Frozen for a moment before running */
 	wait: 0.4,
 	/** Over the sill */
-	vault: 0.6
+	vault: 0.6,
+	/** Up the stairs */
+	climb: 2
 };
 
 export interface Bolter {
@@ -426,14 +439,22 @@ export function search(hiding: Hiding, spot: Spot, side: number = 1): void {
 export const openShare = (hiding: Hiding, key: string): number => openness(hiding.opening.get(key)?.time ?? 0);
 
 /**
- * Out by the window of the house that is farthest from the player (#812). False where there is none to get to:
- * then one does as before
+ * Out by the window of the house that is farthest from the player, or up the stairs where there is no window or the
+ * stairs lead farther from them (#812). False where there is neither to get to: then one does as before
  */
 function bolt(hiding: Hiding, human: Human, spot: Spot, me: {x: number; z: number}, world: InfectionWorld, wait: number): boolean {
 	const {scale} = world;
-	const exit = (spot.home?.exits ?? [])
-		.filter(one => distance(one.outside, me) > Hide.reach * scale && world.canSee({...spot, stands: spot.floor}, {...one.inside, stands: spot.floor}))
+	const isInSight = (to: {x: number; z: number}): boolean => world.canSee({...spot, stands: spot.floor}, {...to, stands: spot.floor});
+	let exit: Exit = (spot.home?.exits ?? [])
+		.filter(one => distance(one.outside, me) > Hide.reach * scale && isInSight(one.inside))
 		.sort((a, b) => distance(b.outside, me) - distance(a.outside, me))[0];
+	const stairs = spot.home?.stairs;
+
+	// only from the ground floor, and not past the player to get there
+	if (stairs && Math.abs(spot.floor - spot.home.floor) < 0.5 * scale && distance(stairs.foot, me) > Hide.reach * scale &&
+		(!exit || distance(stairs.head, me) > distance(exit.outside, me)) && isInSight(stairs.foot)) {
+		exit = {inside: stairs.foot, outside: stairs.head, sill: 0, up: stairs.floor};
+	}
 
 	if (!exit) {
 		return false;
@@ -470,8 +491,15 @@ function boltHousemates(hiding: Hiding, found: Hider, me: {x: number; z: number}
 	return events;
 }
 
-/** How high over the floor one is who is getting over a sill */
-export const vaultHeight = ({exit, over}: Bolter): number => Math.sin(Math.min(1, over / Bolt.vault) * Math.PI) * exit.sill;
+/** How long the sill or the stairs take, seconds */
+const overTime = ({up}: Exit): number => up === undefined ? Bolt.vault : Bolt.climb;
+
+/** How high over the floor one is who is getting over a sill or up the stairs */
+export const vaultHeight = ({exit, over, spot}: Bolter): number => {
+	const share = Math.min(1, over / overTime(exit));
+
+	return exit.up === undefined ? Math.sin(share * Math.PI) * exit.sill : (exit.up - spot.floor) * share;
+};
 
 /** Across the room, over the sill, and away */
 function stepBolting(
@@ -502,11 +530,15 @@ function stepBolting(
 
 		if (one.over > 0 || distance(human, inside) <= 0.2 * scale) {
 			one.over += seconds;
-			const share = Math.min(1, one.over / Bolt.vault);
+			const share = Math.min(1, one.over / overTime(exit));
 			human.x = inside.x + (outside.x - inside.x) * share;
 			human.z = inside.z + (outside.z - inside.z) * share;
 			human.heading = Math.atan2(outside.x - inside.x, outside.z - inside.z);
 			isDone = share === 1;
+
+			if (exit.up !== undefined) {
+				human.stands = one.spot.floor + vaultHeight(one);
+			}
 		} else {
 			const far = distance(human, inside);
 			const reach = Math.min(far, Run.speed * scale * seconds);

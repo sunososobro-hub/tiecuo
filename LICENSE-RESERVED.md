@@ -41,6 +41,7 @@
 | logo | `src/resources/images/favicon.png` | 網站小圖（Gemini 生成，so 哥選定） |
 
 | 主視覺 | `src/resources/reserved/home-bg.jpg` | 整張圖（首頁底圖，Gemini 生成） |
+| 首頁各模式的背景 | `src/resources/reserved/home-dive.jpg`、`home-guess.jpg` | 整張圖（遊戲實機畫面） |
 | logo | `src/resources/reserved/tin_sign_title.webp` | 整張圖（《屍戰鬼島》招牌） |
 | 暫用素材 | `src/resources/reserved/temple/` | 整個資料夾（雲蓮島廟口的模型、圖和設定，授權還沒整理） |
 | 暫用素材 | `src/resources/reserved/town/` | 整個資料夾（雲蓮島街區的模型、地面和擺放設定，授權同廟口） |

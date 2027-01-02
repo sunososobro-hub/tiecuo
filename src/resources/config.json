@@ -13,20 +13,20 @@
 		},
 		"selected": "infect",
 		"modes": [
-			{"id": "resume", "label": "繼續", "stat": "home-resume"},
+			{"id": "resume", "label": "繼續", "stat": "home-resume", "background": "keep"},
 			{"id": "zombie", "label": "殭屍模式", "items": [
 				{"id": "infect", "label": "當殭屍", "sub": "▶\ufe0e 點這裡開始", "stat": "home-infect"},
 				{"id": "survival", "label": "打殭屍", "sub": "測試中", "stat": "home-survival"},
 				{"id": "duel", "label": "雙人連線", "sub": "測試中", "hidden": true},
 				{"id": "board", "label": "排行榜", "stat": "home-board"}
 			]},
-			{"id": "calm", "label": "放鬆模式", "items": [
+			{"id": "calm", "label": "放鬆模式", "background": {"image": "home-dive.jpg", "at": "70% 50%", "upright": "91% 50%"}, "items": [
 				{"id": "relax", "label": "浮潛", "stat": "home-relax"},
-				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess"},
+				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess", "background": {"image": "home-guess.jpg", "at": "70% 50%", "upright": "80% 50%"}},
 				{"id": "guess-board", "label": "排行榜", "stat": "guess-board"}
 			]},
 			{"id": "race", "label": "飆車", "stat": "home-race", "hidden": true},
-			{"id": "settings", "label": "設定", "stat": "home-settings"}
+			{"id": "settings", "label": "設定", "stat": "home-settings", "background": "keep"}
 		],
 		"foot": [{"node": "progress"}, {"node": "credit"}],
 		"corners": {
@@ -36,6 +36,7 @@
 	},
 	"survival": "trial",
 	"guess": {"entry": false, "rounds": 5, "lookSeconds": 10, "canWalk": false, "walkSeconds": 60, "fullKm": 0.5, "halfKm": 10, "spreadKm": 3, "apartKm": 2},
+	"ownRide": {"callIn": ["relax", "race", "debug"], "kinds": ["moto", "scooter", "car"], "rest": 3, "reach": 150, "findFrom": 3, "findTo": 3000, "slideOff": 2, "slideSteep": 0.6},
 	"places": [
 		{"name": "台北 101", "lat": 25.0338, "lon": 121.5645},
 		{"name": "淡水老街", "lat": 25.1697, "lon": 121.4395},
@@ -420,6 +421,7 @@
 		"grandma": "styles/taiwan/realistic/characters/people/grandma_v3.glb",
 		"worker": "styles/taiwan/realistic/characters/people/worker_v3.glb",
 		"shopkeeper": "styles/taiwan/realistic/characters/people/shopkeeper_v3.glb",
+		"monk_robe": "styles/taiwan/realistic/characters/outfits/monk_robe.glb",
 		"raincoat_rider": "styles/taiwan/realistic/characters/outfits/raincoat_rider.glb",
 		"people_clips": "styles/modern/realistic/characters/people_clips.glb",
 		"people_moves": "styles/modern/realistic/characters/people_moves.glb",
@@ -737,7 +739,8 @@
 		"quay": {"red": 0.825, "green": 0.848, "blue": 0.908, "normal": 1, "tone": 0.5, "stain": 0.42, "stainSize": 3, "stainShare": 0.4, "ring": 0.15, "salt": 0.1, "worn": 0.35, "patch": 0.3, "seam": 0.7, "seamX": 6, "seamZ": 7.5, "turn": 0, "standing": 0.08, "stainEdge": 0.22, "stainStretch": 2.2, "seamShade": 0.62, "openShade": 0.42, "gap": 0.012, "grain": 1.2, "bare": 0.45, "chip": 1, "crack": 1, "corner": 0.25, "gapDepth": 0.018, "step": 0.006, "cornerDrop": 0.008, "grassEdge": 0.5, "grassSeam": 0.08},
 		"breakwater": {"shade": 0.94, "stain": 1.1, "worn": 0.5, "bare": 1.2},
 		"quayWall": {"red": 0.72, "green": 0.725, "blue": 0.735, "tone": 0.6, "streak": 0.7, "streakShare": 0.5, "streakLength": 1.8, "moss": 0.9, "mossHeight": 1, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.35, "formHeight": 1.2},
-		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2}
+		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2},
+		"trainConcrete": {"red": 1, "green": 1, "blue": 1, "normal": 1, "tone": 0.5, "streak": 0.45, "streakShare": 0.4, "streakLength": 1.4}
 	},
 	"sounds": {
 		"rail_roll_loop": {"file": "base/sfx/vehicle/rail_roll_loop.wav", "zh": "電車・滾動", "group": "音效", "sub": "電車"},
@@ -860,6 +863,8 @@
 	},
 	"assets": {
 		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
+		"templeCoins": {"file": "base/sfx/fight/bowl_clatter.wav", "zh": "島上投幣、補財庫的叮噹聲", "group": "音效", "sub": "環境"},
+		"templeWater": {"file": "base/voice/wallman_young/pour_water.mp3", "zh": "島上舀水、餵魚的水聲", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},
@@ -1051,6 +1056,10 @@
 		"railParapetDiffuse": {"file": "base/textures/railway/viaduct_parapet_1024_c.webp", "zh": "列車高架護欄・顏色", "group": "貼圖", "sub": "軌道"},
 		"railParapetNormal": {"file": "base/textures/railway/viaduct_parapet_1024_n.webp", "zh": "列車高架護欄・法線", "group": "貼圖", "sub": "軌道"},
 		"railParapetSurface": {"file": "base/textures/railway/viaduct_parapet_1024_orm.webp", "zh": "列車高架護欄・遮蔽粗糙金屬", "group": "貼圖", "sub": "軌道"},
+		"castConcreteDiffuse": {"file": "base/textures/surface/concrete_formed_1024_c.webp", "zh": "列車清水模水泥・顏色", "group": "貼圖", "sub": "軌道"},
+		"castConcreteSmall": {"file": "base/textures/surface/concrete_formed_c.webp", "zh": "列車清水模水泥・顏色（手機）", "group": "貼圖", "sub": "軌道"},
+		"castConcreteNormal": {"file": "base/textures/surface/concrete_formed_n.webp", "zh": "列車清水模水泥・法線", "group": "貼圖", "sub": "軌道"},
+		"castConcreteMask": {"file": "base/textures/surface/concrete_formed_mask.webp", "zh": "列車清水模水泥・粗糙度", "group": "貼圖", "sub": "軌道"},
 		"stationTileDiffuse": {"file": "base/textures/railway/station_wall_tile_1024_c.webp", "zh": "車站牆磚・顏色", "group": "貼圖", "sub": "車站"},
 		"stationTileNormal": {"file": "base/textures/railway/station_wall_tile_1024_n.webp", "zh": "車站牆磚・法線", "group": "貼圖", "sub": "車站"},
 		"stationTileSurface": {"file": "base/textures/railway/station_wall_tile_1024_orm.webp", "zh": "車站牆磚・遮蔽粗糙金屬", "group": "貼圖", "sub": "車站"},
@@ -1194,6 +1203,8 @@
 		"grandpaDeadNormal": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp", "zh": "阿公的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
 		"grandpaDeadSurface": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp", "zh": "阿公的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeDive": {"file": "home-dive.jpg", "zh": "首頁・放鬆模式背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeGuess": {"file": "home-guess.jpg", "zh": "首頁・看點猜點背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

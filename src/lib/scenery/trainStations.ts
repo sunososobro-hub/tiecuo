@@ -4,8 +4,8 @@ import type {LineData} from "~/lib/scenery/train";
 // the library stand in them. tools/train/stations.py says which face is which and where a thing stood; no picture here.
 // Meters, x to the north and z to the east
 
-/** How a picture lies on a face: `wall` upright from the floor of the platform, `floor` along the line, `slope` down a roof, `strip` across a narrow band */
-export type Lay = 'wall' | 'floor' | 'slope' | 'strip';
+/** How a picture lies on a face: `wall` upright from the floor of the platform, `floor` along the line, `slope` down a roof, `strip` across a narrow band, `cast` as lib/scenery/trainConcrete.ts has it */
+export type Lay = 'cast' | 'wall' | 'floor' | 'slope' | 'strip';
 
 /** What stands at a station: what, d, and its two ends x, y, z and x, z. The passengers are on the right of the way from one to the other */
 export type Fitting = ['gate' | 'bench' | 'board' | 'beam' | 'window', number, number, number, number, number, number];

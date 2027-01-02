@@ -39,7 +39,7 @@ export interface Area {
 	/** What it takes up: x0, z0, x1, z1 */
 	box: number[];
 	/** `far`: what is seen from afar. `near`: what is small or inside */
-	files: {far: string; near?: string};
+	files: {far?: string; near?: string};
 	/** How high above the sea it reaches, if that is above the town. Meters */
 	top?: number;
 	/** Ground without trees: x0, z0, x1, z1 each */
@@ -73,6 +73,8 @@ export interface Area {
 	/** Where the ground is paved unevenly: a file of heights in centimeters (int16), rows from north to south */
 	paved?: {file: string; x0: number; z0: number; step: number; columns: number; rows: number; /** Meters */ base?: number};
 	ways?: Way[];
+	/** They run through the mountain: the land over them is higher than they are */
+	under?: boolean;
 	/**
 	 * What is in the way, upright, each one from a height (second to last) to another (last): x0, z0, x1, z1; or for a round one
 	 * x, z, radius; or for a turned one its four corners
@@ -82,9 +84,9 @@ export interface Area {
 
 /** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
 export const AreaNames = [
-	'summit', 'street', 'river', 'harbor',
+	'summit', 'street', 'river', 'harbor', 'altars',
 	// the trail up the mountain, and the two great figures in its cliffs
-	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'top', 'descent', 'cliffs'
+	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs'
 ];
 
 const Corners = 8;

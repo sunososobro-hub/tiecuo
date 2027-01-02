@@ -156,6 +156,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			breakwater: 'quay',
 			// and a material of its own, `BreakwaterConcrete` (#1334)
 			keepBreakwaters: true,
+			// No wedges of bare ground between the quay and the road behind it (mapmoor#152)
+			rules: judged?.rules,
 			map: {...vectorTile, polylines: toGround(vectorTile.polylines)}, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		});
 
@@ -249,7 +251,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const drawn = {...vectorTile, areas: extruded};
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
-		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true});
+		const objects = map.createMapObjects({
+			map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
+			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
+			openBarriers: {isLowBridge: line => !roadBridges?.isRaised(line) && !footbridges?.isRaised(line)}
+		});
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
@@ -267,7 +273,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
 			// How much of a town a bank is goes by the buildings that are drawn
 			new PartHandler(map.createShoreGround({
-				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers
+				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers,
+				// The sea ends at the walls of its quays: no bank of a river on their concrete (mapmoor#152)
+				coast
 			})),
 			// Open concrete ditches (mapmoor#43)
 			new PartHandler(map.createDitches({lines: drawn.polylines.filter(isDitch), flow, scale, materialNumbers: ShoreNumbers}))

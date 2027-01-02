@@ -128,7 +128,7 @@ FROM pm_event e, d WHERE e.game='tiecuo' AND e.dev=0 AND e.name='btn' AND e.day>
 
 名單裡沒出現在結果的就是 0%。名稱大多照字面（`home-infect` 首頁「當殭屍」、`infect-again`「再玩一次」、`phone-gas` 油門）。要注意的：
 
-- `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（點、M、N）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
+- `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（手機的地圖鈕、`.`、M）、`map-big` 大地圖（點小地圖、`,`）、`map-close` 關大地圖、`map-zoom` 放大縮小、`map-home` 回到我、`map-google` 在 Google 地圖開啟（大地圖、設定）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
 - `menu-resume`、`menu-more`、`menu-github`、`menu-support`：齒輪打開的遊戲中選單（partmoor `menu`，partmoor#141）的「繼續」、「更多」、底部兩顆。畫質分段按鈕算 `setting-quality`。
 - `act-X` 是右下角那排動作鈕裡鍵盤 X 的那顆，做什麼看當下（`act-fire` 是左鍵那顆；`act-T` 是舌頭或開關電台）。
 - `photo-open` 拍照、`photo-shot` 按快門、`photo-share` 分享、`photo-save` 下載（放鬆模式，#1405，[photo.md](photo.md)）、`selfie-open` 開了自拍鏡頭、`selfie-shot` 自拍按快門、`selfie-share` 分享自拍：只有次數，照片本身不離開裝置。

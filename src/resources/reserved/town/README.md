@@ -10,5 +10,5 @@
   - `solids` 擋人的：方的 `[x0, z0, x1, z1, 底, 頂]`、圓的 `[x, z, 半徑, 底, 頂]`、斜的四個角再加底、頂
   - `water` 河、瀑布；`wood` 樹和竹子（位置在 `<區>_wood.bin`，數量照 `kinds` 的順序）
 - `land.bin` 街區的細地形（1 公尺一格）、`hill.bin` 山區的（2.2 公尺一格）；怎麼讀在 `land.json`
-- `folk.json` 島上的人和動物：誰、在哪、幾點到幾點、做什麼、說什麼。**換位置、時段、台詞，改這裡就好，不用改程式**；欄位寫在 `src/lib/scenery/folk.ts`，做法在 `docs/scenery-areas.md`「人和動物」。`folk_things.glb` 是手上拿的東西和動物，一件一個節點；`monk_robe.glb` 是出家人的長袍（本庫自己做的，模型庫有了就換過去：meshmoor#555）
+- `folk.json` 島上的人和動物：誰、在哪、幾點到幾點、做什麼、說什麼。**換位置、時段、台詞，改這裡就好，不用改程式**；欄位寫在 `src/lib/scenery/folk.ts`，做法在 `docs/scenery-areas.md`「人和動物」。`folk_things.glb` 是手上拿的東西和動物，一件一個節點；出家人的長袍在模型庫（`monk_robe`）
 - 這些都由 `tools/scenery/` 產生，做法在 [`docs/scenery-areas.md`](../../../../docs/scenery-areas.md)。大殿裡拜拜用的東西在 `../temple/temple.json`

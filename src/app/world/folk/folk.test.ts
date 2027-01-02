@@ -2,8 +2,7 @@ import * as fs from "fs";
 import type Cast from "../people/Cast";
 import folkPose, {folkMotion, FolkPoses} from "./folkPose";
 
-jest.mock('../people/modelPeople', () => ({PhoneLike: false}));
-jest.mock('../openPicture', () => ({default: jest.fn()}));
+jest.mock('../people/modelPeople', () => ({PhoneLike: false, openPerson: () => Promise.resolve(null)}));
 
 import IslandFolk from "./IslandFolk";
 import {IslandRise, toMap} from "~/lib/scenery/island";

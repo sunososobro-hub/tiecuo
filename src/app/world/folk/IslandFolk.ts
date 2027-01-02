@@ -1,10 +1,8 @@
 import Cast, {Eye, PeopleDetail} from "../people/Cast";
-import {PhoneLike} from "../people/modelPeople";
-import readPerson from "../people/readPerson";
-import openPicture from "../openPicture";
+import characters from "../people/characters";
+import {openPerson, PhoneLike} from "../people/modelPeople";
 import {Folk, FolkFile, getHour, getMost, getPlace, getReach, isOut, pickBody, planRound, Round} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, toIsland, toMap} from "~/lib/scenery/island";
-import type {Opened} from "../people/neighbour";
 import type WalkCollision from "~/app/controls/WalkCollision";
 
 /** What they need of the map they are on */
@@ -66,19 +64,6 @@ export interface HeldThing {
 	bones: PartmoorPerson['bones'];
 }
 
-/** From this site until the library has it (meshmoor#555); then it is one more line in `people/characters.ts` */
-async function loadRobe(): Promise<Opened> {
-	const response = await fetch('./reserved/town/monk_robe.glb');
-
-	if (!response.ok) {
-		throw new Error(String(response.status));
-	}
-
-	const person = readPerson(await response.arrayBuffer());
-
-	return {person, bitmaps: await Promise.all(person.pictures.map(blob => openPicture(blob, {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}, 64)))};
-}
-
 /** The people of the island (#1194): only the nearest are there, all of them by the hour of the day */
 export default class IslandFolk {
 	/** Null until somebody is near the island */
@@ -109,7 +94,7 @@ export default class IslandFolk {
 
 	private load(cast: Cast): void {
 		this.wait = RetryAfter;
-		loadRobe().then(robe => cast.robe = robe).catch(e => console.warn('The monks wear what everybody wears', e));
+		openPerson(characters.robe, 64).then(robe => cast.robe = robe).catch(e => console.warn('The monks wear what everybody wears', e));
 		fetch('./reserved/town/folk.json').then(async response => {
 			if (!response.ok) {
 				throw new Error(String(response.status));

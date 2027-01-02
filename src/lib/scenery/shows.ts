@@ -1,4 +1,5 @@
-// What goes on by itself on the island (#1194): the glove puppets of the temple yard, the beam of the lighthouse. Who says what and when
+// What goes on by itself on the island (#1194): the glove puppets of the temple yard, the beam of the
+// lighthouse, the lamps over a small stage. Who says what and when
 // is in src/resources/reserved/town/shows.json, in the island's own meters and seconds from the beginning of the play
 
 /** Into the play, seconds; who; what */
@@ -34,6 +35,8 @@ export interface ShowFile {
 	puppets: PuppetShow;
 	/** `turns` in a second, `seen` from so many meters */
 	beam: {at: number[]; long: number; wide: number; turns: number; color: number[]; seen: number};
+	/** Lamps over a small stage, shining down */
+	spots: {hours: number[]; long: number; wide: number; lamps: {at: number[]; color: number[]}[]};
 }
 
 const [LungeSeconds, LungeReach] = [0.38, 0.42];

@@ -13,8 +13,8 @@ import {getHour, isOut} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {getCues, getLine, getPuppet, PuppetShow, ShowFile} from "~/lib/scenery/shows";
 
-// What goes on by itself on the island (#1194): the glove puppets of the temple yard play at their hours, and by night the beam of the
-// lighthouse sweeps over the sea. Who says what: src/resources/reserved/town/shows.json; the moves: lib/scenery/shows.ts
+// What goes on by itself on the island (#1194): the glove puppets of the temple yard play at their hours, colored lamps swing over the
+// small stage of the big room, and by night the beam of the lighthouse sweeps over the sea. Who says what: src/resources/reserved/town/shows.json; the moves: lib/scenery/shows.ts
 
 /** From the middle of the town, as the town itself does. Meters */
 const AskWithin = 2700;
@@ -29,7 +29,14 @@ const Turned = 0.55;
 const Footlight = 0.3;
 /** The joints over the ground of a puppet, and how far beside its middle those of its arms are */
 const [Neck, Shoulder, ShoulderAside] = [0.72, 0.54, 0.18];
-const Strength = 0.32;
+const Strength = 0.2;
+/** Of a cone of light, and how wide it is where it begins. Meters */
+const ConeSides = 12;
+const Lantern = 0.12;
+/** The lamps over the small stage are seen from so far, swing so far to both sides, and so fast */
+const SpotsWithin = 40;
+const [Swing, SwingBeat] = [0.28, 1.3];
+const SpotStrength = 0.1;
 
 interface Puppet {
 	group: any;
@@ -69,16 +76,36 @@ async function buildPuppet({slot, lift}: PuppetShow['cast'][string]): Promise<Pu
 	return {group, body, head, arms: [left, right], face: 1};
 }
 
-/** A long light from the lantern: two sheets across each other, brightest where it begins */
-function buildBeam({long, wide, color}: ShowFile['beam'], strength: any): any {
+/** Cones of light, brightest where they begin. `turns`: each one turned so far about the upright axis; 0 shines to the south, or `down` */
+function buildCones({long, wide, color}: Pick<ShowFile['beam'], 'long' | 'wide' | 'color'>, strength: any, turns: number[], down: boolean = false): any {
 	const geometry = new THREE.BufferGeometry();
-	const [narrow, half] = [0.12, wide / 2];
+	const positions: number[] = [];
+	const shares: number[] = [];
+	const indices: number[] = [];
 
-	geometry.setAttribute('position', new THREE.Float32BufferAttribute([
-		-narrow, 0, 0, narrow, 0, 0, half, 0, long, -half, 0, long, 0, -narrow, 0, 0, narrow, 0, 0, half, long, 0, -half, long
-	], 3));
-	geometry.setAttribute('share', new THREE.Float32BufferAttribute([1, 1, 0, 0, 1, 1, 0, 0], 1));
-	geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+	turns.forEach(turn => {
+		const first = positions.length / 3;
+
+		for (let i = 0; i <= ConeSides; i++) {
+			const angle = i / ConeSides * Math.PI * 2;
+
+			for (const [radius, away, share] of [[Lantern, 0, 1], [wide / 2, long, 0]]) {
+				const [side, up] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
+
+				positions.push(...down ? [side, -away, up] : [side * Math.cos(turn) + away * Math.sin(turn), up, away * Math.cos(turn) - side * Math.sin(turn)]);
+				shares.push(share);
+			}
+
+			if (i < ConeSides) {
+				const at = first + i * 2;
+
+				indices.push(at, at + 1, at + 2, at + 2, at + 1, at + 3);
+			}
+		}
+	});
+	geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+	geometry.setAttribute('share', new THREE.Float32BufferAttribute(shares, 1));
+	geometry.setIndex(indices);
 
 	const material = new THREE.MeshBasicNodeMaterial();
 
@@ -88,7 +115,7 @@ function buildBeam({long, wide, color}: ShowFile['beam'], strength: any): any {
 	material.blending = THREE.AdditiveBlending;
 	material.fog = false;
 	material.colorNode = vec3(...color as [number, number, number]);
-	material.opacityNode = attribute('share', 'float').pow(1.6).mul(strength);
+	material.opacityNode = attribute('share', 'float').pow(1.6).mul(0.9).add(0.1).mul(strength);
 
 	const mesh = new THREE.Mesh(geometry, material);
 
@@ -108,6 +135,7 @@ export default function createIslandShows(context: ThreeContext): ThreePart {
 	const curtains: any[] = [];
 	const puppets: Record<string, Puppet> = {};
 	const light = uniform(0);
+	const spots: any[] = [];
 	let file: ShowFile = null;
 	let beam: any = null;
 	let state: 'gone' | 'loading' | 'there' = 'gone';
@@ -144,9 +172,18 @@ export default function createIslandShows(context: ThreeContext): ThreePart {
 			stage.add(puppets[name].group);
 		}
 
-		beam = buildBeam(shows.beam, light);
+		beam = buildCones(shows.beam, light, [0, Math.PI]);
 		beam.position.set(shows.beam.at[0], shows.beam.at[1], shows.beam.at[2]);
 		ground.add(beam);
+
+		for (const {at, color} of shows.spots.lamps) {
+			const spot = buildCones({...shows.spots, color}, uniform(SpotStrength), [0], true);
+
+			spot.position.set(at[0], at[1], at[2]);
+			spots.push(spot);
+			ground.add(spot);
+		}
+
 		await context.warmup.prepare(ground);
 		context.world.add(ground);
 		file = shows;
@@ -208,7 +245,7 @@ export default function createIslandShows(context: ThreeContext): ThreePart {
 				stage.clear();
 				ground.clear();
 				ground.add(stage);
-				curtains.length = 0;
+				curtains.length = spots.length = 0;
 			});
 		}
 
@@ -220,7 +257,8 @@ export default function createIslandShows(context: ThreeContext): ThreePart {
 
 		const {puppets: show, beam: {at, turns, seen}} = file;
 		const away = Math.hypot(me.x - show.at[0], me.z - show.at[2]);
-		const isOn = isOut(show, getHour(systemManager.getSystem(UISystem).mapTime));
+		const hour = getHour(systemManager.getSystem(UISystem).mapTime);
+		const isOn = isOut(show, hour);
 
 		stage.visible = away < StageWithin;
 
@@ -236,6 +274,15 @@ export default function createIslandShows(context: ThreeContext): ThreePart {
 		beam.visible = lanternLight.value > 0.03 && Math.hypot(me.x - at[0], me.z - at[2]) < seen;
 		light.value = lanternLight.value * Strength;
 		beam.rotation.y = Date.now() / 1000 * turns % 1 * Math.PI * 2;
+
+		const areSpotsOn = isOut(file.spots, hour) && Math.hypot(me.x - file.spots.lamps[0].at[0], me.z - file.spots.lamps[0].at[2]) < SpotsWithin;
+
+		spots.forEach((spot, i) => {
+			const seconds = performance.now() / 1000;
+
+			spot.visible = areSpotsOn;
+			spot.rotation.set(Math.cos(seconds * 0.9 + i * 2.1) * Swing, 0, Math.sin(seconds * SwingBeat + i * 2.1) * Swing);
+		});
 	};
 
 	return {update};

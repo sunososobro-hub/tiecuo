@@ -132,7 +132,7 @@ export default class PlayPanel {
 		this.choose = choose;
 		this.buttons = this.choices.map(([choice, label], i) => {
 			const button = this.createButton(isTouch() ? label : `${i + 1} ${label}`, () => this.pick(choice),
-				Button + 'touch-action:none;' + (choices.length > 5 ? 'min-height:36px;' : ''));
+				Button + 'touch-action:none;' + (choices.length > 5 ? 'min-height:34px;' : ''));
 
 			button.dataset.worship = choice;
 			return button;

@@ -1090,7 +1090,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private clickEvent(e: MouseEvent): void {
 		if (this.walkState !== 'placing') {
 			// ?debug: a click shows the material of the ground (#458), and the mouse stays free for the next one
-			if (!pickMode.isOn) {
+			// nor does a finger take it (#1194): the click that follows one on a button that has gone lands on the picture
+			if (!pickMode.isOn && (e as PointerEvent).pointerType !== 'touch') {
 				this.lockPointer();
 			}
 		} else if (Math.hypot(e.clientX - this.pressPoint.x, e.clientY - this.pressPoint.y) <= ClickSlop) {

@@ -27,7 +27,7 @@ import {addTrack, setOwnSpot} from "../../lib/game/whereabouts";
 import {HuntKey} from "../../lib/game/island";
 import FindRide from "../world/story/FindRide";
 import BendSign from "../world/story/BendSign";
-import RideGuide from "../vehicles/rideGuide";
+import type RideGuide from "../vehicles/rideGuide";
 import {getRideHelpLevel} from "../rideHelpChoice";
 import {HelpLevel, RideHelp} from "../../lib/game/rideHelp";
 import SceneSystem from "./SceneSystem";
@@ -132,6 +132,8 @@ export default class RideSystem extends System {
 	private readout: HTMLElement = null;
 	/** The road ahead and the help in its bends, on what `rideHelp.kinds` names (#1408) */
 	private guide: RideGuide = null;
+	/** Fetched when somebody first gets on one that has it: most never ride */
+	private guideKit: typeof RideGuide = null;
 	private bendSign: BendSign = null;
 	/** Taken by whoever draws them */
 	public readonly effects: DriveEffect[] = [];
@@ -381,14 +383,37 @@ export default class RideSystem extends System {
 				this.feel(owned, input, hit, seconds);
 			}
 		};
-		const street = this.systemManager.getSystem(StreetSystem);
-		this.guide = RideHelp.kinds.includes(owned.vehicle.type) ? new RideGuide(() => street.nearLanes.map(({road}) => road), this.ride.scale) : null;
+		this.guide = null;
+
+		if (RideHelp.kinds.includes(owned.vehicle.type)) {
+			this.takeGuide(this.ride);
+		}
+
 		this.sounds.prepare();
 
 		this.sounds.start(getVehicleEngineKind(owned.vehicle.type, owned.vehicle.kind));
 
 		this.findObstacles();
 		controls.getIn(this.ride);
+	}
+
+	private takeGuide(ride: Ride): void {
+		if (this.guideKit) {
+			const street = this.systemManager.getSystem(StreetSystem);
+
+			this.guide = new this.guideKit(() => street.nearLanes.map(({road}) => road), ride.scale);
+
+			return;
+		}
+
+		import('../vehicles/rideGuide').then(({default: kit}) => {
+			this.guideKit = kit;
+
+			// still the same ride
+			if (this.ride === ride && this.current) {
+				this.takeGuide(ride);
+			}
+		}).catch(e => console.warn('No help in the bends: it could not be fetched', e));
 	}
 
 	/** How deep a circle is in the vehicles around the one that is driven, or was until now */

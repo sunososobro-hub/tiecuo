@@ -17,6 +17,7 @@ if (E.MOTO_TYPE) {
 	}, [E.MOTO_TYPE, [route[0], route[3]]]);
 }
 await p.waitForFunction(() => window.gameSystems?.ride?.driven, null, {timeout: 600000});
+await p.waitForFunction(() => window.gameSystems.ride.driven.vehicle.type !== 'moto' || !('guideKit' in window.gameSystems.ride) || window.gameSystems.ride.guide, null, {timeout: 60000});
 await p.evaluate(({route, stops, keys, every, hold, race, carry, level}) => {
 	const {ride, controls, street, terrain} = window.gameSystems, nav = controls.freeNavigator, {state, spec, scale} = nav.ride, R = 20037508.342789244;
 	const toMap = ([lat, lon]) => ({x: Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, z: lon / 180 * R});

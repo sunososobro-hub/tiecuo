@@ -9,6 +9,8 @@
 const E = process.env, {readFileSync, writeFileSync} = await import('node:fs');
 const route = JSON.parse(readFileSync(E.MOTO_ROUTE || 'tools/moto-route.json', 'utf8'));
 await p.waitForFunction(() => window.gameSystems?.ride?.driven && window.gameSystems.street.nearLanes.length, null, {timeout: 600000});
+// it comes a moment after one is in the saddle; an older build has none
+await p.waitForFunction(() => !('guideKit' in window.gameSystems.ride) || window.gameSystems.ride.guide, null, {timeout: 60000});
 // the game keeps its `bends` to itself: the same file once more
 await p.evaluate(code => { window.bends = new Function(code + '; return {traceRoad, findOnRoad, getNextBend};')(); }, readFileSync('partmoor/bends/bends.js', 'utf8').replace(/^export /gm, ''));
 await p.evaluate(({route, levels, runs, late, hands, most, fast}) => {

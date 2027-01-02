@@ -19,7 +19,7 @@ const Overgrown = [45, 75];
 const TownFrom = -100;
 const NoRock = [90, 100];
 /** Leaves seen from the side are greener than the grass of a plain from above: what its color is multiplied with */
-const Turf = [0.97, 1.05, 0.68];
+const Turf = [0.85, 1.02, 0.6];
 
 /** From the pivot */
 const middle = uniform(new THREE.Vector2(1e7, 1e7)).setGroup(renderGroup);

@@ -6,6 +6,7 @@ import type {BuildingPiece, PartHouseSize} from './buildings.js';
 import type {ChoiceName} from './materials.js';
 import type {SettlementMap} from './settlement.js';
 import type {Earthworks, GetHeights, GroundPoint} from './earthworks.js';
+import type {Parks} from './places.js';
 import type {OMBBResult, VectorFeatureCollection, VectorNode, VectorPolyline} from './vector.js';
 
 /** What lies on the ground, or stands on it as a fence, a hedge or a wall. Which picture that is stays with the game */
@@ -116,6 +117,22 @@ export interface BarrierGapRules {
 	isLowBridge: (line: VectorPolyline) => boolean;
 }
 
+/** Which crossings `mappedCrossings` paints (docs/geometry.md, #172). Meters, if nothing else is said. What is left out is as said here */
+export interface CrossingRules {
+	/** From the middle line of a paved road: a crossing further away is not on it (1.5) */
+	onRoad: number;
+	/** From the edge of a junction to the middle of a crossing that belongs to it. Further on it has a stop line on both sides (25) */
+	junctionReach: number;
+	/** Two of them on one road, no further apart than this, are one (5) */
+	samePlace: number;
+	/** Degrees. Where the line people walk on is more aslant than this, the crossing goes straight over the road (30) */
+	greatestSkew: number;
+	/** 0 to 1: with a smaller share of its crossings on the map, a junction still gets the others by rule. 0: never (0.3) */
+	leastShare: number;
+	/** 1 driveways, 2 streets, 3 big roads: from here up a crossing is painted also where the map does not say whether it is (2) */
+	unsaidRank: number;
+}
+
 export interface MapObjects {
 	/** What the map has as single points: trees, benches, bus stops... turned to the nearest path */
 	points: TilePart<Thing>;
@@ -211,6 +228,8 @@ export interface StreetOptions {
 	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
 	/** Of the units of the tile: nothing is stood there. `isFace` of the earthworks keeps poles, pots and scooters off the faces cut behind houses (#120) */
 	isFace?: ((x: number, z: number) => boolean) | null;
+	/** Those of `createParks`: no scooters, street trees, pots, weeds or things of a sidewalk in them, and no concrete before houses. Utility poles and lights stay (#173) */
+	parks?: Pick<Parks, 'outlines' | 'isInside'> | null;
 	/**
 	 * What kind of place this is, from `getSettlement` (#162). Where it is no town there are no sidewalks, red lines and drain covers, and the poles are
 	 * 'plainPole' and 'plainPoleTransformer', which the game needs models for. Left out: everything is a town, as it always was
@@ -571,19 +590,27 @@ export declare function getStairDefaults(): StairRules;
 /** How high one stands on the stairs of a tile at a place in it, null beside them. Of two over each other the higher one */
 export declare function createStairFinder(stands: Float32Array): (x: number, z: number) => number | null;
 
-/** Corners, junctions, painted lines, dividers and kerbs of the roads of a town. `mappedPaint`: how `kerbPaint` of the map is laid, where it is there */
+/**
+ * Corners, junctions, painted lines, dividers and kerbs of the roads of a town. `mappedCrossings`: people cross where `crossings` of the map
+ * says (the reader gives them with `extras: ['crossings']`; their nodes have to be moved like all others), and only junctions without any
+ * get them by rule (#172). Without it, and where the map has none, all are made up by rule. Give `createLaneGraph` the same.
+ * `mappedPaint`: how `kerbPaint` of the map is laid, where it is there
+ */
 export declare function createRoadSurface(options: {
-	map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers; mappedPaint?: MappedPaintOptions;
+	map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers; mappedCrossings?: boolean | Partial<CrossingRules>;
+	mappedPaint?: MappedPaintOptions;
 }): RoadSurface;
 /** What a town in Taiwan has along its roads: sidewalks, red lines, drains, poles, lights, trees, pots, weeds and parked scooters */
 export declare function createStreet(options: StreetOptions): TilePart<GroundPiece | GroundMask | Thing>;
 
 /**
  * The lanes of the hard-paved roads and the ways from one to another, as the arrows and lines of `createRoadSurface` tell them. Without
- * motorways, unless they are asked for. Nothing is worked out before it is asked for. `drivesLeft`: traffic on the left
+ * motorways, unless they are asked for. Nothing is worked out before it is asked for. `drivesLeft`: traffic on the left. `mappedCrossings`:
+ * as the road surface was given it. Lanes end at the stop lines of junctions; they run on through a crossing between two junctions
  */
 export declare function createLaneGraph(options: {
-	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>; scale: number; drivesLeft?: boolean; motorways?: boolean | MotorwayLanes;
+	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines' | 'crossings'>; scale: number; drivesLeft?: boolean; motorways?: boolean | MotorwayLanes;
+	mappedCrossings?: boolean | Partial<CrossingRules>;
 }): LaneGraph;
 /** Motorways and ramps in the lane graph. Sizes in meters */
 export interface MotorwayLanes {

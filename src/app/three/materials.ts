@@ -35,6 +35,7 @@ import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
+import {getCloseGround, getCloseLand} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
@@ -467,10 +468,7 @@ export default class MapMaterials {
 				return mix(mix(at(0, 0), at(1, 0), share.x), mix(at(0, 1), at(1, 1), share.x), share.y);
 			};
 
-			// Share the existing named noise function with the other terrain layers.
-			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
-				ground, land: land.texture, grass: grass.texture, usage, groundGrime
-			}, {
+			const soil: PartmoorSoilProfile = {
 				damp: [0.39, 0.30, 0.215], dry: [0.53, 0.44, 0.33],
 				leaf: [0.32, 0.37, 0.215], straw: [0.47, 0.435, 0.27],
 				gravel: [0.46, 0.43, 0.37], paving: YardPaving,
@@ -478,7 +476,22 @@ export default class MapMaterials {
 				bladeLayer: 4, bladeSize: 2, stoneLayer: 6, stoneSize: 2.2,
 				slabLayer: 0, slabSize: 3, soilNormal: 3, grassNormal: 1, grassSize: 4,
 				joints: YardJoints, cover: 0.85, stoneMix: 0.58, earthMix: 0.82, coarseMix: 0.46, grime: MaterialScale.terrain.grime
-			}, {groundHash, groundNoise, groundTexture, groundYard});
+			};
+			// Share the existing named noise function with the other terrain layers.
+			const noises = {groundHash, groundNoise, groundTexture, groundYard};
+			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
+				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), this.snow.getAmountNode(vPlace, vHeight))
+			)}, soil, noises);
+			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
+				...input, land: land.texture, grass: grass.texture, usage, groundGrime
+			}, soil, noises);
+			/** How much of the bare earth is left to see: paving lies on it, then what follows here */
+			const seen = close && smoothstep(0.45, 0.8, reached).oneMinus().toVar();
+
+			if (close) {
+				color.mulAssign(mix(vec3(1), close.color, seen));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), close.water.mul(seen)));
+			}
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
 
@@ -522,6 +535,13 @@ export default class MapMaterials {
 			const up = slopeToNormal(vSlope).toVar();
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
 			const roughness = float(0.9).toVar();
+
+			if (close) {
+				seen.mulAssign(bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(meadow ? meadow.amount.oneMinus() : 1));
+				normal.assign(tilt(normal, close.slope.mul(seen).negate()));
+				roughness.assign(mix(roughness, close.wetRoughness(roughness), seen));
+			}
+
 			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
 
 			forest.amount = forest.amount.mul(snow.oneMinus());
@@ -825,7 +845,16 @@ export default class MapMaterials {
 
 			const color = picture.color.rgb.toVar();
 			const roughness = picture.mask.x.toVar();
+			const close = getCloseGround(select(isFringe, id.sub(FringeFlag), id), place, {
+				place: vPlace, slope: vSlope, view, getCover: () => this.snow.getAmountNode(vPlace, vHeight)
+			});
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
+
+			if (close) {
+				color.mulAssign(close.color);
+				normal.assign(tilt(mix(normal, up, close.water), close.slope.negate()));
+				roughness.assign(close.wetRoughness(roughness));
+			}
 
 			If(isHarbour(id), () => {
 				const floor = getHarbourFloor(

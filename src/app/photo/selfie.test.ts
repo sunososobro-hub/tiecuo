@@ -138,7 +138,7 @@ test('no line of photo mode sends anything, and the report takes the canvas of t
 		const found = code.match(/sendBeacon|XMLHttpRequest|WebSocket|RTCPeerConnection|MediaRecorder|indexedDB|localStorage|createReport|\bfetch\([^)]*/g) ?? [];
 
 		// the files of the model come, nothing goes: no method, no body
-		expect([file, found]).toEqual([file, file.endsWith('cutout.js') ? ['fetch(root + name, { integrity: hashes[name], credentials: \'omit\', referrerPolicy: \'no-referrer\' }'] : []]);
+		expect([file, found]).toEqual([file, file.endsWith('cutout.js') ? ['fetch(root+name,{integrity:hashes[name],credentials:\'omit\',referrerPolicy:\'no-referrer\'}'] : []]);
 	}
 
 	expect(fs.readFileSync('src/app/screenshot.ts', 'utf8').match(/getElementById\('\w+'\)/g)).toEqual(['getElementById(\'canvas\')', 'getElementById(\'canvas\')']);

@@ -767,6 +767,18 @@
   "url": "/textures/surfaces/concrete_mask.webp",
   "type": "image"
  },
+ "quayConcreteDiffuse": {
+  "url": "/textures/surfaces/concrete_aged_diffuse.webp",
+  "type": "image"
+ },
+ "quayConcreteNormal": {
+  "url": "/textures/surfaces/concrete_aged_normal.webp",
+  "type": "image"
+ },
+ "quayConcreteMask": {
+  "url": "/textures/surfaces/concrete_aged_mask.webp",
+  "type": "image"
+ },
  "weedySoilDiffuse": {
   "url": "/textures/surfaces/weedy_soil_diffuse.webp",
   "type": "image"

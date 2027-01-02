@@ -532,6 +532,17 @@ interface PartmoorDrivePad {
 	destroy(): void;
 }
 
+/** partmoor's `device`: what the browser tells; what it keeps to itself is undefined */
+interface PartmoorDeviceFacts {
+	/** A finger is the main pointer */
+	isPhone: boolean;
+	/** Gigabytes, at the most 8 */
+	memory?: number;
+	cores?: number;
+	/** Side of the largest picture the graphics card takes */
+	largestPicture?: number;
+}
+
 declare const Partmoor: {
 	/** How far the last start got (`startlog`), see app/startRecord.ts */
 	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
@@ -545,6 +556,9 @@ declare const Partmoor: {
 		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
 	};
 	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
+	/** What this device can take (`device`), see app/device.ts */
+	classifyDevice(facts: PartmoorDeviceFacts, options?: {memory?: number; cores?: number; picture?: number}): 'weak' | 'medium' | 'computer';
+	readDevice(options?: {memory?: number}): PartmoorDeviceFacts;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -581,6 +595,11 @@ declare const Partmoor: {
 		groundGrime(at: any, strength: any, look?: Record<string, any>): any;
 	};
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
+	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
+	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
+	};
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},

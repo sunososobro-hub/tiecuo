@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "fae8fe8b124bc1e5",
+  "build": "02bc31d67d9f9243",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -54,6 +54,7 @@
     "createPowerlines",
     "createRoadSpace",
     "createRoadSurface",
+    "createRoadWalls",
     "createSeaWalls",
     "createShoreGround",
     "createSnowMap",
@@ -114,7 +115,11 @@
     "getReach",
     "getRoadBridges",
     "getRoadStrips",
+    "getRoadWallDefaults",
     "getSeaWallTypes",
+    "getSettlement",
+    "getSettlementDefaults",
+    "getSettlementTilesToAsk",
     "getShoreMarks",
     "getShoreOnTile",
     "getSnowAmount",
@@ -124,6 +129,7 @@
     "getSurroundings",
     "getTilesToAsk",
     "getToneSources",
+    "getVillageDefaults",
     "getWaterMap",
     "getYearlyRain",
     "harbourRoadRule",
@@ -176,9 +182,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 674658,
-      "gzip": 241703,
-      "sha256": "6c6e6e5d7ba81673dbb80e36be7a6fc4662b77086a8429a8ddad8c4e723853cd"
+      "bytes": 691305,
+      "gzip": 248134,
+      "sha256": "9f1798c716e6f7374d0c7d918f5f9b7f1e3fe267baaa84bfed1b2e5147873511"
     },
     "loader.js": {
       "bytes": 8946,
@@ -201,9 +207,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 21456,
-      "gzip": 7295,
-      "sha256": "088fca937812c81ef815de4a8d31bde5a4f845dd522001ea28cf4c9f70b364e8"
+      "bytes": 25374,
+      "gzip": 8503,
+      "sha256": "e4641252e13adf3a7c805687ae17af5c488dd5c98c477e9232c1b74796bcb148"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -226,9 +232,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 772,
-      "gzip": 306,
-      "sha256": "c6242a67a6039fdd7ef958b04c152b5fb750dc44d56f0ebae544f8fa3fd50fdb"
+      "bytes": 802,
+      "gzip": 310,
+      "sha256": "a967fd76b33dab00e8dfc3dc34917f5d823e70cef4c23bca8b854f475139e152"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -279,6 +285,11 @@
       "bytes": 903,
       "gzip": 445,
       "sha256": "d85f31940278eceb7af93842e18dff1b7c451fcbb4d346ccb2865afc05f79a2f"
+    },
+    "settlement.d.ts": {
+      "bytes": 3667,
+      "gzip": 1463,
+      "sha256": "8884c8502882caf1a5afb7f22323c3f017d9714646373e2ce97f27dbfc58df8a"
     }
   }
 }

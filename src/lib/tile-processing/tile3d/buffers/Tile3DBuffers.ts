@@ -94,6 +94,8 @@ export default interface Tile3DBuffers {
 	sea?: Uint8Array | null;
 	/** See `solidWalls.ts` */
 	seaWalls?: Float32Array | null;
+	/** On top of the walls beside roads (mapmoor#162), see `app/controls/ledges.ts` */
+	ledges?: Float32Array | null;
 	/** See mapmoor's bridges.d.ts */
 	bridges: Float32Array | null;
 	/** See `fittings.ts`. On the page only: they come after the tile */

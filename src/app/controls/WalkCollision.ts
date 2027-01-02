@@ -60,7 +60,7 @@ const TrunkBox = [0.2, 0.2, 4] as const;
 const AcaciaBox = [0.25, 0.25, 3] as const;
 /** The cones can be walked over */
 const Boxes: Record<string, readonly [number, number, number]> = {
-	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox,
+	utilityPole: PoleBox, plainPole: PoleBox, plainPoleTransformer: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox,
 	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
 };
 /** Farther than this from a building nothing stands in the way of its door, in meters */

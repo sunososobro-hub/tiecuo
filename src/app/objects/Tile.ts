@@ -150,6 +150,7 @@ export default class Tile extends Object3D {
 	public sea: Uint8Array = null;
 	/** The walls against the sea that nobody gets through (`solidWalls.ts`) */
 	public seaWalls: Float32Array = null;
+	public ledges: Float32Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
 	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does, and until it is worked out */
@@ -215,6 +216,7 @@ export default class Tile extends Object3D {
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
 		this.seaWalls = buffers.seaWalls ?? null;
+		this.ledges = buffers.ledges ?? null;
 		this.bridges = buffers.bridges;
 		buffers.fittings?.then(fittings => this.fittings = fittings);
 

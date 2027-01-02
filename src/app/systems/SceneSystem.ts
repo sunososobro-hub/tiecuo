@@ -42,7 +42,7 @@ import loadLitter, {LitterNames, QuayFittingNames} from "~/app/world/street/load
 
 const GenericModels: Tile3DInstanceType[] = [
 	'adColumn', 'transmissionTower', 'hydrant', 'trackedCrane', 'towerCrane', 'bench', 'picnicTable', 'busStop',
-	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'flowerPot',
+	'windTurbine', 'memorial', 'statueSmall', 'statueBig', 'sculpture', 'shrubbery', 'utilityPole', 'plainPole', 'plainPoleTransformer', 'riverRocks', 'riverRocksFar', 'tetrapod', 'seaRock', 'seaRockFar', 'flowerPot',
 	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 

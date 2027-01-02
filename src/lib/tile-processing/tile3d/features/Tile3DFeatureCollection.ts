@@ -37,6 +37,8 @@ export default interface Tile3DFeatureCollection {
 	sea?: Uint8Array;
 	/** See `solidWalls.ts` */
 	seaWalls?: Float32Array;
+	/** On top of the walls beside roads (mapmoor#162), see `app/controls/ledges.ts` */
+	ledges?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
 	/** Works out what hangs on the plain blocks, see `fittings.ts`: takes a while, and nobody waits for it. Null where nothing does */

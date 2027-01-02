@@ -51,6 +51,8 @@ export interface Tile3DProviderParams {
 	footbridges?: FootbridgeRules;
 	/** Trees along roads are smaller ones, with their leaves above people's heads (#1301). Without it all trees are alike */
 	streetTrees?: StreetTreeRules;
+	/** Roads through villages (mapmoor#162); null or left out: all are those of a town */
+	villageRoads?: VillageRoadRules | null;
 	/** Windows, cages and tanks on the plain blocks of the map (#1330); null or left out for none */
 	fittings?: FittingRules | null;
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
@@ -62,6 +64,7 @@ export interface Tile3DProviderParams {
 import {getSeaCells} from "~/lib/scenery/sea";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
+import {buildRoadWalls, getSettlementOptions, type VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
@@ -94,6 +97,9 @@ const Around = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1
  * also on to the head of a narrow mole where the map has none
  */
 const SeaWallOptions = {extend: true};
+
+/** Lower ones one climbs over anyway. Meters */
+const LowestRoadWall = 0.5;
 
 /** Meters the model of a wire is long; `scaleX` of one says how many of it the wire is (mapmoor's `createPowerlines`) */
 const WireLength = 50;
@@ -145,7 +151,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isTaiwan) {
 			judged = await judgeTile(vectorTile, this.vectorProvider, x, y, zoom,
-				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom));
+				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom),
+				this.params.villageRoads && getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)));
 			vectorTile.polylines = judged.polylines;
 			vectorTile.areas = vectorTile.areas.concat(judged.quays);
 		}
@@ -252,6 +259,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
 		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true});
+		// No town everywhere: what stands along a road goes by that (mapmoor#162)
+		const roadside = {settlement: judged?.settlement ?? null, village: this.params.villageRoads?.village};
 		const handlers: Handler[] = [
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
@@ -266,7 +275,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 					isGroundCut: earthworks !== null
 				}
 			})),
-			new PartHandler(map.createPowerlines({map: drawn, scale})),
+			new PartHandler(map.createPowerlines({map: drawn, scale, ...roadside})),
 			// How much of a town a bank is goes by the buildings that are drawn
 			new PartHandler(map.createShoreGround({
 				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers,
@@ -287,7 +296,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 					isGroundCut: earthworks !== null
 				})),
 				new PartHandler(map.createStreet({
-					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore,
+					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore, ...roadside,
 					// no scooter and no pole on the face cut behind a house (mapmoor#120)
 					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
@@ -329,6 +338,20 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (seaWalls) {
 			collection.hugging.push(toBox(hangWalls(seaWalls.walls)));
 			collection.seaWalls = await getSolidWalls(seaWalls.faces, scale, heightPromise);
+		}
+
+		// The hill beside a road through a village is held by a wall, with grass on top (mapmoor#162)
+		const roadWalls = judged?.settlement ? await buildRoadWalls(
+			this.params.villageRoads, vectorTile, judged.settlement, scale, heightPromise, collection.instances.filter(({instanceType}) => !Plants.includes(instanceType) && !/^(wire|house|shopSign)/.test(instanceType))
+		) : null;
+
+		if (roadWalls) {
+			const faces = await getSolidWalls(roadWalls.faces, scale, heightPromise, LowestRoadWall);
+
+			collection.hugging.push(toBox(hangWalls(roadWalls.walls)));
+			collection.seaWalls = mergeTypedArrays(Float32Array, [collection.seaWalls, faces].filter(Boolean));
+			collection.ledges = roadWalls.ledges;
+			collection.instances.push(...<typeof collection.instances>roadWalls.plants);
 		}
 
 		if (hooks.isBare) {

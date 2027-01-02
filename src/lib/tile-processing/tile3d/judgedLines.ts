@@ -5,6 +5,7 @@ import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import getMapmoor from "~/lib/mapmoor";
 import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
+import type {SettlementMap, SettlementOptions} from "../../../../mapmoor/settlement";
 
 // What the lines and the bare ground of a tile really are, by what lies around them (mapmoor#43, mapmoor#78): a "stream" between houses is a
 // ditch, a "path" out in the land is bare earth, a "service" road on a mole is a part of its concrete. The rules are in mapmoor,
@@ -47,6 +48,8 @@ export interface JudgedTile {
 	quays: VectorArea[];
 	/** For `layQuays` too: what it does with the wedges left between a quay and a road (mapmoor#152) */
 	rules: Rule[];
+	/** Town, village or neither, for what stands along the roads (mapmoor#162); null where the game does not ask */
+	settlement: SettlementMap | null;
 	/** @param map as it is drawn: nothing is laid on what it has. isShore: of a place in units of the tile */
 	getShingle(map: Pick<VectorFeatureCollection, 'areas' | 'polylines'>, isShore: (x: number, z: number) => boolean): VectorArea[];
 }
@@ -57,9 +60,10 @@ export interface JudgedTile {
  */
 export default async function judgeTile(
 	map: VectorFeatureCollection, provider: Pick<VectorReader, 'getFeaturesOfTypes'>,
-	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
+	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void,
+	settlements: SettlementOptions | null = null
 ): Promise<JudgedTile> {
-	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
+	const {getSettlement, getSettlementTilesToAsk, getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
 	const {own: ownRules, shore} = getRules();
 	const own = getSurroundings(map);
 
@@ -88,12 +92,18 @@ export default async function judgeTile(
 		return surroundings;
 	};
 
-	const asked = await Promise.all(getTilesToAsk(own, y, [...ownRules, ...shore])
+	const forLines = getTilesToAsk(own, y, [...ownRules, ...shore]);
+	const forSettlement = settlements ? getSettlementTilesToAsk(own, y, settlements) : [];
+	const isSame = ([ax, ay]: [number, number], [bx, by]: [number, number]): boolean => ax === bx && ay === by;
+	const all = await Promise.all([...forLines, ...forSettlement.filter(tile => !forLines.some(other => isSame(tile, other)))]
 		.map(async ([dx, dy]) => ({dx, dy, surroundings: await read(x + dx, y + dy)})));
-	const around = asked.filter(({surroundings}) => surroundings !== null);
+	const known = all.filter(({surroundings}) => surroundings !== null);
+	// The lines are judged by those they asked for: with more of them it would only take longer
+	const around = known.filter(({dx, dy}) => forLines.some(tile => isSame(tile, [dx, dy])));
 
 	return {
 		rules: ownRules,
+		settlement: settlements && getSettlement({own, around: known, tileY: y, ...settlements}),
 		polylines: <VectorPolyline[]>typeLines(map, y, around, {own, rules: ownRules, choices: getGroundChoices()}),
 		quays: <VectorArea[]>typeGround(map, y, around, {own, rules: ownRules}),
 		getShingle: (drawn, isShore) => <VectorArea[]>typeGround(drawn, y, around, {own, rules: shore, isAllowed: (_, px, pz) => isShore(px, pz)})

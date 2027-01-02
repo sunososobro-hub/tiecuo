@@ -14,6 +14,11 @@ export interface BridgeRules {
 	slope: number;
 	/** Meters: what is shorter in all, with the bridges it hangs together with, is a culvert and stays flat */
 	minLength: number;
+	/**
+	 * OSM ids of ways, roads and paths, whose decks the game brings itself (`own` of `buildBridgeDecks`), as those of a landmark. They are up
+	 * whatever the map says, a ramp it has on the ground too, and have no piece. Give them to the rules of both kinds of bridges
+	 */
+	own?: readonly number[];
 }
 
 /** What people walk and cycle over. `clearance` is that of a boardwalk */
@@ -102,6 +107,11 @@ export interface BuildDecksOptions {
 	isLoaded?: (x: number, z: number) => boolean;
 	/** The footbridges instead of the roads, by these rules */
 	foot?: FootbridgeRules | null;
+	/**
+	 * Decks the game brings itself. They come with the others; paths beside them go as high. With `foot` they do not come, and a footbridge that
+	 * ends at one comes straight down from it
+	 */
+	own?: BridgeSegment[];
 }
 
 /** Finds the decks over a place */
@@ -146,6 +156,10 @@ export declare function getRoadBridges(options: {
 export declare function getFootbridges(options: {
 	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: FootbridgeRules;
 }): Footbridges;
+/** What a deck of the game's own has painted on it: so many lanes, as the roads on the ground have them. The sidewalks are in map units */
+export declare function getLanePaint(options: {
+	lanesForward: number; lanesBackward: number; hasCenterLine?: boolean; walkLeft?: number; walkRight?: number; material: number;
+}): DeckPaint;
 /** Is there an area of water here */
 export declare function isInWater(at: {x: number; y: number}, areas: VectorArea[]): boolean;
 

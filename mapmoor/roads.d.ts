@@ -149,6 +149,8 @@ export interface StreetOptions {
 	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> | null;
 	/** Water and harbours, for the scooters along them; in the units of the tile */
 	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
+	/** Of the units of the tile: nothing is stood there. `isFace` of the earthworks keeps poles, pots and scooters off the faces cut behind houses (#120) */
+	isFace?: ((x: number, z: number) => boolean) | null;
 }
 
 /** Where the carriageways are, for everything that stands on the ground. In meters */

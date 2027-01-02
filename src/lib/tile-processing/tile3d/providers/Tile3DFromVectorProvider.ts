@@ -14,6 +14,7 @@ import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import digTrenches from "~/lib/tile-processing/tile3d/trenches";
+import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -390,11 +391,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+		const driven = hooks.ownDecks ? moveOntoDecks(whole, hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), scale) : whole;
+		const carriageways = Tile3DFromVectorProvider.getRoads(driven, x, y, zoom, line => !!roadBridges?.isRaised(line));
 
 		collection.roads = hooks.packRoads?.(carriageways);
 		// The rules of its lanes are those of Taiwan, as the paint is
-		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale}), carriageways, scale) : null;
 
 		if (isTaiwan && hooks.packParking) {
 			const parking = await this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['parking']);

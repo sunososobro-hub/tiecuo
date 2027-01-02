@@ -7,6 +7,7 @@ import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {packBays} from "~/lib/game/parking";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
+import {getOwnWays, isOnLineLandmark, moveOntoDeck} from "~/lib/scenery/landmarks";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import getMapmoor from "~/lib/mapmoor";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -47,12 +48,15 @@ const packLanes: TileHooks['packLanes'] = (graph, roads, scale) => packCarLanes(
  * @param hasLandmarks the buildings with a model of their own are drawn (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
  * @param line the line it drives, where it is driven: the map's rail along it is left out
+ * @param hasLineLandmarks there are landmarks beside that line, train or not (#1356)
  */
-export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, line: LineData = null): Partial<Tile3DProviderParams> {
+export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, line: LineData = null, hasLineLandmarks: boolean = false): Partial<Tile3DProviderParams> {
 	const sites = [
 		...(hasLandmarks && getLandmarkKey() ? [isOnLandmarkSite] : []),
-		...(hasTrain ? [(x: number, z: number): boolean => isOnStation(x, z)] : [])
+		...(hasTrain ? [(x: number, z: number): boolean => isOnStation(x, z)] : []),
+		...(hasLineLandmarks ? [isOnLineLandmark] : [])
 	];
+	const town = line ? getTown(line) : null;
 
 	return {
 		smoothNormalsAngle: Config.BuildingSmoothNormalsThreshold,
@@ -67,7 +71,11 @@ export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, 
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
+			...(line ? {isReplacedRail: getRail(line), ...town} : {}),
+			...(hasLineLandmarks ? {
+				isBare: (x: number, z: number): boolean => isOnLineLandmark(x, z) || !!town?.isBare(x, z),
+				ownDecks: {ways: getOwnWays(''), moveTo: moveOntoDeck}
+			} : {})
 		}
 	};
 }

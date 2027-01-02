@@ -101,7 +101,7 @@ class WorkerInstance {
 		fittings?: FittingRules | null
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense, hasTrain, line),
+			...getGameParams(isForestDense, hasTrain, line, !!roadBridges?.own?.length),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,

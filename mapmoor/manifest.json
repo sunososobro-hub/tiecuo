@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "c2dbeae6c8a26958",
+  "build": "2ec2362703812780",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -89,7 +89,9 @@
     "getGroundGrid",
     "getGroundMaterials",
     "getHungDecks",
+    "getKeptGround",
     "getLandForm",
+    "getLanePaint",
     "getNeighbourTileTypes",
     "getOccupant",
     "getOccupantRules",
@@ -162,9 +164,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 637097,
-      "gzip": 220721,
-      "sha256": "4a59189a61c5040e13ea4afe5ef9e95106fbda1a95e9b5e411e0679851e32f05"
+      "bytes": 641463,
+      "gzip": 222460,
+      "sha256": "1a4972b2e2d5e5eb7dee2260e71061a12be255c256edbece7661ef6f218049bc"
     },
     "loader.js": {
       "bytes": 8946,
@@ -177,9 +179,9 @@
       "sha256": "9b777220158e9f0ebeab390c2a892b8f7b0e324ef4d11e1872bb34eee2d688ea"
     },
     "earthworks.d.ts": {
-      "bytes": 8633,
-      "gzip": 2944,
-      "sha256": "a5282843fe209b9ee549f805fbfba6b17c86e861980ff386f44e154464d75ca2"
+      "bytes": 9173,
+      "gzip": 3131,
+      "sha256": "04869bda01611f876cca197406b98a77760209e6dabb42af00ae431c3743e3f6"
     },
     "terrain.d.ts": {
       "bytes": 5830,
@@ -187,14 +189,14 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 19613,
-      "gzip": 6699,
-      "sha256": "88d25cd4918014004ceedbaa1bdcb7386335208dfdd6484f7b7215eaf09b60b6"
+      "bytes": 19822,
+      "gzip": 6762,
+      "sha256": "e38fba32bbbad15909600c63472e37d5ebd7c3276be4f8c799e27687d7d3815f"
     },
     "buildings.d.ts": {
-      "bytes": 17978,
-      "gzip": 6159,
-      "sha256": "a8be94d47c654507029acb4fae77a697c11444a8c5a6a44eae7f2886c0e9b5ce"
+      "bytes": 18465,
+      "gzip": 6325,
+      "sha256": "8975d0783b3a04e7ff78c361083b12f22eeb1709263d98b66d3447b1559f6584"
     },
     "shore.d.ts": {
       "bytes": 18457,
@@ -202,9 +204,9 @@
       "sha256": "87602413047498615f27933ecbf4e3fdc19f86d6c73bec286a304fc60aed950b"
     },
     "bridges.d.ts": {
-      "bytes": 8697,
-      "gzip": 3080,
-      "sha256": "5fdb945a1fc76c13b8b89b67c6ee46649110a3e9cd527450023e8929acd22fed"
+      "bytes": 9552,
+      "gzip": 3376,
+      "sha256": "aee940594b1e71379b88b0a4dc0f0c225b0a4ab6598d8152808fa88582d1e7f6"
     },
     "forestRoom.d.ts": {
       "bytes": 1668,

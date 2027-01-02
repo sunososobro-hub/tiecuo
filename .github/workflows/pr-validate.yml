@@ -1,34 +1,27 @@
 name: pr-validate
-# The job "lint-and-typecheck" is the check that main asks for before a merge: do not rename it.
-# "plan" picks the checks by what changed (#1104, tools/checks-plan.js, docs/dev-line.md): a PR to dev gets the quick ones; a push to dev and a PR
-# straight to main get all that main waits for. That job is red unless everything picked passed.
+# The checks of a pull request (docs/dev-line.md). The job "lint-and-typecheck" is the one that main asks for before a merge: do not rename it.
+# "plan" picks the checks by what changed (tools/checks-plan.js); the last job is red unless everything picked passed.
 on:
   pull_request:
-    branches: [main, dev]
-  push:
-    branches: [dev]
 permissions:
   contents: read
 concurrency:
-  # every push to dev has a run of its own and waits for no other (#1278): whichever is green first moves main, which only goes forward (promote.yml)
-  group: pr-validate-${{ github.event_name == 'push' && github.sha || github.ref }}
-  # a newer push to a PR stops the older run; a run on dev may be moving main and is never cut off
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pr-validate-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       checks: ${{ steps.plan.outputs.checks }}
-      builds: ${{ steps.plan.outputs.builds }}
-      gates: ${{ steps.plan.outputs.gates }}
       wanted: ${{ steps.plan.outputs.wanted }}
     steps:
+      - if: github.base_ref == 'dev' && github.head_ref != 'main'
+        run: echo "::error::dev 不再上線（docs/dev-line.md）：把這張 PR 的 base 改成 main，再把 main 併進分支推一次" && exit 1
       # Names of files are enough, not what is in them
       - uses: actions/checkout@v4
         with: { filter: 'blob:none', sparse-checkout: tools }
       - id: plan
-        env: { EVENT: '${{ github.event_name }}', BASE: '${{ github.base_ref }}' }
         run: node tools/checks.mjs
   check:
     needs: plan
@@ -46,79 +39,15 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: ${{ matrix.run }}
-  # Built once for all the gates: this version, and the live one where it is compared with
-  build:
-    needs: plan
-    if: needs.plan.outputs.builds != '[]'
-    name: build ${{ matrix.version }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      matrix:
-        version: ${{ fromJSON(needs.plan.outputs.builds) }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.version == 'live' && 'main' || github.sha }}" }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci && npm run build
-      - uses: actions/upload-artifact@v4
-        with: { name: 'build-${{ matrix.version }}', path: build, retention-days: 3, compression-level: 1, include-hidden-files: true, if-no-files-found: error }
-  # The performance gate (#744), and what is about to go live against what is live, on one machine in turns (#993; docs/perf-gate.md for both):
-  # before main moves up to dev, and for a PR that goes straight to main. A PR to dev may be worse; it then waits on dev.
-  gate:
-    needs: [plan, build]
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.gates) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with: { name: build-next, path: build }
-      - uses: actions/download-artifact@v4
-        if: matrix.live
-        with: { name: build-live, path: live/build }
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
-      - run: |
-          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
-          ${{ matrix.run }}
-      - uses: actions/upload-artifact@v4
-        if: always() && matrix.live
-        with: { name: '${{ matrix.saves }}', path: promotegate, retention-days: 14, if-no-files-found: ignore }
   lint-and-typecheck:
-    needs: [plan, check, build, gate]
+    needs: [plan, check]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # What was picked must be green; what was not must be skipped, and nothing in between. Without a plan nothing passes
+      # What was picked must be green; with nothing picked it must be skipped. Without a plan nothing passes
       - env:
           PLAN: ${{ needs.plan.result }}
-          RAN: ${{ needs.check.result }} ${{ needs.build.result }} ${{ needs.gate.result }}
+          RAN: ${{ needs.check.result }}
           WANTED: ${{ needs.plan.outputs.wanted }}
-        run: echo "plan $PLAN; check, build, gate = $RAN, wanted $WANTED" && test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"
-  # The dev line (#887): after a push to dev, deploy the test site, and move main only when both this check (with the gates in it) and that are green.
-  test-site:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    # Runs go side by side, the test site takes them one by one and in turn. Without the queue the one waiting would be cancelled by the next, and
-    # its run, green in all else, would not move main (#1278)
-    concurrency: { group: test-site, queue: max }
-    uses: ./.github/workflows/deploy.yml
-    secrets: inherit
-  promote:
-    needs: [lint-and-typecheck, test-site]
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    permissions:
-      contents: write
-      actions: read
-    uses: ./.github/workflows/promote.yml
-    with:
-      passed: ${{ needs.lint-and-typecheck.result == 'success' && needs.test-site.result == 'success' }}
-    secrets: inherit
+        run: echo "plan $PLAN; check = $RAN, wanted $WANTED" && test "$PLAN" = success && test -n "$WANTED" && test "$RAN" = "$WANTED"

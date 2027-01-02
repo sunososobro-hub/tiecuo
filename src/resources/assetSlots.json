@@ -190,6 +190,10 @@
 		"railParapetDiffuse": "base/textures/railway/viaduct_parapet_1024_c.webp",
 		"railParapetNormal": "base/textures/railway/viaduct_parapet_1024_n.webp",
 		"railParapetSurface": "base/textures/railway/viaduct_parapet_1024_orm.webp",
+		"castConcreteDiffuse": "base/textures/surface/concrete_formed_1024_c.webp",
+		"castConcreteSmall": "base/textures/surface/concrete_formed_c.webp",
+		"castConcreteNormal": "base/textures/surface/concrete_formed_n.webp",
+		"castConcreteMask": "base/textures/surface/concrete_formed_mask.webp",
 		"stationTileDiffuse": "base/textures/railway/station_wall_tile_1024_c.webp",
 		"stationTileNormal": "base/textures/railway/station_wall_tile_1024_n.webp",
 		"stationTileSurface": "base/textures/railway/station_wall_tile_1024_orm.webp",
@@ -333,6 +337,8 @@
 		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_v3_dead.webp",
 		"grandpaDeadNormal": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp",
 		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp",
-		"templeBell": "base/sfx/battle/gong.mp3"
+		"templeBell": "base/sfx/battle/gong.mp3",
+		"templeCoins": "base/sfx/fight/bowl_clatter.wav",
+		"templeWater": "base/voice/wallman_young/pour_water.mp3"
 	}
 }

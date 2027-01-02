@@ -28,6 +28,7 @@ import createLandmarks from "~/app/three/landmarks";
 import createLineLandmarks from "~/app/three/lineLandmarks";
 import createTemple from "~/app/three/temple";
 import createFolkThings from "~/app/three/folkThings";
+import createIslandPlay from "~/app/three/islandPlay";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
@@ -59,6 +60,8 @@ export interface SkyUniforms {
 	ground: any;
 	/** Height of the land around the camera */
 	base: any;
+	/** What light from sunlit ground makes of something in the open, for materials with `fog: false`: 1 while the whole picture gets it afterwards (#1411) */
+	bounced?: any;
 }
 
 /** What a part of the picture gets to work with */
@@ -149,6 +152,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['街區', createTown],
 	['廟', createTemple],
 	['島上的東西', createFolkThings],
+	['島上的玩法', createIslandPlay],
 	['橋', createBridges],
 	['水溝', createTrenches],
 	// after the ditches, which choose the material of the land too

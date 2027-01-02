@@ -1,6 +1,6 @@
 # 常調參數（#416）
 
-改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `dev`、過關自動上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
+改本倉庫 `src/resources/config.json` 的 `tuning`，合進 `main` 就上線，玩家重新整理就生效。下面說的 `config.json` 都是這一份。
 讀不到、欄位缺漏、不是數字或超出範圍時，用遊戲內建的預設值（`src/lib/game/tuning.ts`）。改內建預設值時，`config.json` 那邊要一起改。
 
 ## 當殭屍的第一口 `tuning.firstBite`（`ahead`～`reachHalf`）和活人跑累 `tuning.winded`（`after`～`ease`）（#860、#918）
@@ -190,7 +190,7 @@
 
 ## 車流 `tuning.traffic`（#526）
 
-改 `config.json` 這四個數字，上線後重新整理頁面就生效。車距越大車越少。山路：路旁 100 公尺內高低差平均超過 35 公尺；高度還沒載到的路先不放車，載到後才決定用哪個車距。
+改 `config.json` 這些數字，上線後重新整理頁面就生效。車距越大車越少。山路：路旁 100 公尺內高低差平均超過 35 公尺；高度還沒載到的路先不放車，載到後才決定用哪個車距。
 
 | 名字 | 做什麼 | 預設 | 範圍 |
 |---|---|---|---|
@@ -200,6 +200,12 @@
 | `motoShare` | 機車裡大型重機佔幾成，市區（#1335） | 0.05 | 0～1 |
 | `motoMountainShare` | 同上，山路 | 0.3 | 0～1 |
 | `parkedShare` | 停車場的格子幾成有車（#1324） | 0.45 | 0～1 |
+| `motorwaySpacing` | 國道和匝道幾公尺一輛，山區也一樣（#1438） | 45 | 15～5000 |
+| `motorwaySpeed` | 國道主線的車速，公尺／秒（26.4 是時速 95）；每台上下差 5% | 26.4 | 8～40 |
+| `rampSpeed` | 匝道的車速，公尺／秒（13.9 是時速 50） | 13.9 | 5～30 |
+| `heavyPace` | 6 公尺以上的大車開到上面車速的幾成 | 0.87 | 0.3～1 |
+| `motorwayBrake` | 國道的車煞車多用力，公尺／秒²；越小越早開始煞 | 5 | 2～10 |
+| `motorwayGap` | 國道跟車離前車幾秒 | 0.9 | 0.3～4 |
 
 ## 光影 `tuning.light`
 
@@ -264,6 +270,43 @@
 	}
 }
 ```
+
+## 水泥色調 `tones`（#1395）
+
+在 `config.json` 最外層，跟著網站打包，改了要部署。水泥的顏色分三層，每層只有一份，最後相乘：
+
+| 層 | 是什麼 | 在哪改 |
+|---|---|---|
+| 1 基底 | 水泥本來的顏色 | `materials.quay`、`quayWall`、`seaWall`（上面「港口的舊水泥」） |
+| 2 環境 | 背光、離水近、多雨的牆深而偏橄欖，向陽的淺而偏暖；這個港的地從衛星看有多亮。全自動 | `tones.walls`、`rain`、`shore`、`seen` |
+| 3 地區 | 自動算不像的地方才加一行 | `tones.regions` |
+
+### 要改某一區的色調，改哪一行
+在 `regions` 加一行（或改那一行），一區一行：
+
+```json
+{"name": "綠島", "places": [[22.66, 121.49, 5]], "fade": 2, "concrete": {"light": 0.95, "warm": 0.2, "damp": 1.1}}
+```
+
+- `places`：一個或好幾個圓，`[緯度, 經度, 半徑公里]`；不寫就是全台。`fade`：圓外幾公里內漸漸變回沒有（至少 0.5），所以看不到一條線。
+- `concrete`：三個都是倍率或偏移，不寫就不變。`light` 亮暗（1 不變）；`warm` 冷暖（0 不變，1 偏紅黃、-1 偏藍，各 15%）；`damp` 牆多潮（1 不變，越大越深越橄欖）。
+- 重疊的區會相乘。第一行「全台預設」是 1、0、1，改它就是全台一起改。
+- 別種地面（柏油、磚、土）以後也寫在同一行，例如加 `"asphalt": {…}`：在 `src/lib/game/groundTones.ts` 的 `ToneKinds` 加名字，在畫那種地面的地方乘上 `tones.read('asphalt', 位置)`，不另外做表。
+
+### 其他數字
+
+| 名字 | 做什麼 | 現在 |
+|---|---|---|
+| `on` | 總開關。`false`：畫面跟沒有這一層時一樣 | `true` |
+| `walls.on` | 牆的潮濕舊色（partmoor `concreteWall` 的 `damp`） | `true` |
+| `walls.sunSide` | 太陽大多在哪一邊，[北, 東] | `[-1, 0]`，南邊 |
+| `walls.sea` `quay` `retaining` `ditch` | 海堤、碼頭牆、擋土牆、水溝壁。`damp` 多潮（0～1）、`strength` 看得出幾成（0～1，0 不進著色器）、`light` 乾淨時的亮度倍率 | 見設定檔 |
+| `rain` | 多雨的地方更潮：（年雨量 ÷ `usual` 毫米）的 `strength` 次方，限在 `least`～`most` | 2000、0.5、0.8～1.15 |
+| `shore` | 海邊更潮：貼著海多 `add` 成，到 `reach` 公尺外沒有 | 0.15、600 |
+| `seen` | 港區的地照衛星量到的深淺：`strength` 1 是照實，限在 `least`～`most` | 0.8、0.82～1.1 |
+
+- 四個小節都有自己的 `on`。雨量和衛星的數字在 mapmoor（`docs/tones.md`），這裡只調強弱。衛星只有港區、只有深淺；太小的港量不到，就是預設。
+- 接線在 `src/app/three/GroundTones.ts`：鏡頭附近約 4 公里一張 64×64 的小圖，走遠了重算；同一個地點的值不會變。改 `regions` 不會多編著色器。
 
 ## 高山的雪和裸岩 `highGround`（#1292）
 
@@ -344,6 +387,7 @@
 | `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 
@@ -382,6 +426,10 @@
 | `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
 | `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
 | `form` `formHeight` | 模板留下的水平線：多明顯（手機不畫）、每幾公尺一條 | 0～1、0.2～10 |
+
+### 列車場景的水泥 `materials.trainConcrete`（partmoor `concrete`，#1392）
+
+也是數字本身，意思跟上面同名的一樣；港口的數值改了不影響它。模板接縫和螺桿孔在貼圖裡，所以沒有 `form`；橋墩在陸上，沒有青苔。黑水痕只在直立的面，從每個面的上緣往下。手機只有顏色圖和 `red` `green` `blue`：加上深淺和水痕，柱子佔滿畫面時一格多三成。
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 

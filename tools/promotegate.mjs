@@ -1,5 +1,6 @@
-// The gate before main (issue #993, docs/perf-gate.md): the version about to go live against the one that is live, on the same machine in turns.
-//   LIVE=<checkout of main, built> node tools/promotegate.mjs [out folder]     Run in the new version, built too. Playwright and Chrome as for preview.mjs
+// One version of the game against an older one, on the same machine in turns (issue #993, docs/perf-gate.md). Once a day what is live now against
+// what was live the day before (.github/workflows/daily.yml); the older one is called `live` here.
+//   LIVE=<checkout of the older one, built> node tools/promotegate.mjs [out folder]     Run in the new version, built too. Playwright and Chrome as for preview.mjs
 // Red when anything is worse than live by more than tools/promotegate-compare.js allows: the time of a frame, what a frame draws, the memory, the
 // cost of every swapped model and texture, and their pictures. The sheets, the two views and result.json lie in the out folder.
 // BUILD=<folder> is another build of the new version. MESHMOOR=<checkout> answers for the online library where it cannot be reached.
@@ -14,13 +15,13 @@ import openPictures from './promotegate-pictures.mjs';
 
 const {add, AllowedEnter, AllowedTime, createVerdict, findSwaps, judgePictures, judgeShots, meanOf, median, pairEnters, pairTimes, weigh, withBeside} = createRequire(import.meta.url)('./promotegate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url)), {LIVE, MESHMOOR, ONLY} = process.env;
-if (!LIVE) throw new Error('LIVE=<checkout of main, built>');
+if (!LIVE) throw new Error('LIVE=<checkout of the older one, built>');
 // Another word would measure nothing and pass
 if (ONLY && !['files', 'game', 'enter'].includes(ONLY)) throw new Error(`ONLY=${ONLY}: files, game or enter`);
 const out = path.resolve(process.argv[2] ?? 'promotegate'), builds = {live: path.resolve(LIVE, 'build'), next: path.resolve(process.env.BUILD || path.join(root, 'build'))};
 fs.mkdirSync(out, {recursive: true});
 const readJSON = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-const verdict = createVerdict(readJSON(path.join(root, 'tools/promotegate-accept.json')));
+const verdict = createVerdict();
 
 /** Loads of each version that are timed on the way in */
 const EnterRounds = 5;
@@ -168,14 +169,11 @@ if (!ONLY || ONLY === 'enter') {
 await pictures.close();
 
 const show = value => (Number.isFinite(value) ? +value.toPrecision(4) : '-');
-const table = ['| | live | next | |', '|---|---|---|---|', ...verdict.rows.map(({measure, live, next, isWorse, isAgreed, isNote}) => (
-	`| ${measure} | ${show(live)} | ${show(next)} | ${isNote ? 'not judged' : isAgreed ? 'accepted' : isWorse ? '**worse**' : 'ok'} |`))].join('\n');
+const table = ['| | live | next | |', '|---|---|---|---|', ...verdict.rows.map(({measure, live, next, isWorse, isNote}) => (
+	`| ${measure} | ${show(live)} | ${show(next)} | ${isNote ? 'not judged' : isWorse ? '**worse**' : 'ok'} |`))].join('\n');
 const words = verdict.worse.length ? `**Worse than live:**\n${verdict.worse.map(text => `- ${text}`).join('\n')}` : 'Nothing is worse than live.';
-const told = `${words}\n${verdict.accepted.map(text => `- ${text}\n`).join('')}\n${table}\n`;
+const told = `${words}\n\n${table}\n`;
 console.log(told);
 fs.writeFileSync(path.join(out, 'result.json'), JSON.stringify(verdict, null, '\t'));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Against the live version${ONLY ? `: ${ONLY}` : ''}\n\n${told}\n`);
-if (verdict.worse.length) {
-	console.log('Held on dev: make it cheaper, or let the owner agree and write it in tools/promotegate-accept.json (docs/perf-gate.md).');
-	process.exitCode = 1;
-}
+if (verdict.worse.length) process.exitCode = 1;

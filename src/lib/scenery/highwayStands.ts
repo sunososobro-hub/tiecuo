@@ -246,8 +246,8 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 
 	yield;
 
-	/** The edges of the road that runs through a place that way */
-	const findSides = (x: number, z: number, way: Vector): [left: Side, right: Side] | null => {
+	/** The edges of the road that runs through a place that way. The left one is null where there is none near */
+	const findSides = (x: number, z: number, way: Vector): [left: Side | null, right: Side] | null => {
 		const right = rightOf(way);
 		const sides: Record<1 | -1, Side[]> = {1: [], [-1]: []};
 
@@ -271,7 +271,9 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 			}
 		}
 
-		return best;
+		const [nearest] = sides[1].sort((a, b) => a.out - b.out);
+
+		return best ?? (nearest ? [null, nearest] : null);
 	};
 
 	const putSign = (px: number, pz: number, way: Vector, sign: HighwaySign): boolean => {
@@ -297,7 +299,7 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 			return true;
 		}
 
-		const y = Math.max(left.y, right.y);
+		const y = Math.max(left?.y ?? right.y, right.y);
 		const isClear = (out: number): boolean => isFree(decks, ...[at(out)[0], y, at(out)[1]] as Solid, GantryHigh, scale);
 		const hang = (out: number, face: SignFace, model: StandModel = 'signGreenLarge'): void => {
 			const [x, z] = at(out);
@@ -305,8 +307,8 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 			stands.push({model, x: x - way[0] * Hang * scale, y: y + Level * scale, z: z - way[1] * Hang * scale, along, face});
 		};
 
-		const first = left.out - ToBarrier * scale;
-		const span = big - first;
+		const first = left && left.out - ToBarrier * scale;
+		const span = left ? big - first : Infinity;
 
 		if (stand === 'gantry' && span <= WidestSpan * scale && span > (Plate * 2 + 1.5) * scale) {
 			if (![first, (first + big) / 2, big].every(isClear)) {

@@ -124,6 +124,14 @@ it('puts the sign of an exit where the barriers begin again', () => {
 	expect([plate.x, plate.z]).toEqual([264, 20]);
 });
 
+it('needs no left edge for what stands on the right', () => {
+	const open = {...edges, shoulders: edges.shoulders.filter(({side}) => side === 1)};
+	const at = {x: 200, z: 7.5};
+
+	expect(count(run({edges: open, signs: [{...at, sign: [0, 0, 0, 2, 0, 23]}]}), 'kilometrePlate')).toBe(1);
+	expect(count(run({edges: open, signs: [{...at, sign: [0, 0, 0, 0, 0, 0, 1000, 1, 3]}]}), 'signCantilever')).toBe(1);
+});
+
 it('leaves out what has no road beside it, and what does not fit below a bridge', () => {
 	expect(run({signs: [{x: 200, z: 300, sign: [0, 0, 0, 2, 0, 23]}]}).some(({model}) => model === 'kilometrePlate')).toBe(false);
 

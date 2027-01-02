@@ -172,6 +172,19 @@
 			"sand": {"packed": [0.9, 0.88, 0.86], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
 		}
 	},
+	"closeGround": {
+		"soil": {
+			"on": true,
+			"all": {"packed": 1, "stones": 0.5, "clodColor": [0.74, 0.69, 0.65], "clodTop": [1.34, 1.32, 1.3]},
+			"looks": {
+				"natural": {"clods": [0.42, 0.15], "cracked": 0.25},
+				"dirtRoad": {"clods": 0, "cracked": 0.15, "craze": 0.6},
+				"site": {"clods": 0.65, "cracked": 0, "craze": 0.55, "clodDepth": 0.04, "clodColor": [0.68, 0.62, 0.57], "clodTop": [1.42, 1.4, 1.37]}
+			},
+			"phone": {"cracked": 0, "stones": 0.35, "skinColor": [1.24, 1.22, 1.21], "bareColor": [0.98, 0.94, 0.91]}
+		}
+	},
+	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
 		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
 		"conifer": {"toHouse": 12, "height": [6, 10], "crown": 0.23, "lowest": 5},
@@ -229,6 +242,8 @@
 		"adColumn": "styles/taiwan/lowpoly/street/ad_pillar.glb",
 		"transmissionTower": "styles/taiwan/lowpoly/street/transmission_tower.glb",
 		"utilityPole": "styles/taiwan/lowpoly/street/utility_pole.glb",
+		"plainPole": "styles/taiwan/lowpoly/street/plain_pole.glb",
+		"plainPoleTransformer": "styles/taiwan/lowpoly/street/plain_pole_transformer.glb",
 		"trafficLight": "styles/taiwan/lowpoly/street/traffic_light.glb",
 		"wire": "styles/taiwan/lowpoly/street/wire.glb",
 		"hydrant": "styles/taiwan/lowpoly/street/hydrant.glb",

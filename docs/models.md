@@ -29,6 +29,8 @@
 | `adColumn` | 廣告柱 | `styles/taiwan/lowpoly/street/ad_pillar.glb` |
 | `transmissionTower` | 電塔 | `styles/taiwan/lowpoly/street/transmission_tower.glb` |
 | `utilityPole` | 電線杆 | `styles/taiwan/lowpoly/street/utility_pole.glb` |
+| `plainPole` | 素面電線杆，村落和鄉間用（mapmoor#162） | `styles/taiwan/lowpoly/street/plain_pole.glb` |
+| `plainPoleTransformer` | 同上，有一顆變壓器 | `styles/taiwan/lowpoly/street/plain_pole_transformer.glb` |
 | `trafficLight` | 紅綠燈 | `styles/taiwan/lowpoly/street/traffic_light.glb` |
 | `wire` | 電線 | `styles/taiwan/lowpoly/street/wire.glb` |
 | `suspension_tower` | 吊橋橋塔（#1160，照橋寬和高度拉伸） | `styles/modern/realistic/street/suspension_tower.glb` |

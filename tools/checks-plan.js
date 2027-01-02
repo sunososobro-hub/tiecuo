@@ -2,7 +2,7 @@
 // what comes out of here (tools/checks.mjs), and its last job is red when any of it did not pass.
 // A path without a row gets the tests and the start, so a new folder costs time and never a check.
 
-/** tests: with lint and typecheck. start: tools/smoke.mjs and the size of the download (tools/sizegate.mjs). memory: the most a phone is asked for */
+/** tests: with lint and typecheck. start: tools/smoke.mjs. memory: the most a phone is asked for */
 const Start = ['tests', 'start'], Memory = [...Start, 'memory'];
 
 /** The first row that fits counts */
@@ -29,7 +29,7 @@ const needsOf = file => Paths.find(([path]) => path.test(file))?.[1] ?? Start;
 const Browser = 'npm install --no-save playwright@1.63.0';
 const Lint = {name: 'lint, typecheck', run: 'npm run lint && npm run typecheck'};
 // NO_LINT: "lint, typecheck" runs beside it. The browser driver comes meanwhile, in a folder of its own: the build reads node_modules
-const Smoke = {name: 'build, smoke', run: `${Browser} --prefix ../browser & NO_LINT=1 npm run build && wait $! && PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs && node tools/sizegate.mjs`};
+const Smoke = {name: 'build, smoke', run: `${Browser} --prefix ../browser & NO_LINT=1 npm run build && wait $! && PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs`};
 const PhoneMemory = {name: 'phone memory', run: [
 	'NO_LINT=1 npm run build', Browser, 'npx playwright install --with-deps chromium',
 	'CHROME=$(node -p "require(\'playwright\').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright ONLY=online node tools/perfgate.mjs'

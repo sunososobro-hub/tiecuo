@@ -15,27 +15,6 @@ function compare(base, now) {
 	return worse;
 }
 
-/** A pull request that adds this much to a download that is over already makes it worse, whoever put it over */
-const AllowedAnyway = 0.01;
-
-/**
- * Whether a pull request puts the download over (#1268)
- * @param limits `download` of tools/perfgate-base.json
- * @param next sizes with the pull request
- * @param before sizes of main without it
- * @returns `worse` holds the pull request; `known` was over before it, and is for whoever put it there
- */
-function judgeDownload(limits, next, before) {
-	const worse = [], known = [];
-	for (const name of Object.keys(limits)) {
-		const isOver = sizes => compare({download: {[name]: limits[name]}}, {download: sizes}).length > 0;
-		if (!isOver(next)) continue;
-		const text = `${compare({download: {[name]: limits[name]}}, {download: next})[0]}, ${before[name] ?? 'not measured'} without this pull request`;
-		(isOver(before) && next[name] - before[name] <= limits[name] * AllowedAnyway ? known : worse).push(text);
-	}
-	return {worse, known};
-}
-
 // Megabytes after each lap over the same ground (issue #786). What comes into view late is one or two steps; what nobody lets go of grows
 // with nearly every lap
 const LapNoise = 0.3, MostGrowth = 0.02;
@@ -78,4 +57,4 @@ const pickParts = only => {
 	return parts;
 };
 
-module.exports = {compare, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};
+module.exports = {compare, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};

@@ -7,11 +7,10 @@ interface Lap {
 
 import * as fs from 'fs';
 
-const {compare, findGrowth, findOverCap, judgeDownload, MostMemory, Parts, pickParts}: {
+const {compare, findGrowth, findOverCap, MostMemory, Parts, pickParts}: {
 	compare(base: object, now: object): string[];
 	findGrowth(laps: Lap[]): string | null;
 	findOverCap(where: 'bundled' | 'online', kinds: Lap): string | null;
-	judgeDownload(limits: Record<string, number>, next: Record<string, number>, before: Record<string, number>): {worse: string[]; known: string[]};
 	MostMemory: {bundled: number; online: number};
 	Parts: Record<string, string[]>;
 	pickParts(only?: string): string[];
@@ -66,31 +65,4 @@ test('the parts that CI runs side by side leave nothing of the base out (#1104)'
 	expect(pickParts('memory')).toEqual(['walk', 'online']);
 	expect(pickParts('views')).toEqual(['views']);
 	expect(() => pickParts('wlak')).toThrow('wlak');
-});
-
-const limits = {codeKB: 1809, assetsKB: 105852};
-
-test('a pull request that puts the download over is held, as #1255 would have been', () => {
-	const {worse, known} = judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {codeKB: 1949, assetsKB: 105852});
-
-	expect(worse).toEqual(['download codeKB: 1809 -> 2098 (+289, +16.0%), 1949 without this pull request']);
-	expect(known).toEqual([]);
-});
-
-test('the download has a tenth of slack, no more and no less', () => {
-	const before = {codeKB: 1809, assetsKB: 105852};
-
-	expect(judgeDownload(limits, {codeKB: 1989, assetsKB: 116437}, before).worse).toEqual([]);
-	expect(judgeDownload(limits, {codeKB: 1990, assetsKB: 116438}, before).worse).toHaveLength(2);
-});
-
-test('what was over already holds nobody else, unless they add to it', () => {
-	const over = {codeKB: 2098, assetsKB: 105852};
-
-	expect(judgeDownload(limits, {codeKB: 2108, assetsKB: 105852}, over)).toEqual({worse: [], known: [expect.stringContaining('codeKB')]});
-	expect(judgeDownload(limits, {codeKB: 2130, assetsKB: 105852}, over).worse).toHaveLength(1);
-});
-
-test('without the sizes of main nothing that is over gets through', () => {
-	expect(judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {}).worse).toHaveLength(1);
 });

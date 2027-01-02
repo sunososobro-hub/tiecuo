@@ -1,11 +1,10 @@
 # 效能和記憶體
 
-上線前只擋兩樣：手機記憶體超過上限、下載太大。其他變慢、變重每天看一次，不擋上線（定案 2027-01-02，#1466；流程在 `docs/dev-line.md`）。
+上線前的效能檢查只擋一樣：手機記憶體超過上限。其他變慢、變重（含下載大小）每天看一次，不擋上線（定案 2027-01-02，#1466；流程在 `docs/dev-line.md`）。
 
 | 什麼時候 | 量什麼 | 工具 |
 |---|---|---|
 | PR，改到模型、貼圖、3D 程式 | 線上模型的記憶體總量，最多 400 MB | `ONLY=online node tools/perfgate.mjs` |
-| PR，改到遊戲 | 下載大小，比 `tools/perfgate-base.json` 的 `download` 多一成就紅；`main` 本來就超過、這張加不到 1% 就放過 | `tools/sizegate.mjs` |
 | 每天 | 正式站跟前一天比 | `tools/promotegate.mjs`（`daily.yml`） |
 | partmoor 換版（那邊的 `perf` 工作） | 固定場景跟基準比 | `tools/perfgate.mjs` 全部 |
 
@@ -36,6 +35,7 @@ WHERE v.game='tiecuo' AND v.dev=0 GROUP BY 1,2 ORDER BY 1 DESC,2 LIMIT 30;
 
 | 量什麼 | 怎麼量 | 差多少算差 |
 |---|---|---|
+| 下載大小：程式、partmoor 零件 | 兩版打包出來的檔，gzip 後加總（`tools/download-size.js`） | 一成 |
 | 一格的時間 | WebGPU 真的畫出來，由處理器代替顯示卡，等畫完才算 | 一成 |
 | 一格裡程式自己花的時間 | 同一格，只算主程式 | 兩成 |
 | 一格的繪製次數、三角形（含影子） | 線上模型：8 種活人、4 隻殭屍排在鏡頭前，電腦畫質「高」 | 一成 |

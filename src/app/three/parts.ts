@@ -60,6 +60,8 @@ export interface SkyUniforms {
 	ground: any;
 	/** Height of the land around the camera */
 	base: any;
+	/** What light from sunlit ground makes of something in the open, for materials with `fog: false`: 1 while the whole picture gets it afterwards (#1411) */
+	bounced?: any;
 }
 
 /** What a part of the picture gets to work with */

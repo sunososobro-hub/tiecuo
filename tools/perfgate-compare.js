@@ -19,10 +19,10 @@ function compare(base, now) {
 const AllowedAnyway = 0.01;
 
 /**
- * Whether a pull request puts the download over (#1268): the same limit as on dev, asked before the merge.
+ * Whether a pull request puts the download over (#1268)
  * @param limits `download` of tools/perfgate-base.json
  * @param next sizes with the pull request
- * @param before sizes of dev without it
+ * @param before sizes of main without it
  * @returns `worse` holds the pull request; `known` was over before it, and is for whoever put it there
  */
 function judgeDownload(limits, next, before) {

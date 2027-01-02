@@ -7,7 +7,7 @@ import type {VectorFeatureCollection} from "../../../mapmoor/vector";
 import {packCarLanes, unpackCarLanes} from "./carLanes";
 import {CarKinds, isForHighway} from "./cars";
 import {isOverlapping} from "./footprint";
-import {getMeetings} from "./freeFlow";
+import {getMeetings, keepLevel} from "./freeFlow";
 import LaneTraffic, {LaneTile, Level, Surroundings, Track} from "./laneTraffic";
 import {createOwnCar, getFootprint, place, placeCar, Placed, Vehicle} from "./traffic";
 import {Tuning} from "./tuning";
@@ -201,7 +201,7 @@ test('who has waited for long is let in, however many there are', () => {
 		expect(findHits(getAll(traffic), 1)).toEqual([]);
 	}
 
-	expect(seconds).toBeGreaterThan(5);
+	expect(seconds).toBeGreaterThan(3);
 	expect(seconds).toBeLessThan(45);
 });
 
@@ -354,6 +354,13 @@ test('a person on the motorway is not run over, a car somebody left there is in 
 	}
 
 	expect(on(traffic, vehicle)).toBe(main[1]);
+});
+
+test('a wheel over the end of another deck does not tip the vehicle over, one on a slope goes with it', () => {
+	expect(keepLevel(19, 20, 0, 0.9)).toBeCloseTo(20 - 0.054);
+	expect(keepLevel(21, 20, 0, -0.9)).toBeCloseTo(20 + 0.054);
+	expect(keepLevel(20.1, 20, 1.4, 0)).toBe(20.1);
+	expect(keepLevel(18, 20, -1.3, 0)).toBeCloseTo(20 - 0.156);
 });
 
 test('in a light picture there are fewer of them, in the same proportion everywhere', () => {

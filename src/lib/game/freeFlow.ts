@@ -104,8 +104,24 @@ const NearLine = 12;
 /** Seconds: nobody who has found room stands for so long unless something has come between */
 const Stuck = 2;
 
+/** Metres up for each metre on such a road */
+const SteepestAlong = 0.12;
+const SteepestAcross = 0.06;
+
 /** Is it driven this way: a motorway, a ramp, or a way through a place without lines */
 export const isFlowing = ({road, free}: Track): boolean => !!road.highway || free !== undefined;
+
+/**
+ * The height under a wheel on a deck of a motorway: no steeper than such a road is. Beside the railing, or where a ramp joins, the wheel
+ * may be over the end of another deck, higher or lower, and the vehicle would stand on two wheels
+ * @param under height of the deck under its middle
+ * @param ahead and to the side: how far the wheel is from there, as the heights are measured
+ */
+export function keepLevel(height: number, under: number, ahead: number, aside: number): number {
+	const most = Math.abs(ahead) * SteepestAlong + Math.abs(aside) * SteepestAcross;
+
+	return Math.max(under - most, Math.min(under + most, height));
+}
 
 /** m/s for this one on that piece of road, so many meters along it */
 function getPace(track: Track, vehicle: Vehicle, s: number): number {

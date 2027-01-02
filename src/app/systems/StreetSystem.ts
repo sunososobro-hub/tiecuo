@@ -21,7 +21,7 @@ import {
 } from "../../lib/game/traffic";
 import {createKept, KeptRide} from "../../lib/game/ownRide";
 import LaneTraffic, {Beyond, LaneTile, Level, Track} from "../../lib/game/laneTraffic";
-import {isFlowing} from "../../lib/game/freeFlow";
+import {isFlowing, keepLevel} from "../../lib/game/freeFlow";
 import HighwayTraffic, {HighwayMargin, HighwayTile} from "../../lib/game/highway";
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
@@ -685,11 +685,18 @@ export default class StreetSystem extends System {
 		const middle = onDeck && heights.getHeightGlobalInterpolated(x, z, true);
 		const under = lane?.road.isBridge ? this.getRoadHeight(lane, {x, z, heading}) :
 			middle === null || !onDeck || !collision ? null : collision.followDeck(onDeck, x, z, middle);
+		const isOnViaduct = !!lane?.road.isBridge && isFlowing(lane as Track);
 		const at = (ahead: number, left: number): number => {
 			const [px, pz] = [x + sin * ahead + cos * left, z + cos * ahead - sin * left];
 			const ground = heights.getHeightGlobalInterpolated(px, pz, true);
 
-			return under === null ? ground : collision.getWheelHeight(px, pz, under, ground);
+			if (under === null) {
+				return ground;
+			}
+
+			const height = collision.getWheelHeight(px, pz, under, ground);
+
+			return isOnViaduct ? keepLevel(height, under, ahead * scale, left * scale) : height;
 		};
 		const [a, b, left, right] = [at(front, 0), at(rear, 0), at(0, width / 2), at(0, -width / 2)];
 

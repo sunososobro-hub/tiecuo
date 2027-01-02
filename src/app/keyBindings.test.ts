@@ -3,8 +3,8 @@ import * as path from 'path';
 
 // One key does one thing in every way of playing (#1260). A new key gets its line here.
 
-/** `cover`: the garden's loading cover, which takes its keys from everyone else */
-type Mode = 'survival' | 'relax' | 'infect' | 'swim' | 'drive' | 'fly' | 'map' | 'cover';
+/** `cover`: the garden's loading cover, which takes its keys from everyone else; `asleep`: the dark screen of the survival story does too */
+type Mode = 'survival' | 'relax' | 'infect' | 'swim' | 'drive' | 'fly' | 'map' | 'cover' | 'asleep';
 
 const Foot: Mode[] = ['survival', 'relax', 'infect'];
 const Alive: Mode[] = ['survival', 'relax'];
@@ -25,6 +25,8 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyE', 'turn the map', ['map'], ['controls/GroundControlsNavigator.ts']],
 	['KeyE', 'open, get in and out', [...Foot, 'drive'], ['world/story/Interact.ts']],
 	['KeyE', 'back out of the garden', ['cover'], ['three/gardenCover.ts']],
+	['KeyE', 'get up', ['asleep'], ['world/story/survival/Sleeper.ts']],
+	['KeyB', 'get up', ['asleep'], ['world/story/survival/Sleeper.ts']],
 	['KeyC', 'crouch', [...Foot, 'fly'], ['controls/FreeControlsNavigator.ts', 'systems/PhoneHudSystem.ts']],
 	['KeyR', 'tilt the map', ['map'], ['controls/GroundControlsNavigator.ts']],
 	['KeyR', 'reload', Story, ['world/story/StoryView.ts']],

@@ -1,5 +1,6 @@
 import {getDoorstep} from "../../lib/game/story/house";
 import {SaveKey} from "../../lib/game/save";
+import {getDaySeconds} from "../../lib/game/story/progress";
 import {getSurvival} from "../../lib/game/story/survival";
 import MathUtils from "../../lib/math/MathUtils";
 
@@ -45,7 +46,7 @@ test('?story=survival goes straight to the door of its home: healthy, no raincoa
 	const doorstep = getDoorstep(home);
 	expect(menu.takeStart().place).toEqual(doorstep);
 	expect(waiting).toEqual({lat: doorstep.lat, lon: doorstep.lon});
-	expect(day).toBe(720);
+	expect(day).toBe(getDaySeconds(getSurvival()));
 	expect(nobodyAlive).toBe(false);
 	expect(start.pistol + start.billhook).toBe(0);
 });

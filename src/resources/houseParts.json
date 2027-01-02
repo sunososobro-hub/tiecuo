@@ -401,49 +401,5 @@
 		"path": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain_door.glb",
 		"local": "/models/shutter_curtain_door.glb",
 		"sockets": {}
-	},
-	"balcony": {
-		"path": "styles/taiwan/lowpoly/house_parts/walls/balcony.glb",
-		"local": "/models/balcony.glb",
-		"sockets": {
-			"door_balcony": [
-				[
-					0,
-					0,
-					0
-				]
-			],
-			"ac": [
-				[
-					-1.35,
-					0.34,
-					0.54,
-					90
-				]
-			]
-		}
-	},
-	"window_trim_wide": {
-		"path": "styles/taiwan/lowpoly/house_parts/windows/window_trim_wide.glb",
-		"local": "/models/window_trim_wide.glb",
-		"sockets": {}
-	},
-	"window_trim_half": {
-		"path": "styles/taiwan/lowpoly/house_parts/windows/window_trim_half.glb",
-		"local": "/models/window_trim_half.glb",
-		"sockets": {}
-	},
-	"drain_pipe": {
-		"path": "styles/taiwan/lowpoly/house_parts/utilities/drain_pipe.glb",
-		"local": "/models/drain_pipe.glb",
-		"sockets": {
-			"up": [
-				[
-					0,
-					3.3,
-					0
-				]
-			]
-		}
 	}
 }

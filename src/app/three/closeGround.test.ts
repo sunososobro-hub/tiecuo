@@ -17,15 +17,29 @@ const looksOf = (recipe: CloseRecipe): string[] => Object.keys(config.closeGroun
 describe('the ground near the camera (#1420)', () => {
 	it('has a look for every ground of the catalog that asks for one, and no look for nobody', () => {
 		for (const recipe of recipes) {
-			expect(used.filter(({close}) => close.recipe === recipe).map(({close}) => close.look).sort()).toEqual(looksOf(recipe).sort());
+			expect(used.filter(({close}) => close.recipe === recipe).flatMap(({close: {look}}) => typeof look === 'string' ? [look] : Object.values(look)).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['工地土', '泥土路', '底層地面（土和草）']);
+		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '沙地', '灌木叢地面', '農田（甲）', '農田（乙）', '農田（丙）', '鐵道道碴', '泥土路', '沙土路', '碎石', '底層地面（土和草）', '樹林地面']);
+	});
+
+	it('has a look for each texture where they differ, and for no other', () => {
+		for (const {ids, close: {look}} of used) {
+			expect(typeof look === 'string' ? ids : Object.keys(look).map(Number).sort()).toEqual(typeof look === 'string' ? ids : [...ids].sort());
+		}
 	});
 
 	it('only says numbers that partmoor knows', () => {
-		for (const look of looksOf('soil')) {
-			expect(Object.keys(Partmoor.SOIL)).toEqual(expect.arrayContaining(Object.keys(getLook('soil', look, false))));
+		const known: Record<CloseRecipe, object> = {
+			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL,
+			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0, bumps: 0, soak: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, bumps: 0, soak: 0},
+			sand: {...Partmoor.SAND, bumps: 0, soak: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: [], soak: 0}
+		};
+
+		for (const recipe of recipes) {
+			for (const look of looksOf(recipe)) {
+				expect(Object.keys(known[recipe])).toEqual(expect.arrayContaining(Object.keys(getLook(recipe, look, true))));
+			}
 		}
 	});
 
@@ -34,6 +48,36 @@ describe('the ground near the camera (#1420)', () => {
 			const {packed, clods, cracked} = getLook('soil', look, true);
 
 			expect([packed, clods, cracked].filter(share => [share].flat().some(Boolean)).length).toBeLessThanOrEqual(2);
+		}
+	});
+
+	it('has as many stones to a picture as it is wide, or the joints would lie beside those of the picture', () => {
+		// meters one repeat is laid in: mapmoor's PavementSize at our latitude, and the units of cobblestones
+		const pictures: Record<string, number> = {pavement: 1.6 / Math.cos(24 * Math.PI / 180), cobblestone: 6};
+
+		for (const look of looksOf('paving')) {
+			const {stones, size} = getLook('paving', look, false) as {stones: number; size: number[]};
+
+			expect(size[0]).toBe(size[1]);
+			expect(Math.abs(stones * size[0] / pictures[look] - 1)).toBeLessThan(0.02);
+		}
+	});
+
+	it('leaves no earth between stones on a phone: that is more than a tenth slower', () => {
+		expect([getLook('gravel', 'gravel', true).share ?? 1, getLook('ballast', 'railway', true).share ?? 1]).toEqual([1, 1]);
+	});
+
+	it('leaves the ridges of a field, the crests of sand and the heaps of a wood dry in the heaviest rain', () => {
+		// partmoor's water.js: the lowest places fill first, all of it is under water from there on
+		const isAllWet = (wetness: number): boolean => wetness >= 0.65;
+
+		for (const recipe of ['field', 'track', 'sand', 'woodland'] as const) {
+			for (const look of looksOf(recipe)) {
+				const {soak} = getLook(recipe, look, true) as {soak: number};
+
+				expect(soak).toBeGreaterThan(0);
+				expect(isAllWet(soak)).toBe(false);
+			}
 		}
 	});
 

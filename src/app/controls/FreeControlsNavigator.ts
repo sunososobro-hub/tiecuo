@@ -145,6 +145,10 @@ export interface Ride {
 	isStalled?: boolean;
 	/** Its wheels are beside the road (#1335) */
 	isOffRoad?: boolean;
+	/** What the rider is helped with (#1408): takes what the player asks for, gives what is done. Before every step */
+	help?: (input: DriveInput, seconds: number) => DriveInput;
+	/** Where the camera behind may be instead of (x, z): over the road, not in the bushes beside it (#1408) */
+	keepCamera?: (x: number, z: number) => [number, number];
 	/** Goes its own way in the place of partmoor's `drive`: a train on its rails (#1163). It changes `state` */
 	move?: (input: DriveInput, seconds: number) => void;
 	/** With `move`: the height of what it stands on, in the place of the ground */
@@ -188,6 +192,14 @@ export interface Thrown {
 const ThrownAtMost = 2;
 /** The camera while one tumbles, metres from the body */
 const ThrownCamera = {back: 4.6, up: 0.15};
+/** It looks down this steeply at most, and keeps this far above the ground, metres */
+const ThrownPitch = MathUtils.toRad(72);
+/** Where else it may be when something is in the way there: turned round the body and up, radians. Looked for every so many seconds */
+const ThrownWays = [0, 0.6, -0.6, 1.2, -1.2, 2.2, -2.2].flatMap(yaw => [0, 0.35, 0.7, 1.05].map(pitch => ({yaw, pitch})));
+const ThrownLook = 0.25;
+const ThrownFloor = 0.5;
+/** And from the body */
+const ThrownLeast = 2.8;
 const MovementKeys: string[] = [
 	'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight',
 	'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'
@@ -604,6 +616,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const {x, y, z} = this.thrown;
 
 		this.thrown = null;
+		// not as steeply down as the camera may have looked at the body
+		this.pitch = this.isThirdPerson ? StandPitch : 0;
 		this.removeBoom();
 		// walls push from there in the next step, and nobody is left in deep water
 		const spot = this.getOutOfWater(x, z);
@@ -636,21 +650,83 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.eyeHeight = StandingEyeHeight;
 		this.camera.position.set(x, y + this.eyeHeight, z);
 
-		const back = {length: 0, width: 0, eye: {left: 0, up: 0, forward: 0}, chase: ThrownCamera} as VehicleSpec;
-		const camera = getChaseCamera({x, z, heading: 0}, back, hips, this.yaw, this.pitch, scale, this.isCameraBlocked(y));
+		const isFirst = !this.thrownView || thrown.time <= deltaTime;
+		const view = isFirst ? {yaw: this.yaw, pitch: this.pitch, camera: null, at: {x, y: hips, z}, away: ThrownWays[0], wait: 0, set: {yaw: this.yaw, pitch: this.pitch}} : this.thrownView;
+
+		// what the mouse or the thumb turned since the last frame
+		view.yaw += MathUtils.normalizeAngle(this.yaw - view.set.yaw + Math.PI) - Math.PI;
+		view.pitch = MathUtils.clamp(view.pitch + this.pitch - view.set.pitch, 0, ThrownPitch);
+
+		const isBlocked = this.isCameraBlocked(y);
+		const from = (away: {yaw: number; pitch: number}, distance: number): {x: number; y: number; z: number} => {
+			const [turn, by] = [view.yaw + away.yaw, Math.min(ThrownPitch, view.pitch + away.pitch)];
+
+			return {
+				x: x - Math.cos(by) * Math.cos(turn) * distance * scale, z: z - Math.cos(by) * Math.sin(turn) * distance * scale,
+				y: hips + (ThrownCamera.up + Math.sin(by) * distance) * scale
+			};
+		};
+
+		view.wait -= deltaTime;
+
+		if (view.wait <= 0) {
+			view.wait = ThrownLook;
+			// with a tree or a bank behind the body the camera does not go into the body, but up over it or to the side (#1408)
+			view.away = ThrownWays.map(away => {
+				let score = Math.abs(away.yaw) * 0.6 + away.pitch * 1.2 - (away === view.away ? 0.8 : 0);
+
+				for (let distance = ThrownCamera.back; distance > 0.8; distance -= 0.4) {
+					const at = from(away, distance);
+
+					score += isBlocked(at.x, at.y, at.z) ? 1 : 0;
+				}
+
+				return {away, score};
+			}).reduce((best, one) => one.score < best.score ? one : best).away;
+		}
+
+		const camera = from(view.away, ThrownCamera.back);
 
 		// The body jerks about, the picture does not
 		const ease = 1 - Math.exp(-6 * deltaTime);
-		const last = this.thrownCamera && thrown.time > deltaTime ? this.thrownCamera : camera;
-		this.thrownCamera = {
-			x: last.x + (camera.x - last.x) * ease, y: last.y + (camera.y - last.y) * ease, z: last.z + (camera.z - last.z) * ease
-		};
-		this.boom.set(this.thrownCamera.x - x, this.thrownCamera.y - y - this.eyeHeight, this.thrownCamera.z - z);
-		this.boomDistance = camera.distance;
-		this.camera.position.set(this.thrownCamera.x, this.thrownCamera.y, this.thrownCamera.z);
+		const towards = (from: {x: number; y: number; z: number}, to: {x: number; y: number; z: number}): {x: number; y: number; z: number} => ({
+			x: from.x + (to.x - from.x) * ease, y: from.y + (to.y - from.y) * ease, z: from.z + (to.z - from.z) * ease
+		});
+
+		view.camera = towards(view.camera ?? camera, camera);
+		view.at = towards(view.at, {x, y: hips, z});
+
+		// going round the body it does not cut through it
+		const away = Math.hypot(view.camera.x - view.at.x, view.camera.y - view.at.y, view.camera.z - view.at.z);
+
+		for (const axis of away > 0 && away < ThrownLeast * scale ? ['x', 'y', 'z'] as const : []) {
+			view.camera[axis] = view.at[axis] + (view.camera[axis] - view.at[axis]) * ThrownLeast * scale / away;
+		}
+
+		// on its way there it does not go through the ground either
+		view.camera.y = Math.max(view.camera.y, (this.getGroundHeight(view.camera.x, view.camera.z) ?? y) + ThrownFloor * scale);
+
+		// the body stays in the middle of the picture, wherever the camera had to go
+		const [dx, dz] = [view.at.x - view.camera.x, view.at.z - view.camera.z];
+		const flat = Math.hypot(dx, dz);
+
+		if (flat > 0.1 * scale) {
+			this.yaw = MathUtils.normalizeAngle(Math.atan2(dz, dx));
+		}
+
+		this.pitch = Math.atan2(view.camera.y - view.at.y, flat);
+		view.set = {yaw: this.yaw, pitch: this.pitch};
+		this.thrownView = view;
+		this.boom.set(view.camera.x - x, view.camera.y - y - this.eyeHeight, view.camera.z - z);
+		this.boomDistance = ThrownCamera.back;
+		this.camera.position.set(view.camera.x, view.camera.y, view.camera.z);
 	}
 
-	private thrownCamera: {x: number; y: number; z: number} = null;
+	/** While one tumbles: the way one wants to look, where the camera is and what it looks at, and what was set in the last frame */
+	private thrownView: {
+		yaw: number; pitch: number; camera: {x: number; y: number; z: number}; at: {x: number; y: number; z: number};
+		away: {yaw: number; pitch: number}; wait: number; set: {yaw: number; pitch: number};
+	} = null;
 
 	private isCameraBlocked(ground: number): (x: number, y: number, z: number) => boolean {
 		return (x, y, z) => {
@@ -714,7 +790,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			handbrake: keys.handbrake || this.pads.handbrake && !isMotorcycle(spec)
 		} : keys;
 		const asked = this.ride.isStalled ? {...driven, throttle: 0, handbrake: false} : driven;
-		const input = isMotorcycle(spec) ? asked : getSlideInput(asked, state);
+		const own = isMotorcycle(spec) ? asked : getSlideInput(asked, state);
+		const input = this.ride.help && !this.ride.isStalled ? this.ride.help(own, deltaTime) : own;
 
 		if (this.ride.isStalled) {
 			const left = Math.exp(-WaterDrag * deltaTime);
@@ -784,6 +861,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			const camera = getChaseCamera(
 				{...state, x: overX, z: overZ}, isStill ? spec : {...spec, chase}, ground, this.yaw, this.pitch, scale, this.isCameraBlocked(ground)
 			);
+			const [keptX, keptZ] = this.ride.keepCamera?.(camera.x, camera.z) ?? [camera.x, camera.z];
+
+			if ((keptX !== camera.x || keptZ !== camera.z) && !this.isCameraBlocked(ground)(keptX, camera.y, keptZ)) {
+				Object.assign(camera, {x: keptX, z: keptZ});
+			}
+
 			this.boom.set(camera.x - eye.x, camera.y - eye.y, camera.z - eye.z);
 			// coming in is at once, or it would look through
 			this.boomDistance = camera.distance;

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import {If, mix, renderGroup, uniform, vec3} from 'three/tsl';
+import {float, If, mix, renderGroup, uniform, vec3} from 'three/tsl';
 import {createImprint, Imprint, IMPRINT_SURFACES} from '../../../../partmoor/imprint/imprint.js';
 import type {GroundMarks, SnowedGround} from "~/app/three/snow";
 import type {MarkedKind} from "./markedLand";
@@ -26,6 +26,15 @@ export default function createImprintKit(quality: 'high' | 'low', sun: any): Imp
 
 	return {
 		imprint, live,
+		getPressed(place: any, pixel: any, up: any, share: any): any {
+			const packed = float(0).toVar();
+
+			If(live.greaterThan(0.5).and(share.greaterThan(0.02)), () => {
+				packed.assign(imprint.read(place, {pixel, normal: up}).packed.mul(share));
+			});
+
+			return packed;
+		},
 		lay(kind: MarkedKind, on: SnowedGround, place: any, pixel: any, share: any): void {
 			const {packed, pit, wall, rim, relief} = looks[kind];
 

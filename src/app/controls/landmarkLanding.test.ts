@@ -176,8 +176,8 @@ describe.each(places)('%s', (name, place) => {
 
 		const wasShutIn = !canLeave(collision, site.x, site.z);
 
-		// one walks out under the wheel
-		expect(wasShutIn).toBe(name !== 'yuanshan_wheel');
+		// one walks out under the wheel, and between the posts of the market, which is a roof without walls (#1435)
+		expect(wasShutIn).toBe(!['yuanshan_wheel', 'expo_market'].includes(name));
 		run(120);
 
 		const at = how === 'walk' ? navigator.eye : state;

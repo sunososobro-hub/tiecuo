@@ -1,6 +1,6 @@
-// The size of the download, asked of a pull request before it is merged (#1268): the limit of tools/perfgate-base.json.
+// The size of the download, asked of a pull request before it is merged (#1268, #1512): red when it adds more than a tenth to main by itself.
 //   npm run build && node tools/sizegate.mjs     In a checkout of the merge commit GitHub makes. BEFORE=<folder> is a build of main without the pull request
-// Only when something is over, main without the pull request is built too: what was over before it does not hold it.
+// Only when something is more than a tenth over tools/perfgate-base.json, main without the pull request is built too, and compared with.
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -41,9 +41,9 @@ if (compare({download: limits}, {download: next}).length) {
 		console.log(`main without this pull request cannot be measured: ${e.message}`);
 	}
 	const {worse, known} = judgeDownload(limits, next, before ?? {});
-	if (known.length) console.log(`Over before this pull request too, so not held for it:\n  ${known.join('\n  ')}`);
+	if (known.length) console.log(`Over the base, but this pull request adds at most ${Allowed * 100}% to main, so not held:\n  ${known.join('\n  ')}`);
 	if (worse.length) {
-		console.log(`Too much (more than ${Allowed * 100}% over tools/perfgate-base.json):\n  ${worse.join('\n  ')}\nLoad it only when it is needed, or make it smaller (docs/perf-gate.md).`);
+		console.log(`Too much (this pull request adds more than ${Allowed * 100}%):\n  ${worse.join('\n  ')}\nLoad it only when it is needed, or make it smaller (docs/perf-gate.md).`);
 		process.exit(1);
 	}
 }

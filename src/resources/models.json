@@ -687,6 +687,20 @@
 				3.405057907104492
 			]
 		},
+		"townBicycle": {
+			"path": "styles/taiwan/lowpoly/vehicles/bicycle.glb",
+			"local": "/models/bicycle.glb",
+			"min": [
+				-0.2580280303955078,
+				-0.0026790706906467676,
+				-0.8619611859321594
+			],
+			"max": [
+				0.2607846260070801,
+				0.9680545330047607,
+				0.8299999833106995
+			]
+		},
 		"townHut": {
 			"path": "styles/taiwan/lowpoly/buildings/hut_far.glb",
 			"local": "/models/hut_far.glb",

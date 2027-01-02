@@ -1,8 +1,13 @@
+jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
+
 import * as fs from "fs";
 import * as path from "path";
+import {PMTiles} from "pmtiles";
+import getMapmoor from "~/lib/mapmoor";
+import type {ExtraLand} from "../../../mapmoor/terrain";
 import {FolkPoses} from "~/app/world/folk/folkPose";
 import {Folk, FolkFile, getHour, getMost, getPlace, isOut, pickBody, planRound} from "./folk";
-import {toMap} from "./island";
+import {Island, toMap} from "./island";
 import {Area, AreaNames, getDistance, getFloor, LandFiles, readLands, setPaving} from "./town";
 
 const Folder = path.join(__dirname, '../../resources/reserved/town');
@@ -13,10 +18,20 @@ const getLand = readLands(LandFiles.map(read));
 
 Areas.filter(area => area.paved).forEach(area => setPaving(area, read(area.paved.file)));
 
+// beyond the town and its blocks one stands on the island's own heights, as in the game
+const heights = fs.readFileSync(path.join(__dirname, '../../../tools/map/island/heights.pmtiles'));
+const archive = new PMTiles({getKey: (): string => 'heights', getBytes: async (at, length): Promise<{data: ArrayBuffer}> => ({data: new Uint8Array(heights.subarray(at, at + length)).buffer})});
+let island: ExtraLand;
+
+beforeAll(async () => {
+	island = getMapmoor().createExtraLand({...Island, getHeightTile: async (zoom, x, y) => (await archive.getZxy(zoom, x, y))?.data ?? null});
+	await island.loadFine();
+});
+
 /** What one stands on there, nearest to a height */
 function getStand(x: number, z: number, height: number): number {
 	const at = toMap(x, z);
-	const found = [getLand(at.x, at.z), ...Areas.filter(area => getDistance(area, x, z) === 0).map(area => getFloor(area, x, z))].filter(y => y !== null);
+	const found = [getLand(at.x, at.z) ?? island.getLand(at.x, at.z), ...Areas.filter(area => getDistance(area, x, z) === 0).map(area => getFloor(area, x, z))].filter(y => y !== null);
 
 	return found.reduce((best, y) => Math.abs(y - height) < Math.abs(best - height) ? y : best, -Infinity);
 }

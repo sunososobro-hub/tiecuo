@@ -165,9 +165,9 @@
 			"garden/hibiscus": {"share": 0.5, "height": [1.2, 2], "crown": 0.57},
 			"garden/shell_ginger": {"share": 0.28, "height": [1.3, 2.1], "crown": 0.6},
 			"garden/shrub_round": {"share": 0.22, "height": [0.42, 0.62], "crown": 2.6}}},
-		"slopes": {"apart": 3, "share": 0.5, "fromRoad": 1.4, "highest": 1500, "kinds": {
-			"garden/shell_ginger": {"share": 0.75, "height": [1.3, 2.2], "crown": 0.6},
-			"garden/hibiscus": {"share": 0.25, "height": [1.1, 1.9], "crown": 0.57}}}},
+		"slopes": {"apart": 2.4, "share": 0.9, "fromRoad": 1.4, "highest": 1500, "kinds": {
+			"garden/shell_ginger": {"share": 0.7, "height": [1.5, 2.4], "crown": 0.6},
+			"garden/hibiscus": {"share": 0.3, "height": [1.3, 2.2], "crown": 0.57}}}},
 	"woods": {"filled": true},
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,

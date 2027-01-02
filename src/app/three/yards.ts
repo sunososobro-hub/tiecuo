@@ -158,7 +158,8 @@ export default function createYardLayers({land, growth, faces, height, isWood, i
 			return null;
 		}
 
-		const clump = 0.25 + 0.75 * smooth(0.4, 0.7, groundNoise(x / 12 + 33, z / 12 + 33));
+		// together, and most of them in front, where there is light
+		const clump = (0.3 + 0.7 * smooth(0.35, 0.6, groundNoise(x / 12 + 33, z / 12 + 33))) * (1 - 0.5 * smooth(4, 9, road));
 
 		return random(9) < growth.getCover(x, z) * clump * (1 - faces.getRock(x, z)) ? plant(slopes.kinds, x, z, random, land.getBuiltDistance(x, z), 1) : null;
 	});

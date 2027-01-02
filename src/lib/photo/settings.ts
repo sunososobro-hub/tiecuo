@@ -16,6 +16,14 @@ export interface SelfieSettings {
 	/** Of the person: darkest and lightest */
 	bright: [number, number];
 	size: [number, number];
+	/** Pixels asked of the camera, as it lies on its side: wide, high */
+	camera: [number, number];
+	/** 0 to 1: how much of skin that is nearly white is taken back */
+	calm: number;
+	/** The edge of the person while one looks: options of partmoor `cutout` */
+	edge: Record<string, number | number[]>;
+	/** The careful cut for the picture that is kept: options of partmoor `portrait` */
+	still: {size: number; timeout: number; memory: number};
 }
 
 export interface PhotoSettings {

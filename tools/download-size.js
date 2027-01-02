@@ -1,5 +1,5 @@
-// What a player downloads, in KB: the code and the parts of partmoor gzipped, the other files as they are. tools/perfgate.mjs holds dev to it,
-// tools/sizegate.mjs a pull request (#1268). Needs nothing but the build.
+// What a player downloads, in KB: the code and the parts of partmoor gzipped, the other files as they are. tools/sizegate.mjs holds a pull request
+// to it (#1268), tools/perfgate.mjs a release of partmoor. Needs nothing but the build.
 const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');

@@ -110,9 +110,8 @@ const ToldFor = 0.15;
 const Parched = 4;
 const Thirsty = 0.5;
 
-/** The shops and filling stations looked at for the shortest way, and seconds until that is done again (W9) */
+/** So many shops and filling stations, the nearest, are looked at for the shortest way (W9) */
 const Nearest = 6;
-const ChooseEvery = 4;
 /** Metres: a filling station of the map and the one that is drawn for it */
 const SameStation = 60;
 
@@ -155,7 +154,6 @@ export default class SurvivalGame {
 	private readonly targets: Partial<Record<GoalTarget, {x: number; z: number} | null>> = {};
 	/** The maps, the way there, and what is known of the shops (W9) */
 	public readonly guide: Guide;
-	private chooseWait: number = 0;
 	private readonly shopCrowd: ShopCrowd;
 	private readonly keepPlaces = createPlaceKeeper();
 	/** What comes by, lies there and is heard in the street (W6) */
@@ -660,16 +658,9 @@ export default class SurvivalGame {
 	 */
 	private findTargets({x, z, lat, lon, scale}: Here): void {
 		const {guide, targets} = this;
-		const isNews = this.lookAround({x, z, scale});
 
+		this.lookAround({x, z, scale});
 		targets.home = this.home.scene.door;
-		this.chooseWait -= GoalEvery;
-
-		if (this.chooseWait > 0 && !isNews && targets.shop && targets.station) {
-			return;
-		}
-
-		this.chooseWait = ChooseEvery;
 
 		const far = (at: {x: number; z: number}): number => Math.hypot(at.x - x, at.z - z);
 		const shops = getPlaces().filter(({shop, id}) => ShopNames[shop] && !guide.isBad(id))
@@ -681,31 +672,32 @@ export default class SurvivalGame {
 		const stations = (known.length ? known.map(one => drawn.find(at => Math.hypot(at.x - one.x, at.z - one.z) < SameStation * scale) ?? one) : drawn)
 			.sort((a, b) => far(a) - far(b)).slice(0, Nearest);
 
-		targets.shop = guide.pickNearest({x, z}, shops, targets.shop ?? null);
-		targets.station = guide.pickNearest({x, z}, stations, targets.station ?? null);
+		targets.shop = guide.pickNearest({x, z}, scale, shops, targets.shop ?? null);
+		targets.station = guide.pickNearest({x, z}, scale, stations, targets.station ?? null);
 	}
 
-	/** What one can see has become of the shops and filling stations around, and what the phone says. True when that is news */
-	private lookAround({x, z, scale}: Pick<Here, 'x' | 'z' | 'scale'>): boolean {
+	/** Notes what one can see has become of the shops and filling stations around, and what the phone says */
+	private lookAround({x, z, scale}: Pick<Here, 'x' | 'z' | 'scale'>): void {
 		const {guide} = this;
 		const isNear = (at: {x: number; z: number}): boolean => Math.hypot(at.x - x, at.z - z) < this.scenario.outbreak.guide.seenAt * scale;
-		let isNews = getReceived(this.begun).fuelGone !== undefined && guide.hearOfFuel();
+
+		if (getReceived(this.begun).fuelGone !== undefined) {
+			guide.hearOfFuel();
+		}
 
 		for (const place of getPlaces()) {
 			const at = ShopNames[place.shop] && MathUtils.degrees2meters(place.lat, place.lon);
 
 			if (at && isNear({x: at.x, z: at.y})) {
-				isNews = guide.see(place.id, this.getPlaceFace(place) !== 'open' ? 'shut' : this.isSelling(place) ? null : 'empty') || isNews;
+				guide.see(place.id, this.getPlaceFace(place) !== 'open' ? 'shut' : this.isSelling(place) ? null : 'empty');
 			}
 		}
 
 		for (const station of guide.stations) {
 			if (isNear(station)) {
-				isNews = guide.see(station.id, this.begun.fuelGone === undefined ? null : 'dry') || isNews;
+				guide.see(station.id, this.begun.fuelGone === undefined ? null : 'dry');
 			}
 		}
-
-		return isNews;
 	}
 
 	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): StreetLifeNow {

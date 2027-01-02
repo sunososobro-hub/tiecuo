@@ -153,3 +153,15 @@
 		top: 130px;
 	}
 }
+
+// and on a phone under the time and the gauge
+:global(html.phone-hud body) .minimap.minimap.led {
+	top: calc(env(safe-area-inset-top, 0px) + 86px);
+	width: 96px;
+	height: 96px;
+}
+
+// at the wheel the line of what to do has a second row with the way
+:global(html.phone-hud body.riding) .minimap.minimap.led {
+	top: calc(env(safe-area-inset-top, 0px) + 102px);
+}

@@ -54,6 +54,10 @@ const WaterReach = 900;
 const WaterEvery = 6;
 /** Another shop has to be so much nearer before one is sent there instead */
 const MuchNearer = 0.85;
+/** How far it is to one is looked at again after so many metres */
+const MeasuredAgain = 150;
+
+const getKey = ({x, z}: MapSpot): string => `${x.toFixed(0)} ${z.toFixed(0)}`;
 
 export default class Guide {
 	private readonly net: RoadNet;
@@ -73,6 +77,8 @@ export default class Guide {
 	private offFor: number = 0;
 	private lead: Lead | null = null;
 	private readonly wet: Map<string, boolean> = new Map();
+	/** How far it is by road to those that have been looked at, metres, and from where */
+	private readonly drives: Map<string, {x: number; z: number; version: number; metres: number}> = new Map();
 	private rest: [number, number][] | null = null;
 	/** Where it was last looked from, and how many seconds ago */
 	private from: {x: number; z: number; scale: number} = {x: 0, z: 0, scale: 1};
@@ -128,24 +134,32 @@ export default class Guide {
 	}
 
 	/**
-	 * The one of these that is the shortest drive away; as long as no roads are known, the first
+	 * The one of these that is the shortest drive away; as long as no roads are known, the first. Asked now and then: each time it looks for
+	 * one way and remembers the others, so that no frame has to find them all
+	 * @param spots the nearest in a straight line first
 	 * @param last the one it was: it stays unless another one is a good deal nearer
 	 */
-	public pickNearest<T extends MapSpot>({x, z}: MapSpot, spots: T[], last: MapSpot | null): T | null {
-		let best: {spot: T; cost: number} | null = null;
+	public pickNearest<T extends MapSpot>({x, z}: MapSpot, scale: number, spots: T[], last: MapSpot | null): T | null {
+		const costOf = (spot: T): number => this.drives.get(getKey(spot))?.metres ?? Infinity;
+		const isOld = (spot: T): boolean => {
+			const drive = this.drives.get(getKey(spot));
 
-		for (const spot of spots) {
-			const way = findRoute(this.net, {x, z}, spot, {isClosed: this.isClosed});
-			const isLast = last !== null && Math.hypot(last.x - spot.x, last.z - spot.z) < 1;
+			return !drive || Math.hypot(drive.x - x, drive.z - z) > MeasuredAgain * scale || drive.metres === Infinity && drive.version !== this.net.version;
+		};
+		const shortest = Math.min(...spots.map(costOf));
+		// one that is farther off in a straight line than another is by road cannot be nearer
+		const next = spots.find(spot => isOld(spot) && !(Math.hypot(spot.x - x, spot.z - z) / scale > shortest));
 
-			if (way) {
-				const cost = (way.before + way.length + way.after) * (isLast ? MuchNearer : 1);
+		if (next && this.net.size > 0) {
+			const way = findRoute(this.net, {x, z}, next, {isClosed: this.isClosed});
 
-				best = !best || cost < best.cost ? {spot, cost} : best;
-			}
+			this.drives.set(getKey(next), {x, z, version: this.net.version, metres: way ? way.before + way.length + way.after : Infinity});
 		}
 
-		return best?.spot ?? spots[0] ?? null;
+		const weigh = (spot: T): number => costOf(spot) * (last !== null && Math.hypot(last.x - spot.x, last.z - spot.z) < scale ? MuchNearer : 1);
+		const best = spots.reduce((found, spot) => found && weigh(found) <= weigh(spot) ? found : spot, null as T | null);
+
+		return best && weigh(best) < Infinity ? best : spots[0] ?? null;
 	}
 
 	/** Every frame one walks or drives */

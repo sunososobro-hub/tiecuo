@@ -65,6 +65,7 @@ import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
 import getOccupant from "~/lib/tile-processing/tile3d/occupants";
 import {ShoreNumbers} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import toBox from "~/lib/tile-processing/tile3d/toBox";
+import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, Rooms, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
@@ -197,13 +198,6 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			vectorTile.polylines = toGround(whole);
 		}
 
-		const coarse = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
-		const land = coarse && await this.getFineLand(coarse, x, y, zoom) || coarse;
-		const coast = land && isTaiwan ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
-		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom) : null;
-		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
-		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
-
 		// Where the game has a building of its own. Those of the map still count as buildings for the town around
 		if (hooks.isTaken) {
 			const offset = MathUtils.tile2meters(x, y + 1, zoom);
@@ -227,6 +221,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				hooks.isCrossed(rings[0].nodes.map(node => [node.x + offset.x, node.y + offset.y]))
 			));
 		}
+
+		const coarse = this.params.hasEarthworks ? await this.getLand(x, y, zoom) : null;
+		const land = coarse && await this.getFineLand(coarse, x, y, zoom) || coarse;
+		const coast = land && isTaiwan ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
+		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom, {areas: extruded, lots: mappedLots}) : null;
+		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
+		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
 
 		if (coast) {
 			// Shingle where the map says nothing between a road and the sea (#780)
@@ -253,7 +254,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
 					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels,
 					// On a slope the ground floor is level with the ground towards the road (mapmoor#69)
-					floorToRoad: true
+					floorToRoad: true,
+					// and the ground under the house is cut level with it (mapmoor#120)
+					isGroundCut: earthworks !== null
 				}
 			})),
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
@@ -270,10 +273,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
 					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors,
-					floorToRoad: true
+					floorToRoad: true,
+					// and the ground under the house is cut level with it (mapmoor#120)
+					isGroundCut: earthworks !== null
 				})),
 				new PartHandler(map.createStreet({
-					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore
+					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore,
+					// no scooter and no pole on the face cut behind a house (mapmoor#120)
+					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
 				new PartHandler(map.createBanks({map: vectorTile, scale}))
 			);
@@ -435,8 +442,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const {boardBottom, boardTop} = SignShape;
+		const corner = MathUtils.tile2meters(x, y + 1, zoom);
+		const origin = [corner.x, corner.y] as const;
+		const buildings = extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged}));
 		const places = await getMapmoor().findWallPlaces({
 			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, rooms: Rooms,
+			...getAddonRoom(buildings, rules, origin),
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({
@@ -445,18 +456,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}))
 		});
 		const isNear = ({x: px, z: pz}: {x: number; z: number}): boolean => {
-			const offset = MathUtils.tile2meters(x, y + 1, zoom);
-			const {lat, lon} = MathUtils.meters2degrees(px + offset.x, pz + offset.y);
+			const {lat, lon} = MathUtils.meters2degrees(px + origin[0], pz + origin[1]);
 
 			return isFitted(rules, {south: lat, north: lat, west: lon, east: lon});
 		};
 
-		return packFittings(chooseFittings(
-			rules.where ? {
-				windows: places.windows.filter(isNear), roofs: places.roofs.filter(isNear), rooms: places.rooms.filter(isNear)
-			} : places,
-			extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged})), rules, scale
-		));
+		return packFittings(chooseFittings(places, buildings, rules, scale, origin).filter(fitting => !rules.where || isNear(fitting)));
 	}
 
 	/** Height of the untouched land, in Mercator meters */
@@ -507,7 +512,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 	/** How the roads and the shore change the land; null where it is flat enough. `getCoarse`: the land as it is drawn without them */
 	private async getEarthworks(
 		collection: VectorFeatureCollection, coast: Coast, getNatural: (px: number, pz: number) => number,
-		getCoarse: (px: number, pz: number) => number, x: number, y: number, zoom: number
+		getCoarse: (px: number, pz: number) => number, x: number, y: number, zoom: number,
+		town: {areas: VectorArea[]; lots: HouseLot[]}
 	): Promise<Earthworks> {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const roads = collection.polylines
@@ -530,7 +536,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const getHeight = coast ? (px: number, pz: number): number => coast.getHeight(px, pz) : getNatural;
 		const earthworks = getMapmoor().createEarthworks({
 			strips: getMapmoor().getRoadStrips(roads, TileSize, getHeight, coast), getNatural, getBump, coast,
-			getDetail: getNatural === getCoarse ? null : (px, pz): number => getNatural(px, pz) - getCoarse(px, pz)
+			getDetail: getNatural === getCoarse ? null : (px, pz): number => getNatural(px, pz) - getCoarse(px, pz),
+			// Level ground under the houses of a slope, as high as the street before them; streets and paths stay (mapmoor#120)
+			houses: {
+				pads: getMapmoor().getBuildingPads({areas: town.areas, polylines: collection.polylines, scale, lots: town.lots, houseSize: HouseSize}),
+				kept: getMapmoor().getKeptGround({polylines: collection.polylines, scale})
+			}
 		});
 
 		return earthworks.isEmpty ? null : earthworks;

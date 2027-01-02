@@ -57,11 +57,12 @@ interface Hung {
 	building: string;
 }
 
-/** Across to both sides, down, up and out of the wall, meters: from the boxes of the models */
-const Boxes: Record<FittingKind, [half: number, down: number, up: number, out: number]> = {
-	windowWide: [1.2, 0, 1.4, 0.13], windowHalf: [0.6, 0, 1.4, 0.13], windowBath: [0.35, 0, 0.6, 0.13],
+/** Across to both sides, down, up and out of the wall, and how far its middle is to the right, meters: from the boxes of the models */
+const Boxes: Record<FittingKind, [half: number, down: number, up: number, out: number, middle?: number]> = {
+	windowWide: [1.31, 0.1, 1.54, 0.22], windowHalf: [0.71, 0.1, 1.52, 0.22], windowBath: [0.35, 0, 0.6, 0.13],
 	windowWideCaged: [1.38, 0.14, 1.92, 0.76], windowHalfCaged: [0.78, 0.14, 1.92, 0.76],
 	coolerSplit: [0.52, 0.36, 0.56, 0.5], coolerBox: [0.41, 0.34, 0.68, 0.57], tank: [0.6, 0, 2.5, 0.6], tankFlat: [1.05, 0, 1.55, 0.5],
+	balcony: [1.5, -0.02, 2.62, 1.26], pipe: [0.29, 0, 3.3, 0.17, 0.11],
 	stairHouse: [RoomSizes.stairHouse.width / 2, 0, 2.64, RoomSizes.stairHouse.depth / 2], tinRoom: [RoomSizes.tinRoom.width / 2, 0, 2.85, RoomSizes.tinRoom.depth / 2]
 };
 
@@ -125,7 +126,7 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 	expect(new Set(all.map(({kind}) => kind)).size).toBeGreaterThan(8);
 
 	for (const thing of all) {
-		const [half, down, up, out] = Boxes[thing.kind].map(v => v * scale);
+		const [half, down, up, out, middle = 0] = Boxes[thing.kind].map(v => v * scale);
 		const around = near.get(square(thing.x, thing.z)) ?? [];
 		const say = (what: string): number => faults.push(`${thing.kind} at ${Math.round(thing.x)},${Math.round(thing.z)} ${what}`);
 
@@ -160,7 +161,7 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 		}
 
 		const [nx, nz] = [Math.sin(thing.rotation), Math.cos(thing.rotation)];
-		const box = {left: -half * thing.wider, right: half * thing.wider, bottom: thing.y - down * thing.higher, top: thing.y + up * thing.higher};
+		const box = {left: middle - half * thing.wider, right: middle + half * thing.wider, bottom: thing.y - down * thing.higher, top: thing.y + up * thing.higher};
 		/** Along the wall to the right, and out of it */
 		const onWall = ([px, , pz]: number[]): [number, number] => [(px - thing.x) * nz - (pz - thing.z) * nx, (px - thing.x) * nx + (pz - thing.z) * nz];
 		const isOn = (t: typeof triangles[number]): boolean => t.corners.every(corner => Math.abs(onWall(corner)[1]) < 0.15);
@@ -182,33 +183,34 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 		for (const side of [box.left, 0, box.right]) {
 			const [px, pz] = [thing.x + nz * side + nx * out, thing.z - nx * side + nz * out];
 
-			if (around.some(t => t.isLid && t.building !== thing.building && t.top > thing.y && isInside(px, pz, t.corners))) {
+			if (around.some(t => t.isLid && t.building !== thing.building && t.top > Math.max(thing.y, box.bottom) && isInside(px, pz, t.corners))) {
 				say('sticks in the next house');
 				break;
 			}
 		}
 
+		// The drip edge of a raised frame may go a little behind the foot of a board
 		if (!thing.kind.startsWith('windowB') && signs.some(sign => {
 			const [along, off] = onWall([sign.x, 0, sign.z]);
 			const [bottom, top] = [SignShape.boardBottom, SignShape.boardTop].map(v => sign.y + v * sign.scale);
 
-			return Math.abs(off) < 0.8 * scale && Math.abs(along) < 2 * sign.scale + box.right && bottom < box.top && top > box.bottom &&
+			return Math.abs(off) < 0.8 * scale && Math.abs(along) < 2 * sign.scale + box.right && bottom < box.top - 0.12 * scale && top > box.bottom + 0.05 &&
 				Math.abs(along) < 2 * sign.scale && !/Caged$/.test(thing.kind);
 		})) {
 			say('covers a sign');
 		}
 
-		if (thing.y - down - Lands[land](thing.x, thing.z) * scale < 0.1) {
+		if (thing.kind !== 'pipe' && thing.y - down - Lands[land](thing.x, thing.z) * scale < 0.1) {
 			say('is in the ground');
 		}
 
 		// Against what hangs on the same wall already
 		for (const other of (placed.get(thing.building) ?? []).filter(({kind}) => !isOnRoof(kind))) {
 			const [along, off] = onWall([other.x, 0, other.z]);
-			const [otherHalf, otherDown, otherUp] = Boxes[other.kind].map(v => v * scale);
+			const [otherHalf, otherDown, otherUp, , otherMiddle = 0] = Boxes[other.kind].map(v => v * scale);
 
 			if (Math.cos(other.rotation - thing.rotation) > 0.99 && Math.abs(off) < 0.2 &&
-				along - otherHalf * other.wider < box.right - 0.05 && along + otherHalf * other.wider > box.left + 0.05 &&
+				along + otherMiddle - otherHalf * other.wider < box.right - 0.05 && along + otherMiddle + otherHalf * other.wider > box.left + 0.05 &&
 				other.y - otherDown * other.higher < box.top - 0.05 && other.y + otherUp * other.higher > box.bottom + 0.05) {
 				say(`is on a ${other.kind}`);
 			}
@@ -217,6 +219,38 @@ it.each(Tiles)('hangs where it should: %s %s', async (tile, land) => {
 		placed.set(thing.building, [...placed.get(thing.building) ?? [], thing]);
 	}
 
+	// A pipe is one storey over the other, from the ground to the top of the wall
+	const pipes = new Map<string, Hung[]>();
+
+	for (const pipe of all.filter(({kind}) => kind === 'pipe')) {
+		const key = [pipe.building, pipe.x, pipe.z, pipe.rotation].join();
+
+		pipes.set(key, [...pipes.get(key) ?? [], pipe]);
+	}
+
+	for (const storeys of pipes.values()) {
+		const [{x: px, z: pz, rotation, building}] = storeys;
+		const [nx, nz] = [Math.sin(rotation), Math.cos(rotation)];
+		const ends = storeys.sort((a, b) => a.y - b.y).map(({y: foot, higher}) => [foot, foot + higher * 3.3 * scale]);
+		const top = Math.max(...(near.get(square(px, pz)) ?? []).filter(t => t.building === building && t.corners.every(
+			([cx, , cz]) => Math.abs((cx - px) * nx + (cz - pz) * nz) < 0.02
+		)).filter(t => {
+			const along = t.corners.map(([cx, , cz]) => (cx - px) * nz - (cz - pz) * nx);
+
+			return Math.min(...along) < 0 && Math.max(...along) > 0;
+		}).map(t => t.top));
+
+		if (Math.abs(ends[0][0] - Lands[land](px, pz) * scale) > 0.1 || ends.some(([foot], i) => i > 0 && Math.abs(foot - ends[i - 1][1]) > 0.01)) {
+			faults.push(`a pipe at ${Math.round(px)},${Math.round(pz)} hangs in the air`);
+		}
+
+		if (ends[ends.length - 1][1] > top + 0.05) {
+			faults.push(`a pipe at ${Math.round(px)},${Math.round(pz)} goes on over the wall`);
+		}
+	}
+
+	expect(all.filter(({kind}) => kind === 'balcony').length).toBeGreaterThan(50);
+	expect(pipes.size).toBeGreaterThan(50);
 	expect([faults.length, faults.slice(0, 12)]).toEqual([0, []]);
 }, 120000);
 
@@ -248,7 +282,8 @@ it('leaves the door of an opened house free', async () => {
 	// In this order, as the worker does it: the tile is away when this is asked
 	const {extruded} = Tile3DFeaturesToBuffersConverter.convert(collection);
 	const fittings = await collection.getFittings();
-	const all = unpack(fittings).filter(({kind}) => kind.startsWith('window'));
+	const hung = unpack(fittings);
+	const all = hung.filter(({kind}) => kind.startsWith('window'));
 	let [opened, taken] = [0, 0];
 
 	for (let i = 0; i < extruded.offsetBuffer.length; i += 9) {
@@ -264,6 +299,15 @@ it('leaves the door of an opened house free', async () => {
 
 		opened++;
 		taken += own.filter(window => isInDoorway(window, interior, scale)).length;
+
+		// Above a door there may be a balcony, a pipe goes down to the ground
+		for (const other of hung.filter(({kind, building}) => /balcony|pipe/.test(kind) && building === `${extruded.idBuffer[i * 2]},${extruded.idBuffer[i * 2 + 1]}`)) {
+			const [dx, dz] = [other.x - door.x, other.z - door.z];
+			const isInFront = Math.abs(dx * door.inX + dz * door.inZ) < 0.3 && Math.abs(dx * door.inZ - dz * door.inX) < DoorWidth / 2 * scale &&
+				(other.kind === 'pipe' || other.y < floorHeight + DoorHeight * scale);
+
+			expect(isInFront && !isInDoorway(other, interior, scale)).toBe(false);
+		}
 
 		for (const window of own.filter(one => !isInDoorway(one, interior, scale))) {
 			const [dx, dz] = [window.x - door.x, window.z - door.z];

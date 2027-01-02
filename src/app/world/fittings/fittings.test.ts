@@ -3,10 +3,11 @@ import {Building, chooseFittings, FittingKinds, FittingNumbers, FittingRules, is
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import isInDoorway from "~/app/world/fittings/isInDoorway";
-import type {WindowPlace} from "../../../../mapmoor/buildings";
+import type {BalconyPlace, WallStrip, WindowPlace} from "../../../../mapmoor/buildings";
+import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 
 const Scale = 1.1;
-const all: FittingRules = {where: null, cagedHouses: 1, cages: 1, coolers: 1, boxed: 0, tanks: 1, lying: 0, stairHouses: 1, tinRooms: 1, highest: 30};
+const all: FittingRules = {where: null, cagedHouses: 1, cages: 1, coolers: 1, boxed: 0, tanks: 1, lying: 0, balconyHouses: 1, balconies: 1, pipes: 1, stairHouses: 1, tinRooms: 1, highest: 30};
 const house: Building = {id: [7, 0], isHome: true};
 /** One of a wall with a window every 4 m and floors of 3.3 m, on the wall z = 0 that looks to +z */
 const place = (more: Partial<WindowPlace> = {}): WindowPlace => ({
@@ -78,12 +79,56 @@ test('the same house gets the same, in whatever order its windows come', () => {
 	expect(sorted(choose(windows, rules, {id: [8, 0], isHome: true}))).not.toEqual(sorted(first));
 });
 
+test('a house over the edge of a tile gets the same in both tiles', () => {
+	const size = 611.5;
+	const at = (shift: number): string[] => {
+		const windows = Array.from({length: 24}, (_, i) => place({x: 600 + i % 6 * 4 * Scale + shift, y: (3.927 + Math.floor(i / 6) * 3.3) * Scale}));
+		const balconies = windows.map((window, i): BalconyPlace => (
+			{piece: 0, window: i, x: window.x, y: window.y - 0.627 * Scale, z: 0, rotation: 0, storey: 3.3, lift: window.lift - 0.627}
+		));
+
+		return chooseFittings({windows, roofs: [], balconies}, [house], {...all, balconies: 0.5, cages: 0.5, coolers: 0.5}, Scale, [13520000 - shift, 2770000])
+			.map(({kind, x, y}) => `${kind} ${(x - shift).toFixed(1)} ${y.toFixed(1)}`);
+	};
+
+	expect(at(-size)).toEqual(at(0));
+	expect(new Set(at(0).map(name => name.split(' ')[0])).size).toBeGreaterThan(2);
+});
+
 test('one tank on a roof, two on some', () => {
 	const roofs = [0, 3, 6].map(x => ({piece: 0, x, y: 10, z: 0, rotation: 0, clear: 1.5}));
 	const counts = Array.from({length: 40}, (_, id) => chooseFittings({windows: [], roofs}, [{id: [id + 1, 0], isHome: true}], all, Scale).length);
 
 	expect(new Set(counts)).toEqual(new Set([1, 2]));
 	expect(chooseFittings({windows: [], roofs}, [house], {...all, tanks: 0}, Scale)).toEqual([]);
+});
+
+test('a balcony takes the place of its window, and nothing hangs in it', () => {
+	const windows = [0, 1, 2].map(i => place({x: 100 + i * 4 * Scale}));
+	const balcony: BalconyPlace = {piece: 0, window: 1, x: windows[1].x, y: 3.3 * Scale, z: 0, rotation: 0, storey: 3.3, lift: 3.3};
+	const kindsAt = (places: BalconyPlace[], rules = all): string[] => chooseFittings({windows, roofs: [], balconies: places}, [house], rules, Scale)
+		.map(({kind, x}) => `${kind} ${Math.round((x - 100) / Scale * 10) / 10}`);
+
+	expect(kindsAt([balcony])).toContain('balcony 4');
+	expect(kindsAt([balcony]).filter(name => /^window\w* 4$/.test(name))).toEqual([]);
+	// that window has no cooler any more, the one of the window before it still has room
+	expect(kindsAt([]).filter(name => name.startsWith('cooler')).length).toBe(3);
+	expect(kindsAt([balcony]).filter(name => name.startsWith('cooler')).length).toBe(2);
+	expect(kindsAt([{...balcony, lift: 1}])).not.toContain('balcony 4');
+	expect(kindsAt([balcony], {...all, balconies: 0})).not.toContain('balcony 4');
+	// two that would touch: only one
+	expect(kindsAt([balcony, {...balcony, x: balcony.x + 2.5 * Scale, window: 2}]).filter(name => name.startsWith('balcony')).length).toBe(1);
+	expect(getAddonRoom([{...house, isHome: false}], all).balcony.isWanted(0, 1, 1)).toBe(false);
+});
+
+test('a pipe goes up in storeys without a gap', () => {
+	const strip: WallStrip = {piece: 0, x: 90, y: 2, z: 0, rotation: 0, height: 10.5};
+	const pipes = chooseFittings({windows: [], roofs: [], strips: [strip]}, [house], all, Scale);
+
+	expect(pipes.map(({kind}) => kind)).toEqual(['pipe', 'pipe', 'pipe']);
+	pipes.forEach(({y, higher}, i) => expect(y).toBeCloseTo(2 + i * 3.3 * higher * Scale));
+	expect(pipes[2].y + 3.3 * pipes[2].higher * Scale).toBeCloseTo(2 + 10.5 * Scale);
+	expect(chooseFittings({windows: [], roofs: [], strips: [strip]}, [house], {...all, pipes: 0}, Scale)).toEqual([]);
 });
 
 test('rooms on a roof stand clear of each other and of the tanks, and only homes have one of sheet metal', () => {
@@ -126,6 +171,10 @@ test('a door cut into the wall takes the window there, and no other', () => {
 	expect(isInDoorway({...window, y: 4 * Scale}, interior, Scale)).toBe(false);
 	expect(isInDoorway({...window, z: -8}, interior, Scale)).toBe(false);
 	expect(isInDoorway({...window, kind: 'coolerSplit'}, interior, Scale)).toBe(false);
+	// a pipe goes with all its storeys, a balcony above the door stays
+	expect(isInDoorway({...window, kind: 'pipe', y: 7 * Scale, wider: 1}, interior, Scale)).toBe(true);
+	expect(isInDoorway({...window, kind: 'pipe', x: 103, wider: 1}, interior, Scale)).toBe(false);
+	expect(isInDoorway({...window, kind: 'balcony', y: 3.3 * Scale}, interior, Scale)).toBe(false);
 	expect(isInDoorway(window, {door: null, floorHeight: 0}, Scale)).toBe(false);
 });
 

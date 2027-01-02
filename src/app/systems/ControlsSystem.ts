@@ -361,6 +361,11 @@ export default class ControlsSystem extends System {
 		return this.walkState === 'walking' ? this.freeNavigator.feetHeight : null;
 	}
 
+	/** A foot of the walking person came down in this frame */
+	public get isFootfall(): boolean {
+		return this.freeNavigator?.isFootfall ?? false;
+	}
+
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
 		if (this.thrown) {

@@ -140,10 +140,21 @@
 			"fuji": {"snowLine": [2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500], "snowEdge": 500, "sun": 180, "rock": [1550, 2600], "summit": [35.3606, 138.7274]}
 		}
 	},
+	"groundMarks": {
+		"pictures": {"high": {"size": 30, "texels": 1024}, "low": {"size": 16, "texels": 512}},
+		"surfaces": {
+			"snow": {"depth": 0.14, "most": 0.3, "rise": 0.3, "packed": 0.8, "heal": 900, "soften": 0.05, "rough": 1},
+			"sand": {"depth": 0.045, "most": 0.12, "rise": 0.5, "packed": 0.5, "heal": 180, "soften": 0.07, "rough": 0.6}
+		},
+		"looks": {
+			"snow": {"packed": [0.84, 0.88, 0.94], "pit": [0.72, 0.78, 0.87], "wall": 0.12, "rim": 1.5, "relief": 0.16},
+			"sand": {"packed": [0.9, 0.88, 0.86], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
+		}
+	},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
 	"woods": {"filled": true},
 	"fittings": {"on": true, "where": null,
-		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,
+		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,
@@ -334,6 +345,10 @@
 		"tin_room": "styles/taiwan/lowpoly/house_parts/roofs/tin_room.glb",
 		"water_tank": "styles/taiwan/lowpoly/house_parts/utilities/water_tank.glb",
 		"water_tank_flat": "styles/taiwan/lowpoly/house_parts/utilities/water_tank_flat.glb",
+		"balcony": "styles/taiwan/lowpoly/house_parts/walls/balcony.glb",
+		"window_trim_wide": "styles/taiwan/lowpoly/house_parts/windows/window_trim_wide.glb",
+		"window_trim_half": "styles/taiwan/lowpoly/house_parts/windows/window_trim_half.glb",
+		"drain_pipe": "styles/taiwan/lowpoly/house_parts/utilities/drain_pipe.glb",
 		"skirting": "styles/taiwan/lowpoly/house_parts/interior/skirting.glb",
 		"door_frame": "styles/taiwan/lowpoly/house_parts/interior/door_frame.glb",
 		"shutter_curtain": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb",

@@ -1,5 +1,5 @@
 // Sixty frames on a phone (#1006), unless the player fixes thirty (#1026): what the screen can show evenly, and going back to thirty when the phone cannot keep up.
-// 自己寫 smooth rate：partmoor 的 `pace` 還沒有這一段；#885 換過去時一起搬
+// Which frames are drawn is partmoor's `pace` (framePace.ts); when sixty are too many is for the game to say (#885).
 import {Beat, isPaced, PhoneRate, ShortestSmoothGap, SmoothRate} from "./framePace";
 
 /** Frames the screen's own pace is read from */

@@ -102,6 +102,11 @@ interface PartmoorMan {
 	readonly detail: number;
 	/** How far from the eye, metres */
 	readonly away: number;
+	/** Meters a second, as it really moves */
+	readonly speed?: number;
+	/** Left and right. `down`: it carries weight on a spot that stays, `x`, `z` in meters (map units through `scale`), 0 the heel or 1 the ball (`sole`).
+	 * Only the nearest few have any (`detail`): for the others they are never down */
+	readonly feet?: {down: boolean; x: number; z: number; turn: number; sole: number}[];
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -549,6 +554,12 @@ declare const Partmoor: {
 		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
 		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
 	};
+	/** How often to draw (`pace`), see app/framePace.ts */
+	createPace(options?: {slackMs?: number; under?: number}): {
+		readonly gap: number; take(ms: number, rate?: number | null, how?: {minGapMs?: number} | null): boolean;
+		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
+	};
+	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;

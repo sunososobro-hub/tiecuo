@@ -1,4 +1,7 @@
-partmoor 0.68.0
-da91a4bdda7af8b0cf3f915665e02b595dc83630
-share report loading titlesign screen buttons budget forest ground grime grass outdoor dash motion people wear random water pause menu startlog
+partmoor 0.69.0
+83656ddfbc0ed8c938ae07facf49d5e1365ae49b
+share report loading titlesign screen buttons budget forest ground grime grass outdoor dash motion people wear random water pause menu startlog pace
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)
+
+surface: e15ae30 candidate (partmoor#111, not released; only loaded for models with a surface)
+server/report: 5ad2e732bc755b27bc0ccbe7183e47065d4233b6

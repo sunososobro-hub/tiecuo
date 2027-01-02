@@ -8,7 +8,7 @@ import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
+import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -35,6 +35,8 @@ export interface TileRequestParams {
 	villageRoads: VillageRoadRules | null;
 	/** Null: water lies on the slope as it is (`streamBedRules.ts`) */
 	streamBeds: Partial<StreamBedRules> | null;
+	/** Null: walls and fences stand where the map has them, on a road as well (`barrierRoomRules.ts`) */
+	barrierRoom: Partial<BarrierRoomRules> | null;
 	/** Null where outdoor stairs are a path on the slope (`stairRules.ts`) */
 	stairs: Partial<StairRules> | null;
 	/** Null where the water of canals leans with the land (`canalRules.ts`) */

@@ -28,10 +28,8 @@ export interface Stretch extends Lane {
 	clear: [number, number];
 	/** What is ahead and behind, the nearest first, for the axles of long vehicles */
 	route: {ahead: Stretch[]; behind: Stretch[]};
-	/** Map units: a circle around it */
-	x: number;
-	z: number;
-	reach: number;
+	/** Map units: what it lies within */
+	box: Box;
 	isActive: boolean;
 	isFilled: boolean;
 	/** False: its deck or its ground is not here yet, and one would see them drive into nothing */
@@ -39,6 +37,9 @@ export interface Stretch extends Lane {
 	/** Meters from the next one that comes in to the one before it, 0 until it is drawn */
 	gap: number;
 }
+
+type Box = [minX: number, minZ: number, maxX: number, maxZ: number];
+type Boxed = RoadLine & {box: Box};
 
 /** In the way on a piece of road */
 interface Obstacle {
@@ -157,40 +158,63 @@ export function clipLine(points: [number, number][], x: number, z: number, size:
 	return pieces;
 }
 
-/** The nearest place of a line to a point, map units: how far along, how far to the right, how far off, and which way the line goes there */
-function project(points: [number, number][], x: number, z: number): {along: number; aside: number; off: number; dx: number; dz: number} {
-	let best = {along: 0, aside: 0, off: Infinity, dx: 0, dz: 0};
-	let along = 0;
-
-	for (let i = 1; i < points.length; i++) {
-		const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
-		const length = Math.hypot(bx - ax, bz - az);
-
-		if (length > 0) {
-			const [dx, dz] = [(bx - ax) / length, (bz - az) / length];
-			const t = Math.max(0, Math.min(length, (x - ax) * dx + (z - az) * dz));
-			const off = Math.hypot(ax + dx * t - x, az + dz * t - z);
-
-			if (off < best.off) {
-				best = {along: along + t, aside: (z - az) * dx - (x - ax) * dz, off, dx, dz};
-			}
-		}
-
-		along += length;
-	}
-
-	return best;
-}
-
 const getWay = ([ax, az]: [number, number], [bx, bz]: [number, number]): [number, number] => {
 	const length = Math.hypot(bx - ax, bz - az) || 1;
 
 	return [(bx - ax) / length, (bz - az) / length];
 };
 
+function getBox(points: [number, number][]): Box {
+	const [xs, zs] = [points.map(([x]) => x), points.map(([, z]) => z)];
+
+	return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+
+const isInBox = ([minX, minZ, maxX, maxZ]: Box, x: number, z: number, margin: number): boolean => (
+	x > minX - margin && z > minZ - margin && x < maxX + margin && z < maxZ + margin
+);
+
+/**
+ * The nearest place of a line to a point, map units: how far along, how far to the right, how far off, and which way the line goes there.
+ * Asked for everybody around in every frame: nothing is made on the way
+ */
+function project(points: [number, number][], x: number, z: number): {along: number; aside: number; off: number; dx: number; dz: number} {
+	let [nearest, before, at, along] = [Infinity, 0, 1, 0];
+
+	for (let i = 1, sum = 0; i < points.length; i++) {
+		const ax = points[i - 1][0];
+		const az = points[i - 1][1];
+		const wx = points[i][0] - ax;
+		const wz = points[i][1] - az;
+		const square = wx * wx + wz * wz;
+
+		if (square > 0) {
+			const length = Math.sqrt(square);
+			const t = Math.max(0, Math.min(1, ((x - ax) * wx + (z - az) * wz) / square));
+			const ox = ax + wx * t - x;
+			const oz = az + wz * t - z;
+			const off = ox * ox + oz * oz;
+
+			if (off < nearest) {
+				nearest = off;
+				at = i;
+				before = sum;
+				along = length * t;
+			}
+
+			sum += length;
+		}
+	}
+
+	const [ax, az] = points[at - 1];
+	const [dx, dz] = getWay(points[at - 1], points[at]);
+
+	return {along: before + along, aside: (z - az) * dx - (x - ax) * dz, off: Math.sqrt(nearest), dx, dz};
+}
+
 export default class HighwayTraffic {
 	/** Of every tile there has been: what somebody took from there is gone */
-	private readonly tiles: Map<string, {stretches: Stretch[]; roads: readonly RoadLine[]}> = new Map();
+	private readonly tiles: Map<string, {stretches: Stretch[]; roads: readonly Boxed[]}> = new Map();
 	private loaded: string = '';
 	private all: Stretch[] = [];
 	private active: Stretch[] = [];
@@ -223,8 +247,7 @@ export default class HighwayTraffic {
 		this.near = [];
 
 		for (const stretch of this.all) {
-			const away = Math.hypot(stretch.x - x, stretch.z - z) - stretch.reach;
-			const off = away < wide ? project(stretch.road.points, x, z).off : Infinity;
+			const off = isInBox(stretch.box, x, z, wide) ? project(stretch.road.points, x, z).off : Infinity;
 
 			stretch.isActive = off < wide;
 
@@ -272,8 +295,10 @@ export default class HighwayTraffic {
 		tiles.forEach((tile, i) => {
 			if (!this.tiles.has(keys[i])) {
 				const roads = tile.getRoads();
+				const stretches = createStretches(roads, tile, scale);
 
-				this.tiles.set(keys[i], {roads, stretches: createStretches(roads, tile, scale)});
+				// the others are only asked about by the ramps that meet them
+				this.tiles.set(keys[i], {stretches, roads: stretches.length > 0 ? roads.map(road => ({...road, box: getBox(road.points)})) : []});
 			}
 		});
 
@@ -281,7 +306,7 @@ export default class HighwayTraffic {
 			stretch.isActive = false;
 		}
 
-		const now = new Set(keys.flatMap(key => this.tiles.get(key).stretches));
+		const now = new Set(tiles.flatMap((_, i) => this.tiles.get(keys[i])?.stretches ?? []));
 
 		// of a tile that is gone: what drives there is gone with it
 		for (const stretch of this.all.filter(one => !now.has(one))) {
@@ -289,11 +314,11 @@ export default class HighwayTraffic {
 		}
 
 		this.all = Array.from(now);
-		this.join(keys.flatMap(key => this.tiles.get(key).roads), scale);
+		this.join(tiles.flatMap((_, i) => this.tiles.get(keys[i])?.roads ?? []), scale);
 	}
 
 	/** Which pieces lie end to end: each end goes on into one other at the most */
-	private join(roads: readonly RoadLine[], scale: number): void {
+	private join(roads: readonly Boxed[], scale: number): void {
 		for (const stretch of this.all) {
 			stretch.next = stretch.before = null;
 		}
@@ -432,12 +457,11 @@ export default class HighwayTraffic {
 		});
 	}
 
-	/** Everything but this traffic, on which piece of road it is and where */
+	/** What is of no traffic, on which piece of road it is and where. What keeps to lanes of its own does not come here (#1439) */
 	private findObstacles(
 		seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level
 	): Map<Stretch, {persons: Obstacle[]; others: Obstacle[]}> {
 		const found = new Map<Stretch, {persons: Obstacle[]; others: Obstacle[]}>();
-		const own = new Set(this.active.flatMap(({vehicles}) => vehicles));
 		const seen: HighwayTraffic['seen'] = new Map();
 
 		for (const isBridge of [false, true]) {
@@ -452,7 +476,7 @@ export default class HighwayTraffic {
 				for (const stretch of stretches) {
 					const margin = stretch.road.half + 3 * scale;
 
-					if (Math.hypot(stretch.x - x, stretch.z - z) > stretch.reach + margin) {
+					if (!isInBox(stretch.box, x, z, margin)) {
 						continue;
 					}
 
@@ -491,7 +515,7 @@ export default class HighwayTraffic {
 			}
 
 			for (const other of others) {
-				if (!own.has(other.vehicle)) {
+				if (!other.vehicle.route) {
 					const last = this.seen.get(other.vehicle);
 
 					seen.set(other.vehicle, {x: other.x, z: other.z});
@@ -625,14 +649,12 @@ function createStretches(roads: readonly RoadLine[], {x, z, size}: HighwayTile, 
 		const ways = road.oneway ? [road.points] : [road.points, [...road.points].reverse()];
 
 		return ways.flatMap(points => clipLine(points, x, z, size)).map((points): Stretch => {
-			const [xs, zs] = [points.map(([px]) => px), points.map(([, pz]) => pz)];
-			const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
 			const length = getLength(points, scale);
 
 			return {
 				road: {...road, points, oneway: true}, length, vehicles: [], aside: getAside(road.half * 2 / scale, road.oneway),
 				next: null, before: null, clear: [0, length], route: {ahead: [], behind: []},
-				x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2,
+				box: getBox(points),
 				isActive: false, isFilled: false, isOpen: true, gap: 0
 			};
 		});
@@ -640,15 +662,13 @@ function createStretches(roads: readonly RoadLine[], {x, z, size}: HighwayTile, 
 }
 
 /** How many meters at an end of it lie on the roads it meets there */
-function getClear(stretch: Stretch, roads: readonly RoadLine[], scale: number, isEnd: boolean): number {
+function getClear(stretch: Stretch, roads: readonly Boxed[], scale: number, isEnd: boolean): number {
 	const {points} = stretch.road;
 	const [x, z] = points[isEnd ? points.length - 1 : 0];
 	const getPlace = (meters: number): Placed => at(stretch, isEnd ? stretch.length - meters : meters, scale);
 	const inside = points[isEnd ? points.length - 2 : 1];
 	const met = roads.filter(road => {
-		const there = project(road.points, x, z);
-
-		if (there.off > Touch * scale) {
+		if (!isInBox(road.box, x, z, Touch * scale) || project(road.points, x, z).off > Touch * scale) {
 			return false;
 		}
 

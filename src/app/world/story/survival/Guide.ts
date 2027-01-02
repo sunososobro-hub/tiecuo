@@ -318,7 +318,7 @@ export default class Guide {
 		}) : null;
 		this.place = this.route && {at: 0} as RoutePlace;
 		this.offFor = 0;
-		this.asked = {to: {x: to.x, z: to.z}, version: net.version, isAll, isWide: isSame && asked.isWide || this.route === null && isAll && isSame};
+		this.asked = {to: {x: to.x, z: to.z}, version: net.version, isAll, isWide: isSame && asked.isWide || this.route === null && isAll};
 		this.letGo(x, z, to, scale);
 	}
 

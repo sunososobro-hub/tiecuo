@@ -29,7 +29,7 @@ export const Buttons = [
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
 	'entry-zombie', 'entry-guess', 'guess-start', 'guess-board', 'guess-back',
-	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'map-big', 'map-close', 'map-zoom', 'map-home', 'map-google', 'dash-fold', 'mute',
+	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'map-big', 'map-close', 'map-zoom', 'map-home', 'map-google', 'map-lead', 'dash-fold', 'mute',
 	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
 	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
 	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',

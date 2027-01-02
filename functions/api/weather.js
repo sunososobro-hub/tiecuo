@@ -5,7 +5,7 @@ import {weather} from '../_lib/partmoor-weather.js';
 import {guard} from '../_lib/partmoor-guard.js';
 import {FujiBounds} from '../../src/lib/tile-processing/vector/providers/fuji';
 
-/** What the map covers: Taiwan with its islands as tools/map/area.json cuts it, and the land around Mount Fuji. Degrees */
+/** What the map covers: Taiwan with its islands as tools/map/area.json of mapmoor cuts it, and the land around Mount Fuji. Degrees */
 const Taiwan = {west: 118, south: 21.7, east: 122.2, north: 26.5};
 /** allow() is asked about the middle of a square of .05 degrees: at the edge of Fuji's small map it may lie half of one outside */
 const Half = .025 + 1e-9;

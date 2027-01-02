@@ -39,7 +39,7 @@ const Trim = 0xC4C0B4;
 const RoofFloor = 0x5F8A74;
 const Glass = 0x33454B;
 const Shade = 0x8E8A80;
-const StairHouse = 0xD9D4C6;
+export const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;
@@ -203,6 +203,13 @@ export default class HouseModels {
 		return new AABB3D(
 			new Vec3(-Half - 0.2, -FoundationDepth, -HouseDepth - 0.6),
 			new Vec3(Half + 0.2, getHouseHeight(house) + 5, 0.9)
+		);
+	}
+
+	/** What throws the shadow of one that is too far off to see more than a block */
+	public static getFarBox(house: HouseRecipe): AABB3D {
+		return new AABB3D(
+			new Vec3(-Half, -FoundationDepth, -HouseDepth), new Vec3(Half, getHouseHeight(house) + (house.top === 'tin' ? 2.9 : 1), 0)
 		);
 	}
 

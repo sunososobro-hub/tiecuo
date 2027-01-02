@@ -36,6 +36,7 @@ import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
+import createGroundMarks from "~/app/three/groundMarks";
 import type SnowCover from "~/app/three/SnowCover";
 import createRain from "~/app/three/rain";
 import Tile from "~/app/objects/Tile";
@@ -94,6 +95,10 @@ export interface ThreeContext {
 	/** For what comes in the middle of the game: `await warmup.prepare(mesh)`, then into the scene. What `addTile` adds is prepared with the tile */
 	warmup: PartmoorWarmup;
 	systemManager: SystemManager;
+	/** Another material for the pages of areas (fields, sand, paving) within reach of a place, Mercator meters; null: all have their own again */
+	wearSurface(material: any, x?: number, z?: number, reach?: number): void;
+	/** Snow or sand that takes the track of a tyre itself (groundMarks.ts): no rubber stays on it. Mercator meters */
+	isSoft?: (x: number, z: number) => boolean;
 	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
 	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }
@@ -137,6 +142,8 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['島上的東西', createFolkThings],
 	['橋', createBridges],
 	['水溝', createTrenches],
+	// after the ditches, which choose the material of the land too
+	['踩痕', createGroundMarks],
 	['海浪', createSeaWaves],
 	['海底', createSeabed],
 	['水下世界', createGarden],

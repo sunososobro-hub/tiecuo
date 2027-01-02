@@ -5,9 +5,9 @@ const from = process.argv[2], root = path.join(import.meta.dirname, '../src/reso
 const models = {
 	adColumn: 'street/ad_pillar', transmissionTower: 'street/transmission_tower', utilityPole: 'street/utility_pole', trafficLight: 'street/traffic_light', wire: 'street/wire', hydrant: 'street/hydrant', bench: 'street/bench_park',
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
-	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', betelPalm: 'nature/betel_palm_mid', banana: 'nature/banana_mid', bananaFar: 'nature/banana_far', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
+	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',
-	rice: 'nature/rice_patch_mid', riceFar: 'nature/rice_patch_far', acacia: 'nature/acacia_mid', acaciaFar: 'nature/acacia_far', riverRocks: 'nature/river_rocks_mid', riverRocksFar: 'nature/river_rocks_far', tetrapod: 'nature/tetrapod', seaRock: 'nature/sea_rock_mid', seaRockFar: 'nature/sea_rock_far',
+	riverRocks: 'nature/river_rocks_mid', riverRocksFar: 'nature/river_rocks_far', tetrapod: 'nature/tetrapod', seaRock: 'nature/sea_rock_mid', seaRockFar: 'nature/sea_rock_far',
 	scooter: 'vehicles/scooter', helmet: 'handheld/helmet',
 	stoolRed: 'outdoor/stool_red', tableWood: 'outdoor/table_wood',
 	streetLamp: 'street/street_lamp', transformerBox: 'street/transformer_box', mailboxPair: 'street/mailbox_pair', trafficCone: 'street/traffic_cone',

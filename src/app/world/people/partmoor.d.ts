@@ -102,6 +102,11 @@ interface PartmoorMan {
 	readonly detail: number;
 	/** How far from the eye, metres */
 	readonly away: number;
+	/** Meters a second, as it really moves */
+	readonly speed?: number;
+	/** Left and right. `down`: it carries weight on a spot that stays, `x`, `z` in meters (map units through `scale`), 0 the heel or 1 the ball (`sole`).
+	 * Only the nearest few have any (`detail`): for the others they are never down */
+	readonly feet?: {down: boolean; x: number; z: number; turn: number; sole: number}[];
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -165,6 +170,21 @@ interface PartmoorSea {
 	waves(input: {at: any; waterDepth?: any; shore?: any; spacing?: any}): {offset: any; slope: any; normal: any; foam: any; roughness: any};
 	surfaceAt(x: number, z: number, place?: {waterDepth?: number; shore?: number}): {height: number; normal: number[]};
 	dispose(): void;
+}
+
+/** partmoor's `weather`: what a real place has now, by the names of `fallback` */
+interface PartmoorReport<T> {
+	/** Always the same object, gliding to `target` */
+	readonly values: T;
+	readonly target: T;
+	/** False: the game's own numbers */
+	readonly live: boolean;
+	readonly why: string;
+	readonly missing: string[];
+	/** May be called at any time: asks only for a new square of the map, or when the numbers are old */
+	look(lat: number, lon: number): Promise<boolean>;
+	step(seconds: number): T;
+	jump(): T;
 }
 
 /** partmoor's `sit` */
@@ -519,6 +539,12 @@ declare const Partmoor: {
 		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
 		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
 	};
+	/** How often to draw (`pace`), see app/framePace.ts */
+	createPace(options?: {slackMs?: number; under?: number}): {
+		readonly gap: number; take(ms: number, rate?: number | null, how?: {minGapMs?: number} | null): boolean;
+		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
+	};
+	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -626,6 +652,7 @@ declare const Partmoor: {
 	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWeather<T>(options: {kind: 'sea' | 'land'; fallback: T; url?: string; online?: unknown; on?: (live: boolean) => void}): PartmoorReport<T>;
 	createWeatherState(options?: Record<string, unknown>): PartmoorWeatherState;
 	createRain(three: any, options?: Record<string, unknown>): PartmoorRain;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;

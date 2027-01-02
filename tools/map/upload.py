@@ -1,6 +1,6 @@
-"""Put one cut of the map into R2 and make it the live one (run by .github/workflows/map.yml).
-  python3 tools/map/upload.py map.pmtiles <area> <timestamp of the OpenStreetMap data>
-The file is read back and compared before the live pointer moves, so a broken upload never reaches the map."""
+"""Put a file of the island into R2 (run by .github/workflows/map-island.yml). Only stores it: the site names the files it reads.
+  python3 tools/map/upload.py tools/map/island/map.pmtiles
+The file is read back and compared. The map of Taiwan is cut and put live by mapmoor (its docs/map-tools.md)."""
 import hashlib, json, os, sys, time, urllib.error, urllib.request
 
 URL = os.environ.get('MAP_URL', 'https://tiecuo-map.sunososobro.workers.dev')
@@ -35,7 +35,7 @@ def sha256(stream):
     return digest.hexdigest()
 
 
-def main(path, area=None, timestamp=None):
+def main(path):
     with open(path, 'rb') as f:
         digest = sha256(f)
     key = f't/{digest[:40]}.pmtiles'
@@ -49,10 +49,8 @@ def main(path, area=None, timestamp=None):
     with urllib.request.urlopen(urllib.request.Request(f'{URL}/{key}', headers={'User-Agent': AGENT}), timeout=TIMEOUT_S) as r:
         if sha256(r) != digest:
             sys.exit(f'FAIL {key} is not the same in R2')
-    if area:                                    # without an area the file is only stored (tools/dem)
-        call('PUT', 'v/map.json', json.dumps({'file': key, 'area': area, 'timestamp': timestamp}).encode())
-    print('live:' if area else 'stored:', key, os.path.getsize(path), 'bytes')
+    print('stored:', key, os.path.getsize(path), 'bytes')
 
 
-if __name__ == '__main__':          # the way back in map.yml only takes `call` from here
+if __name__ == '__main__':
     main(*sys.argv[1:])

@@ -96,6 +96,18 @@ export interface Storey extends FloorShape {
 	hole: Point[] | null;
 	/** Above the ground floor: put in when somebody comes near (houseRooms.ts) */
 	furniture?: Furniture[];
+	/** Of a floor that is only worked out while somebody is near it (`House.planFloor`): its outline without any windows */
+	bare?: Side[];
+}
+
+/** Whether the rooms of this floor are there. What one stands on is there always: the outline, the heights and the hole of the stairs */
+export const isPlanned = ({rooms}: Pick<Storey, 'rooms'>): boolean => rooms.length > 0;
+
+/** Forgets the rooms of a floor that nobody is near to any more. `House.planFloor` gives the same ones again */
+export function forgetFloor(storey: Storey): void {
+	if (storey.bare) {
+		Object.assign(storey, {sides: storey.bare, rooms: [], partitions: [], flats: [], lift: undefined, furniture: undefined});
+	}
 }
 
 export interface House {
@@ -112,6 +124,8 @@ export interface House {
 	frame?: {x: number; z: number; turn: number; halfWidth: number; back: number; ground: number; upper: number};
 	/** The least and the greatest x, then z */
 	bounds: [number, number, number, number];
+	/** Only of a high block of flats (#1189): puts the rooms into the floor of this number, 1 or higher */
+	planFloor?: (level: number) => Generator<void>;
 }
 
 export interface HouseRequest {

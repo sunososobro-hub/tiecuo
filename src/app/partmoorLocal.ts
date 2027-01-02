@@ -2,6 +2,7 @@
 // before the online selection. The bundle is always available without an external CDN.
 import '../../partmoor/share.js';
 import '../../partmoor/startlog.js';
+import '../../partmoor/pace.js';
 import '../../partmoor/report.js';
 import '../../partmoor/loading.js';
 import '../../partmoor/titlesign.js';
@@ -35,6 +36,7 @@ import '../../partmoor/look/bodylight.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
 import '../../partmoor/sea/seawaves.js';
+import '../../partmoor/sea/weather.js';
 import '../../partmoor/pause.js';
 import '../../partmoor/menu.js';
 import '../../partmoor/modelist/modelist.js';

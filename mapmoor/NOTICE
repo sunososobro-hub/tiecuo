@@ -73,3 +73,7 @@ src/tile3d/arrays.ts follows stardazed (https://github.com/stardazed/stardazed),
 tools/map and tools/dem come from tin-apocalypse at 70a35d5b. tools/map/profile.py holds changes to StreetsProfile.java of
 https://github.com/StrandedKitty/planetiler, a fork of planetiler, Copyright 2021 Michael Barry and Planetiler Contributors,
 Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Planetiler itself is not in this repository.
+
+The layer woodFill of the map tiles (tools/map/woods.py, docs/woods.md) is made from ESA WorldCover 10 m 2021 v200, CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/), changed: trees only, edges smoothed, without what OpenStreetMap maps.
+(c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. No such data is in this repository.

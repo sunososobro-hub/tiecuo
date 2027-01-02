@@ -207,6 +207,18 @@ export default class Cast {
 		return this.actors.shown;
 	}
 
+	/** The player's own body is in the picture: its feet are seen */
+	public get showsPlayer(): boolean {
+		return this.player !== null && this.shown.includes(this.player);
+	}
+
+	/** Everybody of this frame who stands or walks by themselves: nobody on a saddle and nobody who tumbles */
+	public get onFeet(): PartmoorMan[] {
+		const others = new Set([...this.riders, ...this.run].map(({role}) => role));
+
+		return this.shown.filter(role => !others.has(role) && !(this.doll && role === this.player)).map(({man}) => man);
+	}
+
 	/** Starts a new frame: who is not asked for again is not there */
 	public begin(): void {
 		this.actors.begin();

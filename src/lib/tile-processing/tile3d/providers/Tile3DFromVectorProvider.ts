@@ -124,7 +124,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
 		if (this.params.hooks?.ownDecks?.isPast && this.params.roadBridges?.own?.length) {
-			vectorTile.polylines = trimOwnWays(vectorTile.polylines, this.params.hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom));
+			const at = [this.params.hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)] as const;
+
+			vectorTile.polylines = trimOwnWays(vectorTile.polylines, ...at);
+			vectorTile.bridges = trimOwnWays(vectorTile.bridges ?? [], ...at);
 		}
 
 		const map = getMapmoor();

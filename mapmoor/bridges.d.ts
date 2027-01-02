@@ -19,6 +19,11 @@ export interface BridgeRules {
 	 * whatever the map says, a ramp it has on the ground too, and have no piece. Give them to the rules of both kinds of bridges
 	 */
 	own?: readonly number[];
+	/**
+	 * OSM ids of bridges for people that do not go as high as the road beside them, but from one end to the other by themselves, as one that
+	 * comes down from a deck of the game's own beside a ramp. Give them to the rules of both kinds of bridges
+	 */
+	apart?: readonly number[];
 }
 
 /** What people walk and cycle over. `clearance` is that of a boardwalk */

@@ -14,6 +14,7 @@ holes) is cut out as `card` says. What landmarks.json does not know is drawn pla
 index.json, which the game always has: where each is, how far off it is seen, which ways of the map give way, and its decks.
   decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people
   widths: only where a deck changes its width, by the number of the deck: half a width at each bend
+  apart: paths of the map that come down from it by themselves, not as high as the ramp beside them
   trim: what of its ways goes on past the ends of its decks is the map's again
   anchors: where it stands on the ground [x, z]. Meters north and east of the origin; y over the land of the reference
 What a landmark of landmarks.json may say, besides:
@@ -25,6 +26,8 @@ What a landmark of landmarks.json may say, besides:
   cut: {at, to} [lat, lon]: what is beyond `at`, seen that way, is left out
   trim: those of `ways` that go on past the ends of the decks are only given up as far as the decks go
   small, long: metres, a part with two sides below `small` is not seen from afar, unless it is as long as `long`
+  shorten: [lat, lon] of places on decks that end there, with what carries them: the map goes on from there
+  join: metres, an end high up goes on so far at most to a deck it does not quite reach
   bends: {across, up}: metres a deck may be off where bends are left out
 
 <name>.bin.gz: the shapes. Uint32 length of the JSON that follows, the JSON, then int32 (centimetres), little endian: all x, all y, all z, each
@@ -94,6 +97,38 @@ def cut_out(card, wide, high):
     boxes = [(0, v - half_v, 1, v + half_v) for v in bars['across']]
     boxes += [(u - half_u, bars['across'][0], u + half_u, bars['across'][-1]) for u in np.linspace(half_u, 1 - half_u, bars['up'])]
     return [t for a, b, c, d in boxes for t in (((a, b), (c, b), (c, d)), ((a, b), (c, d), (a, d)))]
+
+
+def closest(p, chains):
+    """The deck nearest to a place [x, z]: how far, which, after which bend and the share of the way to the next"""
+    best = (math.inf,)
+    for chain in chains:
+        for i, (a, b) in enumerate(zip(chain['points'], chain['points'][1:])):
+            way = (b - a)[[0, 2]]
+            t = min(1, max(0, (p - a[[0, 2]]) @ way / (way @ way)))
+            away = float(np.linalg.norm(p - a[[0, 2]] - way * t))
+            if away < best[0]:
+                best = (away, chain, i, t)
+    return best
+
+
+def is_on(p, chains):
+    """Is a place [x, y, z, half] on one of these decks, as high as it is"""
+    for chain in chains:
+        away, _, i, t = closest(p[[0, 2]], [chain])
+        at = chain['points'][i] + (chain['points'][i + 1] - chain['points'][i]) * t
+        # past its end it is off it
+        if away < at[3] and abs(at[1] - p[1]) < LAYERED and not (away > 0.1 and (i, t) in ((0, 0), (len(chain['points']) - 2, 1))):
+            return True
+    return False
+
+
+def is_part(corners, deck):
+    """Does a shape (n, 3) belong to a stretch of a deck: its girder, rail or pier"""
+    middle = (corners.min(axis=0) + corners.max(axis=0)) / 2
+    away, _, i, t = closest(middle[[0, 2]], [{'points': deck}])
+    at = deck[i] + (deck[i + 1] - deck[i]) * t
+    return away < at[3] + 0.4 and (i, t) not in ((0, 0), (len(deck) - 2, 1)) and -2.5 < corners[:, 1].max() - at[1] < 1.6
 
 
 def simpler(points, across, up):
@@ -263,6 +298,30 @@ def main(ref, out, any_commit):
                     break
             else:
                 chains.append({'half': half, 'picture': picture, 'points': [a, b]})
+        for spot in landmark.get('shorten', []):
+            p = (np.array(mercator(*spot)) - (ox, oz)) / scale
+            away, chain, i, t = closest(p, chains)
+            points = chain['points']
+            if away > chain['half']:
+                sys.exit(f'no deck of {landmark["name"]} is at {spot}')
+            end = points[i] + (points[i + 1] - points[i]) * t
+            # the shorter piece goes: a deck is shortened near the end it has on the ground
+            if points[0][1] < points[-1][1]:
+                gone, chain['points'] = [*points[:i + 1], end], [end, *points[i + 1:]]
+            else:
+                gone, chain['points'] = [end, *points[i + 1:]], [*points[:i + 1], end]
+            for look in groups.values():
+                for key, parts in look.items():
+                    look[key] = [part for part in parts if not is_part(part.reshape(-1, 3), gone)]
+        if 'join' in landmark:
+            for chain in chains:
+                for end, before in ((0, 1), (-1, -2)):
+                    p = chain['points'][end]
+                    way = (p - chain['points'][before]) * (1, 1, 1, 0) / np.linalg.norm((p - chain['points'][before])[[0, 2]])
+                    others = [c for c in chains if c is not chain]
+                    reach = next((m for m in np.arange(0, landmark['join'], 0.25) if is_on(p + way * m, others)), 0)
+                    if reach and p[1] > (ends or LAND):
+                        chain['points'][end] = p + way * (reach + 0.25)
         if 'bends' in landmark:
             for chain in chains:
                 chain['points'] = simpler(chain['points'], **landmark['bends'])
@@ -347,8 +406,7 @@ def main(ref, out, any_commit):
             entry.update(ways=landmark['ways'], anchors=anchors, decks=decks)
         if widths:
             entry['widths'] = widths
-        if landmark.get('trim'):
-            entry['trim'] = True
+        entry.update({k: landmark[k] for k in ('trim', 'apart') if k in landmark})
         listed.append(entry)
         report[landmark['name']] = {'objects': counts, 'vertices': len(v), 'from afar': sum(g[1] for g in groups_out), 'bytes': len(packed),
                                     'decks': len(decks), 'anchors': len(anchors), 'low': round(float(v[:, 1].min()) / 100, 2), 'high': round(float(v[:, 1].max()) / 100, 2)}

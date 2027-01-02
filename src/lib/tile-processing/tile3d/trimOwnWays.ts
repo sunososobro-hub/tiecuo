@@ -20,7 +20,7 @@ export default function trimOwnWays<Line extends Trimmed>(
 ): Line[] {
 	const own = new Set(ways);
 
-	return lines.flatMap(line => {
+	return lines.flatMap((line): Line[] => {
 		const id = line.osmReference?.id;
 
 		if (!own.has(id) || line.nodes.length < 2) {

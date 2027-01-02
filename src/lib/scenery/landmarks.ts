@@ -28,6 +28,8 @@ export interface LineLandmark {
 	decks?: number[][];
 	/** Of a deck that changes its width, by its number: half a width at each bend */
 	widths?: Record<string, number[]>;
+	/** OSM ids of paths that come down from its decks by themselves, `apart` of the rules of bridges */
+	apart?: number[];
 	/** The ways give way only as far as the decks go, see `isPastDecks` */
 	trim?: boolean;
 }
@@ -53,6 +55,11 @@ const Ways = LineLandmarks.flatMap(({ways = []}) => ways);
 
 /** The ways of the map that give way, for the rules of its bridges */
 export const getOwnWays = (search: string): number[] => hasLineLandmarks(search) ? Ways : [];
+
+const Apart = LineLandmarks.flatMap(({apart = []}) => apart);
+
+/** The paths of the map that come down from landmarks, for the same rules */
+export const getApartWays = (search: string): number[] => hasLineLandmarks(search) ? Apart : [];
 
 interface Place {x: number; z: number; scale: number}
 

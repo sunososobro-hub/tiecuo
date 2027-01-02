@@ -115,6 +115,41 @@ export interface BarrierGapRules {
 	isLowBridge: (line: VectorPolyline) => boolean;
 }
 
+/** How `createMapObjects` keeps walls, fences and hedges off the roads beside them (#195). What is left out is as said here. Meters, degrees */
+export interface BarrierRoomRules {
+	/** From the edge of the asphalt to the face of the barrier (1) */
+	room: number;
+	/** A barrier goes no farther aside than this (4.5). What would have to is in `BarrierRoomReport.over` */
+	most: number;
+	/** So far aside for each meter along where it leaves its line on the map, and comes back to it (0.1) */
+	bend: number;
+	/** A wall that has too little room even so gets thinner, down to this (0.2) */
+	thinnest: number;
+	/** Parts that stay on a road are not built, nor what is left between them where it is shorter than this (1) */
+	leastPiece: number;
+	/** Between a road and a barrier. Within this the road runs along it, and the barrier goes aside (45) */
+	sameWay: number;
+	/** A bend of the barrier sharper than this is a corner: both sides of it go aside on their own, and meet again (30) */
+	corner: number;
+	/** `RoadSurface.shape.corners`: at the round corner of a junction the corner of a barrier is cut off (none) */
+	roadCorners: GroundPoint[][];
+	/** As in `BarrierGapRules`: no barrier goes aside for a road on a bridge, but for these it does */
+	isLowBridge: (line: VectorPolyline) => boolean;
+	/** False for a barrier that stays where it is (true) */
+	isMovable: (line: VectorPolyline) => boolean;
+}
+
+export interface BarrierRoomReport {
+	/** Meters of barrier on this tile that went aside, that got thinner, and that are not built since they would stand on a road */
+	moved: number;
+	thinned: number;
+	gone: number;
+	/** What would have to go farther than `most`: the OSM way, how long it is there, how far it should go, and where it starts */
+	over: {way: number | null; length: number; wanted: number; at: GroundPoint}[];
+	/** All barriers of the map as they stand now, for what else has to keep clear of them: `createRoadWalls` takes them in `map`. Map units */
+	barriers: VectorPolyline[];
+}
+
 export interface MapObjects {
 	/** What the map has as single points: trees, benches, bus stops... turned to the nearest path */
 	points: TilePart<Thing>;
@@ -122,6 +157,8 @@ export interface MapObjects {
 	lines: TilePart<GroundPiece | StandingPiece | GroundMask>;
 	/** Closed outlines to pave where three or more roads meet; none with a road surface, which does that itself */
 	junctions: {material: 'asphalt' | 'concrete' | 'cobblestone'; points: GroundPoint[]}[];
+	/** With `clearBarriers` only */
+	barrierRoom?: BarrierRoomReport;
 }
 
 /** The roads of a tile as one surface. It keeps `map` and reads it again when it is asked for kerbs */
@@ -129,6 +166,8 @@ export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | Grou
 	readonly shape: {
 		/** Closed outlines of what is paved beside the roads: corners and the middle of divided roads. Meters */
 		readonly fills: GroundPoint[][];
+		/** Of those, the ones at the corners of junctions */
+		readonly corners: GroundPoint[][];
 		/** From the edge of the paved surface, negative beside it, not further than 3 either way. All in meters */
 		getDepth(x: number, z: number): number;
 	};
@@ -440,13 +479,16 @@ export declare function getFinerMaterials(): Record<FinerMaterial, GroundMateria
  * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
  * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
  * the map then says which ways go over them. `markMotorways`: the U of a motorway and of its ramps says that it is one, so that the game can
- * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place
+ * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place.
+ * `clearBarriers`: walls, fences and hedges go aside where a road would be too near (#195), before `openBarriers` cuts them open; concrete lies
+ * between both. Then `areas` has to be there with the houses and the water, and each tile builds them up to its edge only
  */
 export declare function createMapObjects(options: {
 	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;
 	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean; openBarriers?: boolean | Partial<BarrierGapRules>;
-	markMotorways?: boolean;
+	clearBarriers?: boolean | Partial<BarrierRoomRules>; markMotorways?: boolean;
 }): MapObjects;
+export declare function getBarrierRoomDefaults(): BarrierRoomRules;
 /** Poles, towers and the wires between them, from the map */
 export declare function createPowerlines(options: {
 	map: VectorFeatureCollection; scale: number;

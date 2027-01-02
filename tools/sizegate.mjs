@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {baseOf, readPullRequest} from './read-changes.mjs';
+import {readPullRequest} from './read-changes.mjs';
 
 const require = createRequire(import.meta.url), {measureDownload} = require('./download-size.js'), {Allowed, compare, judgeDownload} = require('./perfgate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -22,7 +22,7 @@ function measureBefore() {
 	const run = (file, asked, cwd) => execFileSync(file, asked, {cwd, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, NO_LINT: '1'}});
 	// the checkout of CI has one commit alone: this brings the base
 	readPullRequest();
-	run('git', ['worktree', 'add', '--detach', dir, baseOf(true)], root);
+	run('git', ['worktree', 'add', '--detach', dir, 'HEAD^1'], root);
 	try {
 		run('npm', ['ci'], dir);
 		run('npm', ['run', 'build'], dir);

@@ -7,6 +7,7 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import {fetchPacked} from "~/app/three/train/fetchPacked";
 import {createLook, layPictures} from "~/app/three/train/looks";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {layCast} from "~/lib/scenery/trainConcrete";
 import {createLand, Dressed, GetGround, getPlace, LandmarkMaterials, type Land, LandmarkShapes, LineLandmark, LineLandmarks, readShapes} from "~/lib/scenery/landmarks";
 
 // Draws the landmarks beside the line of the scenery train (#1356): shapes of src/resources/landmarks/ on this game's land and in its
@@ -74,7 +75,10 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 			geometry.setAttribute('position', new THREE.BufferAttribute(own.slice(), 3));
 
 			if (key) {
-				geometry.setAttribute('uv', new THREE.BufferAttribute(layPictures(own, looks[key].tile), 2));
+				geometry.setAttribute('uv', new THREE.BufferAttribute(
+					// its own way: the line does not go along here
+					looks[key].lay === 'cast' ? layCast(own, looks[key].tile, () => null) : layPictures(own, looks[key].tile), 2
+				));
 				looks[key].request();
 			}
 

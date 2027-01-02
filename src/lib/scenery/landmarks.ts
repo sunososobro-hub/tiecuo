@@ -1,5 +1,6 @@
 import config from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
+import type {LineData} from "~/lib/scenery/train";
 import type {BridgeSegment} from "../../../mapmoor/bridges";
 
 // The landmarks beside the line of the scenery train (#1356): where they are, what of the map gives way to them, and the decks of those
@@ -30,7 +31,7 @@ export interface LineLandmark {
 }
 
 /** What a group of a landmark is drawn with. `tinted`: its runs have colors, over the picture */
-export interface LandmarkMaterial {texture?: string; surface?: string; color: string; tile: number; tinted?: boolean; roughness?: number}
+export type LandmarkMaterial = Omit<LineData['materials'][number], 'key'> & {tinted?: boolean; roughness?: number};
 
 const index: {
 	landmarks: LineLandmark[]; materials: Record<string, LandmarkMaterial>;

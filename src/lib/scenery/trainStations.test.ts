@@ -131,4 +131,9 @@ describe('the stations of the scenery train (#1328)', () => {
 		expect(line.materials.map(({key}) => key)).toEqual(keys);
 		expect(line.materials.filter(({surface}) => surface && !files.some(file => file.includes(`/${surface}_1024_c`)))).toEqual([]);
 	});
+
+	test('the materials are those of train.json, and nothing is drawn with one that is gone', () => {
+		expect(line.materials).toEqual(rules.materials.map(({from, ...material}: {from: string[]}) => material));
+		expect(line.segments.flatMap(({chunks}) => chunks.flatMap(({groups}) => groups)).every(([key]) => key < line.materials.length)).toBe(true);
+	});
 });

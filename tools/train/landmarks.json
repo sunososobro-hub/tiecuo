@@ -3,7 +3,7 @@
 	"pictures": {
 		"混凝土長面": {"key": "concrete"},
 		"紅鋼": {"color": "#a8261c"},
-		"素面": {"color": "#c9c6bf"},
+		"素面": {"key": "concrete"},
 		"樂園_色票": {"swatches": ["#c42a30", "#dd6128", "#e6a92c", "#e4e6da", "#46ac92", "#2c72ae", "#b0a2ca", "#74909f", "#26262a", "#aeaca4", "#7c95b2", "#744b31", "#bd9c56", "#c5606a", "#2a3144", "#e6dcc8"], "across": 4},
 		"樂園_鋼板": {"color": "#a5937a"},
 		"樂園_中央鼓": {"color": "#d6bf88"},
@@ -49,7 +49,7 @@
 		"metal": {"color": "#a9adaf"}
 	},
 	"materials": {
-		"concrete": {"texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4},
+		"concrete": {"surface": "concrete_formed", "color": "#ffffff", "tile": 2.4, "lay": "cast"},
 		"glass": {"texture": "facadeGlassDiffuse", "color": "#ffffff", "tile": 4, "tinted": true, "roughness": 0.25},
 		"ribbed": {"texture": "roofMetalDiffuse", "color": "#ffffff", "tile": 10, "tinted": true, "roughness": 0.55},
 		"panel": {"surface": "station_metal_panel", "color": "#ffffff", "tile": 6, "tinted": true},

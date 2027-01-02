@@ -78,4 +78,19 @@ const pickParts = only => {
 	return parts;
 };
 
-module.exports = {compare, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};
+/**
+ * @param before the base, or what OUT= of perfgate.mjs wrote of the version before; `faults` are its own growth and memory over the most
+ * @param next the same of what is measured now
+ * @param parts what was measured
+ * @returns `worse` holds it; `known` are faults that were there before. The most memory of a phone is never excused (#883)
+ */
+function judge(before, next, parts) {
+	const names = parts.flatMap(part => Parts[part]);
+	const worse = compare(Object.fromEntries(names.map(name => [name, before.now[name] ?? {}])), next.now), known = [];
+	for (const [fault, text] of Object.entries(next.faults)) {
+		if (text) (fault !== 'online' && before.faults[fault] ? known : worse).push(text);
+	}
+	return {worse, known};
+}
+
+module.exports = {compare, judge, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};

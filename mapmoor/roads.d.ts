@@ -100,6 +100,20 @@ export interface TilePart<Feature extends TileFeature | BuildingPiece = TileFeat
 	getFeatures(): Feature[];
 }
 
+/** How `createMapObjects` opens walls, fences and hedges for the ways that go through them. What is left out is as said here */
+export interface BarrierGapRules {
+	/** Meters from the edge of a way to the barrier, on both sides (0.6) */
+	room: number;
+	/** Meters. A shorter piece that would be left at a gap is not built (1) */
+	leastPiece: number;
+	/** Degrees between both. A way that only runs along a barrier, and sways over it where the map is rough, opens nothing (10) */
+	leastCrossing: number;
+	/** Degrees. A way that goes through at less than this opens no more than if it were this; where it then runs along the barrier, nothing (20) */
+	leastAngle: number;
+	/** Of the ways that are bridges on the map, those the game has on the ground all the same. Left out: none, all go over the barrier */
+	isLowBridge: (line: VectorPolyline) => boolean;
+}
+
 export interface MapObjects {
 	/** What the map has as single points: trees, benches, bus stops... turned to the nearest path */
 	points: TilePart<Thing>;
@@ -321,11 +335,13 @@ export declare function getGroundMaterials(): GroundMaterial[];
 export declare function getFinerMaterials(): Record<FinerMaterial, GroundMaterial>;
 /**
  * `hasRoadSurface`: `createRoadSurface` paves the junctions, and the roads run on below it. `hasSeaWalls`: `createSeaWalls` builds the
- * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart
+ * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
+ * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
+ * the map then says which ways go over them
  */
 export declare function createMapObjects(options: {
-	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas'>>;
-	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean;
+	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;
+	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean; openBarriers?: boolean | Partial<BarrierGapRules>;
 }): MapObjects;
 /** Poles, towers and the wires between them, from the map */
 export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;

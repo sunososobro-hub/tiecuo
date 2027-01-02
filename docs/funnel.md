@@ -84,6 +84,8 @@
 
 「進場 → 第一口」要分模式（打殭屍咬不到人，`pm_path` 的「進場」連放鬆模式也算）：第一口改看 `bite-infect` ÷ `in-infect`。第一口之前卡在哪一步看 [stats.md](stats.md) 的「第一口之前」（#1295）。下面 `pm_path` 的漏斗仍是全部模式合在一起，各模式的進場、第一口、滿一分鐘看 [stats.md](stats.md) 的「哪一個模式」一節（#968）。
 
+**自動開頁（#1579）**：2026-12-31 起到修好上線那天，`pm_event` 加總不可信；查 `pm_visit`、`pm_path` 時照 [stats.md](stats.md) 開頭的條件濾掉。
+
 每次分析也看按鈕：每顆有多少造訪按過（%），查詢和名稱在 [stats.md](stats.md) 的「按鈕」一節（#909）。幾乎沒人按、或該按卻沒按的，寫進紀錄。
 
 Cloudflare 後台 → D1 → `tin-board` → Console。

@@ -4,7 +4,8 @@
 
 - 一次造訪 = 開一次頁面；按「重新開始」會重新載入，算新的一次。新訪客看 `ret=0`。
 - 幾個人看 `u`：每台裝置第一次開時產生的亂數代號（存在瀏覽器裡，不含個資、不看 IP、不做指紋）。換瀏覽器、清資料、無痕視窗都算另一台；存不了代號和加欄之前的造訪是 `NULL`，只算造訪、不算人。
-- `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、網址有 `?debug`）。
+- `dev=0` 是玩家；`dev=1` 是開發和自動測試（不是 tiecuo.pages.dev 或 tin.jovenven.com、自動操作的瀏覽器、報上名字的爬蟲、網址有 `?debug`）。爬蟲名單在 `src/app/playStats.ts`，只在瀏覽器裡比對，不送出也不存。
+- **2026-12-31 起到 #1579 上線那天的 `pm_event` 加總不可信**：自動開頁被算成玩家，混進加總就拆不開。`pm_visit`、`pm_path` 可以事後濾掉，查詢時加（推論，可能誤傷少數外國玩家，只用來看舊資料；查 `pm_visit` 以外的表要先 join）：`AND NOT (lang NOT LIKE 'zh%' AND cc IN ('US','PL','NO') AND act=0)`。
 - `act` 是實際遊玩秒數：人在遊戲裡、沒暫停、30 秒內有操作。
 - 2026-12-29 上線後的第一段時間，tin.jovenven.com 來的玩家誤標成 `dev=1`，那天的 `dev=0` 偏少。
 - 每次造訪走到各步的時間、斷掉的種類、每秒張數（含版本、沒量滿就離開的部分讀數，#902）在 `pm_path`（`functions/_lib/visit-path.js`，#872）；漏斗、目標和查詢看 [funnel.md](funnel.md)。

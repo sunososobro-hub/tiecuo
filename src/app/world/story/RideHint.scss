@@ -1,0 +1,33 @@
+// The help in the bends is on, and how to stop it (#1554). At the bottom, under the road and over the line with the speed
+.hint {
+	position: fixed;
+	z-index: 6;
+	bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+	left: 50%;
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	padding: 5px 12px;
+	border: 1px solid rgba(255, 255, 255, 0.28);
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.72);
+	color: #e8e0d0;
+	font: 14px sans-serif;
+	white-space: nowrap;
+	cursor: pointer;
+	pointer-events: auto;
+	transform: translateX(-50%);
+
+	&[hidden] {
+		display: none;
+	}
+
+	b {
+		font-weight: 600;
+	}
+
+	small {
+		font-size: 12px;
+		opacity: 0.75;
+	}
+}

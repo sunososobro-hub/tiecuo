@@ -31,6 +31,7 @@ import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
+import {canSurf, getSurfRoomBelow, getSurfShare} from "~/app/three/surfPlace";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -140,6 +141,24 @@ interface Surface {
 	light?: any;
 	/** Lies over it, already in linear color */
 	forest?: ForestLand;
+	/** Less than 1 only where what lies below is seen */
+	opacity?: any;
+}
+
+/** What `surf.ts` knows of its water */
+export interface SurfWater {
+	/** From where it lies still */
+	offset: any;
+	/** Of partmoor's `createSurf` */
+	waves: any;
+	/** Elsewhere the sea of the tiles is drawn */
+	isSeen: any;
+	/** 0 to 1: how much of it is the surf's, which one sees the sand through */
+	share: any;
+	/** 0 to 1: it ends softly on the sand */
+	edge: any;
+	/** Meters to the land */
+	shore: any;
 }
 
 /** The old concrete of `harbourConcrete.ts` */
@@ -177,7 +196,7 @@ function setSurface(material: any, getSurface: () => Surface, scale: {roughness:
 			return vec4(mix(toLinear(surface.color), color, amount), 1);
 		}
 
-		return vec4(toLinear(surface.color), 1);
+		return vec4(toLinear(surface.color), surface.opacity ?? 1);
 	})();
 	if (mirrors) {
 		material.emissiveNode = light;
@@ -396,6 +415,26 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** The sea where it comes ashore (#1400, `surf.ts`), and all around it the same as `createSea` */
+	public createSurf(at: any, {offset, waves, isSeen, share, edge, shore}: SurfWater): any {
+		const material = new THREE.MeshStandardNodeMaterial({transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+		const vAt = varying(at);
+
+		material.positionNode = vec3(at.x, 0, at.y).add(offset);
+
+		setSurface(material, () => {
+			Discard(isSeen.not());
+
+			const water = getSeaSurface(
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore, waves
+			);
+
+			return {...water, opacity: edge.mul(mix(1, water.opacity, share))};
+		}, MaterialScale.water, true);
+
+		return material;
+	}
+
 	/** Where the corners of the land are and nothing else, for its depth alone (`seenOnce.ts`) */
 	public get landPosition(): any {
 		return Fn(() => {
@@ -518,6 +557,9 @@ export default class MapMaterials {
 			const up = slopeToNormal(vSlope).toVar();
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
 			const roughness = float(0.9).toVar();
+
+			marks?.soak?.({color, roughness, normal}, vPlace, up);
+
 			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
 
 			forest.amount = forest.amount.mul(snow.oneMinus());
@@ -685,7 +727,7 @@ export default class MapMaterials {
 					vHeight.assign(shape.x);
 				}
 
-				const onGround = positionGeometry.y.add(shape.x);
+				const onGround = positionGeometry.y.add(kind === 'surface' && canSurf() ? shape.x.sub(getSurfRoomBelow(xz)) : shape.x);
 				const height = kind === 'water' ? select(
 					positionGeometry.y.greaterThan(SeaLevelFlag / 2),
 					this.shape.getSeaHeight(positionGeometry.y.sub(SeaLevelFlag), xz, shape.x), onGround
@@ -728,7 +770,9 @@ export default class MapMaterials {
 					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
 
 					// The waves are drawn there instead (`seaWaves.ts`)
-					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));
+					const isElsewhere = getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom);
+
+					Discard(isSea.greaterThan(0.5).and(canSurf() ? isElsewhere.or(getSurfShare(vPlace).greaterThan(0)) : isElsewhere));
 
 					return light(this.getWater(at, id, isSea, up));
 				}
@@ -819,6 +863,7 @@ export default class MapMaterials {
 				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
+			marks?.soak?.({color, roughness, normal}, vPlace, up);
 			// Rock and grass that the map has up there
 			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
 				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));

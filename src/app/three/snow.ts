@@ -46,6 +46,8 @@ export interface SnowedGround {
 export interface GroundMarks {
 	/** TSL, inside `Fn`. place: from the pivot, pixel: meters, share: how much of that kind of ground is there, 0 to 1 */
 	lay(kind: MarkedKind, on: SnowedGround, place: any, pixel: any, share: any): void;
+	/** Wet where the sea has just been, with what it leaves (#1400, surf.ts). up: the normal of the land. Only once there was surf */
+	soak?(on: SnowedGround, place: any, up: any): void;
 }
 
 /**

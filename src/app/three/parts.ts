@@ -39,6 +39,7 @@ import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
 import createGroundMarks from "~/app/three/groundMarks";
+import type {WetShore} from "~/app/three/surf";
 import type SnowCover from "~/app/three/SnowCover";
 import createRain from "~/app/three/rain";
 import Tile from "~/app/objects/Tile";
@@ -101,6 +102,8 @@ export interface ThreeContext {
 	wearSurface(material: any, x?: number, z?: number, reach?: number): void;
 	/** Snow or sand that takes the track of a tyre itself (groundMarks.ts): no rubber stays on it. Mercator meters */
 	isSoft?: (x: number, z: number) => boolean;
+	/** The shore the waves wet (#1400), once there is one (surf.ts) */
+	shore?: WetShore;
 	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
 	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }

@@ -24,6 +24,14 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # All but the pictures of the docs, which are half of the repo; one of them is in the game
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/shots/
+            !/docs/shots/*
+            /docs/shots/984-uncle.jpg
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -34,10 +42,12 @@ jobs:
           NO_LINT: '1'
         run: |
           npm install --no-save playwright@1.63.0 --prefix ../browser & browser=$!
+          npx --yes wrangler@4 --version & wrangler=$!
           npm run typecheck & types=$!
           npm run build
           wait $types
           wait $browser
+          wait $wrangler
       # Twice, as a slow machine may fail once
       - name: Smoke
         run: |

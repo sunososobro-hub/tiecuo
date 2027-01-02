@@ -35,6 +35,14 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.checks) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # All but the pictures of the docs, which are half of the repo; one of them is in the game
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/shots/
+            !/docs/shots/*
+            /docs/shots/984-uncle.jpg
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci

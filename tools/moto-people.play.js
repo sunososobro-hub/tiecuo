@@ -8,10 +8,12 @@
 const E = process.env, {readFileSync, writeFileSync} = await import('node:fs');
 const route = JSON.parse(readFileSync(E.MOTO_ROUTE || 'tools/moto-route.json', 'utf8'));
 await p.waitForFunction(() => window.gameSystems?.ride?.driven && window.gameSystems.street.nearLanes.length, null, {timeout: 600000});
+// the game keeps its `bends` to itself: the same file once more
+await p.evaluate(code => { window.bends = new Function(code + '; return {traceRoad, findOnRoad, getNextBend};')(); }, readFileSync('partmoor/bends/bends.js', 'utf8').replace(/^export /gm, ''));
 await p.evaluate(({route, levels, runs, late, hands, most}) => {
 	const {ride, controls, street, tiles} = window.gameSystems, nav = controls.freeNavigator, owned = ride.driven, {pose: state} = owned, scale = nav.ride.scale, R = 20037508.342789244;
 	const points = route.map(([lat, lon]) => [Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, lon / 180 * R]), first = Math.atan2(points[2][0] - points[0][0], points[2][1] - points[0][1]);
-	const line = Partmoor.traceRoad([{points, half: 3 * scale, oneway: false}], ...points[0], first, {scale, reach: 1e6, behind: 0}), long = (line.points.length - 1) * line.every;
+	const line = bends.traceRoad([{points, half: 3 * scale, oneway: false}], ...points[0], first, {scale, reach: 1e6, behind: 0}), long = (line.points.length - 1) * line.every;
 	const size = 2 * R / 2 ** 16, pads = {throttle: 0, steer: 0, handbrake: false}, place = at => { const i = Math.min(line.points.length - 1, Math.round(at / line.every)); return {x: line.x + line.points[i][0] * scale, z: line.z + line.points[i][1] * scale, heading: line.ways[i]}; };
 	// the roads of the tiles are there for the next 300 m
 	const isThere = at => { const have = new Set([...tiles.tiles.values()].filter(tile => tile.roads).map(({position: {x, z}}) => Math.round(x / size) + ',' + Math.round(z / size))); for (let m = at; m <= Math.min(long, at + 300); m += 20) { const {x, z} = place(m); if (!have.has(Math.floor(x / size) + ',' + Math.floor(z / size))) return false; } return street.nearLanes.length > 0; };
@@ -29,7 +31,7 @@ await p.evaluate(({route, levels, runs, late, hands, most}) => {
 	};
 	const end = how => { const {level, seed, log, time} = one; people.rides.push({level, seed, how, time, at: Math.round(at), log}); if (todo.length) begin(); else { one = null; people.done = true; } };
 	const ask = now => {
-		const {speed, lean} = state, on = Partmoor.findOnRoad({...line, points: line.points.slice(Math.max(0, Math.floor(at / line.every) - 10), Math.floor(at / line.every) + 40)}, state.x, state.z, state.heading), from = Math.max(0, Math.floor(at / line.every) - 10) * line.every;
+		const {speed, lean} = state, on = bends.findOnRoad({...line, points: line.points.slice(Math.max(0, Math.floor(at / line.every) - 10), Math.floor(at / line.every) + 40)}, state.x, state.z, state.heading), from = Math.max(0, Math.floor(at / line.every) - 10) * line.every;
 		at = from + on.at;
 		const i = Math.floor(at / line.every), bend = line.curves[Math.min(line.curves.length - 1, Math.floor((at + speed * 0.7) / line.every))], ahead = line.curves.slice(i, Math.floor((at + speed * 1.2) / line.every) + 1).reduce((a, k) => Math.max(a, Math.abs(k)), 0), {sign} = ride.guide;
 		if (Math.floor(at / 60) !== one.part) { one.part = Math.floor(at / 60); one.eye = 0.8 + one.chance() * 0.4; }
@@ -61,7 +63,7 @@ await p.evaluate(({route, levels, runs, late, hands, most}) => {
 	begin();
 }, {route, levels: (E.MOTO_LEVELS || 'easy standard hard').split(' '), runs: +(E.MOTO_RUNS || 10), late: +(E.MOTO_LATE || 0.3), hands: !!E.MOTO_HANDS, most: +(E.MOTO_STEP || 0.4)});
 for (let was = -1; ; await p.waitForTimeout(1000)) { const now = await p.evaluate(() => ({done: people.done, n: people.rides.length, last: people.rides.at(-1) && (({level, seed, how, time, at}) => [level, seed, how, time.toFixed(1) + ' s', at + ' m'].join(' '))(people.rides.at(-1))})); if (now.n !== was && now.last) console.log(now.last); was = now.n; if (now.done) break; }
-const {rides, bends} = await p.evaluate(() => { const {line, long} = people, bends = []; for (let at = 0; ;) { const b = Partmoor.getNextBend(line, {at, aside: 0, askew: 0, half: 3}, {hold: 6, below: 62 / 3.6, least: 0.35}); if (!b || at > long) break; bends.push({from: at + b.distance, to: at + b.distance + b.length, radius: b.radius, turn: b.turn * 180 / Math.PI}); at += b.distance + b.length + 2; } return {rides: people.rides, bends}; });
+const {rides, bends} = await p.evaluate(() => { const {line, long} = people, found = []; for (let at = 0; ;) { const b = bends.getNextBend(line, {at, aside: 0, askew: 0, half: 3}, {hold: 6, below: 62 / 3.6, least: 0.35}); if (!b || at > long) break; found.push({from: at + b.distance, to: at + b.distance + b.length, radius: b.radius, turn: b.turn * 180 / Math.PI}); at += b.distance + b.length + 2; } return {rides: people.rides, bends: found}; });
 writeFileSync(out + '/moto-people.json', JSON.stringify({bends, rides}));
 const mean = list => list.reduce((a, b) => a + b, 0) / list.length, off = (log, from = -1, to = 1e9) => log.filter(r => r[3] && r[1] >= from && r[1] <= to).length / 60;
 for (const level of new Set(rides.map(r => r.level))) {

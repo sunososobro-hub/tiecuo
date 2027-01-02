@@ -1,12 +1,12 @@
 // Pictures of a crash (#1408): rides off the road into what stands there, and looks at the moments after it. The clock stands still between them.
 //   REAL=1 WALK=link NODRAW=1 STEP=33 MESHMOOR=../meshmoor GPU=webgl QUERY='mode=relax&ride=moto&nostats=1' PROBE=tools/systems-probe.js PLAY=tools/moto-crash.play.js node tools/preview.mjs <folder> run=24.84887,121.33440,5,330,0
-// CRASH_AT='lat,lon,heading ...' (heading as in drive: radians, 0 north... to +x), CRASH_SPEED=20 m/s, MOMENTS='0 0.2 0.5 0.9 1.4 2.2' seconds after it. Told: how far the camera is from the body, and above the ground
+// CRASH_AT='lat,lon,heading ...' (heading as in drive: radians, 0 north... to +x), CRASH_SPEED=20 m/s, MOMENTS='0 0.2 0.5 0.9 1.4 2.2' seconds after it. BLIND=1 only tells. Told: how far the camera is from the body, and above the ground
 const E = process.env, moments = (E.MOMENTS || '-0.1 0.1 0.4 0.8 1.4 2.2').split(' ').map(Number), places = (E.CRASH_AT || '24.84887,121.33440').split(' ').map(one => one.split(',').map(Number));
 await p.waitForFunction(() => window.gameSystems?.ride?.driven && window.gameSystems.street.nearLanes.length, null, {timeout: 900000});
-await p.waitForTimeout(8000); await p.evaluate(() => { window.drawNow = true; }); await p.waitForTimeout(+(E.SETTLE || 60000));
+await p.waitForTimeout(8000); if (!E.BLIND) { await p.evaluate(() => { window.drawNow = true; }); await p.waitForTimeout(+(E.SETTLE || 60000)); }
 const step = ms => p.evaluate(ms => new Promise(y => { stepClock(ms); let n = 0; const f = () => ++n < 3 ? requestAnimationFrame(f) : y(); requestAnimationFrame(f); }), ms);
 // only what is in a picture is drawn
-const look = async name => { await p.evaluate(() => { window.drawNow = true; }); await step(0); await shot(name); await p.evaluate(() => { window.drawNow = false; }); };
+const look = async name => { if (E.BLIND) return; await p.evaluate(() => { window.drawNow = true; }); await step(0); await shot(name); await p.evaluate(() => { window.drawNow = false; }); };
 await step(0); await p.evaluate(() => { window.drawNow = false; });
 for (const [n, [lat, lon]] of places.entries()) {
 	// the first way off the road that ends in a crash, tried without drawing

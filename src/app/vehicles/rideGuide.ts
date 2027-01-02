@@ -1,5 +1,5 @@
 // The road ahead of who rides, and the help with it (#1408). Both are partmoor's `bends`; here it gets this game's roads
-import '../../../partmoor/bends/bends.js';
+import {createRideHelp, findOnRoad, getNextBend, helpRide, RoadAhead, traceRoad} from '../../../partmoor/bends/bends.js';
 import {DriveInput, DriveState, VehicleSpec} from "./drive";
 import {BendView, getHelp, getSign, HelpLevel, RideHelp} from "~/lib/game/rideHelp";
 import type {RoadLine} from "~/lib/game/traffic";
@@ -14,10 +14,10 @@ const CameraReach = 4;
 export default class RideGuide {
 	public level: HelpLevel = 'hard';
 	public sign: BendView | null = null;
-	private road: PartmoorRoadAhead | null = null;
+	private road: RoadAhead | null = null;
 	private isOn: boolean = false;
 	private wait: number = 0;
-	private readonly help = Partmoor.createRideHelp();
+	private readonly help = createRideHelp();
 
 	/** @param getRoads the middle lines around */
 	public constructor(private readonly getRoads: () => readonly RoadLine[], private readonly scale: number) {
@@ -34,10 +34,10 @@ export default class RideGuide {
 
 		if (this.wait <= 0 || !this.road) {
 			this.wait = TraceEvery;
-			this.road = Partmoor.traceRoad(this.getRoads(), state.x, state.z, state.heading, {scale: this.scale});
+			this.road = traceRoad(this.getRoads(), state.x, state.z, state.heading, {scale: this.scale});
 		}
 
-		const place = this.road && Partmoor.findOnRoad(this.road, state.x, state.z, state.heading);
+		const place = this.road && findOnRoad(this.road, state.x, state.z, state.heading);
 		const isOnIt = place && Math.abs(place.askew) < 1.2 && Math.abs(place.aside) < place.half + 4;
 
 		this.isOn = place !== null && Math.abs(place.aside) < place.half;
@@ -51,7 +51,7 @@ export default class RideGuide {
 
 		const {signHold, signBelow, signTurn} = RideHelp;
 		// for the middle of the road: the number does not change with the place on it
-		const bend = isOnIt ? Partmoor.getNextBend(this.road, {...place, aside: 0}, {hold: signHold, below: signBelow / 3.6, least: signTurn * Rad}) : null;
+		const bend = isOnIt ? getNextBend(this.road, {...place, aside: 0}, {hold: signHold, below: signBelow / 3.6, least: signTurn * Rad}) : null;
 
 		this.sign = getSign(this.level, bend, state.speed, this.sign);
 
@@ -63,12 +63,12 @@ export default class RideGuide {
 			return input;
 		}
 
-		return Partmoor.helpRide(this.help, input, state, spec, this.road, place, how, seconds);
+		return helpRide(this.help, input, state, spec, this.road, place, how, seconds);
 	}
 
 	/** The nearest place over the road for a camera at (x, z), while the wheels are on it */
 	public keepCamera(x: number, z: number): [number, number] {
-		const place = this.isOn && Partmoor.findOnRoad(this.road, x, z, 0);
+		const place = this.isOn && findOnRoad(this.road, x, z, 0);
 
 		if (!place) {
 			return [x, z];

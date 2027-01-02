@@ -77,3 +77,8 @@ Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Planetiler its
 The layer woodFill of the map tiles (tools/map/woods.py, docs/woods.md) is made from ESA WorldCover 10 m 2021 v200, CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/), changed: trees only, edges smoothed, without what OpenStreetMap maps.
 (c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. No such data is in this repository.
+
+The layer woodType of the map tiles (tools/map/foresttypes.py, docs/forest-types.md) is made from 第四次森林資源調查全島森林林型分布圖 of the Ministry of
+Agriculture, Taiwan (農業部, https://data.gov.tw/dataset/57873), changed: types grouped, small patches and edges smoothed. 此開放資料依政府資料開放授權條款
+(Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。政府資料開放授權條款：https://data.gov.tw/license
+No such data is in this repository.

@@ -23,6 +23,14 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	relax: SceneryStart
 };
 
+/**
+ * Whether somebody begins through their own eyes, or from behind the shoulder; V changes it from then on. Every way into a
+ * game asks here (#1403). `isByAddress`: a place in the address (`#lat,lon,…`). One without a mode counts as the zombie game
+ * and is a look at the map from behind the shoulder
+ */
+export const beginsInOwnEyes = (mode: GameMode, isByAddress: boolean): boolean =>
+	mode === 'relax' || mode === 'guess' || mode === 'zombie' && !isByAddress;
+
 const UsualSpawn = {...StartPlaces.zombie};
 
 /**

@@ -322,8 +322,8 @@
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
 | `wallGrime` | 牆上髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `footHeight` `footRagged` `foot` `streak` `stain` `footPatchy` | partmoor `grime` |
 | `groundGrime` | 鋪面髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `patch` `spot` | partmoor `grime` |
-| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `grassEdge` `grassSeam` | partmoor `concrete` |
-| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` | 照 `quay` |
+| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `stainEdge` `stainStretch` `seamShade` `openShade` `gap` `grain` `bare` `chip` `crack` `corner` `gapDepth` `step` `cornerDrop` `grassEdge` `grassSeam` | partmoor `concrete` |
+| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 
@@ -351,10 +351,15 @@
 | `normal` | 貼圖凹凸（骨材、裂縫）的強度，牆也用 `quay` 的 | 0～3 |
 | `tone` | 大片深淺 | 0～2 |
 | `stain` `stainSize` `stainShare` | 乾掉的水漬：多深、多大（公尺）、占幾成地 | 0～1、0.5～20、0～1 |
+| `stainEdge` `stainStretch` | 水漬的邊多軟（0.035 一條清楚的線，0.3 沒有線）；順著 `turn` 的方向拉長幾倍 | 0.001～1、1～10 |
 | `ring` `salt` | 水漬邊線、白色鹽漬；手機不畫 | 0～1 |
 | `worn` `patch` | 磨白的長痕、後來補的水泥塊；手機不畫 | 0～1 |
 | `seam` `seamX` `seamZ` `turn` | 填過的縫：多明顯（手機不畫）、兩個方向每幾公尺一條、轉幾弧度 | 0～1、1～50、±3.15 |
+| `seamShade` `openShade` `gap` | 縫的顏色：填料多深、沒填料的地方積的土多深（越小越黑）；沒填料的縫半寬（公尺）。遠近兩層吃同一組，縫才對得上 | 0～2、0～2、0～0.1 |
 | `standing` | 晴天低處剩多少積水；下雨照濕路面的濕度變多（#1298） | 0～1 |
+| `grain` `bare` | 近景（#1375，只有電腦）：石子和砂的起伏；石子露出幾成（堤頂再乘 `breakwater.bare`） | 0～3、0～1 |
+| `chip` `crack` `corner` | 近景：板邊崩多少、裂縫開多少、幾成的板缺一角 | 0～2、0～1、0～1 |
+| `gapDepth` `step` `cornerDrop` | 近景，公尺：沒填料的縫多深、板和板最多差多高、缺角陷多深。地面網格是平的，東西的腳底最多比看到的板面高 `step` 加 `cornerDrop` | 0.001～0.1、0～0.05、0～0.05 |
 | `grassEdge` `grassSeam` | 雜草：牆腳、柱子、路邊長多少，縫裡長多少；其他地方一律不長 | 0～1 |
 | `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
 | `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |

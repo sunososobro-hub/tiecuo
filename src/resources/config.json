@@ -182,10 +182,10 @@
 			"fir": {"kinds": {"taiwan_fir_a": 1, "taiwan_fir_b": 0.8, "taiwan_fir_dead": 0.2}, "standIn": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}}},
 			"bamboo": {"kinds": {"bamboo_clump": 1, "tree_slim_a": 0.05}},
 			"casuarina": {"kinds": {"casuarina_a": 1.2, "casuarina_b": 0.8}, "standIn": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}}},
-			"mangrove": {"kinds": {"mangrove_a": 1, "mangrove_b": 1}, "standIn": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}}
+			"mangrove": {"kinds": {"mangrove_a": 1.3, "mangrove_b": 0.7}, "scale": 1.3, "standIn": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}}
 		},
 		"spacings": {"taiwan_red_pine_a": 5.5, "taiwan_red_pine_b": 5.5, "taiwan_cypress_a": 6.5, "taiwan_cypress_b": 6.5, "taiwan_hemlock_a": 7.5, "taiwan_hemlock_b": 7.5,
-			"taiwan_fir_a": 5, "taiwan_fir_b": 5, "taiwan_fir_dead": 5, "casuarina_a": 5, "casuarina_b": 5, "mangrove_a": 3, "mangrove_b": 3},
+			"taiwan_fir_a": 5, "taiwan_fir_b": 5, "taiwan_fir_dead": 5, "casuarina_a": 5, "casuarina_b": 5, "mangrove_a": 2.4, "mangrove_b": 2.4},
 		"trunks": {"taiwan_cypress_a": 0.83, "taiwan_cypress_b": 1.5, "taiwan_hemlock_a": 0.62, "taiwan_hemlock_b": 0.37}},
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "shutters": true, "highest": 30,

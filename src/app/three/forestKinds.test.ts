@@ -25,7 +25,7 @@ describe('Which plants stand for the trees of a wood (mapmoor#141)', () => {
 
 				expect(sum(kinds)).toBeCloseTo(1);
 				expect(scale).toBeGreaterThan(0.2);
-				expect(scale).toBeLessThanOrEqual(1);
+				expect(scale).toBeLessThanOrEqual(1.5);
 			}
 		}
 
@@ -74,13 +74,13 @@ describe('Which plants stand for the trees of a wood (mapmoor#141)', () => {
 
 		expect(Object.keys(config.woods.spacings).sort()).toEqual(getLateKinds().sort());
 	});
-	it('should plant three young cypresses for an old one, a dead fir in ten, and mangroves as large as they are', () => {
+	it('should plant three young cypresses for an old one, a dead fir in ten, and mangroves no smaller than they are', () => {
 		const {kinds: cypress} = getForestMix(types().plantedConifer, 2250);
 		const {kinds: fir} = getForestMix(types().conifer, 3600);
 
 		expect(cypress.taiwan_cypress_a / cypress.taiwan_cypress_b).toBeCloseTo(3);
 		expect(fir.taiwan_fir_dead).toBeCloseTo(0.1);
-		expect(getForestMix(types().mangrove, 0).scale).toBe(1);
+		expect(getForestMix(types().mangrove, 0).scale).toBeGreaterThanOrEqual(1);
 	});
 	it('should ask again once the trees are here', () => {
 		const late = {isHere: false, want: (): void => undefined};

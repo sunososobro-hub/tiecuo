@@ -78,6 +78,8 @@ export interface ThreeContext {
 	mapShare: number;
 	sun: any;
 	skyLight: any;
+	/** The picture is gone over once more before it is seen, by what its alpha says: how much of the color is light from all around */
+	hasFinish: boolean;
 	/** For what mirrors it */
 	sky: SkyUniforms;
 	materials: MapMaterials;

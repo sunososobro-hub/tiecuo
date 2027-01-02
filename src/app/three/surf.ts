@@ -41,6 +41,11 @@ const High = [45, 70];
 /** Rings of squares from the surf to the horizon */
 const Rim = {full: 64, phone: 40};
 const Order = 100;
+/** Map units above the sea up to which open land is sand, and up to which it is nothing else */
+const SandTop = 0.95;
+const SandFull = 0.5;
+/** The same for grass: none grows lower */
+const GrassFrom = 0.8;
 
 /** Ground that water runs over. Roads, paving and concrete stop it */
 const Soft: ReadonlySet<number> = new Set([
@@ -64,14 +69,14 @@ export interface ShoreSurf {
 export interface WetShore {
 	isOn(): boolean;
 	/** TSL, inside `Fn` */
-	soak(on: SnowedGround, place: any, up: any): void;
+	soak(on: SnowedGround, place: any, up: any, sand: () => SnowedGround, share?: any): any;
 }
 
 const isNear = ({position}: Tile, x: number, z: number, reach: number): boolean =>
 	position.x < x + reach && position.x + Config.TileSize > x - reach && position.z < z + reach && position.z + Config.TileSize > z - reach;
 
 export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles, isBySea: (x: number, z: number) => boolean): ShoreSurf {
-	const {bed, calm, runUp, look, sound} = SeaConfig.surf;
+	const {bed, rise, calm, runUp, look, sound} = SeaConfig.surf;
 	const {camera, pivot, view, heights, systemManager} = context;
 	const tier = isPhone() || asksForSurf(location.search) ? 'phone' : 'auto';
 	const center = uniform(new THREE.Vector2());
@@ -129,6 +134,12 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			getLand: (x, z): number => heights.getHeightAt(x, z),
 			isHard(x, z): boolean {
 				const entry = find(x, z);
+
+				// not there yet
+				if (!entry) {
+					return true;
+				}
+
 				const {position} = entry.tile;
 				const texture = entry.index?.getTexture(x - position.x, z - position.z, x - pivot.x + offset.x, z - pivot.y + offset.y) ?? -1;
 
@@ -169,7 +180,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			}
 
 			const next = yield* workShoreLand(
-				{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat)), {bed, calm, runUp}
+				{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat)), {bed, rise, calm, runUp}
 			);
 
 			// the picture and its place belong together
@@ -205,14 +216,15 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			at, waterDepth: mix(getWaveDepth(at, view.camera), place.x, smoothstep(0, 0.3, place.y)),
 			shore: getWayOut(at, view.camera, Partmoor.SEA_WAVES.shoreWidth), spacing: attribute('spacing', 'float')
 		});
+		const lower = vec3(0, place.z, 0);
 		const seen = TSL.varying(place);
 		const vAt = TSL.varying(at);
 		/** Beyond what the surf works out the water ends where it meets the sand */
-		const edge = mix(smoothstep(0, 0.04, seen.x.add(positionWorld.y)), waves.edge, smoothstep(0.3, 0.6, seen.y));
+		const edge = mix(smoothstep(0, 0.04, seen.x.add(seen.z).add(positionWorld.y)), waves.edge, smoothstep(0.3, 0.6, seen.y));
 		const share = smoothstep(0.3, 0.9, seen.y);
 
 		mesh = new THREE.Mesh(geometry, context.materials.createSurf(at, {
-			offset: waves.offset, edge, share, waves: {...waves, through: waves.through.mul(share)},
+			offset: waves.offset.sub(lower), edge, share, waves: {...waves, through: waves.through.mul(share)},
 			isSeen: seen.y.greaterThan(0).select(edge, getWaveDepth(vAt, view.camera)).greaterThan(0.004),
 			shore: mix(getLandDistance(vAt), waves.depth.max(0).mul(6).add(0.5), share)
 		}));
@@ -225,28 +237,49 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			context.scene.add(mesh, surf.object);
 			isReady = true;
 			context.shore = {isOn: (): boolean => amount > 0, soak};
+			heights.addClearing((x, z) => readShoreLand(land, x, z) < GrassFrom);
 		});
 	};
 
 	/** Sand gets darker and smooth, and where the last of the water has just sunk in it shines. What is left of the foam goes by noise that never repeats */
-	const soak = (on: SnowedGround, place: any, up: any): void => {
+	const soak: WetShore['soak'] = (on, place, up, sand, share = 1) => {
+		const washed = float(0).toVar();
+
 		TSL.If(SurfPlace.amount.greaterThan(0), () => {
 			const {wet, film, bubbles} = surf.ground(place);
 			const at = place.add(view.patternOffset).toVar();
+			const {x: depth, y: near} = getSurfWater(place).toVar();
+			const ragged = groundNoise(at.div(1.7).add(7)).mul(0.6).add(groundNoise(at.div(0.4).add(19)).mul(0.4)).sub(0.5);
+			
+			washed.assign(smoothstep(-SandTop, -SandFull, depth.add(ragged.mul(0.5))).mul(smoothstep(0, 0.4, near)).mul(share));
+
+			// neither soil nor grass stays where waves run
+			TSL.If(washed.greaterThan(0), () => {
+				const beach = sand();
+
+				on.color.assign(mix(on.color, beach.color, washed));
+				on.roughness.assign(mix(on.roughness, beach.roughness, washed));
+				on.normal.assign(mix(on.normal, beach.normal, washed).normalize());
+			});
+
 			const soaked = wet.mul(SurfPlace.amount).toVar();
 
 			TSL.If(soaked.add(bubbles).greaterThan(0.01), () => {
 				const shine = film.mul(SurfPlace.amount).toVar();
-				const near = place.distance(cameraPosition.xz);
-				const lace = groundNoise(at.div(0.19)).mul(0.5).add(groundNoise(at.div(0.07).add(31)).mul(0.5));
-				const white = smoothstep(0.35, 0.7, lace.mul(smoothstep(6, 18, near).oneMinus().mul(0.8)).add(bubbles.mul(0.7)))
-					.mul(smoothstep(0.05, 0.4, bubbles)).mul(0.75).toVar();
+				// from farther away only its average
+				const lace = mix(
+					groundNoise(at.div(0.19)).mul(0.5).add(groundNoise(at.div(0.07).add(31)).mul(0.5)), 0.5,
+					smoothstep(6, 18, place.distance(cameraPosition.xz))
+				);
+				const white = smoothstep(0.5, 1, lace.mul(0.9).add(bubbles.mul(0.45))).mul(smoothstep(0.05, 0.4, bubbles)).mul(0.7).toVar();
 
 				on.color.assign(mix(on.color.mul(mix(vec3(1), vec3(0.6, 0.58, 0.58), soaked)), vec3(0.9, 0.92, 0.92), white));
 				on.normal.assign(mix(on.normal, up, shine.max(soaked.mul(0.5))).normalize());
 				on.roughness.assign(mix(mix(on.roughness, float(0.55), soaked), float(0.14), shine).add(white.mul(0.5)).min(1));
 			});
 		});
+
+		return washed;
 	};
 
 	const light = (): void => {
@@ -314,6 +347,8 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 
 			SurfPlace.corner.value.set(land.x * ShoreCell - pivot.x, land.z * ShoreCell - pivot.y);
 			SurfPlace.middle.value.set(x, z);
+			// its alpha is how much one sees of it, and not how much of its light comes from all around: none, or it was lit by the sand as well
+			mesh.material.blendSrcAlpha = context.hasFinish ? THREE.ZeroFactor : THREE.OneFactor;
 			surf.setOrigin(pivot.x, pivot.y);
 			surf.update(seconds, x, z);
 			center.value.set(...Partmoor.surfSheetAt(x, z, {tier: surf.tier, origin: [pivot.x, pivot.y]}));

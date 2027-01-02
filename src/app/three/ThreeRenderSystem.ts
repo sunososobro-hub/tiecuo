@@ -839,6 +839,11 @@ export default class ThreeRenderSystem extends System {
 		return this.light.skyLight;
 	}
 
+	/** What is drawn is gone over once more before it is seen: dark corners, light thrown back (`MapLight.target`) */
+	public get hasFinish(): boolean {
+		return this.light.target !== null;
+	}
+
 	public get sky(): SkyUniforms {
 		return this.light.sky;
 	}

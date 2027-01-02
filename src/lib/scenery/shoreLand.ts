@@ -23,6 +23,11 @@ export interface ShoreRules {
 	bed: number[][];
 	/** Meters to a quay, a breakwater, a harbour or a river from which there is no surf, and from which there is all of it */
 	calm: [none: number, all: number];
+	/**
+	 * Meters behind the water's edge and meters above the sea, in pairs. Many shores of the map are flat: waves run up as if the land rose
+	 * at least so, or they would flood it
+	 */
+	rise: number[][];
 	/** Meters behind the water's edge no wave gets past */
 	runUp: number;
 }
@@ -50,7 +55,9 @@ export interface ShoreLand {
 	z: number;
 	/** x in rows. Ground as it is to be drawn, above the still sea */
 	ground: Float32Array;
-	/** How far that is below what is drawn without it */
+	/** What the waves run over instead: on flat land it is higher, and the water has to be drawn so much lower */
+	beach: Float32Array;
+	/** How far `ground` is below what is drawn without it */
 	room: Float32Array;
 	/** 0 to 1: how much surf there may be */
 	share: Float32Array;
@@ -182,7 +189,7 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 		return sum / count;
 	};
 
-	const [ground, room, share] = [0, 1, 2].map(() => new Float32Array(Corners ** 2));
+	const [ground, beach, room, share] = [0, 1, 2, 3].map(() => new Float32Array(Corners ** 2));
 	let hasBeach = false;
 
 	for (let i = 0; i < Corners; i++) {
@@ -204,6 +211,8 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 			} else {
 				ground[at] = land;
 			}
+
+			beach[at] = way > 0 ? ground[at] : Math.max(land, getSeaDepth(-way / scale, rules.rise) * scale);
 		}
 
 		if (i % RowsAtOnce === RowsAtOnce - 1) {
@@ -240,11 +249,11 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 		}
 	}
 
-	return {x: x0, z: z0, ground, room, share, hard, hasBeach};
+	return {x: x0, z: z0, ground, beach, room, share, hard, hasBeach};
 }
 
 /** What the waves run over at a place, map units above the still sea. NaN where nothing is known or there is no surf */
-export function readShoreLand({x: x0, z: z0, ground, share, hard}: ShoreLand, x: number, z: number): number {
+export function readShoreLand({x: x0, z: z0, beach, share, hard}: ShoreLand, x: number, z: number): number {
 	const [u, v] = [x / ShoreCell - x0, z / ShoreCell - z0];
 
 	if (!(u >= 0 && v >= 0 && u < ShoreSquares && v < ShoreSquares)) {
@@ -256,7 +265,7 @@ export function readShoreLand({x: x0, z: z0, ground, share, hard}: ShoreLand, x:
 	const weights = getMapmoor().getCornerWeights(i, j, u - i, v - j);
 	const read = (field: Float32Array): number =>
 		field[at] * weights[0] + field[at + Corners] * weights[1] + field[at + 1] * weights[2] + field[at + Corners + 1] * weights[3];
-	const height = read(ground);
+	const height = read(beach);
 
 	if (hard[Math.floor(u * Fine) * FineSide + Math.floor(v * Fine)]) {
 		return Math.max(height, 0) + WallHeight;

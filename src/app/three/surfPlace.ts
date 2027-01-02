@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {float, floor, Fn, If, mix, mod, renderGroup, select, smoothstep, texture, uniform, vec2} from 'three/tsl';
+import {float, floor, Fn, If, mix, mod, renderGroup, select, smoothstep, texture, uniform, vec2, vec3} from 'three/tsl';
 import {ShoreCell, ShoreLand, ShoreSquares} from "~/lib/scenery/shoreLand";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
 import {chooseSea, SeaConfig} from "~/lib/scenery/seaState";
@@ -17,7 +17,7 @@ empty.magFilter = empty.minFilter = THREE.LinearFilter;
 empty.needsUpdate = true;
 
 export const SurfPlace = {
-	/** Of `ShoreLand`: how far the ground goes down, how deep the still water is (below 0 on land), how much surf there may be. x in rows */
+	/** Of `ShoreLand`: how far the ground goes down, how deep the still water is (below 0 on land), how much surf there may be, how much lower than it runs the water is drawn. x in rows */
 	picture: empty,
 	/** Its first corner, x and z from the pivot */
 	corner: uniform(new THREE.Vector2()).setGroup(renderGroup),
@@ -45,25 +45,25 @@ function isAsked(search: string): boolean {
 	return getSurfWish(search) !== 'off' && sea !== null && (!sea.isLight || asksForSurf(search));
 }
 
-const half = THREE.DataUtils.toHalfFloat;
-
-export function fillSurfPicture({ground, room, share}: ShoreLand): void {
+export function fillSurfPicture({ground, beach, room, share}: ShoreLand): void {
 	const {data} = SurfPlace.picture.image;
+	const half = THREE.DataUtils.toHalfFloat;
 
 	for (let i = 0; i < ground.length; i++) {
 		data[i * 4] = half(room[i]);
-		data[i * 4 + 1] = half(-ground[i]);
+		data[i * 4 + 1] = half(-beach[i]);
 		data[i * 4 + 2] = half(share[i]);
+		data[i * 4 + 3] = half(beach[i] - ground[i]);
 	}
 
 	SurfPlace.picture.needsUpdate = true;
 }
 
-/** x: how far the ground goes down, y: depth of the still water, z: how much surf */
+/** See `picture` */
 const readCorner = (xz: any): any => {
 	const at = xz.sub(SurfPlace.corner).div(ShoreCell).add(0.5).div(Corners);
 
-	return texture(SurfPlace.picture, vec2(at.y, at.x)).level(0).xyz;
+	return texture(SurfPlace.picture, vec2(at.y, at.x)).level(0);
 };
 
 const getAround = (xz: any): any => smoothstep(Reach[0], Reach[1], xz.distance(SurfPlace.middle)).oneMinus().mul(SurfPlace.amount);
@@ -84,11 +84,11 @@ export const getSurfShare = (xz: any): any => Fn(() => {
 	return share;
 })();
 
-/** x: depth of the still water, below 0 on land; y: `getSurfShare` */
+/** x: depth of the still water, below 0 on land; y: `getSurfShare`; z: how much lower it is drawn */
 export const getSurfWater = (xz: any): any => Fn(() => {
 	const corner = readCorner(xz).toVar();
 
-	return vec2(corner.y, corner.z.mul(getAround(xz)));
+	return vec3(corner.yz, corner.w).mul(vec3(1, getAround(xz), 1));
 })();
 
 /** How far a corner of the ground goes down there. `room`: what it does without surf */

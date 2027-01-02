@@ -24,6 +24,8 @@ export interface SurfSettings {
 	bed: number[][];
 	/** Meters to a quay, a breakwater or a river from which there is no surf, and from which there is all of it */
 	calm: [number, number];
+	/** Meters behind the water's edge and above the sea, in pairs: where the land is flatter waves run up as if it was not */
+	rise: number[][];
 	/** Meters behind the water's edge no wave gets past */
 	runUp: number;
 	/** What partmoor's `createSurf` is told */

@@ -17,14 +17,14 @@ import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {Nobody} from "~/app/three/vertexPacking";
 import {
-	getGroundPlace, groundHash, groundNoise, groundTexture, groundYard, paintLine, toLinear
+	getGroundPlace, groundHash, groundNoise, GroundPlace, groundTexture, groundYard, paintLine, toLinear
 } from "~/app/three/groundNodes";
 import {groundGrime, wallGrime} from "~/app/three/grime";
 import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
-import {GroundMarks, layOnSnow} from './snow';
+import {GroundMarks, layOnSnow, SnowedGround} from './snow';
 import {getRock} from './rock';
 import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
@@ -160,6 +160,15 @@ export interface SurfWater {
 	/** Meters to the land */
 	shore: any;
 }
+
+/** Meters of the picture of sand, as on the beaches of the map (`groundMaterials.ts`) */
+const SandPicture = 12;
+
+const Green = [
+	ProjectedTextures.Grass, ProjectedTextures.Garden, ProjectedTextures.ManicuredGrass, ProjectedTextures.Soil, ProjectedTextures.ForestFloor
+];
+/** What grows, or the earth for it */
+const isGreen = (id: any): any => Green.map(green => id.equal(green)).reduce((any, one) => any.or(one));
 
 /** The old concrete of `harbourConcrete.ts` */
 const isHarbour = (id: any): any => id.greaterThan(ProjectedTextures.QuayConcrete - 0.5).and(id.lessThan(ProjectedTextures.SeaWall + 0.5));
@@ -417,7 +426,9 @@ export default class MapMaterials {
 
 	/** The sea where it comes ashore (#1400, `surf.ts`), and all around it the same as `createSea` */
 	public createSurf(at: any, {offset, waves, isSeen, share, edge, shore}: SurfWater): any {
-		const material = new THREE.MeshStandardNodeMaterial({transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+		const material = new THREE.MeshStandardNodeMaterial({
+			transparent: true, blending: THREE.CustomBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+		});
 		const vAt = varying(at);
 
 		material.positionNode = vec3(at.x, 0, at.y).add(offset);
@@ -558,7 +569,11 @@ export default class MapMaterials {
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
 			const roughness = float(0.9).toVar();
 
-			marks?.soak?.({color, roughness, normal}, vPlace, up);
+			const washed = marks?.soak?.({color, roughness, normal}, vPlace, up, () => this.getSand(ground, up));
+
+			if (washed) {
+				forest.amount = forest.amount.mul(washed.oneMinus());
+			}
 
 			const snow = getSnow({color, roughness, normal}, vPlace, vHeight, up, ground, forest.amount);
 
@@ -687,6 +702,17 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** That of the map's beaches */
+	private getSand(place: GroundPlace, up: any): SnowedGround {
+		const {texture: map, table} = this.pictures.ground;
+		const [color, normal] = table[ProjectedTextures.Sand - 1];
+
+		return {
+			color: groundTexture(map, color, place, SandPicture).rgb, roughness: float(0.95),
+			normal: tilt(up, groundTexture(map, normal, place, SandPicture).xy.mul(2).sub(1).mul(MaterialScale.ground.normal))
+		};
+	}
+
 	/** As `surface`, with what has trodden on it */
 	public createSurface(marks: GroundMarks): any {
 		return this.createOnGround('surface', marks);
@@ -770,9 +796,12 @@ export default class MapMaterials {
 					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
 
 					// The waves are drawn there instead (`seaWaves.ts`)
-					const isElsewhere = getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom);
+					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));
 
-					Discard(isSea.greaterThan(0.5).and(canSurf() ? isElsewhere.or(getSurfShare(vPlace).greaterThan(0)) : isElsewhere));
+					if (canSurf()) {
+						// and there, with the bank of a stream that runs into it. The two do not meet the land along the same line: a ragged end, no straight one
+						Discard(getSurfShare(vPlace).greaterThan(groundNoise(at.div(1.3)).mul(0.5)));
+					}
 
 					return light(this.getWater(at, id, isSea, up));
 				}
@@ -863,7 +892,7 @@ export default class MapMaterials {
 				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
-			marks?.soak?.({color, roughness, normal}, vPlace, up);
+			marks?.soak?.({color, roughness, normal}, vPlace, up, () => this.getSand(place, up), select(isGreen(select(isFringe, id.sub(FringeFlag), id)), 1, 0));
 			// Rock and grass that the map has up there
 			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
 				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));

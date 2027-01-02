@@ -1,4 +1,4 @@
-// What tools/promotegate.mjs calls worse than the live version (issue #993, docs/perf-gate.md). Pure: numbers in, words out.
+// What tools/promotegate.mjs calls worse than the version it compares with, `live` (issue #993, docs/perf-gate.md). Pure: numbers in, words out.
 /** More than one tenth over the live version is worse, as in tools/perfgate-compare.js */
 const Allowed = 0.1;
 /** Time is taken on a busy machine: docs/perf-gate.md has how much two runs of the same version differ */
@@ -80,32 +80,23 @@ function findSwaps(live, next) {
 
 const round = value => (Math.abs(value) >= 100 ? Math.round(value) : +value.toFixed(1));
 
-/**
- * @param accepted `{measure: {most, why}}` of tools/promotegate-accept.json: a cost the owner agreed to, up to that number
- * @returns a list to fill with `check`, and what came out: `worse` holds the promotion, `accepted` is told only
- */
-function createVerdict(accepted = {}) {
-	const worse = [], agreedTo = [], rows = [];
+/** A list to fill with `check`, and what came out of it: `worse` in words, `rows` for the table */
+function createVerdict() {
+	const worse = [], rows = [];
 	return {
-		worse, accepted: agreedTo, rows,
+		worse, rows,
 		/** @param slack below this much more nothing is said: rounding, one more person on the street */
 		check(measure, live, next, allowed = Allowed, slack = 0) {
 			const isNumber = [live, next].every(Number.isFinite);
 			const isWorse = !isNumber || next > live * (1 + allowed) && next - live > slack;
-			const agreed = accepted[measure];
-			const isAgreed = isWorse && isNumber && agreed?.why && next <= agreed.most;
-			rows.push({measure, live, next, isWorse, isAgreed: Boolean(isAgreed)});
-			if (!isWorse) return;
-			const text = isNumber ? `${measure}: ${round(live)} -> ${round(next)} (+${live ? `${((next / live - 1) * 100).toFixed(1)}%` : round(next)})` : `${measure}: not measured`;
-			isAgreed ? agreedTo.push(`${text}, accepted up to ${agreed.most}: ${agreed.why}`) : worse.push(text);
+			rows.push({measure, live, next, isWorse});
+			if (isWorse) worse.push(isNumber ? `${measure}: ${round(live)} -> ${round(next)} (+${live ? `${((next / live - 1) * 100).toFixed(1)}%` : round(next)})` : `${measure}: not measured`);
 		},
 		/** Told in the table, never red */
-		note(measure, live, next) { rows.push({measure, live, next, isWorse: false, isAgreed: false, isNote: true}); },
-		/** A picture is no cost: accepted by its name, whatever the number */
+		note(measure, live, next) { rows.push({measure, live, next, isWorse: false, isNote: true}); },
 		worsePicture(measure, live, next, ratio) {
-			const agreed = accepted[measure], text = `${measure}: ${live.toPrecision(3)} -> ${next.toPrecision(3)} (x${ratio.toFixed(2)})`;
-			rows.push({measure, live, next, isWorse: true, isAgreed: Boolean(agreed?.why)});
-			agreed?.why ? agreedTo.push(`${text}, accepted: ${agreed.why}`) : worse.push(text);
+			rows.push({measure, live, next, isWorse: true});
+			worse.push(`${measure}: ${live.toPrecision(3)} -> ${next.toPrecision(3)} (x${ratio.toFixed(2)})`);
 		},
 		/** Something that is wrong by itself, whatever the live version does */
 		fail(text) { worse.push(text); }

@@ -426,6 +426,13 @@ interface PartmoorModeList {
 	destroy(): void;
 }
 
+/** A picture behind the home page: an address, or several tried in order; which place of it is seen on a wide and on an upright screen */
+interface PartmoorHomeBackground {
+	image: string | string[];
+	at?: string;
+	upright?: string;
+}
+
 /** partmoor's `homepage`: the whole home page out of one layout (partmoor#169) */
 interface PartmoorHomeMode {
 	id: string;
@@ -437,13 +444,15 @@ interface PartmoorHomeMode {
 	stat?: string;
 	hidden?: boolean;
 	items?: PartmoorHomeMode[];
+	/** What lies behind while it is the chosen one (partmoor#237); 'keep' leaves the picture that is there */
+	background?: PartmoorHomeBackground | 'keep';
 }
 
 type PartmoorHomeAction = (() => void) | {onPick: () => void; hidden?: boolean; sub?: string};
 type PartmoorHomePiece = {text: string; href?: string; stat?: string} | {badge: string[]; label?: string} | {node: string};
 
 interface PartmoorHomeLayout {
-	background?: {image: string; at?: string; upright?: string};
+	background?: PartmoorHomeBackground;
 	title?: string | PartmoorHomePiece;
 	tagline?: string | {text: string; only?: string};
 	colors?: Partial<Record<'accent' | 'accentText' | 'text' | 'tag' | 'shade' | 'panel' | 'edge' | 'badge', string>>;
@@ -602,6 +611,8 @@ declare const Partmoor: {
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
 	/** The list of modes of the home page (partmoor#158) */
 	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
+	/** Which picture lies behind while the row `id` is the chosen one: its own, that of its group, or that of the page */
+	homePicture(modes: PartmoorHomeMode[], page: PartmoorHomeBackground, id: string): PartmoorHomeBackground | 'keep' | null;
 	homeModes(modes: PartmoorHomeMode[], actions: Record<string, PartmoorHomeAction>): PartmoorMode[];
 	createHomePage(options: PartmoorHomeOptions): PartmoorHomePage;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {

@@ -1,4 +1,4 @@
-import {ArtHost, ArtWait, findArt} from './reservedArt';
+import {ArtHost, ArtWait, artAddresses, findArt} from './reservedArt';
 
 const run = (): {seen: string[]; image: {onload?: () => void; onerror?: () => void; src?: string}} => {
 	const seen: string[] = [];
@@ -43,5 +43,9 @@ describe('reserved art', () => {
 		jest.advanceTimersByTime(ArtWait);
 		image.onload();
 		expect(seen).toEqual(['reserved/a.jpg']);
+	});
+
+	it('has the bucket before the shipped copy', () => {
+		expect(artAddresses('a.jpg')).toEqual([`${ArtHost}a.jpg`, 'reserved/a.jpg']);
 	});
 });

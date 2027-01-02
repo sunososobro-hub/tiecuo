@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "859206b7c5fbe765",
+  "build": "17447bac300d6f19",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -92,6 +92,7 @@
     "getDeckEdge",
     "getDeckOuterEdge",
     "getDeckWalk",
+    "getDrainCoverDefaults",
     "getFinerMaterials",
     "getFirstCell",
     "getFootbridges",
@@ -203,9 +204,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 782327,
-      "gzip": 271268,
-      "sha256": "12388f3f4dbbee6af81a7fe2d095214bff8c6cbabfc055ae1b7472f5c7362841"
+      "bytes": 790128,
+      "gzip": 274331,
+      "sha256": "853b9468194d38c22faa28af1be5138693d3b9610900ff568baf816224909177"
     },
     "loader.js": {
       "bytes": 8946,
@@ -228,9 +229,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 37336,
-      "gzip": 12113,
-      "sha256": "3d8f3deabd224835d96d6e93c7a64a98cb09d67762edb457088ad451ac99e99f"
+      "bytes": 39283,
+      "gzip": 12742,
+      "sha256": "baa3b521c9a4489a4af0a3f80eecc7eaebfbb9eae8608b84e4d5ece5937ca82e"
     },
     "buildings.d.ts": {
       "bytes": 20082,

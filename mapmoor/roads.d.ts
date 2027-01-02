@@ -26,7 +26,7 @@ export type GroundMaterial = 'water' | 'paving_stones' | 'asphalt' | 'cobbleston
  * top of a breakwater (`layQuays` with `keepBreakwaters`), `concrete_wall` for a wall against the sea. In front of houses it is `concrete`.
  * And `yellow_paint`, lines a city has mapped (`kerbPaint`): `red_paint`
  */
-export type FinerMaterial = 'quay_concrete' | 'breakwater_concrete' | 'sea_wall' | 'yellow_paint';
+export type FinerMaterial = 'quay_concrete' | 'breakwater_concrete' | 'sea_wall' | 'yellow_paint' | 'drain_cover' | 'drain_inlet';
 /**
  * The number each material gets in `textureIdBuffer`: 0 to 127, or up to 255 for one that never has a fringe. A material that is used and
  * has none throws; a table from before a name was added keeps working as long as that is not used
@@ -276,7 +276,41 @@ export interface StreetOptions {
 	settlement?: SettlementMap | null;
 	/** What is left out stays as in `getVillageDefaults` */
 	village?: Partial<VillageRules>;
+	/**
+	 * What lies on the drains (#196): concrete plates (`drain_cover`) with a grate every few meters (`drain_inlet`), and rows of grates (`drain_grate`) only
+	 * in hollows and where one drives into a car park. Their U and V are those of meshmoor's `road/drain_covers`, which the game has to draw them with.
+	 * `true`: as in `getDrainCoverDefaults`. Left out: grates all along, one picture to a meter
+	 */
+	drainCovers?: boolean | Partial<Omit<DrainCoverRules, 'sheet'>> & {sheet?: Partial<DrainCoverRules['sheet']>} | null;
 }
+
+/** What lies on the drains along a street. Meters */
+export interface DrainCoverRules {
+	/** From grate to grate (6), and how much of that is more or less by chance (0.2) */
+	spacing: number;
+	jitter: number;
+	/** A piece of drain shorter than this has no grate (2) */
+	shortest: number;
+	/** No two grates nearer than this, but in a row (2) */
+	least: number;
+	/** A crossing this near to the corner has its grate on the side away from it, one farther away on both (12) */
+	corner: number;
+	/** A place is low when the drain is higher by `dip` (0.2) on both sides of it, within `reach` (40). By `hollow` (0.5): a row of grates */
+	dip: number;
+	hollow: number;
+	reach: number;
+	/** How long a row is in a hollow (6), and on either side of the way into a car park (3) */
+	hollowRow: number;
+	parkingRow: number;
+	/** How much of the concrete is laid with each strip of `sheet.concrete`, in any unit ([2, 1, 1]) */
+	shares: readonly number[];
+	/**
+	 * The picture: `strips` side by side across it (4), which of them are concrete ([0, 1, 2]) and which grates (3); `plates` along it (4), each `plate`
+	 * long (0.5); `margin` is left out at both sides of a strip, as a share of the picture (1/512)
+	 */
+	sheet: {strips: number; concrete: readonly number[]; grate: number; plates: number; plate: number; margin: number};
+}
+export declare function getDrainCoverDefaults(): DrainCoverRules;
 
 /** How a road through a village looks. Meters */
 export interface VillageRules {

@@ -175,7 +175,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 只畫鏡頭附近（電腦 28 公尺、手機 18 公尺），鏡頭後面和太遠看不到的不送顯示卡；一次繪製。鏡頭離地 30 公尺以上不畫。疏密跟著畫質走（`PictureQuality.ts` 的 `grass`）。圖：`shots/grass-223.jpg`（左改前、右改後）。
 
-**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
+**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal` 照舊畫。附近沒有房子、但貼著主要道路（`tertiary` 以上）或在高架下，又直又平的也算水溝；圖上標 `ditch`／`drain` 的，靠路或靠房子是水泥溝，田中間、樹林裡的是土溝（照一般小水畫）（mapmoor#171，規則 `roadDrain`、`mappedDrain`，改前改後：`docs/shots/mapmoor-171/`）。「平」看原始地形高度（`measureLand`），所以山路旁的溪不會變水溝。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
@@ -250,6 +250,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 ## 碼頭、堤頂、海堤的舊水泥（#1334）
 
 全台同一套規則，不寫地點。mapmoor 說哪一塊是什麼（`quay_concrete`、`breakwater_concrete`、`sea_wall`），`materialNumbers.ts` 給編號；貼圖是 meshmoor `terrain/concrete_aged_*`（三種共用一組，3 公尺一張），畫法是 partmoor `concrete`，接線在 `three/harbourConcrete.ts`，數值在 `config.json` 的 `materials`（[tuning.md](tuning.md)「港口的舊水泥」）。改前改後（左改前、右改後）：[綠島南寮](shots/1334/nanliao.jpg)、[小琉球白沙](shots/1334/baisha.jpg)、[台中港](shots/1334/taichung.jpg)。
+
+各地深淺不同（#1395，改前改後：[南寮](shots/1395/nanliao.jpg)、[八斗子](shots/1395/badouzi.jpg)、[台中港](shots/1395/taichung.jpg)、[水溝](shots/1395/ditch.jpg)）：牆照朝向、離水多近、年雨量變深偏橄欖，港區的地照衛星的深淺，再乘一張分區表；擋土牆、水溝壁也吃。不為地點寫程式，要改一區看 `docs/tuning.md`「水泥色調」。
 
 | 規則 | 現在的值 |
 |---|---|

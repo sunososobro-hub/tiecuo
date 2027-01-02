@@ -31,9 +31,10 @@ export const isTooSteepToPave = (at: any, slope: any): any =>
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from
  * the two sides instead. at: place in meters, height: meters, slope: rise per meter towards x and z,
- * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete. Returns the color (sRGB), how much of it is steep, and how much of that is made by people.
+ * usage: 1 where the ground is built on, fading to 0 beside it: a steep cut there is held by concrete.
+ * age: what years do to the color of a wall (`GroundTones.ageWall`), null for nothing. Returns the color (sRGB), how much of it is steep, and how much of that is made by people.
  */
-export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any): {color: any; amount: any; wall: any} {
+export function getSteepGround(land: any, at: any, height: any, slope: any, usage: any, age: (wall: {at: any; pixel: any; facing: any}) => any = (): null => null): {color: any; amount: any; wall: any} {
 	// The wall facing x shows z and height, the wall facing z shows x and height
 	const alongX = getGroundPlace(vec2(at.y, height).toVar());
 	const alongZ = getGroundPlace(vec2(at.x, height).toVar());
@@ -72,7 +73,9 @@ export function getSteepGround(land: any, at: any, height: any, slope: any, usag
 			const side = facingX.greaterThan(0.5);
 			const along = select(side, at.y, at.x).toVar();
 			const pixel = select(side, alongX.pixel, alongZ.pixel).toVar();
-			const concrete = picture(ConcreteLayer, 3, ConcreteLight).toVar();
+			const old = age({at: vec2(along, height), pixel, facing: vec3(slope.x.negate(), 1, slope.y.negate()).normalize()});
+			const clean = picture(ConcreteLayer, 3, ConcreteLight);
+			const concrete = (old ? old.mul(clean) : clean).toVar();
 			// Water running down, in narrow dark stripes
 			const streak = smoothstep(0.55, 0.85, groundNoise(vec2(along.div(0.7), height.div(9)))).mul(0.3);
 			const growth = smoothstep(0.55, 0.75, groundNoise(vec2(along.div(2.6).add(7), height.div(1.9)))

@@ -7,7 +7,7 @@ import {pushOutOf} from "../../../../lib/game/story/jam";
 import {
 	Answer, answerPatrol, getMembers, getPatrolWay, getVisit, PatrolKept, sayLess, skipPatrol, Visit
 } from "../../../../lib/game/story/patrol";
-import {getDay, Story} from "../../../../lib/game/story/progress";
+import {getDay, isDark, Story} from "../../../../lib/game/story/progress";
 import type {Scenario} from "../../../../lib/game/story/scenario";
 import type {LinePerson, Spot} from "../../../../lib/game/story/shopLine";
 import {fillAll, PatrolWords} from "../../../../lib/game/story/words";
@@ -124,7 +124,7 @@ export default class Patrol {
 			return;
 		}
 
-		if (!now.isFree && this.state !== 'goes') {
+		if (this.state !== 'goes' && (!now.isFree || this.state === 'comes' && isDark(this.scenario, day))) {
 			// whatever it is that comes there, they do not wait for it
 			this.leave(story);
 			this.notBefore = day + TryAgain;
@@ -139,7 +139,8 @@ export default class Patrol {
 		if (this.state === 'talks') {
 			this.stood += passed;
 
-			if (this.stood * 24 > this.scenario.outbreak.patrol.waitHours) {
+			// by dark they are all at home
+			if (this.stood * 24 > this.scenario.outbreak.patrol.waitHours || isDark(this.scenario, day)) {
 				this.place.say(this.words.nobody, this.leader);
 				this.answer('ignored', story, now.stash);
 			}

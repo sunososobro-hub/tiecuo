@@ -2,7 +2,7 @@ import {getFootprint} from "~/lib/game/traffic";
 import {createOwnCar} from "~/lib/game/traffic";
 import {findAtHouse, getHouseFrame, getParking, placeAtHouse} from "~/lib/game/story/house";
 import type {PatrolKept} from "~/lib/game/story/patrol";
-import {advanceStory, createStory, Story} from "~/lib/game/story/progress";
+import {advanceStory, createStory, getDay, getLightShare, isDark, Story} from "~/lib/game/story/progress";
 import {getSurvival} from "~/lib/game/story/survival";
 import {getWords} from "~/lib/game/story/words";
 import Patrol, {PatrolNow} from "./Patrol";
@@ -136,6 +136,17 @@ test('nobody talks to them: they go after a while, and do not come again for the
 	expect(world.said).toContain(words.nobody);
 	world.run(100);
 	expect(world.patrol.people).toEqual([]);
+});
+
+test('they are gone by dark, however late they came', () => {
+	const light = getLightShare(scenario);
+	const world = build(5 + light * 0.84, {kept: {help: {day: 3.1, answer: 'helped'}}});
+	world.run(3);
+	expect(world.patrol.people).toHaveLength(3);
+	world.run(light * 0.16 * 720 + 60);
+	expect(isDark(scenario, getDay(world.story))).toBe(true);
+	expect(world.patrol.people).toEqual([]);
+	expect(world.patrol.kept.ledger.answer).toBe('ignored');
 });
 
 test('when one of the dead comes near they go, and try again later; whoever drives off is not followed', () => {

@@ -215,10 +215,10 @@
 				"farmland1": {"rows": 20, "top": 0.23, "depth": 0.04, "bed": 0.3, "drills": 6, "drillDepth": 0.06},
 				"farmland2": {"rows": 10, "top": 0.241, "depth": 0.13, "bed": 0.5, "drills": 8, "drillDepth": 0.035}
 			},
-			"phone": {}
+			"phone": {"fade": [0.008, 0.14]}
 		},
-		"track": {"on": true, "all": {"sandy": 0.4, "gauge": 1.5}, "looks": {"sandRoad": {}}, "phone": {}},
-		"sand": {"on": true, "all": {"sandy": 0.5, "shore": [0.3, 1]}, "looks": {"sand": {"turn": 0.8}}, "phone": {}},
+		"track": {"on": true, "all": {"sandy": 0.4, "gauge": 1.5}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.008, 0.1]}},
+		"sand": {"on": true, "all": {"sandy": 0.5, "shore": [0.3, 1]}, "looks": {"sand": {"turn": 0.8}}, "phone": {"fade": [0.008, 0.045]}},
 		"woodland": {
 			"on": true,
 			"all": {"plain": [0.067, 0.07, 0.022]},
@@ -226,7 +226,7 @@
 				"forest": {},
 				"scrub": {"roots": 0}
 			},
-			"phone": {}
+			"phone": {"fade": [0.008, 0.05]}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

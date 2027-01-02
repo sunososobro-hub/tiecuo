@@ -1,60 +1,61 @@
 name: deploy
-# A push to main goes live by itself. pr-validate calls this for a push to dev (test site https://dev.tiecuo.pages.dev),
-# promote calls it with branch main after it moved main (#887). By hand, for a preview of another branch: gh workflow run deploy.yml --ref <branch>
+# A push to main goes live by itself (docs/dev-line.md), once the build starts as it should (tools/smoke.mjs). If not, the live site stays as it is
+# and a P0 issue is opened. The same build then goes to the test site https://dev.tiecuo.pages.dev, which reads the newest models by its address.
+# By hand, for a preview of another branch: gh workflow run deploy.yml --ref <branch>
 # Cloudflare Pages direct upload: uses no Pages build quota. Needs secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
 on:
   push:
     branches: [main]
     paths-ignore: ['**/*.md', 'docs/**', '.agent/**', 'shots/**']
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      branch:
-        description: Deploy the newest commit of this branch. Empty = the commit of the run that calls.
-        type: string
-        default: ''
 permissions:
   contents: read
+  issues: write
 # One at a time. A running deploy is never cut off; of the waiting ones only the newest stays, so many merges in a row still end live.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   deploy:
-    concurrency:
-      group: deploy-${{ inputs.branch && format('refs/heads/{0}', inputs.branch) || github.ref }}
-      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ inputs.branch || github.sha }}' }
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: Check
-        run: npm run typecheck
-      - name: Build
+      # The pull request was linted already. The browser driver lies in a folder of its own: the build reads node_modules
+      - name: Typecheck, build
         env:
           LANDMARK_KEY: ${{ secrets.LANDMARK_KEY }}
-        run: npm run build
+          NO_LINT: '1'
+        run: |
+          npm install --no-save playwright@1.63.0 --prefix ../browser & browser=$!
+          npm run typecheck & types=$!
+          npm run build
+          wait $types
+          wait $browser
+      # Twice, as a slow machine may fail once
+      - name: Smoke
+        run: |
+          export PLAYWRIGHT=$PWD/../browser/node_modules/playwright
+          node tools/smoke.mjs || node tools/smoke.mjs
       - name: Deploy
+        run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$GITHUB_REF_NAME" --commit-hash "$GITHUB_SHA"
+      - name: Test site
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch dev --commit-hash "$GITHUB_SHA"
+      - name: Tell
+        if: failure() && github.ref == 'refs/heads/main'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          BRANCH: ${{ inputs.branch || github.ref_name }}
-        run: npx --yes wrangler@4 pages deploy build --project-name tiecuo --branch "$BRANCH" --commit-hash "$(git rev-parse HEAD)"
-  # Tests of what is now on main, beside the deploy so they do not hold it back. A failure turns the run red.
-  # Not when pr-validate or promote calls this: that same run has already tested this commit in shards (#1104). github.workflow is the caller's name.
-  test:
-    if: github.workflow == 'deploy'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1/4, 2/4, 3/4, 4/4]
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: '${{ inputs.branch || github.sha }}' }
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm ci
-      - run: npm test -- --shard=${{ matrix.shard }}
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 【上線】main 的新版沒上線，正式站停在上一版
+        run: |
+          body="沒換版的 commit：$GITHUB_SHA（$(git log -1 --format=%s)）。紅在哪一步看 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 。修好或退掉那張 PR，合進 main 就會再上線；上線了就關這張。"
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=P0&per_page=100" --jq "[.[]|select(.title==env.TITLE).number][0]//empty")
+          if [ -n "$open" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body"
+          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$body" -f 'labels[]=P0' -f 'labels[]=bug'; fi

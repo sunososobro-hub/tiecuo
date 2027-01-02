@@ -1,6 +1,6 @@
 // Does the build start (#1104): the home page loads, "當殭屍" gets into the street on WebGPU, and nothing goes wrong on the way.
 //   npm run build && node tools/smoke.mjs     Needs playwright and Chrome as preview.mjs does. No triangles drawn, bundled models, made-up map: half a minute
-// How it looks, how fast it is and what it costs is measured on dev (docs/perf-gate.md). SMOKE_BREAK='code' runs in the page first, to see it turn red.
+// How it looks, how fast it is and what it costs is compared once a day (docs/perf-gate.md). SMOKE_BREAK='code' runs in the page first, to see it turn red.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

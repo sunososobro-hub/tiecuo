@@ -102,7 +102,7 @@ export default function createMist(context: ThreeContext): ThreePart {
 			return cameraProjectionMatrix.mul(inView.add(vec4(shape, 0, 0)));
 		})();
 		// at night the sky is nearly black, and the puffs would be lost on the dark ground
-		material.colorNode = sky.horizon.mul(1.05).max(vec3(0.09, 0.105, 0.14));
+		material.colorNode = sky.horizon.mul(1.05).max(vec3(0.09, 0.105, 0.14)).mul(sky.bounced ?? 1);
 		material.opacityNode = soft.mul(lumps).mul(share).mul(above.smoothstep(0, GroundFade)).mul(strength).clamp(0, 1);
 		material.transparent = true;
 		material.depthWrite = false;

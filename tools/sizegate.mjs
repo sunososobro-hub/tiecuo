@@ -1,13 +1,13 @@
-// The size of the download, asked of a pull request before it is merged (#1268): the limit of tools/perfgate-base.json, as "perfgate views" on dev.
-//   npm run build && node tools/sizegate.mjs     In a checkout of the merge commit GitHub makes. BEFORE=<folder> is a build of dev without the pull request
-// Only when something is over, dev without the pull request is built too: what was over before it does not hold it.
+// The size of the download, asked of a pull request before it is merged (#1268): the limit of tools/perfgate-base.json.
+//   npm run build && node tools/sizegate.mjs     In a checkout of the merge commit GitHub makes. BEFORE=<folder> is a build of main without the pull request
+// Only when something is over, main without the pull request is built too: what was over before it does not hold it.
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
-import {baseOf, readPullRequest} from './read-changes.mjs';
+import {readPullRequest} from './read-changes.mjs';
 
 const require = createRequire(import.meta.url), {measureDownload} = require('./download-size.js'), {Allowed, compare, judgeDownload} = require('./perfgate-compare.js');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -22,7 +22,7 @@ function measureBefore() {
 	const run = (file, asked, cwd) => execFileSync(file, asked, {cwd, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, NO_LINT: '1'}});
 	// the checkout of CI has one commit alone: this brings the base
 	readPullRequest();
-	run('git', ['worktree', 'add', '--detach', dir, baseOf(true)], root);
+	run('git', ['worktree', 'add', '--detach', dir, 'HEAD^1'], root);
 	try {
 		run('npm', ['ci'], dir);
 		run('npm', ['run', 'build'], dir);
@@ -38,12 +38,12 @@ if (compare({download: limits}, {download: next}).length) {
 		before = measureBefore();
 	} catch (e) {
 		// without it nobody else can be blamed
-		console.log(`dev without this pull request cannot be measured: ${e.message}`);
+		console.log(`main without this pull request cannot be measured: ${e.message}`);
 	}
 	const {worse, known} = judgeDownload(limits, next, before ?? {});
 	if (known.length) console.log(`Over before this pull request too, so not held for it:\n  ${known.join('\n  ')}`);
 	if (worse.length) {
-		console.log(`Too much (more than ${Allowed * 100}% over tools/perfgate-base.json):\n  ${worse.join('\n  ')}\nLoad it only when it is needed, or make it smaller (docs/perf-gate.md). dev would be red with this.`);
+		console.log(`Too much (more than ${Allowed * 100}% over tools/perfgate-base.json):\n  ${worse.join('\n  ')}\nLoad it only when it is needed, or make it smaller (docs/perf-gate.md).`);
 		process.exit(1);
 	}
 }

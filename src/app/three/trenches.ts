@@ -7,6 +7,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {drawOpening, isInTriangles, OpeningReach, OpeningStep} from "~/app/three/openingPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
+import getMapmoor from "~/lib/mapmoor";
 import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 
 interface Trench {
@@ -14,6 +15,17 @@ interface Trench {
 	triangles: Float32Array;
 	/** Of the triangles, in the tile */
 	box: [x0: number, z0: number, x1: number, z1: number];
+}
+
+/** So far over the edge of what covers a ditch one still steps down. Meters: about half a cell of the map of water */
+const UnderEdge = 0.6;
+
+/** Whether the ditch is seen there: a road that goes over it is walked on (mapmoor#171). By the same map that says where water is */
+function isUncovered({water}: Tile, x: number, z: number, scale: number): boolean {
+	const {readWaterMap} = getMapmoor();
+	const reach = UnderEdge * scale;
+
+	return !water || [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dz]) => readWaterMap(water, x + dx, z + dz));
 }
 
 /** The floor of an open house with land above it (mapmoor#69), x and z of each corner in the tile */
@@ -49,13 +61,14 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 
 	/** The bed, in map units. Asked for everybody in the street */
 	const getBed = (x: number, z: number): number | null => {
-		for (const {tile: {position}, triangles, box} of trenches.values()) {
-			const [localX, localZ] = [x - position.x, z - position.z];
+		for (const {tile, triangles, box} of trenches.values()) {
+			const [localX, localZ] = [x - tile.position.x, z - tile.position.z];
 
 			if (localX > box[0] && localX < box[2] && localZ > box[1] && localZ < box[3] && isInTriangles(triangles, localX, localZ)) {
+				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 				const ground = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 
-				return ground === null ? null : ground - TrenchDepth * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+				return ground === null || !isUncovered(tile, localX, localZ, scale) ? null : ground - TrenchDepth * scale;
 			}
 		}
 

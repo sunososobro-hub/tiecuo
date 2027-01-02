@@ -7,6 +7,7 @@
 
 ## 整地和高度（D2，mapmoor#6）
 程式在 mapmoor `src/earthworks/`、`src/terrain/`，說明在那邊的 `docs/ground.md`。Tin 直接呼叫 mapmoor，`src/lib/earthworks/` 只剩數字，`src/app/terrain/` 只剩網址和提示的接線：要改規則改 mapmoor，再照下面換版。
+- 高度讀取的位置用 mapmoor 的 `alignToMap` 挪回地圖底下（#1577，台 7 乙假高地）；`?oldheights=1` 看挪之前的樣子。
 - 留在 Tin：高度檔網址、快取名 `tiecuo-map`、提示文字、遠近兩級高度的載入（`TileAreaLoader`、`tile-source/`），島的座標、檔名、起點和廟前整平（`island.ts`、`islandLand.ts`）。
 - `grid.ts`、`coast.ts` 的常數在 mapmoor 載完前就要用，所以兩邊都寫；`mapmoor.test.ts` 會比對。島的座標換算也是，`island.test.ts` 會比對。
 - `TerrainHeightProvider` 在 mapmoor 載完前照「還沒有高度」回答，載完換成 mapmoor 的物件：`heightLoader`、`earthworks` 每次用都從它身上拿，不要先存起來。

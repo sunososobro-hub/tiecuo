@@ -129,7 +129,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 路緣 | 柏油崩成不整齊的邊，沙土碎石在上面，不蓋過邊線 |
 | 下雨 | `ViewUniforms.wetness`（0～1）由天氣給（#1298）：慢慢濕，輪印先積水反光，雨停慢慢乾。什麼時候下雨在 `config.json` 的 `weather`（`tuning.md`），預設一直晴天；看下雨用 `?weather=rain` |
 
-改前改後：`docs/shots/road-wear-282.jpg`。
+**依路種**（#1443）：上表是一般道路、快速道路、巷子。國道和匝道（`motorway`、`motorway_link`，平面、橋面都算）一直有人養護：沒有補丁、管線溝、裂縫、瀝青接縫、滴油，路緣不崩；只留很淡的輪印、每段鋪面微小的深淺差、石粒和下雨積水。全台同一套，不寫地點。程度在 `config.json` 的 `materials.roadWear`、`motorwayWear`（[tuning.md](tuning.md)）。哪條是國道由 mapmoor 的 `markMotorways` 寫在貼圖座標 U 裡，著色器從那裡讀。之後加在柏油上的東西（例如立體的坑洞）也要乘這張表。
+
+改前改後：`docs/shots/road-wear-282.jpg`；國道 `docs/shots/1443-motorway.jpg`。
 
 ## 山路
 

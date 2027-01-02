@@ -1,6 +1,6 @@
 {
   "version": "0.8.0",
-  "build": "660bd9836cdb046a",
+  "build": "045c97a6e9e76983",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -149,6 +149,7 @@
     "parseGroundChoices",
     "pathRule",
     "planTown",
+    "quayScrapRule",
     "readForestRoom",
     "readForestType",
     "readVectorTileLayers",
@@ -172,9 +173,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 646659,
-      "gzip": 224585,
-      "sha256": "fc88d1d70a84381f32655d4472b90cc383349c6f7761f6fb56f833345db7b5f1"
+      "bytes": 651250,
+      "gzip": 226426,
+      "sha256": "3a336d4897cf3eb97fc800a3625952bf942925a23d5c90883b141ea1ec11ca1a"
     },
     "loader.js": {
       "bytes": 8946,
@@ -207,9 +208,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 18457,
-      "gzip": 5921,
-      "sha256": "87602413047498615f27933ecbf4e3fdc19f86d6c73bec286a304fc60aed950b"
+      "bytes": 19034,
+      "gzip": 6157,
+      "sha256": "5a5b4a94b075ef7b864c928d1c0ce80a1c9a1ddaf47cf11da621e7e5f607454b"
     },
     "bridges.d.ts": {
       "bytes": 9703,
@@ -237,9 +238,9 @@
       "sha256": "a20e045bc50c62d74b9910e260107308594958ee856576a6830b3059214db60a"
     },
     "neighbours.d.ts": {
-      "bytes": 11967,
-      "gzip": 4154,
-      "sha256": "f51ed3f3d31d2f4885ac48f03820e31e6c4474ec0ae579fa4efb038b28f62e8f"
+      "bytes": 13122,
+      "gzip": 4452,
+      "sha256": "ef91279aa38bd94d838354dd31d2345d3f1521bc4726e4ef77b0d9b24b9f5f45"
     },
     "placement.d.ts": {
       "bytes": 2995,

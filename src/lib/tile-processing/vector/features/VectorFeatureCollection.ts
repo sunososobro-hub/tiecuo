@@ -1,6 +1,7 @@
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
+import type {MappedPaint} from "../../../../../mapmoor/vector";
 
 export default interface VectorFeatureCollection {
 	nodes: VectorNode[];
@@ -16,5 +17,5 @@ export default interface VectorFeatureCollection {
 	/** What kind of wood grows where, for mapmoor's `readForestType`. Absent in older tiles */
 	forestTypes?: Uint8Array | null;
 	/** Red and yellow lines a city has mapped, which only mapmoor's `createRoadSurface` looks into (mapmoor#175). Absent where there are none */
-	kerbPaint?: object | null;
+	kerbPaint?: MappedPaint | null;
 }

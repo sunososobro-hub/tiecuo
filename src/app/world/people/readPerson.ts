@@ -26,7 +26,8 @@ export enum Stuff {plain, skin, cloth, hair}
 
 const StuffOf: Record<string, Stuff> = {
 	head: Stuff.skin, arm: Stuff.skin, hand: Stuff.skin, hair: Stuff.hair,
-	tee: Stuff.cloth, jacket: Stuff.cloth, jeans: Stuff.cloth, sleeves: Stuff.cloth, mask: Stuff.cloth
+	tee: Stuff.cloth, jacket: Stuff.cloth, jeans: Stuff.cloth, sleeves: Stuff.cloth, mask: Stuff.cloth,
+	robe: Stuff.cloth, collar: Stuff.cloth, kasaya: Stuff.cloth
 };
 
 const Levels = ['near', 'middle', 'far'];

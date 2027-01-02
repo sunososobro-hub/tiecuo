@@ -191,3 +191,19 @@ test('one of the dead on a scooter is the same one that walks, sat down with the
 
 	expect(frame(false).costume).toBe(walking);
 });
+
+test('of the island nobody has the finest body, there are too many of them', () => {
+	const [near, middle, far] = [{}, {}, {}];
+	const person = {...bodies.models[0], mesh: near, farther: [middle, far], relief: null as ImageBitmap, surface: null as ImageBitmap};
+	const cast = new Cast({...bodies, models: [person]} as unknown as PeopleBodies, null, null, () => 0);
+
+	cast.begin();
+	cast.putFolk({}, 0, {isBald: false}, place, null, false, 0, 0);
+	cast.putPerson({}, 0, false, place, null, null);
+
+	const [folk, other] = cast.shown.map(({costume}) => costume);
+
+	expect([folk.mesh, ...folk.farther]).toEqual([middle, far]);
+	expect(folk.mesh).toBe(middle);
+	expect(other.mesh).toBe(near);
+});

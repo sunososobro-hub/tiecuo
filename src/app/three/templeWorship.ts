@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import HandsSystem from "~/app/systems/HandsSystem";
+import PeopleSystem from "~/app/systems/PeopleSystem";
 import offerInteraction from "~/app/world/story/Interact";
 import WorshipPanel, {Choice} from "~/app/world/temple/WorshipPanel";
 import createSmoke, {Smoke} from "~/app/three/templeSmoke";
@@ -127,6 +128,15 @@ export default function createWorship(
 		panel.setBusy(false);
 	};
 
+	/** Nobody near talks in between while one worships */
+	const hush = (isHushed: boolean): void => {
+		const {folk} = systemManager.getSystem(PeopleSystem);
+
+		if (folk) {
+			folk.isHushed = isHushed;
+		}
+	};
+
 	const leave = (): void => {
 		if (!at) {
 			return;
@@ -137,6 +147,7 @@ export default function createWorship(
 		panel.close();
 		controls().setHeld(false);
 		systemManager.getSystem(HandsSystem).isAway = false;
+		hush(false);
 
 		if (wasThirdPerson && !controls().isThirdPerson) {
 			controls().toggleThirdPerson();
@@ -265,6 +276,7 @@ export default function createWorship(
 
 		controls().setHeld(true);
 		systemManager.getSystem(HandsSystem).isAway = true;
+		hush(true);
 		pitch = LookAtStatue;
 		offerInteraction('temple', null, {x: 0, z: 0, yaw: 0});
 

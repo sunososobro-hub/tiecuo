@@ -16,7 +16,7 @@
 	"goods": {"water": 1, "food": 0.9, "medicine": 0.6},
 	"ration": {"water": 2, "food": 2, "medicine": 1},
 	"queue": {"people": 8, "phonePeople": 5, "cars": 7, "phoneCars": 5},
-	"fuel": {"start": 0.7, "tankKm": 20, "fillSeconds": 3, "waitSeconds": 15},
+	"fuel": {"start": 0.5, "tankKm": 40, "fillSeconds": 3, "waitSeconds": 15},
 	"knock": {
 		"spread": 0.6,
 		"waitHours": 2.5,

@@ -22,6 +22,14 @@ test('driving empties the tank and never below nothing; a full one goes as far a
 	expect(getOthersTank('car 1')).toBe(others[1]);
 });
 
+test('to the shop and back (3.8 km from the house by the river) takes about a tenth, and what one starts with lasts five such days', () => {
+	const trip = 1 - burn(1, 3800, fuel);
+	expect(trip).toBeGreaterThanOrEqual(0.08);
+	expect(trip).toBeLessThanOrEqual(0.12);
+	expect(burn(fuel.start, 5 * 3800, fuel)).toBeGreaterThan(0);
+	expect(burn(fuel.start, 6 * 3800, fuel)).toBe(0);
+});
+
 test('with others in line it takes longer, and they get fewer before one', () => {
 	expect(getFillSeconds(fuel, true) - getFillSeconds(fuel, false)).toBe(fuel.waitSeconds);
 	const ahead = [0, 0.3, 0.6, 1, 2].map(part => countAhead(fuel, part * fuel.waitSeconds, 5));

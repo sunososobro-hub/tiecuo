@@ -162,7 +162,7 @@
 			"fir": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}},
 			"bamboo": {"kinds": {"bamboo_clump": 1, "tree_slim_a": 0.05}},
 			"casuarina": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}},
-			"mangrove": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.35}
+			"mangrove": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}
 		}},
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "highest": 30,

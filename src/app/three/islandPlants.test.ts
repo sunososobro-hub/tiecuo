@@ -7,8 +7,8 @@ import {Area, AreaNames, readWood} from "~/lib/scenery/town";
 import config from "~/resources/config.json";
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('~/resources/config.json')}));
-jest.mock('three/webgpu', () => ({}));
-jest.mock('three/tsl', () => ({}));
+jest.mock('three/webgpu', () => ({}), {virtual: true});
+jest.mock('three/tsl', () => ({}), {virtual: true});
 jest.mock('~/app/systems/ControlsSystem', () => ({}));
 jest.mock('~/app/three/bank', () => ({}));
 jest.mock('~/app/three/forestParts', () => ({}));

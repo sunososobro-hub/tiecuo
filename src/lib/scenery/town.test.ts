@@ -8,6 +8,7 @@ const Folder = path.join(__dirname, '../../resources/reserved/town');
 /** Pixels of a picture for a meter */
 const LeastPixels = 30;
 const slots = JSON.parse(fs.readFileSync(path.join(Folder, '../../modelSlots.json'), 'utf8')).models;
+const plants = JSON.parse(fs.readFileSync(path.join(Folder, '../../config.json'), 'utf8')).scenery.plants.kinds;
 const Areas: Area[] = AreaNames.map(name => JSON.parse(fs.readFileSync(path.join(Folder, `${name}.json`), 'utf8')));
 const [summit, street, river] = Areas;
 const read = (name: string): ArrayBuffer => new Uint8Array(fs.readFileSync(path.join(Folder, name))).buffer;
@@ -21,14 +22,15 @@ test('every file and every thing of an area is there, and no other file is in th
 
 	for (const area of Areas) {
 		for (const [slot, places] of Object.entries(area.props)) {
-			expect(slots[slot]).toBeTruthy();
+			// a model, or a plant of islandPlants.ts
+			expect(slots[slot] ?? plants[slot]).toBeTruthy();
 			places.forEach(place => expect([5, 6, 7]).toContain(place.length));
 		}
 
 		if (area.wood) {
 			const places = readWood(area, read(area.wood.file));
 
-			Object.keys(places).forEach(slot => expect(slots[slot]).toBeTruthy());
+			Object.keys(places).forEach(slot => expect(slots[slot] ?? plants[slot]).toBeTruthy());
 			expect(Object.values(places).flat().filter(([x, y, z, , tall, wide]) => (
 				getDistance(area, x, z) > 130 || y < -2 || y > (area.top ?? 60) + 20 || tall < 0.2 || wide < 0.2
 			))).toEqual([]);

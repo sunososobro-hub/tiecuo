@@ -146,3 +146,8 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 - **不隨網站打包**：玩家按了自拍、同意開鏡頭後，瀏覽器才從 jsDelivr（備援 unpkg）抓這個固定版本，傳輸約 2 MB。每個檔比對雜湊（partmoor `cutout` 的 `CUTOUT_FILES`），不對就不執行。
 - 沒有用較新的 `@mediapipe/tasks-vision`：它要另外抓模型檔，1.x 版的說明寫會把使用數據送回 Google。
 - 測試用的假鏡頭影片是 meshmoor 的人物模型（CC0）算出來的，不是真人。
+
+按快門那一張的去背（#1441，partmoor `portrait`），同樣不隨網站打包、開了自拍才抓、鎖版本、比對雜湊：
+
+- 模型 [MODNet](https://github.com/ZHKKKe/MODNet)，Apache-2.0。ONNX 檔是 [Xenova/modnet](https://huggingface.co/Xenova/modnet) 的 `model_fp16.onnx`（SHA-256 `25f165da9bfd30830a575f1f0490f1acd995975cb349bc02f3d79332e1fe5cf6`，兩邊對過相同），從 npm `@newbiecheng/no996-models-vision` 0.2.0 抓，套件裡附授權全文。
+- 執行 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.22.0（Microsoft），MIT。只用處理器版，不回報使用數據。

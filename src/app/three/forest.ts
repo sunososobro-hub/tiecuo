@@ -1,14 +1,15 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import ForestParts, {AroundForest} from "~/app/three/forestParts";
+import ForestParts, {AroundForest, ForestGroup} from "~/app/three/forestParts";
+import config from "~/resources/config.json";
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares, guessTrees} from "~/app/three/forestLand";
-import loadPlants from "~/app/three/forestPlants";
-import {createForestMix} from "~/app/three/forestKinds";
+import loadPlants, {loadLateTrees} from "~/app/three/forestPlants";
+import {createForestMix, LateTrees} from "~/app/three/forestKinds";
 import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
 import getMapmoor from "~/lib/mapmoor";
@@ -19,8 +20,10 @@ import {getLeafClear} from "~/app/three/sightClear";
 const Seed = 250;
 /** Farther than any shadow map of the wood reaches over its edge. Meters */
 const ShadowLength = 60;
-/** Half the width of a trunk that is walked into, at scale 1 */
+/** Half the width of a trunk that is walked into, at scale 1, where `woods.trunks` of config.json says nothing. Meters */
 const TrunkHalf = 0.28;
+/** The largest a tree of the woods gets, in partmoor's `forestRules` */
+const LargestTree = 1.6;
 const RetryAfter = 20000;
 /** What grows under the trees in partmoor's `forestRules`, and the largest size it gets there */
 const Undergrowth = ['silvergrass', 'weed_flower', 'shrub_wild', 'fern_clump', 'giant_taro'];
@@ -78,6 +81,23 @@ export default function createForest(context: ThreeContext): ThreePart {
 		return getTile(x, z) ? getForestShares(getRoom(x, z), slope).trees : guessTrees(slope, height);
 	};
 	let forest: AroundForest = null;
+	let isLateAsked = false;
+	/** Pines, cypresses, mangroves ... (#1426): until they are here others stand in for them */
+	const late: LateTrees = {
+		isHere: false,
+		want(): void {
+			if (!isLateAsked) {
+				isLateAsked = true;
+				addLateTrees().catch(error => {
+					console.warn('No trees of the high mountains, others stand in for them. Trying again', error);
+					setTimeout(() => {
+						isLateAsked = false;
+						late.want();
+					}, RetryAfter);
+				});
+			}
+		}
+	};
 	const turn = new PlantTurn();
 
 	const start = async (): Promise<void> => {
@@ -102,7 +122,8 @@ export default function createForest(context: ThreeContext): ThreePart {
 				return share > 0 && occupied.mayStand('woodPlant', x, z, reach) ? share : 0;
 			},
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
-			mix: createForestMix(getTile, TileSize),
+			mix: createForestMix(getTile, TileSize, late),
+			spacings: config.woods.spacings,
 			ready: (x0, z0, x1, z1) => {
 				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;
@@ -140,17 +161,32 @@ export default function createForest(context: ThreeContext): ThreePart {
 
 		await context.warmup.prepare(made.object);
 		forest = made;
-		limitShadows(forest);
+		forest.groups.forEach(limitShadows);
 		context.quality.onChange(({forest: share}) => forest.setAmount(phone ? share * 0.6 : share));
 		context.scene.add(forest.object);
-		systemManager.getSystem(ControlsSystem).collision.getTrunks = (x, z, reach): {x: number; z: number; radius: number}[] => (
-			forest.rules.big(x - reach, z - reach, x + reach, z + reach)
-				.map(tree => ({x: tree.x, z: tree.z, radius: TrunkHalf * tree.scale}))
-		);
+		const trunks: Record<string, number> = config.woods.trunks;
+		const widest = Math.max(TrunkHalf, ...Object.values(trunks)) * LargestTree;
+
+		systemManager.getSystem(ControlsSystem).collision.getTrunks = (x, z, reach): {x: number; z: number; radius: number}[] => {
+			const far = reach + widest;
+
+			return forest.rules.big(x - far, z - far, x + far, z + far)
+				.map(tree => ({x: tree.x, z: tree.z, radius: (trunks[tree.kind] ?? TrunkHalf) * tree.scale}));
+		};
+	};
+
+	const addLateTrees = async (): Promise<void> => {
+		const assets = await loadLateTrees();
+		const groups = await forest.add(assets, async object => {
+			await context.warmup.prepare(object);
+			late.isHere = true;
+		});
+
+		groups.forEach(limitShadows);
 	};
 
 	/** Each shadow map draws only the trees that stand within it: the plants are sorted by distance */
-	const limitShadows = ({near, far, within}: AroundForest): void => {
+	const limitShadows = ({near, far, within}: ForestGroup): void => {
 		for (const [mesh, key] of [[near, 'near'], [far, 'far']] as [any, 'near' | 'far'][]) {
 			let all = 0;
 

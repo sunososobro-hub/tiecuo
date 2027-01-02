@@ -17,7 +17,7 @@ const env = {
 	NO_SHOTS: '1'
 };
 for (const name of ['LIBRARY', 'MESHMOOR', 'PLAY']) delete env[name];
-const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 5 * 60000, killSignal: 'SIGKILL'});
+const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 150000, killSignal: 'SIGKILL'});
 const line = stdout.split('\n').find(text => text.startsWith('SMOKE '));
 if (!line) throw new Error(`The home page did not load\n${(stdout + stderr).slice(-3000)}`);
 const {isIn, engine, stopped, errors} = JSON.parse(line.slice(6));

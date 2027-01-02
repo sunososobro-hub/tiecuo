@@ -11,3 +11,7 @@ import {nobodyAlive, Tuning} from "./tuning";
  */
 export const isDriven = (mode: GameMode, storyTime: number): boolean =>
 	mode === 'relax' && Tuning.traffic.relaxDriven === 1 || storyTime < DAY && !nobodyAlive();
+
+/** Of the vehicles `tuning.traffic` asks for, how many there are: fewer on a phone in the scenery mode, all of them everywhere else */
+export const getTrafficShare = (mode: GameMode, isPhone: boolean): number =>
+	isPhone && mode === 'relax' && Tuning.traffic.relaxDriven === 1 ? Tuning.traffic.relaxPhoneShare : 1;

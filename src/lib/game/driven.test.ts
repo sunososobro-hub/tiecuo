@@ -1,7 +1,9 @@
 import {DAY} from "../../street/story";
 import * as config from "../../resources/config.json";
-import {isDriven} from "./driven";
+import {getTrafficShare, isDriven} from "./driven";
+import {RoadRank} from "./cars";
 import type {GameMode} from "./mode";
+import {createLane, setTrafficShare} from "./traffic";
 import {applyTuning, nobodyAlive, Tuning} from "./tuning";
 
 const Others: GameMode[] = ['zombie', 'infect', 'race', 'guess'];
@@ -44,4 +46,22 @@ it('can be turned off in config.json: then the scenery mode is as the others', (
 	// nothing between the two: what makes no sense stays as it is built in
 	withStart(1, {relaxDriven: 0.5});
 	expect(Tuning.traffic.relaxDriven).toBe(1);
+});
+
+it('has fewer on a phone, and only in the scenery mode', () => {
+	applyTuning(config.tuning);
+	expect(getTrafficShare('relax', true)).toBe(0.4);
+	expect([getTrafficShare('relax', false), ...Others.map(mode => getTrafficShare(mode, true))]).toEqual([1, 1, 1, 1, 1]);
+
+	const count = (): number => createLane({points: [[0, 0], [0, 3200]], half: 3, oneway: true, rank: RoadRank.Street}, 1).vehicles.length;
+	const all = count();
+
+	setTrafficShare(getTrafficShare('relax', true));
+
+	const some = count();
+
+	setTrafficShare(1);
+	expect(all).toBeGreaterThan(90);
+	expect(some / all).toBeCloseTo(0.4, 1);
+	expect(count()).toBe(all);
 });

@@ -185,6 +185,16 @@ export function createVehicle(
 	};
 }
 
+let trafficShare = 1;
+
+/** Of the vehicles of `tuning.traffic`, how many there are from now on, for all roads (`getTrafficShare`) */
+export function setTrafficShare(share: number): void {
+	trafficShare = share;
+}
+
+/** Metres of road for each vehicle */
+export const getSpacing = (kind: 'townSpacing' | 'mountainSpacing' | 'motorwaySpacing'): number => Tuning.traffic[kind] / trafficShare;
+
 /**
  * The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526)
  * @param share of the vehicles of its direction: for one of several lanes side by side (#1324). Nothing then stands out over its ends
@@ -198,8 +208,7 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 
 	const roadLength = getLength(road.points, scale);
 	const vehicles: Vehicle[] = [];
-	const {townSpacing, mountainSpacing, motorwaySpacing} = Tuning.traffic;
-	const spacing = (road.highway ? motorwaySpacing : isMountain ? mountainSpacing : townSpacing) / (share ?? 1);
+	const spacing = getSpacing(road.highway ? 'motorwaySpacing' : isMountain ? 'mountainSpacing' : 'townSpacing') / (share ?? 1);
 
 	for (const forward of road.oneway ? [true] : [true, false]) {
 		const phase = random() * spacing;

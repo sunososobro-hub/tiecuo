@@ -270,8 +270,34 @@ export function getFloor(area: Area, x: number, z: number): number | null {
 	return found;
 }
 
-/** How far from what can be stood on, and from the middle of a house or a stall, nothing grows. Meters */
-const [FloorMargin, HouseReach] = [0.6, 3.5];
+/** How far from what can be stood on, and from the middle of a house or a stall, nothing grows; and no tree from a wall. Meters */
+const [FloorMargin, HouseReach, WallMargin] = [0.6, 3.5, 1.2];
+
+const walledCells: WeakMap<Area, Set<string>> = new WeakMap();
+
+/** The squares of a meter in which a wall, a pedestal or a figure stands, or beside it. The turned ones line the ways, which keep trees away by themselves */
+function getWalled(area: Area): Set<string> {
+	let cells = walledCells.get(area);
+
+	if (!cells) {
+		cells = new Set();
+
+		// a round one is a trunk or a post
+		for (const solid of area.solids.filter(({length}) => length === 6)) {
+			const [x0, z0, x1, z1] = solid.slice(0, 4).map((v, i) => Math.floor(v + (i < 2 ? -WallMargin : WallMargin)));
+
+			for (let x = x0; x <= x1; x++) {
+				for (let z = z0; z <= z1; z++) {
+					cells.add(`${x},${z}`);
+				}
+			}
+		}
+
+		walledCells.set(area, cells);
+	}
+
+	return cells;
+}
 
 /** How far the edge of a river is, below 0 in it. Infinity beyond its ends */
 export function getShore({line}: TownWater, x: number, z: number): number {
@@ -311,6 +337,7 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 	}
 
 	if (room && (
+		getWalled(area).has(`${Math.floor(x)},${Math.floor(z)}`) ||
 		area.ways && getNearWay(area, x, z)?.edge < room || area.open?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
 	)) {
 		return true;

@@ -25,9 +25,25 @@ export const HideBodyDistance = 0.8;
 /** How far down the camera behind the person looks to start with. Through one's own eyes that is only the ground at the feet */
 export const StandPitch = 15 * Math.PI / 180;
 
+/**
+ * One step of the look levelling out (or tilting back down) as the camera glides between the
+ * shoulder and the own eyes: `deltaBlend` is how much of that glide this step covers, 1 for the
+ * whole way. Coming into the eyes never tilts a level look up at the sky (#1319): a game that
+ * starts the shoulder view nearly level, as being the zombie does, would otherwise end up
+ * looking up by most of `StandPitch`. A look already aimed up stays where it is.
+ * Radians, positive is down
+ */
+export function stepSwitchedPitch(pitch: number, deltaBlend: number): number {
+	if (deltaBlend >= 0) {
+		return pitch + deltaBlend * StandPitch;
+	}
+
+	return pitch <= 0 ? pitch : Math.max(0, pitch + deltaBlend * StandPitch);
+}
+
 /** Where to look after the switch, so that a level look stays one. Radians, positive is down */
 export function getSwitchedPitch(pitch: number, isThirdPerson: boolean): number {
-	return pitch + (isThirdPerson ? StandPitch : -StandPitch);
+	return stepSwitchedPitch(pitch, isThirdPerson ? 1 : -1);
 }
 
 /** Steeper than this from behind the shoulder and the screen is nothing but ground, with no way ahead (#827) */

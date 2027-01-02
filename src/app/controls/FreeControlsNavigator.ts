@@ -20,7 +20,7 @@ import {Tuning} from "../../lib/game/tuning";
 import getWalkNearPlane from "~/app/controls/walkNearPlane";
 import {isIslandShown} from "~/lib/scenery/island";
 import {SceneryStart} from "~/lib/scenery/start";
-import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, easeViewBlend, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
+import {StandPitch, getBoom, BoomIndoors, BoomOutdoors, stepViewBlend, stepSwitchedPitch, easeViewBlend, limitPitch, MaxBoomPitch} from "~/app/controls/thirdPerson";
 import WallSight, {getRoomBehind, SightReach} from "~/app/controls/wallSight";
 import GardenWalls from "~/app/controls/gardenWalls";
 import getOpenYaw from "~/app/controls/openYaw";
@@ -1027,7 +1027,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		// is the jarring part, and the owner still saw one with the instant path
 		this.viewBlend = stepViewBlend(this.viewBlend, this.isThirdPerson, deltaTime);
 		// The look levels out as the camera comes in, by the same total the old instant switch used
-		this.pitch += (this.viewBlend - previousBlend) * StandPitch;
+		this.pitch = stepSwitchedPitch(this.pitch, this.viewBlend - previousBlend);
 
 		if (this.viewBlend === 0) {
 			this.wallSight.reset();

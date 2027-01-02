@@ -93,6 +93,16 @@ export interface Owned {
 	tip?: Fallen & {side: 1 | -1; canLie: (x: number, z: number) => boolean};
 }
 
+/** Who wants to know of every knock, and holds the vehicle where it is: 「跑山計分」 (#1442) */
+export interface RideWatcher {
+	/** It brakes, whatever is pressed */
+	isHeld: boolean;
+	/** Into something; `isFall`: the rider comes off */
+	bump(isFall: boolean): void;
+	/** A vehicle was asked for: may it come */
+	mayCall(): boolean;
+}
+
 interface Candidate {
 	pose: Pose;
 	spec: VehicleSpec;
@@ -125,9 +135,7 @@ export default class RideSystem extends System {
 	/** Parked scooters of the tiles that were taken: a tile that is loaded again has them again */
 	private readonly taken: Set<string> = new Set();
 	private restoreWait: number = 0;
-	/** 飆車 (#532): put into a car once, as soon as one stands */
-	private hasStarted: boolean = false;
-	private roadWait: number = RoadWait;
+	public watcher: RideWatcher = null;
 	/** ?debug asked for one, and how long the road may still take */
 	private asked: {type: RideKind; wait: number} = null;
 	private readout: HTMLElement = null;
@@ -371,7 +379,7 @@ export default class RideSystem extends System {
 			spec: owned.spec,
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
-			help: (input, seconds): DriveInput => this.guide ? this.guide.step(input, owned.pose, owned.spec, seconds) : input,
+			help: (input, seconds): DriveInput => this.watcher?.isHeld ? {throttle: owned.pose.speed > 0.3 ? -1 : 0, steer: 0, handbrake: false} : this.guide ? this.guide.step(input, owned.pose, owned.spec, seconds) : input,
 			keepCamera: (x, z): [number, number] => this.guide ? this.guide.keepCamera(x, z) : [x, z],
 			onDrive: (input, hit, seconds): void => {
 				this.isBraking = input.handbrake || input.throttle * owned.pose.speed < 0;
@@ -476,6 +484,10 @@ export default class RideSystem extends System {
 			if (this.hitWait <= 0) {
 				this.hitWait = isGraze ? 0.55 : 0.6;
 
+				if (!isThrown(spec, hit)) {
+					this.watcher?.bump(false);
+				}
+
 				if (isGraze) {
 					this.sounds.shot('crash_guardrail', 0, 0.3 + Math.min(0.3, fast * 0.02), 1.25 + Math.random() * 0.25);
 				} else {
@@ -485,6 +497,7 @@ export default class RideSystem extends System {
 			}
 
 			if (isThrown(spec, hit)) {
+				this.watcher?.bump(true);
 				owned.tip = {share: 0, side: slide > 0 ? -1 : 1, vx, vz, canLie: this.createSlide(owned)};
 				this.sounds.slide(false);
 				this.systemManager.getSystem(ControlsSystem).throwOff(getThrow(pose, hit), hit);
@@ -767,6 +780,12 @@ export default class RideSystem extends System {
 			return;
 		}
 
+		if (this.watcher && !this.watcher.mayCall()) {
+			this.callWait = 0.3;
+
+			return;
+		}
+
 		const {x, z} = controls.personPosition;
 		const scale = getScale(x, z);
 		const {mine} = this;
@@ -838,7 +857,7 @@ export default class RideSystem extends System {
 	}
 
 	/** Where the top of the vehicle is in the picture, pixels; null behind the eyes */
-	private project(x: number, z: number, scale: number): {x: number; y: number} | null {
+	public project(x: number, z: number, scale: number, up: number = 1.5): {x: number; y: number} | null {
 		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 		const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
 
@@ -846,32 +865,60 @@ export default class RideSystem extends System {
 			return null;
 		}
 
-		const at = Vec3.project(new Vec3(x + wrapper.position.x, ground + 1.5 * scale, z + wrapper.position.z), camera);
+		const at = Vec3.project(new Vec3(x + wrapper.position.x, ground + up * scale, z + wrapper.position.z), camera);
 
 		return at.z > 1 ? null : {x: (at.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - at.y * 0.5) * window.innerHeight};
 	}
 
-	private startDrive(seconds: number): void {
-		const controls = this.systemManager.getSystem(ControlsSystem);
-
-		if (Menu.mode !== 'race' || this.hasStarted || Menu.open || controls.walkState !== 'walking') {
-			return;
+	/** In the saddle of a new one there; the last one goes (#1442) */
+	public putOnNew(type: RideKind, pose: Pose): Owned {
+		if (this.current) {
+			this.sounds.slide(false);
+			this.sounds.stop(false);
+			this.current = null;
 		}
 
-		const {x, z} = controls.personPosition;
+		this.forgetMine();
+
+		const owned = this.leave(type, pose, 0);
+
+		this.getIn(owned);
+
+		return owned;
+	}
+
+	/** No traffic within so many metres, nor what was left behind on the road there */
+	public clearRoad(x: number, z: number, reach: number): void {
+		const street = this.systemManager.getSystem(StreetSystem);
 		const scale = getScale(x, z);
-		const road = startOnRoad(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, scale);
-		this.roadWait -= seconds;
 
-		if (!road && this.roadWait > 0) {
-			return;
+		for (const lane of street.nearTraffic) {
+			const isNear = (vehicle: Vehicle): boolean => {
+				const at = (vehicle.type === 'car' ? placeCar : place)(lane, vehicle, scale, !street.isTraffic);
+
+				return Math.hypot(at.x - x, at.z - z) < reach * scale;
+			};
+
+			if (lane.vehicles.some(isNear)) {
+				lane.vehicles = lane.vehicles.filter(vehicle => !isNear(vehicle));
+			}
 		}
+	}
 
-		const vehicle = createOwnCar(Math.floor(Math.random() * 100));
-		const pose = road ?? {x, z, heading: Math.PI / 2 - controls.walkYaw};
+	/** The ground there has come, and the roads */
+	public isGroundAt(x: number, z: number): boolean {
+		return this.systemManager.getSystem(ControlsSystem).collision.isLoaded(x, z) && this.systemManager.getSystem(StreetSystem).nearLanes.length > 0 &&
+			this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) !== null;
+	}
 
-		this.hasStarted = true;
-		this.getIn(this.keep(vehicle, pose, getVehicleSpec('car', vehicle.kind)));
+	/** More than `by` metres beside the carriageway. A bridge is road too */
+	public isBesideRoad({pose}: Owned, by: number): boolean {
+		return Boolean(this.ride?.isOffRoad) && getOffRoad(this.systemManager.getSystem(StreetSystem).nearLanes, pose.x, pose.z, this.ride.scale) > by;
+	}
+
+	/** Lies in deep water: it does not start again */
+	public isSunk(owned: Owned): boolean {
+		return this.isInWater(owned);
 	}
 
 	private findObstacles(): void {
@@ -1020,7 +1067,6 @@ export default class RideSystem extends System {
 			return;
 		}
 
-		this.startDrive(deltaTime || 0);
 		this.startAsked(deltaTime || 0);
 
 		if (this.current) {

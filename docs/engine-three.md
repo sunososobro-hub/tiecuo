@@ -90,7 +90,7 @@
 - 不透明材質的 alpha 現在是「有幾成是環境光」（接觸陰影要用），不要拿來放別的；`transparent: true` 的照舊。
 - 晚上 `context.sun` 是月亮；影子照畫。
 - 星空使用 Partmoor `naturalStars`（預設啟用），`?naturalstars=0` 可以同機位切回原始星點；只影響可見天空，不改光照、霧或地形。離線副本來源記錄在 `partmoor/VERSION`。
-- 夜晚比 partmoor 預設暗（#296）：`lightTable.ts` 的 `AllAround`、`Moon`。這兩個數字該搬回 partmoor `outdoor`，搬回去就刪掉這邊的。
+- 夜晚比 partmoor 預設暗（#296）、陰天的白天空（#473）：數字在設定檔 `tuning.light` 的 `night`、`overcast`（#524，`docs/tuning.md`）；陰天的算法在 partmoor `outdoor` 的 `overcast`。
 - 陰天還沒有天氣系統，先用網址 `?cloud=1` 看；程式改 `MapLight.clouds`。
 - 接觸陰影（設定「角落陰影」）：城鎮先畫到一張圖再補暗角，手機和最低那級畫質不做（直接畫）。`draw()` 裡疊上去的東西看不到城鎮的深度。
 - 反彈光（同一個開關）：陰影裡的點往四周問影子圖有沒有曬到，靠近曬到的地面就亮一點、暖一點。平常是陰天光，整片地面都吃得到，所以它也是地面的底色；沒跑這一步的（「中」「低」、手機、影子圖還沒好）由材質自己乘上同一個顏色（partmoor `outdoor` 的 `bounceAlways`，#1411，不然同一塊地會偏藍），少的只有陰影邊緣的漸層。**不要為了某一級畫質或手機另外調地面顏色。** `fog: false` 的材質自己乘 `context.sky.bounced`。光暈、光束（設定「光暈、光束」）只在太陽低或晚上畫。這幾樣在畫質「最高、高」才有，手機都沒有。

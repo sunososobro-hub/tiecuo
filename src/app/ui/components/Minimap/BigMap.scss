@@ -46,6 +46,26 @@
 	}
 }
 
+// choosing a run (#1442): in the place of the name, clear of the buttons on the right
+.pick {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	left: calc(12px + env(safe-area-inset-left, 0px));
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	max-width: calc(100% - 150px);
+	padding: 6px 14px;
+	border-radius: 12px;
+	background: rgba(20, 20, 22, 0.92);
+
+	button {
+		flex: none;
+		border-color: #e0564c;
+		background: #b3261e;
+	}
+}
+
 .tools {
 	position: absolute;
 	top: calc(12px + env(safe-area-inset-top, 0px));

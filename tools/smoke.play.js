@@ -4,5 +4,6 @@ const isIn = await button(mode)
 	.then(() => true, e => { console.log(e.message.split('\n')[0]); return false; });
 if (isIn) await p.waitForTimeout(5000);
 console.log('SMOKE ' + JSON.stringify({isIn, ...await p.evaluate(() => ({
-	engine: window.frameTiming?.renderer?.backend.isWebGPUBackend ? 'WebGPU' : 'not WebGPU', stopped: Boolean(document.getElementById('start-stop')), errors: window.smokeErrors
+	engine: window.frameTiming?.renderer?.backend.isWebGPUBackend ? 'WebGPU' : 'not WebGPU', stopped: Boolean(document.getElementById('start-stop')), errors: window.smokeErrors,
+	partmoor: window.partmoorSource
 }))}));

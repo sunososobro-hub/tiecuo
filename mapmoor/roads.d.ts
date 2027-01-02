@@ -274,6 +274,8 @@ export interface StreetOptions {
 	 * 'plainPole' and 'plainPoleTransformer', which the game needs models for. Left out: everything is a town, as it always was
 	 */
 	settlement?: SettlementMap | null;
+	/** No paving stones on the side of a road where the map says there is no sidewalk (`sidewalkLeft`, `sidewalkRight`, #162). Off when left out */
+	mappedSidewalks?: boolean;
 	/** What is left out stays as in `getVillageDefaults` */
 	village?: Partial<VillageRules>;
 	/**
@@ -353,6 +355,10 @@ export interface RoadWallRules {
 	thingRoom: number;
 	/** The share of the places along the top with a clump of grass (0.55) */
 	plants: number;
+	/** Of the walls of the map: none is guessed this near to one (8), how high a tagged one is built at most (8), and its ledge where no bank meets it (1) */
+	mappedReach: number;
+	mappedHighest: number;
+	mappedLedge: number;
 }
 export declare function getRoadWallDefaults(): RoadWallRules;
 
@@ -387,6 +393,11 @@ export declare function createRoadWalls(options: {
 	things?: {x: number; z: number}[];
 	/** As `village.steady` of `createStreet` */
 	steady?: number;
+	/**
+	 * `retainingWalls` of the tile reader (#155), map units. Built where the map has them, in villages and elsewhere, as high as `height` says or else
+	 * as the bank behind, open where a way goes through; no wall is guessed beside one. Left out: as if the map had none
+	 */
+	retainingWalls?: readonly {descriptor: {height?: number | string}; nodes: readonly {x: number; y: number}[]}[] | null;
 }): Promise<RoadWalls | null>;
 
 /** Where the carriageways are, for everything that stands on the ground. In meters */

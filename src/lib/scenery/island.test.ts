@@ -208,7 +208,7 @@ describe('the ground of the game', () => {
 		await Promise.all(asked);
 		clearInterval(timer);
 
-		const trail = Areas.flatMap(({ways = []}) => ways.flatMap(({line}) => line.map(([x, z]) => [x, z])));
+		const trail = Areas.flatMap(({ways = [], laid}) => laid ? [] : ways.flatMap(({line}) => line.map(([x, z]) => [x, z])));
 
 		// the harbor, the west coast, the top, the town and the trail up the mountain
 		for (const [x, z] of [...trail, ...[-60, 60].flatMap(x => [-80, 20, 140].map(z => [x, z])), [72, 108], [-1220, -650], [-1290, -700], [60, -950], [20, -1010]]) {

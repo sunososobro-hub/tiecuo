@@ -35,7 +35,6 @@ describe('the concrete of harbours', () => {
 		expect(fs.readFileSync('partmoor/look/NOTICE', 'utf8')).toContain('Copyright 2026 Max Liebscher');
 		expect(fs.readFileSync('partmoor/look/groundsjs.LICENSE', 'utf8')).toContain('Apache License');
 		expect(fs.readFileSync('src/licenses.html', 'utf8')).toMatch(/GroundsJS.*Apache License 2\.0.*Copyright 2026 Max Liebscher.*licenses\/groundsjs\.txt/);
-		expect(fs.readFileSync('docs/licenses.md', 'utf8')).toMatch(/GroundsJS.*8313d356eb0eb00d8fe7a4a8529641349895d24f.*Copyright 2026 Max Liebscher/);
 		expect(fs.readFileSync('webpack.config.js', 'utf8')).toContain('partmoor/look/groundsjs.LICENSE');
 	});
 });

@@ -91,12 +91,13 @@ export default class MapTiles {
 			const data = await fetchVectorTile(x, y, Zoom);
 
 			if (data) {
-				const {decodeVectorTile, vectorTileTagTypes} = getMapmoor();
-				// the number of a road and its name are in the tiles once mapmoor cuts them in; until then there is none
-				const text = vectorTileTagTypes.pathType;
+				const mapmoor = getMapmoor();
+				// no function, so not among `MapmoorNeeds`
+				const {vectorTileTagTypes: types} = mapmoor as unknown as {vectorTileTagTypes?: Record<string, number>};
 
-				// coordinates in parts of a tile, so the tile size is 1
-				this.tiles.set(key, toShapes(decodeVectorTile(data, 1, {...vectorTileTagTypes, ref: text, name: text})));
+				// coordinates in parts of a tile, so the tile size is 1. The number of a road and its name are in the tiles once
+				// mapmoor cuts them in (sunososobro-hub/mapmoor#155); until then there is none
+				this.tiles.set(key, toShapes(mapmoor.decodeVectorTile(data, 1, types && {...types, ref: types.pathType, name: types.pathType})));
 				this.onLoad();
 			}
 		} catch (e) {

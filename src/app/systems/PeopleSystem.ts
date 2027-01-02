@@ -601,6 +601,11 @@ export default class PeopleSystem extends System {
 		return mine ? keepRide(mine.vehicle, mine.pose) : this.left;
 	}
 
+	/** Something is for sale where one stands: its buttons are the shop's */
+	public get isAtShop(): boolean {
+		return Boolean(this.offer);
+	}
+
 	/** The vehicle the page before left, still there: nobody has got in since */
 	public get left(): LeftCar | null {
 		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;

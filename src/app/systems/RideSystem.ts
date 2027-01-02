@@ -762,8 +762,8 @@ export default class RideSystem extends System {
 			this.keepMine();
 		}
 
-		// B is somebody else's where no vehicle can be called
-		if (isCalling) {
+		// B is somebody else's where no vehicle can be called, and buys medicine at a shop (?debug)
+		if (isCalling && !people.isAtShop) {
 			getActionDock().show('B', name, () => this.call());
 			getActionDock().rest('B', this.callWait > 0);
 		}

@@ -723,6 +723,8 @@
 		"terrain": {"roughness": 1, "normal": 1},
 		"ground": {"roughness": 1, "normal": 1},
 		"road": {"roughness": 1, "normal": 1},
+		"roadWear": {"piece": 1, "seam": 1, "track": 1, "oil": 1, "repair": 1, "crack": 1, "edge": 1},
+		"motorwayWear": {"piece": 0.3, "seam": 0, "track": 0.35, "oil": 0, "repair": 0, "crack": 0, "edge": 0},
 		"paint": {"roughness": 1},
 		"water": {"roughness": 1, "normal": 1},
 		"house": {"roughness": 1, "metalness": 1, "normal": 1},

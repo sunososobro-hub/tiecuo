@@ -33,8 +33,8 @@ test('only the easy one touches the throttle and the bars, and keeps well below 
 });
 
 test('the sign: way and speed in fives, red for who is faster, none for the hard one', () => {
-	expect(getSign('standard', bend, 11, null)).toEqual({way: 1, isHairpin: false, speed: 40, isFast: false});
-	expect(getSign('standard', bend, 13, null)).toMatchObject({speed: 40, isFast: true});
+	expect(getSign('standard', bend, 11, null)).toEqual({way: 1, isHairpin: false, speed: 45, isFast: false});
+	expect(getSign('standard', bend, 13.2, null)).toMatchObject({speed: 45, isFast: true});
 	expect(getSign('easy', {...bend, way: -1, turn: 3}, 10, null)).toMatchObject({way: -1, isHairpin: true});
 	expect(getSign('hard', bend, 20, null)).toBeNull();
 	expect(getSign('standard', null, 20, null)).toBeNull();
@@ -48,13 +48,21 @@ test('it comes up in time for how fast one goes, and the number does not tremble
 	const first = getSign('standard', {...bend, speed: 45.1 / 3.6}, 10, null);
 
 	expect(first.speed).toBe(45);
-	expect(getSign('standard', {...bend, speed: 44.5 / 3.6}, 10, first).speed).toBe(45);
-	expect(getSign('standard', {...bend, speed: 38 / 3.6}, 10, first).speed).toBe(35);
-	expect(getSign('standard', {...bend, speed: 44.5 / 3.6, way: -1}, 10, first).speed).toBe(40);
+	expect(getSign('standard', {...bend, speed: 42 / 3.6}, 10, first).speed).toBe(45);
+	expect(getSign('standard', {...bend, speed: 37 / 3.6}, 10, first).speed).toBe(35);
+	expect(getSign('standard', {...bend, speed: 42 / 3.6, way: -1}, 10, first).speed).toBe(40);
 });
 
 test('what is kept is one of the three or nothing', () => {
 	expect(readLevel('hard')).toBe('hard');
 	expect(readLevel('off')).toBeNull();
 	expect(readLevel(null)).toBeNull();
+});
+
+test('whoever is slowed down by the easy help never sees it red', () => {
+	for (let radius = 8; radius < 130; radius++) {
+		const [slowed, advised] = [RideHelp.hold, RideHelp.signHold].map(hold => Math.sqrt(hold * radius));
+
+		expect(getSign('easy', {...bend, distance: 10, speed: advised}, slowed, null).isFast).toBe(false);
+	}
 });

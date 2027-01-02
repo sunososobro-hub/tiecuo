@@ -19,9 +19,9 @@ const Numbers = {
 	/** 輕鬆: how firmly it goes along the road while nobody steers, 0 not at all to 1 */
 	follow: [1, 0, 1],
 	/** The sign: m/s² to the side at the speed it gives */
-	signHold: [6, 1, 20],
+	signHold: [5.5, 1, 20],
 	/** Bends that can be taken faster than this have none, km/h, nor those that turn less than this, degrees */
-	signBelow: [75, 20, 200],
+	signBelow: [95, 20, 200],
 	signTurn: [15, 1, 180],
 	/** How long before the bend it comes up, seconds */
 	signSeconds: [4, 1, 15]
@@ -104,8 +104,8 @@ export function getSign(
 	}
 
 	const best = bend.speed * 3.6;
-	const isSame = last?.way === bend.way && best > last.speed - 1.5 && best < last.speed + 6.5;
-	const shown = isSame ? last.speed : Math.max(5, Math.floor(best / 5) * 5);
+	const isSame = last?.way === bend.way && Math.abs(best - last.speed) < 3.5;
+	const shown = isSame ? last.speed : Math.max(5, Math.round(best / 5) * 5);
 
 	return {way: bend.way, isHairpin: isSame && last.isHairpin || bend.turn > Hairpin, speed: shown, isFast: speed * 3.6 > shown + Over};
 }

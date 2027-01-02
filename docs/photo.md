@@ -18,7 +18,7 @@
 | `src/lib/photo/` | 地名、縮放的換算、設定值 |
 | `partmoor/selfie/` | partmoor 的 `photo`（出圖、小字、下載），隨網站打包，不走線上版 |
 
-快門存的是下一格：`screenshot.ts` 的 `onNextFrame` 在畫完的同一段程式裡交出畫布，晚一點讀就是黑圖。WebGPU 和 WebGL2 都走這裡。
+快門會先用這台裝置最清楚的解析度畫幾格（`photoFrame.isSharp`，不管當時畫質降到哪一級），再存下一格：`screenshot.ts` 的 `onNextFrame` 在畫完的同一段程式裡交出畫布，晚一點讀就是黑圖。WebGPU 和 WebGL2 都走這裡。
 
 ## 設定 `photo`（`src/resources/config.json`）
 

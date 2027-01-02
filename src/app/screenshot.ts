@@ -7,6 +7,9 @@ export const MostLength = 150000;
 
 let waiting: ((picture: string) => void)[] = [];
 
+/** Photo mode (#1405) has its few frames drawn as sharp as the game ever is, whatever the phone plays at; `ThreeRenderSystem` looks here */
+export const photoFrame: {isSharp: boolean} = {isSharp: false};
+
 let readers: ((canvas: HTMLCanvasElement) => void)[] = [];
 
 /** The next frame that is drawn, as it lies on the canvas: gone again once `use` has returned (photo mode, #1405) */

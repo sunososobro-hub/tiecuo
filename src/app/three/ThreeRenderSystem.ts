@@ -1,3 +1,4 @@
+import {photoFrame} from "~/app/screenshot";
 import {getRiderTilt} from "~/app/three/scooterCockpit";
 import '../../../partmoor/budget.js';
 import {StreetPower} from "~/app/three/streetLights";
@@ -264,6 +265,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly viewMatrix: any = new THREE.Matrix4();
 	/** Pixels of the page, kept from the last `resize` */
 	private screenHeight: number = window.innerHeight;
+	/** For a photo (#1405) */
+	private isSharp: boolean = false;
 	private pixelsPerRadian: number = 1;
 	/** `PictureLevel.coarse` on a phone */
 	private coarse: number = 1;
@@ -718,7 +721,8 @@ export default class ThreeRenderSystem extends System {
 
 	private resize(): void {
 		// A phone has three, half of them is a fair middle
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
+		this.isSharp = photoFrame.isSharp;
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * (this.isSharp ? 1 : this.quality.level.pixels));
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
 	}
@@ -737,6 +741,10 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private draw(deltaTime: number): void {
+		if (photoFrame.isSharp !== this.isSharp) {
+			this.resize();
+		}
+
 		const now = performance.now();
 
 		// Behind the home page nothing is drawn: at its few frames there is nothing to learn (#843)

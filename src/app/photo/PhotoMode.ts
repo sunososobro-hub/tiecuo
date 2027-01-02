@@ -5,7 +5,7 @@ import type SystemManager from "~/app/SystemManager";
 import getWalkFov from "~/app/controls/walkFov";
 import type {Aim, Lens, View} from "./lens";
 import Menu from "~/app/menu/menuState";
-import {onNextFrame} from "~/app/screenshot";
+import {onNextFrame, photoFrame} from "~/app/screenshot";
 import {pressed} from "~/app/playStats";
 import sideways from "~/app/sideways";
 import {isIslandShown} from "~/lib/scenery/island";
@@ -18,6 +18,9 @@ import PhotoScreen from "./PhotoScreen";
 /** Keys that still do what they do: to walk a little for a better place, and to look round */
 const GameKeys = /^(Key[WASD]|Arrow\w+|Shift\w+)$/;
 const Credit = '地圖 © OpenStreetMap 等';
+
+/** Frames drawn sharp before the one that is kept: the smoothing of edges looks at those before it */
+const FramesToSettle = 3;
 
 /** Asks the map what a place is called, where the game itself has no name for it */
 export type NameOf = (lat: number, lon: number) => Promise<string>;
@@ -163,11 +166,27 @@ export default class PhotoMode implements Lens {
 		}
 
 		this.isShooting = true;
+		photoFrame.isSharp = true;
+		this.takeIn(FramesToSettle);
+	}
+
+	private takeIn(frames: number): void {
 		// a canvas is empty outside of the task that drew it
 		onNextFrame(canvas => {
+			// closed meanwhile
+			if (this.controls.navigator.lens !== this) {
+				return;
+			}
+
+			if (frames > 0) {
+				this.takeIn(frames - 1);
+				return;
+			}
+
 			const picture = composePhoto(canvas, {layers: this.getLayers(), lines: [this.place, `${PhotoConfig.mark}　${Credit}`]});
 
 			this.isShooting = false;
+			photoFrame.isSharp = false;
 
 			if (!picture) {
 				this.screen.say('拍不出來，再試一次');
@@ -187,6 +206,7 @@ export default class PhotoMode implements Lens {
 		}
 
 		navigator.lens = null;
+		photoFrame.isSharp = false;
 
 		// carried on by the train meanwhile, the way one looked is another one now
 		if (!navigator.ride) {

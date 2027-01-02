@@ -1,3 +1,4 @@
+// BOARD=1 gets into the train first.
 // Photo mode in the running game (#1405): for PLAY= of tools/preview.mjs, with p, shot and out. PHOTO_NAME=<file name>
 //   REAL=1 ENGINE=three MESHMOOR=../meshmoor WALK=link QUERY='mode=relax&nostats=1' PLAY=tools/photo.play.js node tools/preview.mjs out green=22.65498,121.47393,5,15,30
 const name = process.env.PHOTO_NAME || 'photo';
@@ -35,6 +36,12 @@ const take = async file => {
 };
 const fs = process.getBuiltinModule('node:fs');
 
+// BOARD=1: into the train that waits at the platform (QUERY=train=guandu)
+if (process.env.BOARD) {
+	await p.waitForFunction(() => [...document.querySelectorAll('[data-action=E]')].some(b => !b.hidden && b.textContent.includes('上車')), null, {timeout: 400000}).catch(() => check(false, 'no train to get into'));
+	await p.keyboard.press('KeyE');
+	await p.waitForTimeout(30000);
+}
 await shot(`${name}-0-before`);
 const before = await p.evaluate(() => location.hash);
 await press('拍照');

@@ -122,6 +122,7 @@ export default class PhotoScreen {
 		box.append(image, row);
 		document.body.append(box);
 		this.picture = {box, url};
+		this.root.hidden = true;
 	}
 
 	/** False when there was none */
@@ -133,6 +134,7 @@ export default class PhotoScreen {
 		this.picture.box.remove();
 		URL.revokeObjectURL(this.picture.url);
 		this.picture = null;
+		this.root.hidden = false;
 
 		return true;
 	}

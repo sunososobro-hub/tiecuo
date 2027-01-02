@@ -49,7 +49,7 @@ export default async function loadPlantAssets(getFile: (name: string) => string,
 			material: picture ? {
 				map: await getPicture(picture, true),
 				// Only the leaves near by have one
-				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
+				normalMap: /\/forest(_trees)?_c\.webp$/.test(picture) ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
 			} : {}
 		};
 

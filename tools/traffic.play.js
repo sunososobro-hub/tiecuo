@@ -36,7 +36,7 @@ await p.evaluate(([sight, stuck]) => {
 const go = () => p.evaluate(() => new Promise(y => { stepClock(100); let n = 0; const f = () => ++n < 2 ? requestAnimationFrame(f) : y(); requestAnimationFrame(f); }));
 for (let i = 0; i < hold * 10; i++) await go();
 await p.evaluate(() => { window.trafficWatch(0.1, true); });
-if (E.PICTURES) await p.evaluate(async () => { window.drawNow = true; for (let i = 0; i < 40; i++) await new Promise(requestAnimationFrame); const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth - a.clientWidth)[0]; for (let e = c; e && e !== document.body; e = e.parentElement) for (const o of e.parentElement.children) if (o !== e) o.style.display = 'none'; });
+if (E.PICTURES) await p.evaluate(async () => { window.drawNow = true; for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame); const c = [...document.querySelectorAll('canvas')].sort((a, b) => b.clientWidth - a.clientWidth)[0]; for (let e = c; e && e !== document.body; e = e.parentElement) for (const o of e.parentElement.children) if (o !== e) o.style.display = 'none'; });
 for (let i = 0; i < seconds * 10; i++) {
 	const isShot = E.PICTURES && i % +(E.EVERY || 4) === 0;
 	// only what is photographed has to be drawn

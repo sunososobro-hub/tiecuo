@@ -36,6 +36,7 @@ export const Buttons = [
 	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
 	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q', 'act-Space', 'act-Rise', 'act-Dive',
 	'phone-view', 'phone-more', 'phone-gas', 'phone-brake',
+	'photo-open', 'photo-shot', 'photo-share', 'photo-save',
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
 	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',
 	// not buttons: which game a visit got into, got its first bite in, and played a minute of (#968)

@@ -95,6 +95,11 @@ export default class ControlsSystem extends System {
 	private snorkel: Snorkel = null;
 	private freeNavigator: FreeControlsNavigator;
 
+	/** For photo mode (#1405) */
+	public get navigator(): FreeControlsNavigator {
+		return this.freeNavigator;
+	}
+
 	/** How far the camera is behind the person on foot, 0 through their own eyes */
 	public get cameraDistance(): number {
 		return this.freeNavigator?.cameraDistance ?? 0;

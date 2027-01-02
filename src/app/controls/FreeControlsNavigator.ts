@@ -12,6 +12,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
 import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
+import type {Aim, Lens} from "~/app/photo/lens";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
 import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
@@ -229,6 +230,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public isCrouchToggled: boolean = false;
 	public mover: Mover = null;
 	public swimmer: Swimmer = null;
+	/** What photo mode (#1405) looks through while it is up */
+	public lens: Lens = null;
 	/** Whether the view was from behind when going into the water: it is from one's own eyes in there */
 	private wasThirdPerson: boolean = null;
 	/** Share of the usual speed on foot: the dead are slow (#728) */
@@ -1129,7 +1132,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private lockPointer(): void {
-		if (!this.isEnabled || !this.element.requestPointerLock) {
+		if (!this.isEnabled || this.lens || !this.element.requestPointerLock) {
 			return;
 		}
 
@@ -1278,7 +1281,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
 			const touch: TouchPoint = {id, startX: x, startY: y, x, y, at: e.timeStamp};
 
-			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads && !this.ride?.seat) {
+			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads && !this.ride?.seat && !this.lens) {
 				this.stickTouch = touch;
 				this.lockedStick = null;
 			} else if (!this.lookTouch) {
@@ -1656,7 +1659,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateFieldOfView(): void {
 		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov + this.rideWide : 0;
 
-		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
+		const zoom = this.lens ? Math.max(this.camera.fov, minFov) / this.lens.fov : this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
 
 		const isChanged = this.camera.minFov !== minFov || this.camera.zoomFactor !== zoom;
 		this.camera.minFov = minFov;
@@ -1793,11 +1796,30 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private finishUpdate(frameTime: number): void {
 		this.updateFieldOfView();
 		this.updateCover(frameTime);
+		const {yaw, pitch} = this.lookThroughLens(frameTime) ?? {yaw: this.yaw, pitch: this.shownPitch};
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();
-		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.shownPitch)));
+		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(yaw, -pitch)));
 		this.camera.updateMatrixWorld();
 		this.camera.updateMatrixWorldInverse();
+	}
+
+	/** The way the camera moves counts as the boom: the eyes stay where they are for everybody who asks, and it is taken back before the next step */
+	private lookThroughLens(seconds: number): Aim | null {
+		const {position, aspect} = this.camera;
+		const aim = this.lens?.aim({
+			eye: this.eye, yaw: this.yaw, pitch: this.shownPitch, camera: position, isSeated: Boolean(this.ride?.seat), aspect, seconds
+		});
+
+		if (!aim) {
+			return null;
+		}
+
+		this.boom.set(this.boom.x + aim.x - position.x, this.boom.y + aim.y - position.y, this.boom.z + aim.z - position.z);
+		position.set(aim.x, aim.y, aim.z);
+		this.boomDistance = aim.distance ?? this.boomDistance;
+
+		return aim;
 	}
 }

@@ -74,6 +74,16 @@ describe('switching between the two views', () => {
 	it('comes back to the same look', () => {
 		expect(getSwitchedPitch(getSwitchedPitch(0.4, false), true)).toBeCloseTo(0.4);
 	});
+
+	// Being the zombie starts the shoulder view nearly level, at 0.06 (#1319)
+	it('does not tilt a nearly level shoulder look up at the sky', () => {
+		expect(getSwitchedPitch(0.06, false)).toBe(0);
+		expect(getSwitchedPitch(0, false)).toBe(0);
+	});
+
+	it('leaves a look already aimed up where it is', () => {
+		expect(getSwitchedPitch(-0.1, false)).toBe(-0.1);
+	});
 });
 
 describe('gliding between the two views', () => {

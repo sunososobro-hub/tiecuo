@@ -43,14 +43,29 @@ const shrinkStreet = async (content, from) => {
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
 // three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
-const smaller = async (content, from) => {
-	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module: true});
+const smaller = async (content, from, module = true) => {
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module});
 
 	if (!code) {
 		throw new Error(`${from}: ${errors}`);
 	}
 
 	return code;
+};
+
+// pages with their script inside: that script as small as the others
+const shrinkPage = async (content, from) => {
+	const parts = withTitle(content, from).split(/(<script(?![^>]*\bsrc=)[^>]*>)([^]*?)(<\/script>)/);
+
+	for (let i = 1; i < parts.length; i += 4) {
+		const type = /\btype=["']?([^"'\s>]+)/.exec(parts[i])?.[1] ?? 'text/javascript';
+
+		if (type === 'module' || type === 'text/javascript') {
+			parts[i + 1] = await smaller(parts[i + 1], from, type === 'module');
+		}
+	}
+
+	return parts.join('');
 };
 
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
@@ -93,7 +108,9 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\// // browser modules: `shrinkStreet`
+				exclude: /^street\//, // browser modules: `shrinkStreet`
+				// the code is written for es2020 already; a second look finds what the first one left
+				terserOptions: {ecma: 2020, compress: {passes: 2}}
 			})
 		]
 	},
@@ -142,8 +159,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
 				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
 				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
-				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
-				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: withTitle},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: shrinkPage},
+				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: shrinkPage},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)

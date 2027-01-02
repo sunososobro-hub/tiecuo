@@ -60,9 +60,24 @@ export default class MapWorker {
 
 	public constructor(terrainHeightCallback: GetHeights) {
 		this.terrainHeightCallback = terrainHeightCallback;
+		this.start();
+	}
+
+	private start(): void {
 		this.worker = new Worker(new URL('./WorkerInstance.ts', import.meta.url));
 
 		this.worker.addEventListener('message', (e: MessageEvent) => this.processMessage(e));
+	}
+
+	/** In place of one that did not get the map code. Only before the first tile: what was sent to the old one is gone */
+	public restart(): void {
+		this.worker.terminate();
+		this.start();
+	}
+
+	/** For the loader too: a worker whose script breaks says `error` */
+	public addEventListener(type: 'error', listener: EventListener): void {
+		this.worker.addEventListener(type, listener);
 	}
 
 	/** For the loader of the map code, which talks to the worker before the first tile (mapmoorLoad.ts) */

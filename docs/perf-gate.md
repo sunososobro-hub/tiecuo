@@ -1,11 +1,11 @@
 # 效能和記憶體
 
-上線前只擋兩樣：手機記憶體超過上限、下載太大。其他變慢、變重每天看一次，不擋上線（定案 2027-01-02，#1466；流程在 `docs/dev-line.md`）。
+上線前只擋兩樣：手機記憶體超過上限、一張 PR 讓下載一次大很多。其他變慢、變重每天看一次，不擋上線（定案 2027-01-02，#1466；流程在 `docs/dev-line.md`）。
 
 | 什麼時候 | 量什麼 | 工具 |
 |---|---|---|
 | PR，改到模型、貼圖、3D 程式 | 線上模型的記憶體總量，最多 400 MB | `ONLY=online node tools/perfgate.mjs` |
-| PR，改到遊戲 | 下載大小，比 `tools/perfgate-base.json` 的 `download` 多一成就紅；`main` 本來就超過、這張加不到 1% 就放過 | `tools/sizegate.mjs` |
+| PR，改到遊戲 | 下載大小：這張自己比 `main` 多超過一成才紅。比 `tools/perfgate-base.json` 的 `download` 多不到一成直接過，超過才打包 `main` 來比 | `tools/sizegate.mjs` |
 | 每天 | 正式站跟前一天比 | `tools/promotegate.mjs`（`daily.yml`） |
 | partmoor 換版（那邊的 `perf` 工作） | 固定場景跟基準比 | `tools/perfgate.mjs` 全部 |
 

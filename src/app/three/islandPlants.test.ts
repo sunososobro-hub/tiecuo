@@ -1,10 +1,12 @@
-import fs from "fs";
-import path from "path";
-import {growPlants, isPlant, PlantSquares} from "./islandPlants";
+import * as fs from "fs";
+import * as path from "path";
+import parseGLB from "~/app/objects/models/parseGLB";
+import {growPlants, isPlant, leaveOutGreens, PlantSquares, Trail} from "./islandPlants";
 import {toIsland} from "~/lib/scenery/island";
 import {Area, AreaNames, readWood} from "~/lib/scenery/town";
-import * as config from "~/resources/config.json";
+import config from "~/resources/config.json";
 
+jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('~/resources/config.json')}));
 jest.mock('three/webgpu', () => ({}));
 jest.mock('three/tsl', () => ({}));
 jest.mock('~/app/systems/ControlsSystem', () => ({}));
@@ -84,4 +86,40 @@ test('the old model is left out where a plant stands for all of it', () => {
 	// its trunk, its hanging roots and the red cloth stay
 	expect(isPlant('townBanyan')).toBe(false);
 	expect(isPlant('townPot')).toBe(false);
+});
+
+describe('the trails (tools/scenery/greens.py)', () => {
+	const trails: Record<string, Trail> = JSON.parse(fs.readFileSync(path.join(Folder, '../plants/trails.json'), 'utf8'));
+	const read = (file: string): ReturnType<typeof parseGLB> => {
+		const data = fs.readFileSync(path.join(Folder, file));
+
+		return parseGLB(data.buffer.slice(data.byteOffset, data.byteOffset + data.length) as ArrayBuffer);
+	};
+
+	test('the files are those the plants were looked for in, and the count of what goes is right', () => {
+		for (const [name, trail] of Object.entries(trails)) {
+			for (const level of ['far', 'near'] as const) {
+				const glb = read(`${name}_${level}.glb`);
+				const cleared = leaveOutGreens(glb, trail[level]);
+
+				expect(cleared).not.toBeNull();
+
+				const count = (model: typeof glb): number => model.parts.reduce((sum, part) => sum + part.count, 0) / 3;
+
+				expect(count(glb) - count(cleared)).toBe(trail[level].gone.reduce((sum, value, i) => sum + (i % 2 ? value : 0), 0));
+			}
+		}
+	});
+
+	test('a file made anew is drawn whole', () => {
+		expect(leaveOutGreens(read('south_far.glb'), {of: 1, gone: [0, 1]})).toBeNull();
+	});
+
+	test('every plant of theirs has a model', () => {
+		for (const {props} of Object.values(trails)) {
+			const {big, low} = growPlants(props, sizes);
+
+			expect(big.length + low.length).toBe(Object.values(props).flat().length);
+		}
+	});
 });

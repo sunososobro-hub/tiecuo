@@ -191,7 +191,7 @@ function createArea(context: ThreeContext, name: string, area: Area, plants: Isl
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => Promise.all([
-			...area.files.far ? [buildModel(parseGLB(await fetchReserved('town', area.files.far)), true)] : [], buildBig(area),
+			...area.files.far ? [buildModel(await plants.clear(name, 'far', parseGLB(await fetchReserved('town', area.files.far))), true)] : [], buildBig(area),
 			...area.wood ? [buildWood(area, false)] : [],
 			...area.clouds ? [buildClouds(context, area.clouds, IslandScale)] : [],
 			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []
@@ -205,7 +205,7 @@ function createArea(context: ThreeContext, name: string, area: Area, plants: Isl
 				return [];
 			}
 
-			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
+			const small = await buildModel(await plants.clear(name, 'near', parseGLB(await fetchReserved('town', area.files.near))), true);
 			const own = Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot) && !isPlant(slot));
 			const props = await Promise.all(own.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
 			const close = own.map(([slot], i) => ({slot: Finer[slot], coarse: props[i], places: own[i][1]})).filter(({slot}) => slot);

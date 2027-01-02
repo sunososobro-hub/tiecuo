@@ -8,11 +8,12 @@ import {groundHash} from "~/app/three/grassLand";
 import type {ThreeContext} from "~/app/three/parts";
 import loadPlantAssets from "~/app/three/plantAssets";
 import {fetchReserved} from "~/app/three/sceneryModels";
+import type {GLBGeometry} from "~/app/objects/models/parseGLB";
 import {getLeafClear} from "~/app/three/sightClear";
 import {getSizes, YardPlant} from "~/app/three/yards";
 import {IslandRise, IslandScale, toMap} from "~/lib/scenery/island";
 import {Area, readWood} from "~/lib/scenery/town";
-import * as config from "~/resources/config.json";
+import config from "~/resources/config.json";
 
 // What grows on the island of the scenery mode (#1455): the plants of the woods and yards of the map, in the places the files of its
 // areas give them. Which plant stands for which name in those files is `scenery.plants` of config.json
@@ -46,6 +47,22 @@ export interface IslandPlantRules {
 }
 
 const Rules = config.scenery.plants as unknown as IslandPlantRules;
+
+/** What tools/scenery/greens.py found in the models of the trails: triangles to leave out, and the plants to stand there */
+export interface Trail {
+	far: Gone;
+	near: Gone;
+	props: Record<string, number[][]>;
+}
+
+/** Of a part with so many triangles: from which one on how many are not drawn, and so on */
+interface Gone {
+	of: number;
+	gone: number[];
+}
+
+/** The material in those models which is seen from both sides; its second part holds the leaves and trunks */
+const LeafPart = 'flat_plain';
 
 /** So that no root looks out on uneven ground. Meters */
 const Sink = 0.06;
@@ -145,6 +162,33 @@ export class PlantSquares {
 	}
 }
 
+/** The model of an area without the plain shapes of its plants. Null where the file is not the one they were looked for in */
+export function leaveOutGreens(glb: GLBGeometry, {of, gone}: Gone): GLBGeometry | null {
+	const part = glb.parts.filter(({name}) => name === LeafPart)[1];
+
+	if (part?.count !== of * 3) {
+		return null;
+	}
+
+	const kept: number[] = [];
+	let from = 0;
+
+	for (let i = 0; i <= gone.length; i += 2) {
+		const to = i < gone.length ? gone[i] : of;
+
+		for (let k = from * 3; k < to * 3; k++) {
+			kept.push(glb.indices[part.start + k]);
+		}
+
+		from = to + gone[i + 1];
+	}
+
+	const indices = glb.indices.slice();
+
+	indices.set(kept, part.start);
+	return {...glb, indices, parts: glb.parts.map(one => one === part ? {...one, count: kept.length} : one).filter(({count}) => count > 0)};
+}
+
 /** The models by the picture they share: each picture is two draws, near and far */
 function getGroups(): string[][] {
 	const all = new Set(Object.values(Rules.kinds).flatMap(({as, tall}) => [as, tall?.as ?? {}].flatMap(kinds => Object.keys(kinds))));
@@ -160,6 +204,8 @@ function getGroups(): string[][] {
 }
 
 export interface IslandPlants {
+	/** What is drawn of the model of an area: the plants in it are left out, others stand there */
+	clear(name: string, level: 'far' | 'near', glb: GLBGeometry): Promise<GLBGeometry>;
 	/** With every picture, of every area: whether what it has stands there now */
 	keep(name: string, area: Area, isThere: boolean): void;
 	update(deltaTime: number): void;
@@ -177,7 +223,14 @@ export default function createIslandPlants(context: ThreeContext): IslandPlants 
 	let version = 0;
 	let clock = 0;
 	let hasBegun = false;
+	let trails: Promise<Record<string, Trail>> = null;
 
+	const loadTrails = (): Promise<Record<string, Trail>> => trails ??= fetchReserved('plants', 'trails.json')
+		.then(file => JSON.parse(new TextDecoder().decode(file)))
+		.catch(e => {
+			trails = null;
+			throw e;
+		});
 	const plantAgain = (): void => {
 		const grown = [...places.values()].filter(own => own).map(own => growPlants(own, sizes));
 
@@ -240,6 +293,16 @@ export default function createIslandPlants(context: ThreeContext): IslandPlants 
 	};
 
 	return {
+		async clear(name, level, glb): Promise<GLBGeometry> {
+			const trail = (await loadTrails())[name];
+			const cleared = trail ? leaveOutGreens(glb, trail[level]) : glb;
+
+			if (!cleared) {
+				console.error(`${name}_${level}.glb is not the file its plants were looked for in: run tools/scenery/greens.py`);
+			}
+
+			return cleared ?? glb;
+		},
 		keep(name, area, isThere): void {
 			if (!isThere) {
 				if (places.get(name)) {
@@ -254,24 +317,19 @@ export default function createIslandPlants(context: ThreeContext): IslandPlants 
 				return;
 			}
 
-			const own = [...Object.keys(area.props), ...Object.keys(area.wood?.kinds ?? {})].filter(slot => slot in Rules.kinds);
-
 			places.set(name, null);
-
-			if (own.length === 0) {
-				places.set(name, {});
-				return;
-			}
-
-			if (!hasBegun) {
-				hasBegun = true;
-				getGroups().forEach(tryToAdd);
-			}
-
 			(async (): Promise<void> => {
 				const wood = area.wood ? readWood(area, await fetchReserved('town', area.wood.file)) : {};
+				const all = [area.props, wood, (await loadTrails())[name]?.props ?? {}];
+				const own = Object.keys(Rules.kinds).filter(slot => all.some(one => one[slot]?.length));
 
-				places.set(name, Object.fromEntries(own.map(slot => [slot, [...area.props[slot] ?? [], ...wood[slot] ?? []]])));
+				places.set(name, Object.fromEntries(own.map(slot => [slot, all.flatMap(one => one[slot] ?? [])])));
+
+				if (own.length > 0 && !hasBegun) {
+					hasBegun = true;
+					getGroups().forEach(tryToAdd);
+				}
+
 				plantAgain();
 			})().catch(e => {
 				console.error('Could not load the trees of the town', e);

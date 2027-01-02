@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraPosition, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraPosition, cameraViewMatrix, context, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -27,7 +27,7 @@ import {isLeafSeen} from './sightClear';
 import {GroundMarks, layOnSnow, SnowedGround} from './snow';
 import {getRock} from './rock';
 import type SnowCover from './SnowCover';
-import {getSteepGround, isTooSteepToPave} from './steepGround';
+import {getSteepGround, isTooSteepToPave, PavedRagged, PavedUpTo} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getFlow, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
@@ -373,6 +373,17 @@ export class GroundShape {
 	}
 }
 
+/** The corners of a mesh that is drawn twice are in the same place both times, to the last bit */
+const SamePlace = context({invariant: true});
+/** How much of it has to be made ground before the first of a paving is gone, see `isMadeGround` */
+const MadeGroundFrom = 0.08;
+
+function pushBack(material: any): void {
+	material.polygonOffset = true;
+	material.polygonOffsetFactor = 1;
+	material.polygonOffsetUnits = 2;
+}
+
 const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
 
 /** Where the concrete lies in LandPictures (ThreeRenderSystem.ts): color and normal */
@@ -413,6 +424,7 @@ export default class MapMaterials {
 	/** For what lies or stands on the ground: height and slope at a place */
 	public readonly shape: GroundShape;
 	private readonly groundTable: any;
+	private isLandCovered: boolean = false;
 
 	public constructor(
 		private readonly view: ViewUniforms,
@@ -510,6 +522,12 @@ export default class MapMaterials {
 		})();
 	}
 
+	/** From now on covers are drawn before the land (`createCover`), and it lies a little behind them: as far as they do behind the roads */
+	public letLandBeCovered(): void {
+		this.isLandCovered = true;
+		pushBack(this.terrain);
+	}
+
 	/**
 	 * @param isOpen leaves out what lies above a ditch. Only used near one: what may be left out costs a phone more to draw
 	 * @param marks only near snow or sand, see groundMarks.ts
@@ -517,6 +535,11 @@ export default class MapMaterials {
 	public createTerrain(isOpen: boolean = false, marks: GroundMarks = null): any {
 		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
+
+		if (this.isLandCovered) {
+			pushBack(material);
+		}
+
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
@@ -836,6 +859,31 @@ export default class MapMaterials {
 		};
 	}
 
+	/**
+	 * Roads and areas once more, before the land and for their depth alone: where they lie the land is not painted, which costs more than anything
+	 * else in the picture (#1493). Only where nothing of the land can show through: every `Discard` of the two has its like here, the rough ones wider.
+	 * `getGroundPages` draws it with the same corners
+	 */
+	public createCover(kind: 'surface' | 'road'): any {
+		const material = new THREE.MeshBasicNodeMaterial({colorWrite: false, fog: false});
+		const packed = attribute('normalId', 'vec4');
+		const id = varying(packed.w).mul(255).round();
+		const isWhole = id.lessThan(FringeFlag - 0.5);
+
+		material.positionNode = this[kind].positionNode;
+		material.contextNode = SamePlace;
+		material.maskNode = kind === 'road' ? isWhole : Fn(() => {
+			const flat = packed.xz.mul(255).sub(128).div(127);
+			const {ground} = this.pictures;
+			const layer = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).x;
+
+			return isWhole.and(varying(flat.x).lessThan(MadeGroundFrom))
+				.and(varyingProperty('vec2', 'vSlope').length().lessThan(PavedUpTo - PavedRagged / 2)).and(texture(ground.texture, uv()).depth(int(layer.round())).a.greaterThan(0.99));
+		})();
+
+		return material;
+	}
+
 	/** As `surface`, with what has trodden on it */
 	public createSurface(marks: GroundMarks): any {
 		return this.createOnGround('surface', marks);
@@ -852,6 +900,11 @@ export default class MapMaterials {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -2
 		});
+
+		if (kind === 'surface' || kind === 'road') {
+			material.contextNode = SamePlace;
+		}
+
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
@@ -1099,7 +1152,7 @@ export default class MapMaterials {
 	private isMadeGround(at: any, share: any): any {
 		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
 
-		return share.greaterThan(patches.mul(0.5).add(0.08));
+		return share.greaterThan(patches.mul(0.5).add(MadeGroundFrom));
 	}
 
 	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */

@@ -224,7 +224,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 碼頭、堤頂、海堤的舊水泥（#1334）
 
-全台同一套規則，不寫地點。mapmoor 說哪一塊是什麼（`quay_concrete`、`breakwater_concrete`、`sea_wall`），`materialNumbers.ts` 給編號；貼圖是 meshmoor `terrain/concrete_aged_*`（三種共用一組，3 公尺一張），畫法是 partmoor `concrete`，接線在 `three/harbourConcrete.ts`，數值在 `config.json` 的 `materials`（[tuning.md](tuning.md)「港口的舊水泥」）。改前改後（左改前、右改後）：[綠島南寮](shots/1334/nanliao.jpg)、[小琉球白沙、台中港](shots/1334/harbours.jpg)。
+全台同一套規則，不寫地點。mapmoor 說哪一塊是什麼（`quay_concrete`、`breakwater_concrete`、`sea_wall`），`materialNumbers.ts` 給編號；貼圖是 meshmoor `terrain/concrete_aged_*`（三種共用一組，3 公尺一張），畫法是 partmoor `concrete`，接線在 `three/harbourConcrete.ts`，數值在 `config.json` 的 `materials`（[tuning.md](tuning.md)「港口的舊水泥」）。改前改後（左改前、右改後）：[綠島南寮](shots/1334/nanliao.jpg)、[小琉球白沙](shots/1334/baisha.jpg)、[台中港](shots/1334/taichung.jpg)。
 
 | 規則 | 現在的值 |
 |---|---|

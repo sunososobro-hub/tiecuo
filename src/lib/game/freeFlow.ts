@@ -50,8 +50,8 @@ export interface Rider {
 	cruise: number;
 	/** It drives through for certain; false for who waits for room */
 	isIn: boolean;
-	/** Seconds it has stood */
-	waited: number;
+	/** Seconds it has crept along in a queue */
+	queued: number;
 	/** Whom it lets by: it goes behind them, wherever they are now. Undefined for who did not have to ask */
 	after?: Set<Vehicle>;
 	letsIn?: Favour | null;
@@ -75,7 +75,7 @@ interface Roads {
 }
 
 /** m/s² */
-const Pull = 2;
+const Pull = 2.5;
 /** So much of the full brake is used where one knows beforehand, for a slower road */
 const Gently = 0.4;
 /** Nobody brakes harder than so many times `motorwayBrake` for who is about to come onto the lane: that one has asked for room */
@@ -99,6 +99,8 @@ const Patience = 6;
 /** Seconds: who has waited for so long at the end of a ramp is let in by somebody on the lane who can stop with this, m/s² */
 const Courtesy = 3;
 const KindBrake = 3;
+/** Meters before the line from which on it is asked for */
+const NearLine = 12;
 /** Seconds: nobody who has found room stands for so long unless something has come between */
 const Stuck = 2;
 
@@ -214,7 +216,7 @@ export default class FreeFlow {
 
 		for (const {track, vehicle} of drivers) {
 			const state = this.roads.getState(vehicle);
-			const {speed, admitted, waited} = state;
+			const {speed, admitted, waited, queued = 0} = state;
 
 			// that one is in, or has gone another way
 			if (state.letsIn && (this.roads.getState(state.letsIn.vehicle).admitted.has(state.letsIn.way) || !state.letsIn.way.from.vehicles.includes(state.letsIn.vehicle))) {
@@ -234,7 +236,7 @@ export default class FreeFlow {
 				}
 
 				this.riders.get(way).push({
-					vehicle, s, half, speed, waited, after: admitted.get(way), letsIn: letsIn?.other === way ? letsIn : null, cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half + OverLine || admitted.has(way)
+					vehicle, s, half, speed, queued, after: admitted.get(way), letsIn: letsIn?.other === way ? letsIn : null, cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half + OverLine || admitted.has(way)
 				});
 			};
 			/** From its middle to where the piece begins */
@@ -411,7 +413,7 @@ export default class FreeFlow {
 	/** Who stands at the end of a ramp for long is let in: on each lane it comes near to one stops before the place where they would meet */
 	private askForRoom(scale: number): void {
 		for (const [way, riders] of this.riders) {
-			const first = way.givesWay && riders.find(({isIn, waited, s, half}) => !isIn && waited > Courtesy && s > -half - StopGap);
+			const first = way.givesWay && riders.filter(({isIn, queued, s, half}) => !isIn && queued > Courtesy && s > -half - NearLine).sort((a, b) => b.s - a.s)[0];
 
 			if (!first) {
 				continue;

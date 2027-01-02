@@ -138,6 +138,8 @@ export interface DriverState {
 	rethought: number;
 	/** Where it has found room between the others, and behind whom */
 	admitted: Map<FreeWay, Set<Vehicle>>;
+	/** Seconds it has crept along or stood on a motorway: the whole queue before a lane that ends has waited, not only the first of it */
+	queued?: number;
 	/** Whom it lets in */
 	letsIn?: Favour | null;
 }
@@ -185,9 +187,11 @@ const TileSize = 611.4962158203125;
 const MountainGrid = 100;
 /** Meters over the border that it is asked what is there */
 const OverBorder = 5;
+/** m/s: slower than that on a motorway is a queue */
+const Creeping = 5;
 /** How much thinner the traffic is on a lane that ends, and for each lane that comes onto it; over so many places ahead, and at the most */
-const ThinEnding = 2.5;
-const ThinJoined = 0.5;
+const ThinEnding = 3;
+const ThinJoined = 0.8;
 const ThinAhead = 3;
 const MostThin = 5;
 /** Who drives onto a motorway out of sight keeps behind others this far ahead, meters */
@@ -1017,6 +1021,7 @@ export default class LaneTraffic {
 			state.waited = isGoing ? 0 : state.waited + seconds;
 			state.stood = isGoing ? 0 : state.stood + seconds;
 			state.rethought = Math.min(state.rethought, state.waited);
+			state.queued = speed < Creeping ? (state.queued ?? 0) + seconds : speed < 2 * Creeping ? state.queued : 0;
 
 			return speed;
 		});

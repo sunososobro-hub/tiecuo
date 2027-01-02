@@ -57,6 +57,8 @@ export interface Tile3DProviderParams {
 	villageRoads?: VillageRoadRules | null;
 	/** Walls, fences and hedges keep off the roads beside them (mapmoor#195); null or left out: they stand where the map has them */
 	barrierRoom?: Partial<BarrierRoomRules> | null;
+	/** What of the newer tags of the map is used (mapmoor#162, `mapTags` of config.json); null for none */
+	mapTags?: MapTagRules | null;
 	/** `highway=steps` step by step (mapmoor#174); null or left out: a path on the slope */
 	stairs?: Partial<StairRules> | null;
 	/** The water of canals is level from bank to bank and never rises downstream (mapmoor#214); null or left out: it leans with the land */
@@ -72,6 +74,8 @@ export interface Tile3DProviderParams {
 }
 
 import {getSeaCells} from "~/lib/scenery/sea";
+import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
+import getLodgings from "~/lib/tile-processing/tile3d/lodgings";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
 import type {BarrierRoomRules, StairRules} from "../../../../../mapmoor/roads";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
@@ -178,7 +182,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (isTaiwan) {
 			judged = await judgeTile(vectorTile, this.vectorProvider, x, y, zoom,
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom), this.params.heightPromise,
-				this.params.villageRoads && getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)));
+				this.params.villageRoads && {
+					...getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)),
+					landUses: vectorTile.landUses
+				});
 			vectorTile.polylines = judged.polylines;
 			vectorTile.areas = vectorTile.areas.concat(judged.quays);
 		}
@@ -278,6 +285,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}
 
+		// Hotels and guest houses are no shops (mapmoor#162)
+		const lodgings = this.params.mapTags?.lodgings ? await getLodgings(this.vectorProvider, x, y, zoom) : null;
+
 		map.setSkeletonBuilder(buildSkeleton);
 
 		const groundSettings = {materialNumbers: MaterialNumbers, choices: getGroundChoices()};
@@ -307,7 +317,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
 			new PartHandler(map.createAreas({
-				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
+				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan, lodgings,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
 					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels,
@@ -332,7 +342,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors,
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors, lodgings,
 					floorToRoad: true,
 					// and the ground under the house is cut level with it (mapmoor#120)
 					isGroundCut: earthworks !== null
@@ -340,6 +350,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore, ...roadside,
 					drainCovers: this.params.drainCovers ?? true,
+					mappedSidewalks: this.params.mapTags?.sidewalks ?? false,
 					// no scooter and no pole on the face cut behind a house (mapmoor#120)
 					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
@@ -807,6 +818,21 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				for (const node of nodes) {
 					this.transformVectorNodeToWorldSpace(node, tileSize);
 				}
+			}
+		}
+
+		// Read only where they are asked for (`mapTags`)
+		for (const {rings} of collection.landUses ?? []) {
+			for (const {nodes} of rings) {
+				for (const node of nodes) {
+					this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
+				}
+			}
+		}
+
+		for (const {nodes} of collection.retainingWalls ?? []) {
+			for (const node of nodes) {
+				this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
 			}
 		}
 

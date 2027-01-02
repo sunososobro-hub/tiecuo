@@ -29,9 +29,17 @@ export function setKerbPaint(isOn: boolean): void {
 	kerbPaint = isOn;
 }
 
+let mapTags: {landUses: boolean; retainingWalls: boolean} | null = null;
+
+/** Which of the layers that have to be asked for are read (mapmoor#162, `mapTags` of config.json) */
+export function setMapTagLayers(layers: typeof mapTags): void {
+	mapTags = layers;
+}
+
 const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => {
 	// A copy of the map code from before one of them was added takes no notice of it
-	const options = {filledWoods, forestTypes, kerbPaint};
+	const extras = (['landUses', 'retainingWalls'] as const).filter(name => mapTags?.[name]);
+	const options = {filledWoods, forestTypes, kerbPaint, extras};
 
 	return (await whenMapmoor()).createVectorTileReader(fetchVectorTile, options);
 };

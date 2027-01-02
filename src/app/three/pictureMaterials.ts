@@ -61,6 +61,7 @@ const Pictures: Record<keyof typeof ProjectedTextures, PictureMaterial> = {
 	Manhole: {material: null, use: 'fixture'},
 	RoadPaint: {material: null, use: 'paint'},
 	RedPaint: {material: null, use: 'paint'},
+	YellowPaint: {material: null, use: 'paint'},
 	Shore: {material: 'water'}
 };
 

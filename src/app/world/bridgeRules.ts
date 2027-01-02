@@ -1,5 +1,5 @@
 import type {BridgeRules, FootbridgeRules} from "../../../mapmoor/bridges";
-import {getOwnWays} from "~/lib/scenery/landmarks";
+import {getApartWays, getOwnWays} from "~/lib/scenery/landmarks";
 import config from "~/resources/config.json";
 
 /** What the address says, else what is usual: `?name=0` is off */
@@ -16,7 +16,7 @@ export function getRoadBridgeRules(search: string): BridgeRules & {pierEvery: nu
 	const {motorways, ...bridges} = config.bridges;
 
 	return isOn(search, 'bridges', config.bridges.on) ?
-		{...bridges, own: getOwnWays(search), ...getHighwayRules(search) && {motorways}} : null;
+		{...bridges, own: getOwnWays(search), apart: getApartWays(search), ...getHighwayRules(search) && {motorways}} : null;
 }
 
 /** Of the national freeways (#1440): barriers, shoulders, signs and lamps, or null without them: `highways.on` of config.json, `?highways=0` in the
@@ -29,5 +29,5 @@ export function getHighwayRules(search: string): typeof config.highways | null {
 
 /** Of the bridges for people (#1160), or null without them: `bridges.foot.on` of config.json, `?footbridges=0` in the address */
 export function getFootbridgeRules(search: string): FootbridgeRules & {pierEvery: number; postEvery: number} | null {
-	return isOn(search, 'footbridges', config.bridges.foot.on) ? {...config.bridges.foot, own: getOwnWays(search)} : null;
+	return isOn(search, 'footbridges', config.bridges.foot.on) ? {...config.bridges.foot, own: getOwnWays(search), apart: getApartWays(search)} : null;
 }

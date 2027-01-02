@@ -124,7 +124,7 @@ export default class SelfiePanel {
 		box.dataset.photo = '';
 		box.setAttribute('role', 'dialog');
 		box.setAttribute('aria-label', '自拍');
-		words.textContent = `${Privacy}。拍好的照片要不要留，由你決定。`;
+		words.textContent = `${Privacy}。拍好的照片要不要留，由你決定。第一次會在背景多下載約 14 MB，讓照片的邊緣更乾淨；開著省流量就不下載。`;
 		row.className = styles.answers;
 		row.append(answer('先不要', styles.plain, () => undefined), answer('知道了，開鏡頭', styles.main, onYes));
 		card.append(words, row);

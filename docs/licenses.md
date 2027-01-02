@@ -29,7 +29,7 @@
 - 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄、車站在 `base/textures/railway/`，地磚在 `base/textures/paving/`，CC0）。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
-- `src/resources/landmarks/`（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬。同一個 commit，`tools/train/landmarks.py` 呼叫對方自己的 `scene_parser.py`、`renderer.py` 轉出來；形狀 MIT，平面位置 © OpenStreetMap contributors（ODbL）。一樣沒有收對方的圖：水泥用 meshmoor 的（CC0），其他是純色，木馬、星芒的輪廓是自己寫的。
+- `src/resources/landmarks/`（#1356、#1434）：關渡大橋、淡江大橋、圓山舊兒童樂園的摩天輪和旋轉木馬。同一個 commit，`tools/train/landmarks.py` 呼叫對方自己的 `scene_parser.py`、`renderer.py` 轉出來；形狀 MIT，平面位置 © OpenStreetMap contributors（ODbL）。一樣沒有收對方的圖：水泥用 meshmoor 的（CC0），其他是純色，木馬、星芒的輪廓是自己寫的。
 
 起站代號（網址 `?train=<代號>` 直接站在那站月台；只寫 `?train` 從關渡開始；清單在 `src/resources/config.json` 的 `train.starts`）：
 
@@ -149,3 +149,8 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 - **不隨網站打包**：玩家按了自拍、同意開鏡頭後，瀏覽器才從 jsDelivr（備援 unpkg）抓這個固定版本，傳輸約 2 MB。每個檔比對雜湊（partmoor `cutout` 的 `CUTOUT_FILES`），不對就不執行。
 - 沒有用較新的 `@mediapipe/tasks-vision`：它要另外抓模型檔，1.x 版的說明寫會把使用數據送回 Google。
 - 測試用的假鏡頭影片是 meshmoor 的人物模型（CC0）算出來的，不是真人。
+
+按快門那一張的去背（#1441，partmoor `portrait`），同樣不隨網站打包、開了自拍才抓、鎖版本、比對雜湊：
+
+- 模型 [MODNet](https://github.com/ZHKKKe/MODNet)，Apache-2.0。ONNX 檔是 [Xenova/modnet](https://huggingface.co/Xenova/modnet) 的 `model_fp16.onnx`（SHA-256 `25f165da9bfd30830a575f1f0490f1acd995975cb349bc02f3d79332e1fe5cf6`，兩邊對過相同），從 npm `@newbiecheng/no996-models-vision` 0.2.0 抓，套件裡附授權全文。
+- 執行 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.22.0（Microsoft），MIT。只用處理器版，不回報使用數據。

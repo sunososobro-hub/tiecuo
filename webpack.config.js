@@ -23,6 +23,22 @@ const Title = readTitle();
 const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
 
+// the modules of /street/, each still a file of its own, without long names and comments (#1194)
+const shrinkStreet = async (content, from) => {
+	const text = withTitle(content, from);
+
+	if (!/\.js$/.test(from)) {
+		return text;
+	}
+
+	// what has to stay with the code: licences
+	const {code} = await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {
+		module: true, format: {comments: /licen[cs]e|copyright|MIT/i}
+	});
+
+	return code;
+};
+
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
@@ -77,7 +93,7 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\//, // browser modules, copied as they are
+				exclude: /^street\//, // browser modules: `shrinkStreet`
 				// the second time it finds what the first one left over: 3 KB less to download (#1440)
 				terserOptions: {ecma: 2020, compress: {passes: 2}}
 			})
@@ -108,10 +124,10 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
 				// landmarks beside it (#1356): only asked for near them; index.json is in the program
 				{from: './src/resources/landmarks', to: path.resolve(__dirname, 'build/landmarks'), filter: file => file.endsWith('.gz')},
-				// the town borders of 「猜地點」 (#1100): only asked for in that mode
 				// names, numbers and places of the signs of the freeways, asked for near one (#1440)
 				{from: './src/resources/highways.json', to: path.resolve(__dirname, 'build/highways.json')},
 				{from: './src/resources/highwayGlyphs.json', to: path.resolve(__dirname, 'build/highwayGlyphs.json')},
+				// the town borders of 「猜地點」 (#1100): only asked for in that mode
 				{from: './src/resources/taiwanTowns.json', to: path.resolve(__dirname, 'build/guess/taiwanTowns.json')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
@@ -123,7 +139,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: shrinkStreet},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},

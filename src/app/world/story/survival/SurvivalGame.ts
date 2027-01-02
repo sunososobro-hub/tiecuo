@@ -109,6 +109,8 @@ const Arrived = 15;
 /** Seconds between two looks at what has been done, and where the next place is */
 const GoalEvery = 0.5;
 
+/** Share of a full stomach at which somebody who drives is told */
+const VeryHungry = 0.25;
 /** To lie down, metres: how near one stands to the bed; and how often it is looked for, seconds */
 const BedReach = 1.9;
 const BedEvery = 1;
@@ -484,6 +486,8 @@ export default class SurvivalGame {
 
 		const {full, stash} = this.words.knock.home;
 
+		this.warnHunger(here);
+
 		if (driven) {
 			const tank = this.station.getTank(driven);
 			this.card.showTank(tank, this.words.fuel.tank, tank === 0 ? this.words.fuel.dry : '');
@@ -497,6 +501,20 @@ export default class SurvivalGame {
 			this.card.showTank(isDead(survivor) ? null : survivor.food, full, notes.join('　'), true);
 		}
 	}
+
+	/** At the wheel there is no card and the gauge is that of the tank: once one has to be told (W8) */
+	private warnHunger({survivor: {food}, driven}: Here): void {
+		const {hungry, hungryNote} = this.words.knock.home;
+
+		if (driven && !this.isWarned && food > 0 && food < VeryHungry) {
+			this.isWarned = true;
+			this.caption.say(`${hungry}，${hungryNote}。`, {wait: true});
+		} else if (food > VeryHungry * 1.5) {
+			this.isWarned = false;
+		}
+	}
+
+	private isWarned: boolean = false;
 
 	/** What has been done, what comes next and the way there (W7) */
 	private keepGoals(here: Here): void {

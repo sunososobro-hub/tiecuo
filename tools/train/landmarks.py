@@ -12,8 +12,21 @@ game or a plain color, a palette is colors of ours by the place in it, and a car
 holes) is cut out as `card` says. What landmarks.json does not know is drawn plain and said at the end.
 
 index.json, which the game always has: where each is, how far off it is seen, which ways of the map give way, and its decks.
-  decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]
+  decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people
+  widths: only where a deck changes its width, by the number of the deck: half a width at each bend
+  trim: what of its ways goes on past the ends of its decks is the map's again
   anchors: where it stands on the ground [x, z]. Meters north and east of the origin; y over the land of the reference
+What a landmark of landmarks.json may say, besides:
+  ground: {over}: it stands on one spot, its lowest corner so far over the land. {y}: a bridge, the reference has its land at that height.
+    {y, ends}: its land there is not flat: every deck that ends lower than `ends` over `y` ends on the ground, which lies between those as
+    the game has its own
+  decks: of each picture the lanes, or those by the width where it is widest, the sidewalks by the width, `sheet`: the box is a thin sheet on a girder and only its top is taken,
+    `varies`: its width changes along the way, `keepsRight`: one way, with the same the other way on its left
+  cut: {at, to} [lat, lon]: what is beyond `at`, seen that way, is left out
+  trim: those of `ways` that go on past the ends of the decks are only given up as far as the decks go
+  small, long: metres, a part with two sides below `small` is not seen from afar, unless it is as long as `long`
+  bends: {across, up}: metres a deck may be off where bends are left out
+
 <name>.bin.gz: the shapes. Uint32 length of the JSON that follows, the JSON, then int32 (centimetres), little endian: all x, all y, all z, each
 less the one before it, three vertices to a triangle. JSON: `vertices` and `groups`, each [material or "", how many vertices are seen from afar,
 runs of [color, vertices]].
@@ -81,6 +94,23 @@ def cut_out(card, wide, high):
     boxes = [(0, v - half_v, 1, v + half_v) for v in bars['across']]
     boxes += [(u - half_u, bars['across'][0], u + half_u, bars['across'][-1]) for u in np.linspace(half_u, 1 - half_u, bars['up'])]
     return [t for a, b, c, d in boxes for t in (((a, b), (c, b), (c, d)), ((a, b), (c, d), (a, d)))]
+
+
+def simpler(points, across, up):
+    """Which bends of a deck [x, y, z, half] stay, so that none is farther off than that"""
+    if len(points) < 3:
+        return points
+    a, b = points[0], points[-1]
+    way = (b - a)[[0, 2]]
+    off = []
+    for p in points[1:-1]:
+        t = min(1, max(0, (p - a)[[0, 2]] @ way / (way @ way)))
+        d = np.abs(p - a - (b - a) * t)
+        off.append(max(math.hypot(d[0], d[2]) / across, d[3] / across, d[1] / up))
+    worst = int(np.argmax(off))
+    if off[worst] <= 1:
+        return [a, b]
+    return simpler(points[:worst + 2], across, up)[:-1] + simpler(points[worst + 1:], across, up)
 
 
 def main(ref, out, any_commit):
@@ -157,6 +187,13 @@ def main(ref, out, any_commit):
             xz = (v[:, [0, 2]] - middle[[0, 2]]) @ turn + at[0]
             return np.column_stack([xz[:, 0], v[:, 1] - land, xz[:, 1]])
 
+        cut = None
+        if 'cut' in landmark:
+            at_cut, to_cut = [(np.array(mercator(*landmark['cut'][k])) - (ox, oz)) / scale for k in ('at', 'to')]
+            cut = np.concatenate([at_cut, (to_cut - at_cut) / np.linalg.norm(to_cut - at_cut)])
+            shapes = [s for s in shapes if (place(s[3]).mean(axis=0)[[0, 2]] - cut[:2]) @ cut[2:] < 0]
+
+        small, long, ends = landmark.get('small', rules['small']), landmark.get('long', math.inf), landmark['ground'].get('ends')
         groups = {}
         for kind, data, picture, v, uv in shapes:
             deck = decks_of.get(picture)
@@ -167,9 +204,10 @@ def main(ref, out, any_commit):
             if deck:
                 normal = np.cross(ours[:, 1] - ours[:, 0], ours[:, 2] - ours[:, 0])
                 flat = np.abs(normal[:, 1]) > 0.8 * np.linalg.norm(normal, axis=1)
-                top = flat & (ours[:, :, 1].mean(axis=1) > ours[:, :, 1].mean())
+                # which way of the middle of the box its plane runs: a thin one on a slope has corners below higher than some above
+                top = flat & (((ours.mean(axis=(0, 1)) - ours[:, 0]) * normal).sum(axis=1) * normal[:, 1] < 0)
                 # on the ground the map has that road already
-                if ours[top][:, :, 1].max() < LAND / 2:
+                if ends is None and ours[top][:, :, 1].max() < LAND / 2:
                     continue
                 c = np.unique(ours[top].reshape(-1, 3).round(4), axis=0)
                 if len(c) != 4:
@@ -178,6 +216,9 @@ def main(ref, out, any_commit):
                 a = (c[0] + c[across]) / 2
                 b = sum(c[i] for i in range(1, 4) if i != across) / 2
                 segments.append((a, b, data[7] / 2, picture))
+                if deck.get('sheet'):
+                    counts[picture] = counts.get(picture, 0) + 1
+                    continue
                 # the game lays the road on it
                 ours = ours[~top]
             counts[picture] = counts.get(picture, 0) + 1
@@ -200,25 +241,61 @@ def main(ref, out, any_commit):
                                    for t in cut_out(look['card'], data[7], data[9]) for p in t])
                 ours = (points @ fit).reshape(-1, 3, 3)
                 sizes = [sizes[0], *([0.1, 0.1] if 'bars' in look['card'] else sizes[1:])]
-            is_small = sizes[1] < rules['small']
+            is_small = sizes[1] < small and sizes[2] < long
             groups.setdefault(look.get('key', ''), {}).setdefault((is_small, color), []).append(ours)
 
         # the decks: chains of boxes, one behind the other
         chains = []
         for a, b, half, picture in segments:
-            last = chains[-1] if chains else None
-            if last and last['half'] == half and last['picture'] == picture:
-                end = last['points'][-1]
-                if len(last['points']) == 2 and min(np.linalg.norm(last['points'][0] - p) for p in (a, b)) < JOINT:
-                    last['points'].reverse()
-                    end = last['points'][-1]
-                if np.linalg.norm(end - b) < JOINT:
-                    a, b = b, a
-                if np.linalg.norm(end - a) < JOINT:
-                    last['points'][-1] = (end + a) / 2
-                    last['points'].append(b)
+            varies = decks_of[picture].get('varies')
+            a, b = np.append(a, half), np.append(b, half)
+            for last in reversed(chains):
+                if last['picture'] != picture or last['half'] != half and not varies:
                     continue
-            chains.append({'half': half, 'picture': picture, 'points': [a, b]})
+                points, apart = last['points'], lambda p, q: np.linalg.norm((p - q)[:3])
+                if len(points) == 2 and min(apart(points[0], p) for p in (a, b)) < min(JOINT, *(apart(points[1], p) for p in (a, b))):
+                    points.reverse()
+                if apart(points[-1], b) < JOINT:
+                    a, b = b, a
+                if apart(points[-1], a) < JOINT:
+                    points[-1] = (points[-1] + a) / 2
+                    points.append(b)
+                    break
+            else:
+                chains.append({'half': half, 'picture': picture, 'points': [a, b]})
+        if 'bends' in landmark:
+            for chain in chains:
+                chain['points'] = simpler(chain['points'], **landmark['bends'])
+        # cars keep right: on the left of one way lies the other
+        for chain in chains:
+            if not decks_of[chain['picture']].get('keepsRight'):
+                continue
+            a, b = chain['points'][len(chain['points']) // 2 - 1:][:2]
+            way, nearest = b - a, None
+            for beside in chains:
+                for c, d in zip(beside['points'], beside['points'][1:]) if beside is not chain and beside['picture'] == chain['picture'] else ():
+                    # one that crosses, or lies above, is not the other way
+                    if abs(way[[0, 2]] @ (d - c)[[0, 2]]) < 0.9 * np.linalg.norm(way[[0, 2]]) * np.linalg.norm((d - c)[[0, 2]]) or abs(c[1] - a[1]) > 4:
+                        continue
+                    t = min(1, max(0, ((a + b) / 2 - c)[[0, 2]] @ (d - c)[[0, 2]] / ((d - c)[[0, 2]] @ (d - c)[[0, 2]])))
+                    off = (c + (d - c) * t - (a + b) / 2)[[0, 2]]
+                    if nearest is None or np.linalg.norm(off) < np.linalg.norm(nearest):
+                        nearest = off
+            # x is north and z east: on the right is what is clockwise
+            if nearest is not None and way[0] * nearest[1] - way[2] * nearest[0] > 0:
+                chain['points'].reverse()
+        if ends is not None:
+            feet = np.array([p for chain in chains for p in (chain['points'][0], chain['points'][-1]) if p[1] < ends])
+
+            def sink(points):
+                """The land of the reference under (n, 3+) places, between the feet as `createLand` of the game has it"""
+                weight = 1 / (((points[:, None, [0, 2]] - feet[None][:, :, [0, 2]]) ** 2).sum(axis=2) + 0.01)
+                return (weight @ feet[:, 1]) / weight.sum(axis=1) - 0.02
+            for chain in chains:
+                chain['points'] = [p - (0, h, 0, 0) for p, h in zip(chain['points'], sink(np.array(chain['points'])))]
+            for look in groups.values():
+                for triangles in (t for listed_ in look.values() for t in listed_):
+                    triangles[:, :, 1] -= sink(triangles.reshape(-1, 3)).reshape(-1, 3)
         # where a ramp leaves a road both lie at one height: the narrower one a little lower, or they would flicker
         for i, chain in enumerate(chains):
             for j, wider in enumerate(chains):
@@ -231,12 +308,17 @@ def main(ref, out, any_commit):
                         top = a[1] + (b[1] - a[1]) * t
                         if np.linalg.norm(off - way * t) < wider['half'] + chain['half'] and -LAYERED < p[1] - top < LAYERED:
                             p[1] = min(p[1], top - LOWER)
-        anchors, decks = [], []
+        anchors, decks, widths = [], [], {}
         for chain in chains:
             deck = decks_of[chain['picture']]
+            widest = max(float(p[3]) for p in chain['points']) * 2
+            lanes = deck['lanes'] if isinstance(deck['lanes'][0], int) else next(n for least, n in deck['lanes'] if widest >= least)
             walk = next((w for least, w in deck['walk'] if chain['half'] * 2 >= least), 0)
-            decks.append([chain['half'], *deck['lanes'], walk, *(round(float(p), 2) for x, y, z in chain['points'] for p in (x, z, y))])
-            anchors += [[round(float(x), 1), round(float(z), 1)] for x, y, z in (chain['points'][0], chain['points'][-1]) if y < LAND]
+            decks.append([chain['half'], *lanes, walk, *(round(float(p), 2) for x, y, z, _ in chain['points'] for p in (x, z, y))])
+            halves = [round(float(p[3]), 2) for p in chain['points']]
+            if len(set(halves)) > 1:
+                widths[len(decks) - 1] = halves
+            anchors += [[round(float(x), 1), round(float(z), 1)] for x, y, z, _ in (chain['points'][0], chain['points'][-1]) if y < LAND]
 
         columns, groups_out = [], []
         for key in sorted(groups):
@@ -263,6 +345,10 @@ def main(ref, out, any_commit):
             entry['solid'] = True
         if decks:
             entry.update(ways=landmark['ways'], anchors=anchors, decks=decks)
+        if widths:
+            entry['widths'] = widths
+        if landmark.get('trim'):
+            entry['trim'] = True
         listed.append(entry)
         report[landmark['name']] = {'objects': counts, 'vertices': len(v), 'from afar': sum(g[1] for g in groups_out), 'bytes': len(packed),
                                     'decks': len(decks), 'anchors': len(anchors), 'low': round(float(v[:, 1].min()) / 100, 2), 'high': round(float(v[:, 1].max()) / 100, 2)}

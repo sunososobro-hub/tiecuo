@@ -110,8 +110,8 @@ export interface BuildDecksOptions {
 	/** The footbridges instead of the roads, by these rules */
 	foot?: FootbridgeRules | null;
 	/**
-	 * Decks the game brings itself. They come with the others; paths beside them go as high. With `foot` they do not come, and a footbridge that
-	 * ends at one comes straight down from it
+	 * Decks the game brings itself. They come with the others; paths beside them go as high, and a bridge of the map that ends at one goes on
+	 * from there as high. With `foot` they do not come, and a footbridge that ends at one comes straight down from it
 	 */
 	own?: BridgeSegment[];
 }

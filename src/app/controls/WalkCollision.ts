@@ -500,6 +500,8 @@ export default class WalkCollision {
 	public readonly floors: (((x: number, z: number) => number | null) & {reach?: number})[] = [];
 	/** The same for what lies below the ground, where that is open: the beds of ditches (#1156) */
 	public readonly beds: ((x: number, z: number) => number | null)[] = [];
+	/** And for those nobody climbs into, as their water is deep up to the walls: what drives in lies down there (mapmoor#171) */
+	public readonly pits: ((x: number, z: number) => number | null)[] = [];
 
 	/** Decks of the bridges (#686, three/bridges.ts): every height there is at a place */
 	public readonly decks: ((x: number, z: number) => number[])[] = [];
@@ -1309,9 +1311,11 @@ export default class WalkCollision {
 
 	/**
 	 * The height under a wheel of a vehicle whose middle stands at `under`: the deck there; over the side of a bridge as high
-	 * as the middle, so that the vehicle does not tip towards the street below; else what `ground` says
+	 * as the middle, so that the vehicle does not tip towards the street below; else the bed of a deep channel, or `land`
 	 */
-	public getWheelHeight<T extends number | null>(x: number, z: number, under: number, ground: T): number | T {
+	public getWheelHeight<T extends number | null>(x: number, z: number, under: number, land: T): number | T {
+		const ground = this.getPitHeight(x, z) ?? land;
+
 		if (!this.decks.length) {
 			return ground;
 		}
@@ -1319,14 +1323,29 @@ export default class WalkCollision {
 		return this.getDeckHeight(x, z, under) ?? (ground !== null && under - ground > FloorReach ? under : ground);
 	}
 
+	/** The bed of a deep channel that is open there, else null */
+	public getPitHeight(x: number, z: number): number | null {
+		for (const pit of this.pits) {
+			const height = pit(x, z);
+
+			if (height !== null) {
+				return height;
+			}
+		}
+
+		return null;
+	}
+
 	/** Where each one was last asked about on a deck, and how high: from there the next look goes on */
 	private readonly onDecks: WeakMap<object, {x: number; z: number; height: number}> = new WeakMap();
 
 	/**
 	 * The height under `one` here: a deck that is reached from where they were, else the ground. So a car or a walker that
-	 * came up the ramp stays up, and one under the bridge stays below. `one` is any object that is the same from frame to frame
+	 * came up the ramp stays up, and one under the bridge stays below. Into a deep channel a car falls. `one` is any object that is the same from frame to frame
 	 */
-	public followDeck(one: object, x: number, z: number, ground: number): number {
+	public followDeck(one: object, x: number, z: number, land: number): number {
+		const ground = this.getPitHeight(x, z) ?? land;
+
 		if (!this.decks.length) {
 			return ground;
 		}

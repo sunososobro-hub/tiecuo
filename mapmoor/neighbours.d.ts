@@ -43,6 +43,10 @@ export type Clue =
 } | LineClue;
 /** Only of a line */
 export type LineClue = 
+/** The map calls it one of these, as in `judged` */
+{
+    called: readonly string[];
+} | 
 /** As `near`, but only one that runs the same way, or right over it: a road that crosses does not count */
 {
     along: NeighbourKind;
@@ -212,6 +216,11 @@ export declare const waterwayRule: NeighbourRule;
 export declare const roadDrainRule: NeighbourRule;
 /** What the map calls a ditch or a drain is one of concrete near roads and houses, and one of earth out in the fields (#171) */
 export declare const mappedDrainRule: NeighbourRule;
+/**
+ * A canal, and a wider drain, is a channel between upright walls with water in it (#171). Where the map draws its water as an area the line
+ * is left alone. After `mappedDrainRule`, which has the narrow ones
+ */
+export declare const channelRule: NeighbourRule;
 /** `highway=path` without a surface: paved between houses, bare earth out in the land */
 export declare const pathRule: NeighbourRule;
 /** What `typeLines` goes by when it is not told: as it has always been. The others are in `getSurroundingRules` */

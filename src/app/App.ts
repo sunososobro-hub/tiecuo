@@ -32,7 +32,10 @@ function countPlaying(): void {
 	watchPlaying(() => Menu.started && !Menu.open && !gameHud.isPaused);
 }
 
+const broken1466: number = 'not a number';
+
 function start(): void {
+	console.log(broken1466);
 	if (startRecord.isLight) {
 		showLightNotice();
 	}

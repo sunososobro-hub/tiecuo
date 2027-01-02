@@ -7,6 +7,7 @@ import {readGame, SaveKey, Spot} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu, {getWaitingPlace} from "../menu/menuState";
+import {beginsInOwnEyes} from "../../lib/game/mode";
 import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
@@ -162,6 +163,8 @@ export default class ControlsSystem extends System {
 		const [newState] = this.urlHandler.getStateFromHash();
 
 		if (newState) {
+			// only here: an address changed in the middle of a game leaves the view as the player has it
+			this.freeNavigator.beginView(!beginsInOwnEyes(Menu.mode, true));
 			this.openLink(newState);
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
@@ -210,8 +213,7 @@ export default class ControlsSystem extends System {
 		if (start.who) {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
-			// shooting is done through one's own eyes (#532); V still steps back
-			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie' && Menu.mode !== 'guess';
+			this.freeNavigator.beginView(!beginsInOwnEyes(Menu.mode, false));
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;

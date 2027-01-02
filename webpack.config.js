@@ -37,6 +37,9 @@ const smaller = async (content, from) => {
 	return code;
 };
 
+// the modules of /street/ that are ours: with the name of the game, and without their comments too
+const street = (content, from) => /[\\/]src[\\/]street[\\/][^\\/]+\.js$/.test(from) ? smaller(withTitle(content, from), from) : withTitle(content, from);
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -118,7 +121,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: street},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},

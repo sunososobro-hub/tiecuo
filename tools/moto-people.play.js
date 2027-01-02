@@ -11,8 +11,8 @@ const route = JSON.parse(readFileSync(E.MOTO_ROUTE || 'tools/moto-route.json', '
 await p.waitForFunction(() => window.gameSystems?.ride?.driven && window.gameSystems.street.nearLanes.length, null, {timeout: 600000});
 // it comes a moment after one is in the saddle; an older build has none
 await p.waitForFunction(() => !('guideKit' in window.gameSystems.ride) || window.gameSystems.ride.guide, null, {timeout: 60000});
-// the game keeps its `bends` to itself: the same file once more
-await p.evaluate(code => { window.bends = new Function(code + '; return {traceRoad, findOnRoad, getNextBend};')(); }, readFileSync('partmoor/bends/bends.js', 'utf8').replace(/^export /gm, ''));
+// an older build has no `bends` of its own
+await p.evaluate(code => { (0, eval)(code); window.bends = Partmoor; }, readFileSync('partmoor/bends/bends.js', 'utf8'));
 await p.evaluate(({route, levels, runs, late, hands, most, fast}) => {
 	const {ride, controls, street, tiles} = window.gameSystems, nav = controls.freeNavigator, owned = ride.driven, {pose: state} = owned, scale = nav.ride.scale, R = 20037508.342789244;
 	const points = route.map(([lat, lon]) => [Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, lon / 180 * R]), first = Math.atan2(points[2][0] - points[0][0], points[2][1] - points[0][1]);

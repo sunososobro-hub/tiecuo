@@ -8,5 +8,5 @@
 - 開發除錯 `?partmoor=local` 強制打包版；主控台 `Partmoor source:` 或 `window.partmoorSource` 可查本次用的 SHA 或 `local`。
 - 上游先 CI、合併，經測試才用 Partmoor 的 `node scripts/release.mjs tiecuo <commit>` 更新 `versions.json` 並推送。同一份已接好的遊戲程式重新開啟就會使用該版本，無須重新部署；回退選上個 SHA。
 - 新零件仍需在遊戲接好 API 並在 `partmoorLocal.ts` 加入打包副本。**先換版再接**：線上版本（`versions.json` 指的）和內建 pin 缺任何零件或 API，`partmoorOnline.test.ts` 會紅（#1022）。變更遊戲連接、資料結構、設定或備援副本仍需正常部署。不要直接改副本。
-- 只有少數地方才用到的零件不列在 `partmoorLocal.ts`，直接把原始檔複製進 `partmoor/<零件>/`、用到才載入（`shoal`、`underwaterview`、`swim`、`imprint`、`bends`）：玩家不用一開始就下載，但換版要部署。
+- 只有少數地方才用到的零件不列在 `partmoorLocal.ts`，直接把原始檔複製進 `partmoor/<零件>/`、用到才載入（`shoal`、`underwaterview`、`swim`、`imprint`）：玩家不用一開始就下載，但換版要部署。`bends` 也是，但放打包過的那份（`dist/`，比較小），`RideSystem` 在騎上重機時才抓。
 - `/street/` 是獨立的試作頁，這次不改它的載入；主地圖舊、新引擎共用同一份選好的零件。

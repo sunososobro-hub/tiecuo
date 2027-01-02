@@ -1,4 +1,4 @@
 partmoor 0.89.0
 4440d040b4a4f2ed1f6f5b38cf8510f85faad402
-bends (the source with export, from src/people/ride/: bundled with the game, not read online)
+bends (the built part: loaded when somebody gets on a motorcycle, not read online)
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)

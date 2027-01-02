@@ -1,3 +1,4 @@
+import '../../../partmoor/bends/bends.js';
 import {createDriveState, DriveInput, DriveState, stepDrive, VehicleSpec} from './drive';
 import {getGroundSpec, getLaunchSpec, isThrown} from './driveFeel';
 import getVehicleSpec from './specs';

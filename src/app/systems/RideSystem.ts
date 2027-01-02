@@ -406,7 +406,8 @@ export default class RideSystem extends System {
 			return;
 		}
 
-		import('../vehicles/rideGuide').then(({default: kit}) => {
+		// partmoor's part hangs itself on `Partmoor`
+		Promise.all([import('../vehicles/rideGuide'), import('../../../partmoor/bends/bends.js')]).then(([{default: kit}]) => {
 			this.guideKit = kit;
 
 			// still the same ride

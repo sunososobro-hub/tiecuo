@@ -6,7 +6,7 @@ import type {LaneGraph} from "../../../mapmoor/roads";
 import {unpackCarLanes} from "./carLanes";
 import {CarKinds, isForHighway, RoadRank} from "./cars";
 import {isInTheWay} from "./footprint";
-import FreeFlow, {FreeWay, getMeetings, isFlowing} from "./freeFlow";
+import FreeFlow, {Favour, FreeWay, getMeetings, isFlowing} from "./freeFlow";
 import {getCruise, HighwayMargin} from "./highway";
 import RoadObstacles, {Box} from "./roadObstacles";
 import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Placed, Shown, Speed, StopGap, Vehicle} from "./traffic";
@@ -108,6 +108,8 @@ export interface Track extends Lane {
 	isOpen: boolean;
 	/** It leads to an end before one's eyes: whoever drove in would only join those who wait there */
 	isBlind: boolean;
+	/** Only for now: that is the border of a tile on its way */
+	isComing: boolean;
 	/** Meters from the next one that drives in to the one before it, 0 until it is drawn */
 	gap: number;
 }
@@ -134,6 +136,8 @@ export interface DriverState {
 	rethought: number;
 	/** Where it has found room between the others, and behind whom */
 	admitted: Map<FreeWay, Set<Vehicle>>;
+	/** Whom it lets in */
+	letsIn?: Favour | null;
 }
 
 interface Net {
@@ -434,7 +438,7 @@ export default class LaneTraffic {
 				length: getLength(points, scale), vehicles: [], next: [], before: [], way: null, scooterBox: 0, phase: 0, isSmall: false, isDead: false, isWayOut: false, isWayIn: false,
 				x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2,
 				isActive: false, isNear: false, isMountain: null, fresh: null, share: 1, conflicts: null, pace: Speed,
-				box: [minX, minZ, maxX, maxZ], isForCars: false, isOpen: true, isBlind: false, gap: 0
+				box: [minX, minZ, maxX, maxZ], isForCars: false, isOpen: true, isBlind: false, isComing: false, gap: 0
 			};
 		};
 		const tracks: Track[] = [];
@@ -677,7 +681,7 @@ export default class LaneTraffic {
 			const {vehicles} = createLane(track.road, scale, false, Tuning.traffic.motorwaySpacing / this.getSpacing(track));
 
 			track.fresh = vehicles.length;
-			track.vehicles = track.vehicles.length > 0 ? track.vehicles : track.isBlind && !isStopped ? [] : vehicles;
+			track.vehicles = track.vehicles.length > 0 ? track.vehicles : track.isBlind && !track.isComing && !isStopped ? [] : vehicles;
 			track.vehicles.forEach(vehicle => this.getState(vehicle, getCruise(track.road.highway, vehicle)));
 
 			return;
@@ -754,23 +758,25 @@ export default class LaneTraffic {
 	/** Which pieces of motorway have something to stand on, and which of them lead on */
 	private lookAtHighways(): void {
 		const pieces = this.active.filter(isFlowing);
-		const open = pieces.filter(track => track.next.length === 0 ? this.isWayOff(track) :
-			track.next.some(next => !next.isActive || !isFlowing(next) && !next.isDead));
+		/** These, and all that lead to one of them */
+		const collect = (ends: Track[]): Set<Track> => {
+			const found = new Set(ends);
 
-		pieces.forEach(track => {
-			track.isOpen = this.isOpenAt(track);
-			track.isBlind = true;
-		});
-		open.forEach(track => track.isBlind = false);
-
-		// Grows while it is read
-		for (const track of open) {
-			for (const before of track.before) {
-				if (before.isActive && before.isBlind && isFlowing(before)) {
-					before.isBlind = false;
-					open.push(before);
-				}
+			// Grows while it is read
+			for (const {before} of found) {
+				before.filter(track => track.isActive && isFlowing(track)).forEach(track => found.add(track));
 			}
+
+			return found;
+		};
+		const open = collect(pieces.filter(track => track.next.length === 0 ? this.isWayOff(track) :
+			track.next.some(next => !next.isActive || !isFlowing(next) && !next.isDead)));
+		const coming = collect(this.borders.filter(({isEnd, beyond, track}) => isEnd && beyond === 'coming' && track.isActive && isFlowing(track)).map(({track}) => track));
+
+		for (const track of pieces) {
+			track.isOpen = this.isOpenAt(track);
+			track.isBlind = !open.has(track);
+			track.isComing = coming.has(track);
 		}
 	}
 
@@ -972,7 +978,7 @@ export default class LaneTraffic {
 			this.plan(track, vehicle, FreeFlow.getForesight(this.states.get(vehicle).speed));
 		}
 
-		this.flow.watch(flowing);
+		this.flow.watch(flowing, scale);
 
 		const obstacles = this.obstacles.find(this.active.filter(isFlowing), seconds, scale, isOnFoot, getLevel);
 		const levels = [getLevel(false), getLevel(true)];

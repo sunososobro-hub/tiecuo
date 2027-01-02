@@ -38,8 +38,8 @@ const street = (x: number): [number, number][] => [[x, -20], [x, 300], [x, Size 
 const cross = (z: number): [number, number][] => [[-20, z], [300, z], [Size + 20, z]];
 
 test('which roads have lanes, and what comes through the flat numbers', () => {
-	expect(hasLanes('motorway', 'asphalt') || hasLanes('motorway_link', 'asphalt') || hasLanes('residential', 'gravel')).toBe(false);
-	expect(hasLanes('trunk', 'asphalt') && hasLanes('residential', 'concrete')).toBe(true);
+	expect(hasLanes('motorway_link', 'gravel') || hasLanes('residential', 'gravel')).toBe(false);
+	expect(hasLanes('motorway', 'asphalt') && hasLanes('trunk', 'asphalt') && hasLanes('residential', 'concrete')).toBe(true);
 
 	const {lanes, graph} = unpackCarLanes(createTile([{points: [[300, -20], [300, 200], [300, 260]], roadClass: 'primary', lanes: 2}, {
 		points: [[300, 260], [300, 400]], roadClass: 'primary', lanes: 2, isBridge: true

@@ -54,6 +54,17 @@ export interface Rider {
 	waited: number;
 	/** Whom it lets by: it goes behind them, wherever they are now. Undefined for who did not have to ask */
 	after?: Set<Vehicle>;
+	letsIn?: Favour | null;
+}
+
+/** Somebody stops for who has waited for long, before the place on its way where the two would meet */
+export interface Favour {
+	vehicle: Vehicle;
+	/** The way of who waits, and its own */
+	way: FreeWay;
+	other: FreeWay;
+	/** Meters along its own */
+	end: number;
 }
 
 /** What is asked of the traffic on lanes */
@@ -69,8 +80,9 @@ const Pull = 2;
 const Gently = 0.4;
 /** Nobody brakes harder than so many times `motorwayBrake` for who is about to come onto the lane: that one has asked for room */
 const HardBrake = 1.6;
-/** Meters from middle to middle: nearer ones would touch, the widest truck beside a car */
-const LeastGap = 2.3;
+/** Meters from middle to middle: nearer ones would touch, a truck beside a car that turns. Side by side on lanes that are narrower they do not */
+const LeastGap = 2.8;
+const LaneShare = 0.93;
 /** Meters: who stands at the line has not driven over it */
 const OverLine = 0.5;
 /** Meters between the places where two ways are measured */
@@ -84,9 +96,11 @@ const PersonRoom = 2;
 const EnoughRoom = 0.6;
 const LeastRoom = 0.3;
 const Patience = 6;
-/** Who has waited for so long at the end of a ramp is let in: those on the lane slow down to so much of `rampSpeed` */
-const Courtesy = 12;
-const CourtesyPace = 0.6;
+/** Seconds: who has waited for so long at the end of a ramp is let in by somebody on the lane who can stop with this, m/s² */
+const Courtesy = 3;
+const KindBrake = 3;
+/** Seconds: nobody who has found room stands for so long unless something has come between */
+const Stuck = 2;
 
 /** Is it driven this way: a motorway, a ramp, or a way through a place without lines */
 export const isFlowing = ({road, free}: Track): boolean => !!road.highway || free !== undefined;
@@ -155,10 +169,11 @@ export function getMeetings(way: FreeWay, scale: number): Meeting[] {
 	const places = Array.from({length: steps + 1}, (_, i) => i / steps * way.length);
 
 	return way.all.filter(other => other !== way).flatMap((other): Meeting[] => {
+		const gap = Math.min(LeastGap * scale, (way.to.road.half + other.to.road.half) * LaneShare, (way.from.road.half + other.from.road.half) * LaneShare);
 		const near = places.map(s => {
 			const {along, off} = project(other.points, ...getPlace(way.points, s, scale));
 
-			return {s, theirs: along / scale, isNear: off < LeastGap * scale};
+			return {s, theirs: along / scale, isNear: off < gap};
 		});
 
 		if (other.from === way.from) {
@@ -194,11 +209,24 @@ export default class FreeFlow {
 	}
 
 	/** Before a step: `drivers` are all that drive this way, with their routes planned */
-	public watch(drivers: readonly {track: Track; vehicle: Vehicle}[]): void {
+	public watch(drivers: readonly {track: Track; vehicle: Vehicle}[], scale: number): void {
 		this.riders = new Map();
 
 		for (const {track, vehicle} of drivers) {
-			const {speed, admitted, waited} = this.roads.getState(vehicle);
+			const state = this.roads.getState(vehicle);
+			const {speed, admitted, waited} = state;
+
+			// that one is in, or has gone another way
+			if (state.letsIn && (this.roads.getState(state.letsIn.vehicle).admitted.has(state.letsIn.way) || !state.letsIn.way.from.vehicles.includes(state.letsIn.vehicle))) {
+				state.letsIn = null;
+			}
+
+			// three may each wait for the next one: then whoever is ahead goes first
+			if (waited > Stuck) {
+				admitted.forEach(after => after.clear());
+			}
+
+			const {letsIn} = state;
 			const half = vehicle.length / 2;
 			const add = ({way}: Track['free'], s: number, piece: Track): void => {
 				if (!this.riders.has(way)) {
@@ -206,7 +234,7 @@ export default class FreeFlow {
 				}
 
 				this.riders.get(way).push({
-					vehicle, s, half, speed, waited, after: admitted.get(way), cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half + OverLine || admitted.has(way)
+					vehicle, s, half, speed, waited, after: admitted.get(way), letsIn: letsIn?.other === way ? letsIn : null, cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half + OverLine || admitted.has(way)
 				});
 			};
 			/** From its middle to where the piece begins */
@@ -235,6 +263,8 @@ export default class FreeFlow {
 				}
 			}
 		}
+
+		this.askForRoom(scale);
 	}
 
 	/** How fast somebody goes in this step, m/s */
@@ -283,8 +313,14 @@ export default class FreeFlow {
 					}
 				}
 
+				if (state.letsIn?.other === way) {
+					const meters = Math.max(0, start - at + state.letsIn.end - half);
+
+					politeMost = Math.min(politeMost, Math.sqrt(2 * KindBrake * meters));
+					politeRoom = Math.min(politeRoom, meters);
+				}
+
 				if (i === 0 || at === 0) {
-					politeMost = Math.min(politeMost, this.getCourtesy(way, start - at, vehicle, scale));
 					this.follow(way, start - at, vehicle, scale, (meters, ahead) => {
 						politeMost = Math.min(politeMost, getSafeSpeed(meters, ahead));
 						politeRoom = Math.min(politeRoom, Math.max(0, meters));
@@ -372,17 +408,32 @@ export default class FreeFlow {
 		}
 	}
 
-	/** How fast it goes to let somebody in who has waited for long */
-	private getCourtesy(way: FreeWay, start: number, vehicle: Vehicle, scale: number): number {
-		way.meetings ??= getMeetings(way, scale);
+	/** Who stands at the end of a ramp for long is let in: on each lane it comes near to one stops before the place where they would meet */
+	private askForRoom(scale: number): void {
+		for (const [way, riders] of this.riders) {
+			const first = way.givesWay && riders.find(({isIn, waited, s, half}) => !isIn && waited > Courtesy && s > -half - StopGap);
 
-		return way.givesWay ? Infinity : way.meetings.reduce((pace, {other, kind, offset, from}) => {
-			const isAsked = kind === 'join' && (this.riders.get(other) ?? []).some(({isIn, waited, s, half}) => (
-				!isIn && waited > Courtesy && s > -half - StopGap && start + s + offset > vehicle.length / 2 + half
-			));
+			if (!first) {
+				continue;
+			}
 
-			return isAsked ? Math.min(pace, ease(Tuning.traffic.rampSpeed * CourtesyPace, start + from - vehicle.length / 2)) : pace;
-		}, Infinity);
+			way.meetings ??= getMeetings(way, scale);
+
+			for (const {other, kind, offset, from} of way.meetings) {
+				const theirs = kind === 'join' && !other.givesWay ? this.riders.get(other) ?? [] : [];
+
+				if (theirs.some(({letsIn}) => letsIn?.vehicle === first.vehicle)) {
+					continue;
+				}
+
+				const room = ({s, half}: Rider): number => from - offset - s - half;
+				const [nearest] = theirs.filter(one => !one.letsIn && room(one) > one.speed ** 2 / (2 * KindBrake)).sort((a, b) => b.s - a.s);
+
+				if (nearest) {
+					nearest.letsIn = this.roads.getState(nearest.vehicle).letsIn = {vehicle: first.vehicle, way, other, end: from - offset};
+				}
+			}
+		}
 	}
 
 	/**
@@ -399,6 +450,9 @@ export default class FreeFlow {
 
 		way.meetings ??= getMeetings(way, scale);
 
+		/** Meters from who stops for it to the end of the way. Nobody gets by: whoever has farther to go stands behind */
+		const held = Math.min(...way.meetings.flatMap(({other}) => (this.riders.get(other) ?? []).filter(({letsIn}) => letsIn?.vehicle === vehicle).map(({s}) => other.length - s)));
+
 		const isClear = way.meetings.every(({other, kind, offset, from, theirEnd}) => {
 			if (kind === 'part') {
 				return true;
@@ -407,7 +461,8 @@ export default class FreeFlow {
 			const [seconds, speed] = getArrival(start + from - half, state.speed, cruise);
 
 			return (this.riders.get(other) ?? []).every(rider => {
-				if (rider.vehicle === vehicle || !rider.isIn) {
+				if (rider.vehicle === vehicle || !rider.isIn ||
+					kind === 'join' && other.length - rider.s >= held && rider.s + rider.half <= from - offset + OverLine) {
 					return true;
 				}
 

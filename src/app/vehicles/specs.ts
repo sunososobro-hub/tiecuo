@@ -3,6 +3,7 @@ import {CarKinds} from "~/lib/game/cars";
 import {EngineKind} from "~/lib/game/engineSound";
 import {Tuning} from "~/lib/game/tuning";
 import type {Vehicle} from "~/lib/game/traffic";
+import {CarCockpit} from "~/app/vehicles/cockpitMounts";
 
 // How this game's vehicles drive, how heavy they feel (#529) and where one sits in them (#309). Every number is 估, a guess
 
@@ -58,13 +59,20 @@ export const SteeringWheels: Record<string, [up: number, forward: number]> = {
 	coupe_body: [0.783, 0.24], suv_small: [0.95, 0.37], suv_family: [1.05, 0.45], mpv: [1.02, 0.53], van_box: [1.085, 1.56],
 	taxi_estate: [0.895, 0.31], police_car: [0.9, 0.44], ambulance: [1.13, 1.16], pickup_body: [1.25, 0.45]
 };
-/** From the middle of the wheel to the driver's eyes: up, and forward (backwards). As the cockpit of the library has it */
-export const WheelToEye = {up: 0.315, forward: -0.725};
-
 function getCarEye(body: string): VehicleSpec['eye'] {
 	const [up, forward] = SteeringWheels[body];
+	// from the middle of the wheel to the eyes, as the cockpit has it; read each time: that may come after one has got in
+	const fromWheel = (k: number): number => CarCockpit.eye[k] - CarCockpit.steering.at[k];
 
-	return {left: 0.38, up: up + WheelToEye.up, forward: forward + WheelToEye.forward};
+	return {
+		left: 0.38,
+		get up(): number {
+			return up + fromWheel(1);
+		},
+		get forward(): number {
+			return forward + fromWheel(2);
+		}
+	};
 }
 
 const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambulance'];

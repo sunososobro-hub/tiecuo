@@ -1,0 +1,32 @@
+name: rollback
+# Puts the live site back to the version before, or to the commit asked for, within a minute (docs/dev-line.md「退回」). Nothing is built.
+# The next merge into main goes live again, so take the bad pull request back as well. Cloudflare's own rollback; same secrets as deploy.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: 要換回哪個 commit（完整或前幾碼）。留空＝上一版
+permissions: {}
+# Waits for a deploy that is running, which would otherwise put the new version back
+concurrency:
+  group: deploy-refs/heads/main
+  cancel-in-progress: false
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/pages/projects/tiecuo
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          cf() { curl -sS --fail-with-body --retry 3 -H "Authorization: Bearer $TOKEN" "$@"; }
+          now=$(cf "$PROJECT" | jq -c '.result.canonical_deployment|{on: .created_on, commit: .deployment_trigger.metadata.commit_hash}')
+          for page in 1 2 3 4 5 6 7 8; do cf "$PROJECT/deployments?env=production&per_page=25&page=$page"; done > pages.json
+          to=$(jq -sc --argjson now "$now" --arg commit "$COMMIT" '[.[].result[] | {id, on: .created_on, stage: .latest_stage, commit: .deployment_trigger.metadata.commit_hash}
+            | select(.stage.name == "deploy" and .stage.status == "success" and .commit != $now.commit)
+            | select(if $commit == "" then .on < $now.on else .commit | startswith($commit) end)][0]' pages.json)
+          [ "$to" != null ] || { echo "::error::找不到可以換回的版本"; exit 1; }
+          cf -X POST "$PROJECT/deployments/$(jq -r .id <<<"$to")/rollback" > /dev/null
+          echo "正式站：$(jq -r .commit <<<"$now") → $(jq -r '"\(.commit)（\(.on) 上線的那版）"' <<<"$to")" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -314,6 +314,11 @@ const MaterialRanges = {
 		red: [0.66, 0, 2], green: [0.68, 0, 2], blue: [0.72, 0, 2], tone: [0.7, 0, 2],
 		streak: [0.9, 0, 1], streakShare: [0.74, 0, 1], streakLength: [3.4, 0.1, 20], moss: [0.6, 0, 1], mossHeight: [0.5, 0.05, 10],
 		mossRed: [0.42, 0, 1], mossGreen: [0.45, 0, 1], mossBlue: [0.33, 0, 1], form: [0.5, 0, 1], formHeight: [1.2, 0.2, 10]
+	},
+	// viaducts, piers, columns and the tunnel of the scenery train (#1392)
+	trainConcrete: {
+		red: [1, 0, 2], green: [1, 0, 2], blue: [1, 0, 2], normal: [1, 0, 3], tone: [0.5, 0, 2],
+		streak: [0.45, 0, 1], streakShare: [0.4, 0, 1], streakLength: [1.4, 0.1, 20]
 	}
 };
 

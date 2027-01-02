@@ -33,6 +33,7 @@ import sys
 import numpy as np
 from scipy.spatial import ConvexHull, cKDTree
 
+import concrete
 import stations as stations_of
 import tracks
 
@@ -409,6 +410,8 @@ def main(ref, out):
     tracks.lay(out)
     # what the stations are made of, and their furniture
     stations_of.lay(out)
+    # and what is concrete without the reference saying so
+    concrete.pour(out)
 
 
 if __name__ == '__main__':

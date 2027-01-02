@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
 import ResourceLoader from "~/app/world/ResourceLoader";
 import createSurface, {Surface} from "~/app/three/train/surfaces";
+import createCastConcrete from "~/app/three/train/castConcrete";
 import {Alignment} from "~/lib/scenery/trainGround";
 import {layWall} from "~/lib/scenery/trainTracks";
+import {layCast} from "~/lib/scenery/trainConcrete";
 import {findFrame, getStationFrames, layFaces} from "~/lib/scenery/trainStations";
 import type {LineData, TrainChunk} from "~/lib/scenery/train";
 
@@ -59,7 +61,7 @@ function layPictures(shape: Float32Array, tile: number): Float32Array {
 }
 
 /** The material of a line of `materials`; what it shows is asked for once something is made of it */
-export const createLook = (look: Material): Surface => look.surface ?
+export const createLook = (look: Material): Surface => look.lay === 'cast' ? createCastConcrete(look.tile) : look.surface ?
 	createSurface(look.surface, look.color) : {material: createMaterial(look), request: (): void => undefined};
 
 /** Answers where the picture of a material lies on a piece of a chunk */
@@ -69,5 +71,6 @@ export default function createLayer(line: LineData): (look: Material, shape: Flo
 
 	return ({key, lay, tile = 1}, shape, {x: north, z: east, from}) =>
 		key === 'parapet' ? layWall(shape, (x, z) => alignment.find(north + x, east + z)?.d ?? 0) :
+			lay === 'cast' ? layCast(shape, tile, (x, z) => alignment.find(north + x, east + z)) :
 			lay ? layFaces(shape, north, east, lay, tile, findFrame(frames, from + 100)) : layPictures(shape, tile);
 }

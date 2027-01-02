@@ -1,3 +1,5 @@
+import '../../partmoor/ground.js';
+import '../../partmoor/look/concrete.js';
 import * as THREE from 'three/webgpu';
 import resourcesList from "~/resources/resources.json";
 import ResourceLoader from "~/app/world/ResourceLoader";

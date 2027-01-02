@@ -20,6 +20,7 @@ import createHands from "~/app/three/hands";
 import createHeldGun from "~/app/three/heldGun";
 import createCars from "~/app/three/cars";
 import createScooterLamps from "~/app/three/scooterLamps";
+import createBlinkers from "~/app/three/blinkers";
 import createCockpit from "~/app/three/cockpit";
 import createScooterCockpit from "~/app/three/scooterCockpit";
 import createInteriors from "~/app/three/interiors";
@@ -153,6 +154,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['倒車', createTiltedScooters],
 	['重機', createMotorcycles],
 	['機車燈', createScooterLamps],
+	['方向燈', createBlinkers],
 	['房間', createInteriors],
 	['鐵捲門', createShutters],
 	['路燈', createStreetLights],

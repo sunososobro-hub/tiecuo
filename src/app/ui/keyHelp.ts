@@ -32,7 +32,7 @@ export function getKeys(mode: GameMode, isWalking: boolean, canFly: boolean): Ke
 	// only on the island of the temples there is anywhere to go
 	const go: Key[] = mode === 'relax' ? [['G', '雲蓮島傳送']] : [];
 	// while it is going on and after it was given up (#1442)
-	const run: Key[] = mode === 'race' ? [['R', '重來'], ['G', '換路線']] : [];
+	const run: Key[] = mode === 'race' ? [['R', '重來'], ['G', '換路線']] : mode === 'freeway' ? [['A D', '換車道'], ['K', '閃大燈'], ['R', '結束後再開']] : [];
 	const ride: Key[] = canCall(mode, isDebugMode) ? [['B', '叫車']] : [];
 
 	return [...Walk, ['E', '開門、上下車'], ...ride, ...fight, ...go, ...run, ...Look, Back];

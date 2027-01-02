@@ -139,7 +139,7 @@ export default class StreetSystem extends System {
 
 	/** The traffic around: RideSystem takes vehicles out of it (#309) */
 	public get nearTraffic(): readonly Lane[] {
-		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? [], ...this.highways.near, ...this.parked.map(({lane}) => lane)];
+		return this.near.length === 0 || Menu.mode === 'freeway' ? [] : [...this.near, ...this.laneTraffic?.near ?? [], ...this.highways.near, ...this.parked.map(({lane}) => lane)];
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -502,7 +502,7 @@ export default class StreetSystem extends System {
 		// no road and nobody else gets into their bays, only what somebody has driven there
 		const moved = [...this.shown];
 
-		for (const {lane: {vehicles: [vehicle]}, view} of visible && this.near.length > 0 ? this.parked : []) {
+		for (const {lane: {vehicles: [vehicle]}, view} of visible && this.near.length > 0 && Menu.mode !== 'freeway' ? this.parked : []) {
 			if (vehicle) {
 				vehicle.hidden = moved.some(other => isOverlapping(getFootprint(vehicle, view), other, scale, vehicle.hidden ? ShowAgain : 0));
 
@@ -512,7 +512,7 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		for (const lane of visible ? [...this.near, ...this.near.length > 0 ? [...this.laneTraffic?.near ?? [], ...this.highways.near] : []] : []) {
+		for (const lane of visible && Menu.mode !== 'freeway' ? [...this.near, ...this.near.length > 0 ? [...this.laneTraffic?.near ?? [], ...this.highways.near] : []] : []) {
 			if (!broken && lane.length > 0 && lane.road.kerb === undefined && !lane.road.highway) {
 				const isUp = !!lane.road.isBridge;
 
@@ -583,6 +583,10 @@ export default class StreetSystem extends System {
 			}
 		}
 
+		for (const {vehicle, pose} of visible ? this.guests : []) {
+			this.addCar(vehicle, pose, scale, false, 0, 0, pose);
+		}
+
 		// the player's own, at the door (#292)
 		if (visible && people.parked) {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
@@ -613,6 +617,11 @@ export default class StreetSystem extends System {
 			object.placeInstances(list);
 		}
 	}
+
+	/** Cars that somebody else drives, drawn with the rest: 「國道」 (#1566), where they are all the traffic there is */
+	public readonly guests: {vehicle: Vehicle; pose: Placed}[] = [];
+	/** Where an indicator blinks, map units (three/blinkers.ts) */
+	public readonly blinkers: {x: number; y: number; z: number}[] = [];
 
 	/** Set by the engine once it draws the scooters somebody has ridden: those lean (#529) */
 	public tilts: boolean = false;

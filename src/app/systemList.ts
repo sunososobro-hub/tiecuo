@@ -6,6 +6,7 @@ import TileObjectsSystem from "./systems/TileObjectsSystem";
 import PeopleSystem from "./systems/PeopleSystem";
 import GuessSystem from "./systems/GuessSystem";
 import RunSystem from "./systems/RunSystem";
+import FreewaySystem from "./systems/FreewaySystem";
 import StoreSystem from "./systems/StoreSystem";
 import StreetSystem from "./systems/StreetSystem";
 import DoorSystem from "./systems/DoorSystem";
@@ -51,6 +52,7 @@ export const getSystems = (engine: SystemType): SystemType[] => [
 	SlippyMapSystem,
 	GuessSystem,
 	RunSystem,
+	FreewaySystem,
 	engine,
 	MapWorkerSystem,
 	TileLoadingSystem
@@ -79,5 +81,6 @@ export const SystemNames: ReadonlyMap<SystemType, string> = new Map<SystemType, 
 	[SlippyMapSystem, '平面地圖'],
 	[PickingSystem, '點選'],
 	[GuessSystem, '猜地點'],
-	[RunSystem, '跑山計分']
+	[RunSystem, '跑山計分'],
+	[FreewaySystem, '國道']
 ]);

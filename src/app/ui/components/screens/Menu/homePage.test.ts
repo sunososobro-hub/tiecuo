@@ -26,6 +26,7 @@ test('two groups, the run through the hills and the settings; nobody is offered 
 		['殭屍模式', [infect, '打殭屍（測試中）', '排行榜']],
 		['放鬆模式', ['浮潛（實驗中）', '看點猜點（開發中）', '排行榜']],
 		'跑山計分',
+		'國道',
 		'設定'
 	]);
 	expect(layout.selected).toBe('infect');
@@ -50,7 +51,7 @@ test('every row has something to do, its own id, and the name it is counted by',
 	expect(new Set(ids).size).toBe(ids.length);
 	expect(Object.fromEntries(rows.map(({id, stat}) => [id, stat]))).toEqual({
 		resume: 'home-resume', infect: 'home-infect', survival: 'home-survival', duel: undefined, board: 'home-board',
-		relax: 'home-relax', guess: 'entry-guess', 'guess-board': 'guess-board', race: 'home-race', settings: 'home-settings'
+		relax: 'home-relax', guess: 'entry-guess', 'guess-board': 'guess-board', race: 'home-race', freeway: 'home-freeway', settings: 'home-settings'
 	});
 });
 

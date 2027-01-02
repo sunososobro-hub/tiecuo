@@ -3,7 +3,7 @@
 // `corners`: x, y, z of every corner, three to a triangle, in meters with the ground at 0
 function getOutline(corners) {
 	/** Meters: a cell, how much lower than this is ground, what a polygon may leave out, and holes one does not stand in */
-	const Cell = 0.5, Ground = 0.3, Slack = 0.6, Least = 1;
+	const Cell = 0.5, Ground = 0.3, Slack = 0.9, Least = 1;
 	/** Cells kept free all around, for a body */
 	const Room = 2;
 	const Pad = 4;

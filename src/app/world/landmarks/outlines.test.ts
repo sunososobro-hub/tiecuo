@@ -17,10 +17,12 @@ it('has the outline of every landmark, from the model there is now (node tools/l
 		...Landmarks.map(({files: {near}}) => [getName(near), near]), ...standing.map(({name}) => [name, `landmarks/${name}.bin.gz`])
 	];
 
+	const models = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../../tools/landmark-outlines.json'), 'utf8'));
+
 	expect(Object.keys(Outlines).sort()).toEqual(files.map(([name]) => name).sort());
 
 	for (const [name, file] of files) {
-		expect([name, createHash('sha256').update(fs.readFileSync(path.join(Resources, file))).digest('hex')]).toEqual([name, Outlines[name].model]);
+		expect([name, createHash('sha256').update(fs.readFileSync(path.join(Resources, file))).digest('hex')]).toEqual([name, models[name]]);
 	}
 });
 

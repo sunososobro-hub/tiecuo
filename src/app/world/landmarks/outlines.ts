@@ -8,21 +8,15 @@ import MathUtils from "~/lib/math/MathUtils";
 // stand. Made by tools/landmark-outlines.mjs out of the models themselves; outlines.test.ts fails when a model is changed without it.
 // Bridges have none: one walks over and under them
 
-interface Outline {
-	/** sha256 of the file it was made from */
-	model: string;
-	/** Around what it covers, with room for a body: [north, east] in meters from its middle, one corner after the other */
-	rings: number[][][];
-}
-
-export const Outlines: Record<string, Outline> = require('./outlines.json');
+/** Around what each covers, with room for a body: [north, east] in meters from its middle, one corner after the other */
+export const Outlines: Record<string, number[][][]> = require('./outlines.json');
 
 export const getName = (file: string): string => file.match(/([\w-]+)\.glb/)[1];
 
 export function createSite(name: string, lat: number, lon: number): Site {
 	const {x, y: z} = MathUtils.degrees2meters(lat, lon);
 	const scale = MathUtils.getMercatorScaleFactor(lat);
-	const rings = Outlines[name].rings.map(ring => ring.map(([north, east]) => [x + north * scale, z + east * scale]));
+	const rings = Outlines[name].map(ring => ring.map(([north, east]) => [x + north * scale, z + east * scale]));
 
 	return {x, z, rings, reach: Math.max(...rings.flat().map(corner => Math.hypot(corner[0] - x, corner[1] - z)))};
 }

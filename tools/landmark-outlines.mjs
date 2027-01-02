@@ -11,10 +11,11 @@ import zlib from 'node:zlib';
 const require = createRequire(import.meta.url), file = path => new URL(`../${path}`, import.meta.url);
 const {getOutline} = require('./outline.js');
 const site = (process.argv[2] ?? 'https://dev.tiecuo.pages.dev').replace(/\/$/, '');
-const target = file('src/app/world/landmarks/outlines.json'), made = {};
+const target = file('src/app/world/landmarks/outlines.json'), made = {}, models = {};
 const hash = path => createHash('sha256').update(fs.readFileSync(file(path))).digest('hex');
 const keep = (name, path, rings) => {
-	made[name] = {model: hash(path), rings};
+	made[name] = rings;
+	models[name] = hash(path);
 	console.log(name, rings.map(ring => `${ring.length} corners`).join(', '));
 };
 
@@ -61,6 +62,8 @@ for (const {name, decks} of JSON.parse(fs.readFileSync(file('src/resources/landm
 	keep(name, path, getOutline(corners));
 }
 
-fs.writeFileSync(target, `{\n${Object.entries(made).map(([name, {model, rings}]) => (
-	`\t${JSON.stringify(name)}: {"model": "${model}", "rings": ${JSON.stringify(rings)}}`
-)).join(',\n')}\n}\n`);
+const write = (to, all) => fs.writeFileSync(to, `{\n${Object.entries(all).map(([name, value]) => `\t${JSON.stringify(name)}: ${JSON.stringify(value)}`).join(',\n')}\n}\n`);
+
+write(target, made);
+// apart from them, for the test alone: what each was made from is nothing a player downloads
+write(file('tools/landmark-outlines.json'), models);

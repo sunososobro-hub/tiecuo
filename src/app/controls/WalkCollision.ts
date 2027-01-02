@@ -1276,7 +1276,8 @@ export default class WalkCollision {
 
 		const stair = this.getStairHeight(x, z);
 
-		if (stair !== null && Math.abs(stair - feet) < FloorReach) {
+		// There is nothing below them to walk in
+		if (stair !== null && feet - stair < FloorReach) {
 			heights.push(stair);
 		}
 

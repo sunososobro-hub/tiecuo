@@ -382,6 +382,8 @@ export interface StairRules {
 	leastClimb: number;
 	/** The steps are at least so far above the highest land under them */
 	lift: number;
+	/** Where the land beside the middle is higher than that by more than this, the stairs end at it: they are narrower, down to `leastWidth` */
+	bank: number;
 	/** Foot of the sides, below the land */
 	foot: number;
 	/** Kept between the stairs and a wall; where less than `leastWidth` is left there are none */

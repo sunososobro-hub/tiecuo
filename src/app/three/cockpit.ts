@@ -7,24 +7,19 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBImage, GLBPart, GLBGeometry} from "~/app/objects/models/parseGLB";
 import weather from "~/app/world/weather/Weather";
 import {getWiperReach, turnWipers} from "~/lib/game/wipers";
-import {poseWheel, WheelMiddle} from "~/app/three/steeringWheel";
+import {poseWheel} from "~/app/three/steeringWheel";
+import {applyCockpitSockets, CarCockpit, Turning} from "~/app/vehicles/cockpitMounts";
 
 // The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes,
 // and the car's own body around it
 
+// Where the eyes are in it and what turns about what is in the model (cockpitMounts.ts, #1467)
+
 const File = 'styles/modern/realistic/vehicles/offroad_cockpit.glb';
-/** Where the driver's eyes are in the model, metres: left, up, forward. Far enough back and low enough that the dials and the wheel
- * are in view at the usual 40° (#569) */
-const Eye = new THREE.Vector3(0.36, 1.43, -0.65);
-/** Where the two wipers are hung in the model, how far they sweep up from rest, radians, and about what: out of the windshield */
-const Wipers: Record<string, InstanceType<typeof THREE.Vector3>> = {
-	wiper_l: new THREE.Vector3(0.431, 1.189, 0.624),
-	wiper_r: new THREE.Vector3(-0.194, 1.189, 0.624)
-};
+/** Its name in modelSlots.json */
+const Slot = 'cockpitCar';
+/** How far the wipers sweep up from rest, radians */
 const WiperSweep = 1.5;
-const Glass = new THREE.Vector3(0, 0.39, 0.92).normalize();
-/** The model is this wide in the car it was made for, metres */
-const MadeFor = 1.85;
 /** `eye.left` of the cars that have this inside; trucks and buses sit otherwise */
 const CarSeat = 0.38;
 /** There is a roof over it: this much of the sun comes in. 估 */
@@ -105,7 +100,7 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const inside = new THREE.Group();
 	const wheel = new THREE.Group();
 	const shell = new CarShell();
-	const wipers: any[] = [];
+	const wipers: {arm: any; axis: any}[] = [];
 	let wiping = 0;
 	let isAsked = false;
 	// its own picture over the town's, as the hands have: nearer than the town's camera sees, and nothing goes through it
@@ -121,20 +116,22 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const load = async (): Promise<void> => {
 		const model = parseGLB(await ModelLibrary.loadRemote(File));
 
+		applyCockpitSockets(CarCockpit, {...model.sockets, ...ModelLibrary.getSockets(Slot)});
+
 		for (const part of model.parts) {
 			const mesh = await createMesh(model, part);
-			const isWheel = part.node === 'steering_wheel';
+			const wiper: Turning = CarCockpit.wipers[part.node];
 
-			if (isWheel) {
-				mesh.position.copy(WheelMiddle).negate();
+			if (part.node === 'steering_wheel') {
+				mesh.position.set(...CarCockpit.steering.at).negate();
 				wheel.add(mesh);
-			} else if (Wipers[part.node]) {
+			} else if (wiper) {
 				const arm = new THREE.Group();
 
-				arm.position.copy(Wipers[part.node]);
-				mesh.position.copy(Wipers[part.node]).negate();
+				arm.position.set(...wiper.at);
+				mesh.position.set(...wiper.at).negate();
 				arm.add(mesh);
-				wipers.push(arm);
+				wipers.push({arm, axis: new THREE.Vector3(...wiper.axis)});
 				inside.add(arm);
 			} else {
 				inside.add(mesh);
@@ -167,16 +164,17 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 
 			// the eyes are where the seat is: the body stands around that
 			shell.group.position.set(-spec.eye.left, -spec.eye.up, -spec.eye.forward);
-			const across = spec.width / MadeFor;
+			const across = spec.width / CarCockpit.width;
+			const [left, up, forward] = CarCockpit.eye;
 
 			holder.rotation.y = state.heading;
 			inside.scale.x = across;
-			inside.position.set(-Eye.x * across, -Eye.y, -Eye.z);
-			poseWheel(wheel, state.steer, across, Eye);
+			inside.position.set(-left * across, -up, -forward);
+			poseWheel(wheel, state.steer, across, CarCockpit);
 			wiping = turnWipers(wiping, weather.state.rain, deltaTime);
 
-			for (const arm of wipers) {
-				arm.quaternion.setFromAxisAngle(Glass, -WiperSweep * getWiperReach(wiping));
+			for (const {arm, axis} of wipers) {
+				arm.quaternion.setFromAxisAngle(axis, -WiperSweep * getWiperReach(wiping));
 			}
 		},
 

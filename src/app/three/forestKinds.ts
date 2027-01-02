@@ -13,6 +13,28 @@ export interface TypedTile {
 	forestTypes: Uint8Array | null;
 }
 
+interface Stand {
+	kinds: Record<string, number>;
+	scale?: number;
+	/** What grows there until the trees have come, and when they cannot be had. Only trees that are fetched late have one */
+	standIn?: {kinds: Record<string, number>; scale?: number};
+}
+
+/** The trees that are not there from the start, see `loadLateTrees` */
+export interface LateTrees {
+	isHere: boolean;
+	/** One of them grows nearby */
+	want(): void;
+}
+
+/** Read when it is asked for: many tests have no config */
+const getStands = (): Record<string, Stand> => config.woods.stands;
+
+/** The kinds that are fetched when a wood of them is near */
+export function getLateKinds(): string[] {
+	return Object.values(getStands()).filter(({standIn}) => standIn).flatMap(({kinds}) => Object.keys(kinds));
+}
+
 /** A wood high up changes little by little: one answer for so many meters of height */
 const HeightStep = 25;
 /** partmoor asks for a place some meters off, so that two woods do not meet in a straight line: that may lie on a tile that is not there yet */
@@ -22,20 +44,27 @@ const Around = [[0, 0], [Beside, 0], [-Beside, 0], [0, Beside], [0, -Beside]];
 /**
  * Which plants stand for the trees of a wood (mapmoor#141): mapmoor says which trees grow in a wood of this type at this height,
  * `woods.stands` of config.json which models they are. null where nobody says what wood it is: then the height alone decides, in partmoor
+ * @param late without it every tree is there
  */
-export function getForestMix(type: number, height: number): ForestMix | null {
+export function getForestMix(type: number, height: number, late?: LateTrees): ForestMix | null {
 	const stands = getMapmoor().getForestStands(type, height);
 
 	if (!stands) {
 		return null;
 	}
 
-	const all: Record<string, {kinds: Record<string, number>; scale?: number}> = config.woods.stands;
+	const all = getStands();
 	const kinds: Record<string, number> = {};
 	let scale = 0;
 
 	for (const [stand, share] of Object.entries(stands)) {
-		const {kinds: models, scale: size = 1} = all[stand] ?? all.broadleaved;
+		const real = all[stand] ?? all.broadleaved;
+		const isMissing = late && !late.isHere && !!real.standIn;
+		const {kinds: models, scale: size = 1} = isMissing ? real.standIn : real;
+		if (isMissing) {
+			late.want();
+		}
+
 		const sum = Object.values(models).reduce((a, b) => a + b, 0);
 
 		for (const [kind, weight] of Object.entries(models)) {
@@ -50,7 +79,7 @@ export function getForestMix(type: number, height: number): ForestMix | null {
 
 /** `getForestMix` of a place, for `createForestAround`. Asked for every tree, so the answers are kept */
 export function createForestMix(
-	getTile: (x: number, z: number) => TypedTile | undefined, tileSize: number
+	getTile: (x: number, z: number) => TypedTile | undefined, tileSize: number, late?: LateTrees
 ): (x: number, z: number, height: number) => ForestMix | null {
 	const known: Map<number, ForestMix | null> = new Map();
 
@@ -69,10 +98,10 @@ export function createForestMix(
 		}
 
 		const step = Math.max(0, Math.round(height / HeightStep));
-		const key = type * 1000 + step;
+		const key = (type * 1000 + step) * 2 + (late?.isHere ? 1 : 0);
 
 		if (!known.has(key)) {
-			known.set(key, getForestMix(type, step * HeightStep));
+			known.set(key, getForestMix(type, step * HeightStep, late));
 		}
 
 		return known.get(key);

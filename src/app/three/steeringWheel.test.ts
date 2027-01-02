@@ -2,22 +2,27 @@ jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
 import * as fs from 'fs';
 import * as THREE from 'three/webgpu';
 import parseGLB from "~/app/objects/models/parseGLB";
-import {poseWheel, WheelAxis, WheelMiddle} from "~/app/three/steeringWheel";
+import {poseWheel} from "~/app/three/steeringWheel";
+import {applyCockpitSockets, CarCockpit} from "~/app/vehicles/cockpitMounts";
 
-const Eye = new THREE.Vector3(0.36, 1.43, -0.65);
+const file = parseGLB(new Uint8Array(fs.readFileSync('src/resources/library/offroad_cockpit.glb')).buffer);
+
+applyCockpitSockets(CarCockpit, file.sockets);
+
+const WheelMiddle = new THREE.Vector3(...CarCockpit.steering.at);
+const WheelAxis = new THREE.Vector3(...CarCockpit.steering.axis);
 const Locks = [-1, -0.5, 0, 0.5, 1];
 
 type Point = InstanceType<typeof THREE.Vector3>;
 
 /** The wheel of the bundled copy, its middle at 0, as cockpit.ts hangs it */
 function readWheel(): Point[] {
-	const model = parseGLB(new Uint8Array(fs.readFileSync('src/resources/library/offroad_cockpit.glb')).buffer);
 	const points: Point[] = [];
 
-	for (const {node, start, count} of model.parts) {
+	for (const {node, start, count} of file.parts) {
 		if (node === 'steering_wheel') {
-			for (const i of model.indices.slice(start, start + count)) {
-				points.push(new THREE.Vector3().fromArray(model.position, i * 3).sub(WheelMiddle));
+			for (const i of file.indices.slice(start, start + count)) {
+				points.push(new THREE.Vector3().fromArray(file.position, i * 3).sub(WheelMiddle));
 			}
 		}
 	}
@@ -33,7 +38,7 @@ const rim = wheel.filter(p => p.clone().addScaledVector(WheelAxis, -p.dot(WheelA
 function pose(steer: number, across: number): {points: Point[]; middle: Point} {
 	const group = new THREE.Object3D();
 
-	poseWheel(group, steer, across, Eye);
+	poseWheel(group, steer, across, CarCockpit);
 	group.updateMatrixWorld(true);
 
 	return {points: rim.map(p => p.clone().applyMatrix4(group.matrixWorld)), middle: group.position.clone()};
@@ -72,7 +77,7 @@ test('steering to the right takes the top of the rim to the right', () => {
 	const top = new THREE.Vector3(0, 0.8829, 0.4695).multiplyScalar(0.19);
 	const group = new THREE.Object3D();
 	const turned = (steer: number): Point => {
-		poseWheel(group, steer, 1, Eye);
+		poseWheel(group, steer, 1, CarCockpit);
 
 		return top.clone().applyQuaternion(group.quaternion);
 	};

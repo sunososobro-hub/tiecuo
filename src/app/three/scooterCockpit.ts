@@ -12,34 +12,32 @@ import {takeParts} from "~/app/world/street/motorcycleModel";
 import {getBarTurn, getHorizon} from "~/app/vehicles/driveFeel";
 import {getSpeedDigits} from "~/app/vehicles/dials";
 import {MotoPaints} from "~/lib/game/traffic";
+import {applyCockpitSockets, BikeCockpit} from "~/app/vehicles/cockpitMounts";
 
 // The front of the motorcycle or the scooter and the rider's hands, seen through one's own eyes (#321): two library models, hung around the eyes.
-// The library has one front for both: it is the motorcycle's (#1335)
+// The library has one front for both: it is the motorcycle's (#1335). Where the eyes are in it and what it steers about is in the model (cockpitMounts.ts, #1467)
 
 const Front = 'styles/modern/realistic/vehicles/moto_cockpit.glb';
+/** Its name in modelSlots.json */
+const Slot = 'cockpitScooter';
 const Hands = 'styles/modern/realistic/characters/hands_glove_ride.glb';
 /** The hands of one of the dead (#794), in the same place */
 const DeadHands = 'styles/modern/realistic/characters/hands_zombie_ride.glb';
 /** What turns with the handlebar, about the steering axis */
 const Steered = ['handlebar', 'hand_l', 'hand_r'];
-/** That axis in the models, metres, where the file does not say it: a point of it, and one below */
-const UprightAxis = [[0, 0.93, 0.5], [0, 0, 0.5]];
-/** The bar of the revs: in the file it is as long as this share of the scale */
+/** The bar of the revs: how long it is in the file is its share of the whole scale */
 const Tach = 'tach_bar';
-const TachInFile = 0.11;
 /** The speed: one picture with 0 to 9 and an empty place side by side */
 const Digits = ['digit_100', 'digit_10', 'digit_1'];
 const Cells = 11;
 const Blank = 10;
-/** 估：the glass of the mirrors looks at the road close behind: turned up by this much the horizon is in it. And it is round, metres of its middle and half its height */
-const Mirror = {up: 0.22, round: 0.22, middle: 1.0333, half: 0.034};
-/** Where the eyes are in the models, metres: up, forward. Lower and farther back than a rider's really are, or the hands are under the picture */
-const Eye = {up: 1.32, forward: -0.36};
+/** 估：the glass of the mirrors looks at the road close behind: turned up by this much the horizon is in it. And it is round: so much more for each metre above its middle */
+const Mirror = {up: 0.22, round: 0.22 / 0.034};
 /** A phone held sideways is very wide and shows less from top to bottom: the eyes a little lower, or the hands are cut off */
 const WideAspect = 1.9;
-const WideUp = 1.27;
+const WideDown = 0.05;
 /** An upright phone sees little to the sides: from farther back both hands are in it */
-const UprightForward = -0.8;
+const UprightBack = 0.44;
 /** How far the handlebar of the scooter turns at full lock, radians */
 const BarTurn = 0.3;
 /** 估：how far the engine shakes the front, metres, and how fast, radians a second */
@@ -56,11 +54,16 @@ export function getRiderTilt({ride, isThirdPerson}: ControlsSystem): number {
 	return ride && !isStill.matches ? getHorizon(ride.spec, ride.state.lean ?? 0, isThirdPerson) : 0;
 }
 
-/** What is behind, without drawing it again: the sky, the dark line of the land, the road, in the colors they have right now */
-function createMirror({sky}: ThreeContext): any {
+/**
+ * What is behind, without drawing it again: the sky, the dark line of the land, the road, in the colors they have right now
+ * @param position the corners of the glass
+ */
+function createMirror({sky}: ThreeContext, position: Float32Array): any {
+	const heights = position.filter((_, i) => i % 3 === 1);
+	const middle = (Math.min(...heights) + Math.max(...heights)) / 2;
 	const material = new THREE.MeshBasicNodeMaterial({side: THREE.DoubleSide});
 	const back = vec4(reflect(positionViewDirection.negate(), normalView), 0).mul(cameraViewMatrix).y;
-	const height = back.add(Mirror.up).add(positionGeometry.y.sub(Mirror.middle).div(Mirror.half).mul(Mirror.round)).toVar();
+	const height = back.add(Mirror.up).add(positionGeometry.y.sub(middle).mul(Mirror.round)).toVar();
 	const above = mix(sky.horizon, sky.zenith, height.max(0).sqrt());
 	const land = sky.horizon.mul(vec3(0.07, 0.09, 0.05));
 	// the road is lighter far off, where it is seen flat
@@ -97,10 +100,13 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const load = async (): Promise<void> => {
 		const files = [Front, Menu.mode === 'infect' ? DeadHands : Hands];
 		const models = await Promise.all(files.map(async file => parseGLB(await ModelLibrary.loadRemote(file))));
-		const [top, bottom] = models[0].sockets.steer_axis ?? UprightAxis;
 
-		bar.position.set(...top as [number, number, number]);
-		steering.copy(bar.position).sub(new THREE.Vector3(...bottom as [number, number, number])).normalize();
+		applyCockpitSockets(BikeCockpit, {...models[0].sockets, ...ModelLibrary.getSockets(Slot)});
+
+		const {at, axis} = BikeCockpit.steering;
+
+		bar.position.set(...at);
+		steering.set(...axis);
 		inside.add(bar);
 
 		for (const [i, model] of models.entries()) {
@@ -110,7 +116,7 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 			for (const part of model.parts) {
 				const isSteered = Steered.includes(part.node);
 				const isDial = part.node === Tach || Digits.includes(part.node);
-				const pivot = (isSteered ? top : isDial ? part.pivot : [0, 0, 0]) as [number, number, number];
+				const pivot = (isSteered ? at : isDial ? part.pivot : [0, 0, 0]) as [number, number, number];
 				const own = takeParts(model, [part], pivot);
 				const mesh = await createMesh(own, own.parts[0], known);
 
@@ -126,13 +132,14 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 				}
 
 				if (part.name === 'mirror') {
-					mesh.material = createMirror(context);
+					mesh.material = createMirror(context, own.position);
 				} else if (part.name === 'paint') {
 					painted.push({look: mesh.material, own: new THREE.Color(...part.material.color.slice(0, 3))});
 				}
 
 				if (isDial) {
 					mesh.position.set(...pivot);
+					mesh.userData.length = part.stretch[0];
 					dials.set(part.node, mesh);
 				}
 
@@ -234,17 +241,19 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 			}
 
 			if (dials.has(Tach)) {
-				dials.get(Tach).scale.x = Math.max(0.01, revs) / TachInFile;
+				const needle = dials.get(Tach);
+
+				needle.scale.x = Math.max(0.01, revs) / needle.userData.length;
 				showSpeed(pose.speed);
 			}
 
-			const forward = context.camera.aspect < 1 ? UprightForward : Eye.forward;
-
-			const up = context.camera.aspect > WideAspect ? WideUp : Eye.up;
+			const [left, eyeUp, eyeForward] = BikeCockpit.eye;
+			const forward = eyeForward - (context.camera.aspect < 1 ? UprightBack : 0);
+			const up = eyeUp - (context.camera.aspect > WideAspect ? WideDown : 0);
 
 			time += deltaTime || 0;
 			holder.rotation.set(0, pose.heading, getRiderTilt(controls));
-			inside.position.set(0, -up, -forward);
+			inside.position.set(-left, -up, -forward);
 
 			if (!isStill.matches && !ride.isStalled) {
 				inside.position.y += Math.sin(time * ShakeSpeed) * Shake;

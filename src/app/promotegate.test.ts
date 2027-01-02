@@ -1,4 +1,4 @@
-// The rule of the gate before main (tools/promotegate.mjs, issue #993)
+// What counts as worse than the day before (tools/promotegate.mjs, issue #993)
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -11,13 +11,12 @@ interface Look {
 
 interface Verdict {
 	worse: string[];
-	accepted: string[];
 	check(measure: string, live: number, next: number, allowed?: number, slack?: number): void;
 }
 
 const {AllowedEnter, createVerdict, findSwaps, judgePictures, judgeShots, pairEnters, pairTimes, pictureSize, weigh, withBeside}: {
 	AllowedEnter: {share: number; seconds: number};
-	createVerdict(accepted?: object): Verdict;
+	createVerdict(): Verdict;
 	pairEnters(live: number[], next: number[]): {live: number; next: number};
 	findSwaps(live: object, next: object): string[][];
 	judgePictures(verdict: Verdict, name: string, live: Look, next: Look): void;
@@ -42,22 +41,11 @@ test('the same and up to a tenth more than live pass, more is named', () => {
 	expect(verdict.worse).toEqual(['a: 100 -> 112 (+12.0%)', 'b: 0 -> 5 (+5)']);
 });
 
-test('what was not measured holds the promotion', () => {
-	const verdict = createVerdict({a: {most: 100, why: '#1'}});
+test('what was not measured is worse', () => {
+	const verdict = createVerdict();
 
 	verdict.check('a', 100, NaN);
 	expect(verdict.worse).toEqual(['a: not measured']);
-});
-
-test('an accepted cost passes up to its number, and only with a reason', () => {
-	const verdict = createVerdict({a: {most: 130, why: '#1'}, b: {most: 130}});
-
-	verdict.check('a', 100, 125);
-	expect(verdict.worse).toEqual([]);
-	expect(verdict.accepted).toHaveLength(1);
-	verdict.check('a', 100, 131);
-	verdict.check('b', 100, 125);
-	expect(verdict.worse).toHaveLength(2);
 });
 
 test('a swap is another file under a name both versions use', () => {
@@ -125,14 +113,6 @@ test('time is compared round by round, so a slow spell of the machine counts for
 	const rounds = (...times: number[]): object[] => times.map(all => ({drawn: [{all}, {all}, {all}]}));
 
 	expect(pairTimes(rounds(100, 200, 100), rounds(105, 210, 105), 'drawn', 'all').ratios.map(ratio => +ratio.toFixed(2))).toEqual([1.05, 1.05, 1.05]);
-});
-
-test('every accepted cost says why', () => {
-	const accepted: Record<string, {most?: number; why?: string}> = JSON.parse(fs.readFileSync(path.join(__dirname, '../../tools/promotegate-accept.json'), 'utf8'));
-
-	for (const one of Object.values(accepted)) {
-		expect(one.why).toMatch(/#\d+/);
-	}
 });
 
 test('the way in is red only when slower by more than a tenth and more than half a second', () => {

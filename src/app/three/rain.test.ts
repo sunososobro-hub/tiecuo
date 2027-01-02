@@ -4,8 +4,8 @@ import SceneSystem from '~/app/systems/SceneSystem';
 import createRain from './rain';
 
 // both names lead to the same file here, so both are the same
-jest.mock('three/webgpu', () => ({MathUtils: {smoothstep: (x: number, a: number, b: number): number => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a)}}));
-jest.mock('three/tsl', () => ({MathUtils: {smoothstep: (x: number, a: number, b: number): number => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a)}}));
+jest.mock('three/webgpu', () => ({MathUtils: {smoothstep: (x: number, a: number, b: number): number => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a)}}), {virtual: true});
+jest.mock('three/tsl', () => ({MathUtils: {smoothstep: (x: number, a: number, b: number): number => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a)}}), {virtual: true});
 jest.mock('~/app/systems/ControlsSystem', () => ({__esModule: true, default: class {}}));
 jest.mock('~/app/systems/SceneSystem', () => ({__esModule: true, default: class {}}));
 jest.mock('~/app/three/engineChoice', () => ({isPhone: (): boolean => false}));

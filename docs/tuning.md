@@ -291,7 +291,7 @@
 
 | 名字 | 做什麼 | 現在 |
 |---|---|---|
-| `on` | 總開關。`false`：著色器跟沒有這張單時一樣 | `true` |
+| `on` | 總開關。`false`：畫面跟沒有這一層時一樣 | `true` |
 | `walls.on` | 牆的潮濕舊色（partmoor `concreteWall` 的 `damp`） | `true` |
 | `walls.sunSide` | 太陽大多在哪一邊，[北, 東] | `[-1, 0]`，南邊 |
 | `walls.sea` `quay` `retaining` `ditch` | 海堤、碼頭牆、擋土牆、水溝壁。`damp` 多潮（0～1）、`strength` 看得出幾成（0～1，0 不進著色器）、`light` 乾淨時的亮度倍率 | 見設定檔 |

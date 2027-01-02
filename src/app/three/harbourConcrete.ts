@@ -111,11 +111,12 @@ export function getHarbourFloor(
 		ring: phone ? 0 : quay.ring, salt: phone ? 0 : quay.salt, patch: phone ? 0 : quay.patch,
 		seam: phone ? 0 : quay.seam, open: phone ? 0 : quay.seam
 	});
-	const toned = tone ? tone.color.mul(tone.seen) : 1;
+	// not a word more in the shader without it
+	const toned = (light: any): any => tone ? light.mul(tone.color).mul(tone.seen) : light;
 	const sunny = close ? mix(1, close.lit, near.sunlit.mul(SunShare)) : 1;
 
 	return {
-		color: picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color).mul(sunny).mul(toned),
+		color: toned(picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color).mul(sunny)),
 		roughness,
 		bump: picture.bump.mul(quay.normal).mul(water.oneMinus()).sub(slope)
 	};
@@ -146,8 +147,10 @@ export function getHarbourWall(
 		...aged.look
 	});
 
+	const clean = picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color);
+
 	return {
-		color: picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color).mul(tone ? tone.color : 1).mul(aged.light),
+		color: tone ? clean.mul(tone.color).mul(aged.light) : clean,
 		roughness,
 		bump: picture.bump.mul(MaterialScale.quay.normal).sub(slope)
 	};

@@ -20,7 +20,7 @@ import Vec3 from "~/lib/math/Vec3";
 import MathUtils from "~/lib/math/MathUtils";
 import {getShopTile, readShopSites, ShopSite} from "~/lib/game/ownPlaces";
 import {getShopModel, ShopKinds, ShopOrder} from "~/lib/game/shopKinds";
-import {findShopSpot, Rect, toLocal} from "~/lib/game/shopPlacing";
+import {findShopSpot, Rect} from "~/lib/game/shopPlacing";
 import {unpackRoads} from "~/lib/game/traffic";
 import {HouseNearDistance} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 

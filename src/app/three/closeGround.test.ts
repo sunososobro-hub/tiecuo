@@ -1,6 +1,6 @@
 import {readdirSync, readFileSync} from 'node:fs';
 import '../../../partmoor/look/concrete.js';
-import {getCloseGround, getCloseLand, getLook, getOpenRecipes} from './closeGround';
+import {getCloseGround, getCloseLand, getConcreteLook, getLook, getOpenRecipes} from './closeGround';
 import {CloseRecipe, GroundMaterials} from './groundCatalog';
 import config from "~/resources/config.json";
 
@@ -20,7 +20,7 @@ describe('the ground near the camera (#1420)', () => {
 			expect(used.filter(({close}) => close.recipe === recipe).flatMap(({close: {look}}) => typeof look === 'string' ? [look] : Object.values(look)).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '沙地', '灌木叢地面', '農田（甲）', '農田（乙）', '農田（丙）', '鐵道道碴', '泥土路', '沙土路', '碎石', '底層地面（土和草）', '樹林地面']);
+		expect(used.map(({name}) => name)).toEqual(['柏油', '水泥', '路磚', '石塊路', '工地土', '沙地', '灌木叢地面', '農田（甲）', '農田（乙）', '農田（丙）', '鐵道道碴', '泥土路', '沙土路', '碎石', '底層地面（土和草）', '樹林地面']);
 	});
 
 	it('has a look for each texture where they differ, and for no other', () => {
@@ -33,7 +33,7 @@ describe('the ground near the camera (#1420)', () => {
 		const known: Record<CloseRecipe, object> = {
 			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL,
 			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0, bumps: 0, soak: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, bumps: 0, soak: 0},
-			sand: {...Partmoor.SAND, bumps: 0, soak: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: [], soak: 0}
+			sand: {...Partmoor.SAND, bumps: 0, soak: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: [], soak: 0}, concrete: Partmoor.CONCRETE.close
 		};
 
 		for (const recipe of recipes) {
@@ -79,6 +79,20 @@ describe('the ground near the camera (#1420)', () => {
 				expect(isAllWet(soak)).toBe(false);
 			}
 		}
+	});
+
+	it('gives concrete its grains only: joints, broken edges and cracks would lie across those that are drawn already (#1464)', () => {
+		(global as any).location = {search: ''};
+
+		for (const look of [getLook('concrete', 'yard', true), getConcreteLook('ditch'), getConcreteLook('quay')]) {
+			const {gap, chip, step, corner, crack, seamCracks} = look as Record<string, unknown>;
+
+			expect([gap, chip, step, corner, crack, seamCracks]).toEqual([0, 0, 0, 0, 0, 0]);
+		}
+
+		(global as any).location = {search: '?closeground=0'};
+		expect(getConcreteLook('ditch')).toBeNull();
+		delete (global as any).location;
 	});
 
 	it('can be switched one by one, by the config and in the address', () => {

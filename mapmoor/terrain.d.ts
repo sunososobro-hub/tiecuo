@@ -14,10 +14,14 @@ export interface HeightSourceOptions {
 	/** Name of the browser store that keeps downloaded pieces */
 	cacheName?: string;
 	timeoutMs?: number;
+	/** Move our own heights one pixel east and north, to where the map has them. Off unless asked for */
+	alignToMap?: boolean;
 }
 export declare function createHeightSource(options: HeightSourceOptions): {fetchHeights: FetchHeights};
 /** NaN where the file has nothing */
 export declare function decodeHeightTile(data: ArrayBuffer): Float32Array;
+/** Our own heights moved one pixel east and north; a new array */
+export declare function alignToMap(heights: Float32Array): Float32Array;
 
 export interface TerrariumOptions {
 	/** Address up to the zoom: `<endpoint>/<zoom>/<x>/<y>.png` */

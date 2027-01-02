@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "8720d595d2f62c2d",
+  "build": "aafe5f514970a615",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -15,6 +15,7 @@
     "SnowDefaults",
     "Surfaces",
     "adjustRules",
+    "alignToMap",
     "apronRule",
     "build",
     "buildBridgeDecks",
@@ -213,9 +214,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 821809,
-      "gzip": 285299,
-      "sha256": "dfefceb66bd933978f25dc85e61ab5c5a8c751d2368c9e2ac73a0d054b8cf47f"
+      "bytes": 822099,
+      "gzip": 285397,
+      "sha256": "10c7c42fbf6f9bc3fa53c4ace5b44c899438a72758e5bb58102d8e4d8daf8366"
     },
     "loader.js": {
       "bytes": 10016,
@@ -233,9 +234,9 @@
       "sha256": "a8bc5e060c6329a7c363ecec96fde56a85d07060fbd55176cc047acc42aecbdf"
     },
     "terrain.d.ts": {
-      "bytes": 5830,
-      "gzip": 2045,
-      "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
+      "bytes": 6096,
+      "gzip": 2125,
+      "sha256": "08e4ad681cd6bb04687be40e01dce36040e9626c878325c0bc53cdcabf66afd3"
     },
     "roads.d.ts": {
       "bytes": 40079,

@@ -23,6 +23,7 @@
 | `tile3d/taiwan/buildingValues` | 建物的顏色表、材質代號對哪張貼圖、零件屋和招牌的尺寸、一定排店面的街 |
 | `tile3d/taiwan/houseRecipes`、`shopSigns`、`scooterColors` | 零件屋用哪些模型零件、自製店名和招牌顏色、機車漆色 |
 | `tile3d/materialNumbers`、`shoreNumbers`、`groundMaterials`、`textures` | 材質代號對哪張貼圖；著色器要在 mapmoor 載完前就用的記號 |
+| `tile3d/villageRoads` | 村落路的接線：`config.json` 的 `villageRoads`、行政區類型、擋土牆用哪種水泥 |
 | `earthworks/grid`、`coast` | 同樣是載完前就要用的數字，`mapmoor.test.ts` 比對 |
 | `tile3d/armourOnTile` | 消波塊的模型、數值和數量 |
 | `tile3d/shoreGravel` | 海邊礫石的高度條件（規則在 mapmoor，高度和哪裡是海只有遊戲知道） |

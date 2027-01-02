@@ -10,17 +10,19 @@ import {canConnect, dot, Found, getShared, getTaken, Half, join, Layout, LeastFl
 // it, and both sides of that are cut in the same way. Pure rules, as in blockPlan.ts
 
 /** Meters, like everything that follows but the areas: across the hall with the steps along one wall, the least and a wide one */
-const HallWidths = [StairWidth + Landing + 0.6, StairWidth + Landing + 1.5];
+const HallWidths = [StairWidth + Landing + 0.75, StairWidth + Landing + 1.5];
 /** And from the front door to its far end: the door opens, one comes to the foot of the steps, and off them above */
 const FootAt = 1.9 + Landing + 0.1;
-const HallDepth = FootAt + StairRun + Landing + 0.15;
+const HallDepth = FootAt + StairRun + Landing + 0.3;
 /** The same where the steps go along the wall across from the door */
-const AcrossWidth = StairRun + 2 * Landing + 0.5;
-const AcrossDepth = 1.9 + Landing + StairWidth + 0.2;
+const AcrossWidth = StairRun + 2 * Landing + 0.6;
+const AcrossDepth = 1.9 + Landing + StairWidth + 0.35;
 /** Such a hall does not go on to the far wall of a house deeper than this */
 const MostAcross = 8.5;
 /** And the other kind is a corridor by itself up to this depth */
 const MostThrough = 18;
+/** The way past the steps is wider than a landing by this much, and the wall behind them no farther off: one could get in there */
+const [Passing, Behind] = [0.25, 0.36];
 /** Square meters of the hall: more is a waste, as beside a slanting wall */
 const MostHall = 48;
 /** What is left beside the hall is no narrower than this, or the hall takes it in, up to so much */
@@ -512,8 +514,12 @@ function cutHall(
 
 	const landing = Landing * unit;
 	const steps = getStrip(flight, -landing, flight.run + landing, -flight.width / 2, flight.width / 2 + landing);
+	const past = getStrip(flight, 0, flight.run, -flight.width / 2, flight.width / 2 + landing + Passing * unit);
+	const isAtWall = [0, 0.5, 1].every(share => getReach(hall, [
+		flight.x + flight.upX * flight.run * share, flight.z + flight.upZ * flight.run * share
+	], [-flight.openX, -flight.openZ]) < flight.width / 2 + Behind * unit);
 
-	return isFree(steps, hall) && (!door || (
+	return isAtWall && isFree(steps, hall) && isFree(past, hall) && (!door || (
 		!overlaps(steps, getEntrance(door, unit)) && isInRing(door.x + door.inX * unit, door.z + door.inZ * unit, getCorners(hall))
 	)) ? {hall, parts} : null;
 }

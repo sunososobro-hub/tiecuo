@@ -532,6 +532,17 @@ interface PartmoorDrivePad {
 	destroy(): void;
 }
 
+/** partmoor's `device`: what the browser tells; what it keeps to itself is undefined */
+interface PartmoorDeviceFacts {
+	/** A finger is the main pointer */
+	isPhone: boolean;
+	/** Gigabytes, at the most 8 */
+	memory?: number;
+	cores?: number;
+	/** Side of the largest picture the graphics card takes */
+	largestPicture?: number;
+}
+
 declare const Partmoor: {
 	/** How far the last start got (`startlog`), see app/startRecord.ts */
 	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
@@ -545,6 +556,9 @@ declare const Partmoor: {
 		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
 	};
 	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
+	/** What this device can take (`device`), see app/device.ts */
+	classifyDevice(facts: PartmoorDeviceFacts, options?: {memory?: number; cores?: number; picture?: number}): 'weak' | 'medium' | 'computer';
+	readDevice(options?: {memory?: number}): PartmoorDeviceFacts;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;

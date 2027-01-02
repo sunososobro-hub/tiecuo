@@ -84,7 +84,7 @@ export interface Area {
 
 /** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
 export const AreaNames = [
-	'summit', 'street', 'river', 'harbor', 'yuelao',
+	'summit', 'street', 'river', 'harbor', 'altars',
 	// the trail up the mountain, and the two great figures in its cliffs
 	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs'
 ];

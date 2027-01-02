@@ -50,8 +50,11 @@ describe('plants', () => {
 		expect(plants.conifers).toContain(kinds[1]);
 
 		for (const [name, like] of Object.entries(plants.farLike)) {
-			expect([name, like].map(getPlantGroup)).toEqual(['tree', 'tree']);
-			expect(getPlantKinds('tree')).toEqual(expect.arrayContaining([name, like]));
+			const sources = (PlantSources as PlantSource[]).filter(source => getPlantKinds(source).includes(name));
+
+			expect(getPlantGroup(like)).toBe(getPlantGroup(name));
+			expect(sources).toHaveLength(1);
+			expect(getPlantKinds(sources[0])).toContain(like);
 			expect(plants.farLike[like]).toBeUndefined();
 		}
 	});

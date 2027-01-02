@@ -26,8 +26,8 @@ const LandReach = 260;
 const WidestShadow = 260;
 /** Rock lies on the ground: only what is close by throws a shadow one can see */
 const WidestRockShadow = 60;
-/** The same for the trees of yards: their nearest models end before that */
-const WidestYardShadow = 130;
+/** Trees are higher: the nearest shadow map shows them from a low flight too */
+const WidestYardShadow = 450;
 /** How far the wind bends the tips of long grass and shrubs. Meters */
 const Sway = 0.06;
 const RetryAfter = 20000;

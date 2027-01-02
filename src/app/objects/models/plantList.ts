@@ -20,10 +20,12 @@ export default {
 	/** What the map calls a conifer, beside a road or a house (`conifer` there): cedars are for the hills */
 	conifers: ['garden/court_tree'],
 	/**
-	 * From the last distance on, and for its shadow, a tree on the left is drawn as the one on the right, as high as itself: a kind more on the
+	 * From the last distance on, and for its shadow, a plant on the left is drawn as the one on the right, as high as itself: a kind more on the
 	 * streets is then two draws more and not nine
 	 */
 	farLike: {
+		// 60 m away they are a few pixels high
+		'forest/fern_clump': 'forest/weed_flower',
 		'garden/tree_round_tall': 'forest/street_tree',
 		'garden/court_tree': 'forest/cryptomeria_b'
 	} as Record<string, string>,

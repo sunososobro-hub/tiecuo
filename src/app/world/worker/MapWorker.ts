@@ -5,6 +5,7 @@ import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import type {StreetOptions} from "../../../../mapmoor/roads";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -26,6 +27,7 @@ export interface TileRequestParams {
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 	streetTrees: StreetTreeRules;
+	drainCovers: StreetOptions['drainCovers'];
 	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
 	filledWoods: boolean;
 	/** What kind of wood grows where (`filledWoods.ts`) */

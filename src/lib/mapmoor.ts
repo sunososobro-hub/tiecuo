@@ -24,7 +24,7 @@ export const MapmoorNeeds = [
 	'createSeaWalls', 'getSeaWallTypes',
 	'createDitches', 'digDitches', 'createRoadBarriers', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
-	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
+	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'getDrainCoverDefaults', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
 	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',

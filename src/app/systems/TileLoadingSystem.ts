@@ -164,6 +164,7 @@ export default class TileLoadingSystem extends System {
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
+			drainCovers: config.drainCovers,
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			fittings: getFittingRules(location.search),

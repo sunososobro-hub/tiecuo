@@ -7,8 +7,14 @@ interface Lap {
 
 import * as fs from 'fs';
 
-const {compare, findGrowth, findOverCap, judgeDownload, MostMemory, Parts, pickParts}: {
+interface Measured {
+	now: Record<string, Record<string, number>>;
+	faults: Record<string, string | null>;
+}
+
+const {compare, findGrowth, findOverCap, judge, judgeDownload, MostMemory, Parts, pickParts}: {
 	compare(base: object, now: object): string[];
+	judge(before: Measured, next: Measured, parts: string[]): {worse: string[]; known: string[]};
 	findGrowth(laps: Lap[]): string | null;
 	findOverCap(where: 'bundled' | 'online', kinds: Lap): string | null;
 	judgeDownload(limits: Record<string, number>, next: Record<string, number>, before: Record<string, number>): {worse: string[]; known: string[]};
@@ -66,6 +72,17 @@ test('the parts that CI runs side by side leave nothing of the base out (#1104)'
 	expect(pickParts('memory')).toEqual(['walk', 'online']);
 	expect(pickParts('views')).toEqual(['views']);
 	expect(() => pickParts('wlak')).toThrow('wlak');
+});
+
+test('a release is held by what it makes worse, not by what the version before had too (#1466)', () => {
+	const at = (programs: number, faults: Measured['faults'] = {}): Measured => ({now: {street: {programs}, air: {}, far: {}, ground: {}, download: {}}, faults});
+
+	expect(judge(at(40), at(40), ['views'])).toEqual({worse: [], known: []});
+	expect(judge(at(36), at(40), ['views']).worse).toEqual(['street programs: 36 -> 40 (+4, +11.1%)']);
+	expect(judge(at(40, {growth: null}), at(40, {growth: 'grows'}), ['views'])).toEqual({worse: ['grows'], known: []});
+	expect(judge(at(40, {growth: 'grew'}), at(40, {growth: 'grows'}), ['views'])).toEqual({worse: [], known: ['grows']});
+	// the most memory of a phone stands, whoever used it up
+	expect(judge(at(40, {online: 'over'}), at(40, {online: 'over'}), ['views'])).toEqual({worse: ['over'], known: []});
 });
 
 const limits = {codeKB: 1809, assetsKB: 105852};

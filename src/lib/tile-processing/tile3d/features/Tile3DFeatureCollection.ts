@@ -33,6 +33,8 @@ export default interface Tile3DFeatureCollection {
 	trenches?: Float32Array;
 	/** Meters from the land to the bed, for each triangle of `trenches` */
 	trenchDepths?: Float32Array;
+	/** Height of the bed at each corner of `trenches`, map units as the land is drawn. NaN: as deep as `trenchDepths` says. Null without canals */
+	trenchBeds?: Float32Array | null;
 	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */
 	water?: Uint8Array;
 	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */

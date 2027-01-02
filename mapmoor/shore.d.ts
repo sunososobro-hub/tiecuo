@@ -72,6 +72,41 @@ export interface WaterFlow {
 	getBuffer(position: ArrayLike<number>): Int8Array;
 }
 
+/** How high the water of canals stands (#214) */
+export interface WaterLevels {
+	/** At a place in the tile, in meters; null away from the water */
+	getAt(x: number, z: number): number | null;
+}
+
+/** Meters */
+export interface WaterLevelRules {
+	/** From the lower bank down to the water: `depth` less `waterDepth` of the ditch */
+	drop: number;
+	/** So far below the lower bank at most */
+	most: number;
+	/** The bank is measured so far beyond the edge of the water */
+	beside: number;
+	/** A height every so many meters along */
+	step: number;
+	/** The water is no higher than anywhere upstream up to here; farther off that counts less and less, until `reach` */
+	level: number;
+	reach: number;
+	/** Where one runs into another it comes down to that one by so much for each meter */
+	ease: number;
+}
+export declare function getWaterLevelDefaults(): WaterLevelRules;
+/**
+ * Level from bank to bank, and never up the way it runs as far as the rules see. `lines`: those with such water of this tile and of the eight around it,
+ * moved to where they lie (`FlowLine`, each piece as its tile has it): then two tiles find the same where they meet. `getHeights`: in meters, of the land
+ * without what is built into it, which only its own tile knows. null where there is none on the tile or close by
+ */
+export declare function createWaterLevels(options: {
+	lines: Pick<FlowLine, 'points' | 'halfWidth'>[];
+	getHeights: GetHeights;
+	scale: number;
+	rules?: Partial<WaterLevelRules>;
+}): Promise<WaterLevels | null>;
+
 /** Lies on the ground: y is 0 and counts from there */
 export interface ShoreGround extends FarGround {
 	type: 'projected';
@@ -199,6 +234,8 @@ export interface DitchSizes {
 	pipe: number;
 	/** What the sides and the bed are made of: says which mark the V has, `trenchWall` or `trenchEarth` */
 	look: 'concrete' | 'earth';
+	/** The water stands as high as `levels` of `digDitches` says and the walls go down to it (#214). false (the default), or without `levels`: as deep below the land everywhere */
+	hasLevel: boolean;
 }
 
 export interface DugDitches {
@@ -210,6 +247,11 @@ export interface DugDitches {
 	opening: Float32Array;
 	/** Meters from the land to the bed, one for each triangle of `opening` */
 	depths: Float32Array;
+	/**
+	 * Only with `levels`: height of the bed at each corner of `opening`, in meters as `getGround` has the land. NaN where `hasLevel` is off: there it is
+	 * `depths` below the land. Go by this and not by `depths`, which is the one in the middle of a triangle
+	 */
+	beds?: Float32Array;
 	/** Takes the opening out of the ground that is drawn before a ditch; what is drawn later, as a road that crosses, stays. A new list */
 	cutGround<T extends Omit<ShoreGround, 'boundingBox'> & {boundingBox: Box}>(projected: T[]): T[];
 }
@@ -237,6 +279,10 @@ export declare function digDitches(options: {
 	 * one that runs half under a way is narrower. Left out: the ditch goes on, and its rim comes out of the road
 	 */
 	covers?: VectorPolyline[];
+	/** How high the water stands in the kinds of ditches that have `hasLevel`, see `createWaterLevels` */
+	levels?: Pick<WaterLevels, 'getAt'> | null;
+	/** Needed with `levels`: height of the land as it is drawn, in meters */
+	getGround?: ((x: number, z: number) => number) | null;
 }): DugDitches;
 
 /** Meters, if nothing else is said */

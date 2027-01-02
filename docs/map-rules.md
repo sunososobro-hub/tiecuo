@@ -183,6 +183,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
 **大排**（mapmoor#171）：圖上標 `canal`、或寬過 4 公尺的 `ditch`／`drain`，畫成兩側直壁的深溝：沒標寬度的寬 4 公尺，深 1.8、水深 0.5（一種溝一列：`tile3d/trenches.ts` 的 `DitchProfiles`）。水面在圖上畫成面的、`river` 照舊。
+- 水面左右一樣平、往下游不升（mapmoor#214）：離較低那一岸 1.3 公尺，斜坡上一邊牆高一邊牆低；地形不動，橋和跨過去的路不會下沉。開關和數字在 `config.json` 的 `canals`（`most`：最多挖到岸下幾公尺；其他看 mapmoor 的 `getWaterLevelDefaults`），網址 `?canallevel=0` 回到跟著地面斜。人、車掉到的溝底用同一份高度（`trenchBeds`）。算法在 mapmoor `docs/ground.md`「大排的水位」。
 - 從牆邊就是深水：人走不進去，車開進去會熄火，跟畫面看到的一樣（`getWaterMap` 的 `isBelowWall` 加上大排）。小溝照舊踩得到底、車子跨過。
 - 路邊 5 公尺內有大排，靠路那側立 0.7 公尺的矮牆，寬過 3 公尺再加 0.5 公尺護欄（`ChannelBarriers`）；路跨過去的地方不挖，兩側像橋一樣各一道（`isCover`，小溝也一樣：路底下是涵洞，貼著路的只露出路外那一半）。牆撞得到，跟海堤同一份碰撞（`solidWalls.ts`）。做法在 mapmoor `docs/ground.md`「路邊的矮牆」。
 - 改前改後：`docs/shots/mapmoor-171/channel.jpg`；烏來山溪不變：`hill.jpg`。

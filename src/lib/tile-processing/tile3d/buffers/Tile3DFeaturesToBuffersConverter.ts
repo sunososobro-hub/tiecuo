@@ -53,6 +53,7 @@ export class Tile3DFeaturesToBuffersConverter {
 			forestTypes: collection.forestTypes ?? null,
 			trenches: collection.trenches ?? null,
 			trenchDepths: collection.trenchDepths ?? null,
+			trenchBeds: collection.trenchBeds ?? null,
 			water: collection.water ?? null,
 			sea: collection.sea ?? null,
 			seaWalls: collection.seaWalls ?? null,

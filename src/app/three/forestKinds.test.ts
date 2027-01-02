@@ -1,9 +1,11 @@
 import * as fs from "fs";
 import * as path from "path";
-import config from "~/resources/config.json";
 import getMapmoor from "~/lib/mapmoor";
+jest.mock("~/resources/config.json", () => ({__esModule: true, default: jest.requireActual("~/resources/config.json")}));
+
 import {createForestMix, getForestMix, getNeedles, UnknownNeedles} from "~/app/three/forestKinds";
 
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/config.json'), 'utf8'));
 const Size = 611.4962158203125;
 const types = (): Record<string, number> => getMapmoor().getForestTypes() as unknown as Record<string, number>;
 const filled = (type: number): Uint8Array => new Uint8Array(getMapmoor().getForestTypeGrid().size ** 2).fill(type);
@@ -27,7 +29,7 @@ describe('Which plants stand for the trees of a wood (mapmoor#141)', () => {
 			}
 		}
 
-		for (const {kinds} of Object.values(config.woods.stands)) {
+		for (const {kinds} of Object.values<{kinds: object}>(config.woods.stands)) {
 			for (const kind of Object.keys(kinds)) {
 				expect(forest).toContain(kind);
 			}

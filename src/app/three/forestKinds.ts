@@ -19,8 +19,6 @@ const HeightStep = 25;
 const Beside = 21;
 const Around = [[0, 0], [Beside, 0], [-Beside, 0], [0, Beside], [0, -Beside]];
 
-const Stands: Record<string, {kinds: Record<string, number>; scale?: number}> = config.woods.stands;
-
 /**
  * Which plants stand for the trees of a wood (mapmoor#141): mapmoor says which trees grow in a wood of this type at this height,
  * `woods.stands` of config.json which models they are. null where nobody says what wood it is: then the height alone decides, in partmoor
@@ -32,11 +30,12 @@ export function getForestMix(type: number, height: number): ForestMix | null {
 		return null;
 	}
 
+	const all: Record<string, {kinds: Record<string, number>; scale?: number}> = config.woods.stands;
 	const kinds: Record<string, number> = {};
 	let scale = 0;
 
 	for (const [stand, share] of Object.entries(stands)) {
-		const {kinds: models, scale: size = 1} = Stands[stand] ?? Stands.broadleaved;
+		const {kinds: models, scale: size = 1} = all[stand] ?? all.broadleaved;
 		const sum = Object.values(models).reduce((a, b) => a + b, 0);
 
 		for (const [kind, weight] of Object.entries(models)) {

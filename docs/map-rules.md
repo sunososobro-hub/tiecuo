@@ -131,7 +131,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **依路種**（#1443）：上表是一般道路、快速道路、巷子。國道和匝道（`motorway`、`motorway_link`，平面、橋面都算）一直有人養護：沒有補丁、管線溝、裂縫、瀝青接縫、滴油，路緣不崩；只留很淡的輪印、每段鋪面微小的深淺差、石粒和下雨積水。全台同一套，不寫地點。程度在 `config.json` 的 `materials.roadWear`、`motorwayWear`（[tuning.md](tuning.md)）。哪條是國道由 mapmoor 的 `markMotorways` 寫在貼圖座標 U 裡，著色器從那裡讀。之後加在柏油上的東西（例如立體的坑洞）也要乘這張表。
 
-改前改後：`docs/shots/road-wear-282.jpg`；國道 `docs/shots/1443-motorway.jpg`。
+改前改後：`docs/shots/road-wear-282.jpg`；國道 `docs/shots/1443-motorway.jpg`（左改前、右改後：湖口、機場系統、圓山，各近看和高處往下）；國道接平面道路 `1443-junction.jpg`；市區大路和巷子不變 `1443-streets.jpg`。
 
 ## 山路
 

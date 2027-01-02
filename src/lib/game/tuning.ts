@@ -132,6 +132,10 @@ const Ranges = {
 		pistol: [1, 0, 1],
 		rounds: [6, 0, 24]
 	},
+	// what is fetched before it is asked for (#874)
+	loading: {
+		peopleAhead: [1, 0, 1]
+	},
 	// what drives on the roads (#526): metres of lane for each vehicle, and how many of them are scooters. The longest bus fits in the least
 	traffic: {
 		townSpacing: [32, 15, 5000],

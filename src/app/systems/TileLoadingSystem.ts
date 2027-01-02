@@ -13,6 +13,7 @@ import getStairRules from "~/app/world/stairRules";
 import getCanalRules from "~/app/world/canalRules";
 import hasKerbPaint from "~/app/world/kerbPaint";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
+import getBarrierRoomRules from "~/app/world/barrierRoomRules";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
@@ -170,6 +171,7 @@ export default class TileLoadingSystem extends System {
 			streetTrees: config.streetTrees,
 			drainCovers: config.drainCovers,
 			villageRoads: getVillageRoadRules(location.search),
+			barrierRoom: getBarrierRoomRules(location.search),
 			stairs: getStairRules(location.search),
 			canals: getCanalRules(location.search),
 			filledWoods: hasFilledWoods(location.search),

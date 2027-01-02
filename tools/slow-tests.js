@@ -8,7 +8,8 @@ const Slow = {
 	'wallWalk/indoorsCity': 35, 'interiors/upstairsSteep': 32, 'coastScan/coastScan': 25, 'interiors/upstairs': 24, 'worker/shopsOnRoads': 23, 'worker/laneTraffic': 27, 'worker/parking': 16,
 	'three/bank': 18, 'interiors/furnish': 11, 'fittings/fittingsOnTiles': 48, 'train/train': 38, 'twoTiles/twoTiles': 25, 'interiors/homeHiding': 20,
 	// The same places as those above, so a pull request elsewhere need not wait for them either
-	'wallWalk/windowLanding': 9, 'interiors/wallCorners': 8, 'interiors/blockWings': 7, 'worker/channels': 7, 'gates/gates': 7, 'interiors/wayOut': 6, 'interiors/blockPlan': 6, 'controls/openInSteps': 6
+	'wallWalk/windowLanding': 9, 'interiors/wallCorners': 8, 'interiors/blockWings': 7, 'worker/channels': 7, 'gates/gates': 7, 'interiors/wayOut': 6, 'interiors/blockPlan': 6, 'controls/openInSteps': 6,
+	'controls/landmarkLanding': 38, 'worker/mapmoorOnline': 8, 'controls/lookAround': 7, 'controls/townWalk': 5, 'controls/bridgeWalk': 3
 };
 const isSlow = file => Object.keys(Slow).some(name => file.endsWith(`/${name}.test.ts`));
 

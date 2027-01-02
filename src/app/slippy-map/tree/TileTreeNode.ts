@@ -1,5 +1,4 @@
 import TileTreeImage from "~/app/slippy-map/tree/TileTreeImage";
-import CameraViewport from "~/app/slippy-map/CameraViewport";
 
 export default class TileTreeNode {
 	public x: number;

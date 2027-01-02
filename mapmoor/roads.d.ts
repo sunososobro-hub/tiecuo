@@ -23,9 +23,10 @@ export type GroundMaterial = 'water' | 'paving_stones' | 'asphalt' | 'cobbleston
 	'shore';
 /**
  * Concrete a game may tell apart by giving it a number of its own. Without one it is drawn as it always was: `concrete` on a quay and on
- * top of a breakwater (`layQuays` with `keepBreakwaters`), `concrete_wall` for a wall against the sea. In front of houses it is `concrete`
+ * top of a breakwater (`layQuays` with `keepBreakwaters`), `concrete_wall` for a wall against the sea. In front of houses it is `concrete`.
+ * And `yellow_paint`, lines a city has mapped (`kerbPaint`): `red_paint`
  */
-export type FinerMaterial = 'quay_concrete' | 'breakwater_concrete' | 'sea_wall';
+export type FinerMaterial = 'quay_concrete' | 'breakwater_concrete' | 'sea_wall' | 'yellow_paint';
 /**
  * The number each material gets in `textureIdBuffer`: 0 to 127, or up to 255 for one that never has a fringe. A material that is used and
  * has none throws; a table from before a name was added keeps working as long as that is not used
@@ -116,6 +117,41 @@ export interface BarrierGapRules {
 	isLowBridge: (line: VectorPolyline) => boolean;
 }
 
+/** How `createMapObjects` keeps walls, fences and hedges off the roads beside them (#195). What is left out is as said here. Meters, degrees */
+export interface BarrierRoomRules {
+	/** From the edge of the asphalt to the face of the barrier (1) */
+	room: number;
+	/** A barrier goes no farther aside than this (4.5). What would have to is in `BarrierRoomReport.over` */
+	most: number;
+	/** So far aside for each meter along where it leaves its line on the map, and comes back to it (0.1) */
+	bend: number;
+	/** A wall that has too little room even so gets thinner, down to this (0.2) */
+	thinnest: number;
+	/** Parts that stay on a road are not built, nor what is left between them where it is shorter than this (1) */
+	leastPiece: number;
+	/** Between a road and a barrier. Within this the road runs along it, and the barrier goes aside (45) */
+	sameWay: number;
+	/** A bend of the barrier sharper than this is a corner: both sides of it go aside on their own, and meet again (30) */
+	corner: number;
+	/** `RoadSurface.shape.corners`: at the round corner of a junction the corner of a barrier is cut off (none) */
+	roadCorners: GroundPoint[][];
+	/** As in `BarrierGapRules`: no barrier goes aside for a road on a bridge, but for these it does */
+	isLowBridge: (line: VectorPolyline) => boolean;
+	/** False for a barrier that stays where it is (true) */
+	isMovable: (line: VectorPolyline) => boolean;
+}
+
+export interface BarrierRoomReport {
+	/** Meters of barrier on this tile that went aside, that got thinner, and that are not built since they would stand on a road */
+	moved: number;
+	thinned: number;
+	gone: number;
+	/** What would have to go farther than `most`: the OSM way, how long it is there, how far it should go, and where it starts */
+	over: {way: number | null; length: number; wanted: number; at: GroundPoint}[];
+	/** All barriers of the map as they stand now, for what else has to keep clear of them: `createRoadWalls` takes them in `map`. Map units */
+	barriers: VectorPolyline[];
+}
+
 /** Which crossings `mappedCrossings` paints (docs/geometry.md, #172). Meters, if nothing else is said. What is left out is as said here */
 export interface CrossingRules {
 	/** From the middle line of a paved road: a crossing further away is not on it (1.5) */
@@ -139,6 +175,8 @@ export interface MapObjects {
 	lines: TilePart<GroundPiece | StandingPiece | GroundMask>;
 	/** Closed outlines to pave where three or more roads meet; none with a road surface, which does that itself */
 	junctions: {material: 'asphalt' | 'concrete' | 'cobblestone'; points: GroundPoint[]}[];
+	/** With `clearBarriers` only */
+	barrierRoom?: BarrierRoomReport;
 }
 
 /** The roads of a tile as one surface. It keeps `map` and reads it again when it is asked for kerbs */
@@ -146,6 +184,8 @@ export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | Grou
 	readonly shape: {
 		/** Closed outlines of what is paved beside the roads: corners and the middle of divided roads. Meters */
 		readonly fills: GroundPoint[][];
+		/** Of those, the ones at the corners of junctions */
+		readonly corners: GroundPoint[][];
 		/** From the edge of the paved surface, negative beside it, not further than 3 either way. All in meters */
 		getDepth(x: number, z: number): number;
 	};
@@ -158,8 +198,44 @@ export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | Grou
 	 * paint there is then. `createStreet` calls it when it is asked for heights: ask all parts for heights before any for features. Meters
 	 */
 	clearEdges(isTaken: (outline: GroundPoint[]) => boolean): {points: GroundPoint[]; width: number | null}[];
+	/**
+	 * The red and yellow lines a city has mapped, on the edges they belong to (#175); null where the map (`kerbPaint`) says nothing. Those
+	 * on the stone are in the mesh of the kerbs already, `createStreet` lays those on the road
+	 */
+	getEdgePaint(): EdgePaint | null;
 	/** No kerb where `isWanted` says no. `createStreet` calls it with a `settlement`, for the stretches that are no town. Meters */
 	keepKerbs(isWanted: (x: number, z: number) => boolean): void;
+}
+
+/** All in meters. An edge has the road on its left */
+export interface EdgePaint {
+	onRoad: {kind: 'red' | 'yellow'; edge: GroundPoint[]}[];
+	onKerb: {kind: 'red' | 'yellow'; edge: GroundPoint[]}[];
+	/** Whether all lines are known there, so that none is guessed */
+	isKnown(x: number, z: number): boolean;
+	/** Meters of mapped line on this tile: those laid on an edge, and those left out and why */
+	report: {matched: number; noEdge: number; onRoad: number; blocked: number};
+}
+
+/** How the lines of `kerbPaint` find their edge, docs/kerb-paint.md. Meters, and degrees */
+export interface MappedPaintOptions {
+	/** On the front and the top of a kerb, and on the road only where there is none. On by default; off: always on the road */
+	onKerb?: boolean;
+	/** From a line to its edge: off the road (14), and on it (3) */
+	reach?: number;
+	inside?: number;
+	/** Between the two (25) */
+	maxAngle?: number;
+	/** So much of a house may lie between the two (2.5) */
+	throughHouse?: number;
+	/** Round a corner a line goes on along the edge, which may be so much longer there (6) */
+	cornerSlack?: number;
+	/** Two lines at one edge this far from each other are those of a road drawn to the side of the real one ([2.5, 12]), if the inner one is so far on the road (-0.4) */
+	roadWidth?: [number, number];
+	nearEdge?: number;
+	/** Shorter gaps are closed (1), shorter pieces left out (1) */
+	leastGap?: number;
+	leastPiece?: number;
 }
 
 /** A house at a street: the middle of its front and the way that faces, in meters */
@@ -184,8 +260,9 @@ export interface StreetOptions {
 	/** Of the house on a lot */
 	houseWidth: number;
 	lots?: StreetLot[];
-	/** Nothing stands on it. With `clearEdges` its stop lines make room for the drains, and the red lines stop at its paint */
-	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> & Partial<Pick<RoadSurface, 'clearEdges' | 'keepKerbs'>> | null;
+	/** Nothing stands on it. With `clearEdges` its stop lines make room for the drains, and the red lines stop at its paint. With `getEdgePaint`
+	 * the lines a city has mapped are laid, and none is guessed there */
+	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> & Partial<Pick<RoadSurface, 'clearEdges' | 'keepKerbs' | 'getEdgePaint'>> | null;
 	/** Water and harbours, for the scooters along them; in the units of the tile */
 	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
 	/** Of the units of the tile: nothing is stood there. `isFace` of the earthworks keeps poles, pots and scooters off the faces cut behind houses (#120) */
@@ -459,13 +536,16 @@ export declare function getFinerMaterials(): Record<FinerMaterial, GroundMateria
  * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
  * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
  * the map then says which ways go over them. `markMotorways`: the U of a motorway and of its ramps says that it is one, so that the game can
- * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place
+ * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place.
+ * `clearBarriers`: walls, fences and hedges go aside where a road would be too near (#195), before `openBarriers` cuts them open; concrete lies
+ * between both. Then `areas` has to be there with the houses and the water, and each tile builds them up to its edge only
  */
 export declare function createMapObjects(options: {
 	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;
 	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean; openBarriers?: boolean | Partial<BarrierGapRules>;
-	markMotorways?: boolean;
+	clearBarriers?: boolean | Partial<BarrierRoomRules>; markMotorways?: boolean;
 }): MapObjects;
+export declare function getBarrierRoomDefaults(): BarrierRoomRules;
 /** Poles, towers and the wires between them, from the map */
 export declare function createPowerlines(options: {
 	map: VectorFeatureCollection; scale: number;
@@ -555,10 +635,12 @@ export declare function createStairFinder(stands: Float32Array): (x: number, z: 
 /**
  * Corners, junctions, painted lines, dividers and kerbs of the roads of a town. `mappedCrossings`: people cross where `crossings` of the map
  * says (the reader gives them with `extras: ['crossings']`; their nodes have to be moved like all others), and only junctions without any
- * get them by rule (#172). Without it, and where the map has none, all are made up by rule. Give `createLaneGraph` the same
+ * get them by rule (#172). Without it, and where the map has none, all are made up by rule. Give `createLaneGraph` the same.
+ * `mappedPaint`: how `kerbPaint` of the map is laid, where it is there
  */
 export declare function createRoadSurface(options: {
 	map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers; mappedCrossings?: boolean | Partial<CrossingRules>;
+	mappedPaint?: MappedPaintOptions;
 }): RoadSurface;
 /** What a town in Taiwan has along its roads: sidewalks, red lines, drains, poles, lights, trees, pots, weeds and parked scooters */
 export declare function createStreet(options: StreetOptions): TilePart<GroundPiece | GroundMask | Thing>;

@@ -14,7 +14,7 @@ it('keeps plants off the shoulder and the barrier, and has them planted anew onl
 	const clearing = new HighwayClearing(heights as unknown as GroundHeights);
 	const camera = {x: 1e6, z: 2e6};
 	const fill = (from: number): void => {
-		[...clearing.fill(edgesAt(from), 1)].forEach(() => undefined);
+		[...clearing.fill(edgesAt(from))].forEach(() => undefined);
 		clearing.update(1, camera);
 		clearing.update(10, camera);
 	};
@@ -28,8 +28,8 @@ it('keeps plants off the shoulder and the barrier, and has them planted anew onl
 	expect(heights.cutVersion).toBe(1);
 
 	const more = edgesAt(0);
-	more.barriers.push(edgesAt(2000).barriers[0]);
-	[...clearing.fill(more, 1)].forEach(() => undefined);
+	more.shoulders.push(edgesAt(2000).shoulders[0]);
+	[...clearing.fill(more)].forEach(() => undefined);
 	clearing.update(10, camera);
 	expect(heights.cutVersion).toBe(1);
 	expect(isCleared(1e6 + 2101, 2e6 + 3, 0)).toBe(true);

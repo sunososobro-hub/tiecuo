@@ -28,13 +28,32 @@ export interface RoadPlace {
 	laneMeters: number;
 	/** Meters one pixel covers */
 	pixel: any;
+	amount: RoadAmount;
+}
+
+/** How much there is of each on this kind of road: `materials.roadWear` and `motorwayWear` of config.json. 1: as an old street has it, 0: none */
+export interface RoadAmount {
+	/** How differently the pieces it was paved in are worn */
+	piece: any;
+	/** Tar in the seams between them */
+	seam: any;
+	track: any;
+	oil: any;
+	/** Filled holes and trenches */
+	repair: any;
+	/** Cracks, and the tar poured into them */
+	crack: any;
+	/** Crumbled edge with dust on it, see `getRoad` */
+	edge: any;
 }
 
 export interface RoadWear {
 	/** Times the color of the asphalt */
 	tone: any;
-	/** Where wheels run, 0..1: smooth, and the first to hold water */
+	/** Where wheels run, 0..1: the first to hold water */
 	track: any;
+	/** How smooth they made it there, 0..1 */
+	polish: any;
 	/** Tar in cracks and along repairs, 0..1 */
 	tar: any;
 	/** Cracks nobody has filled, 0..1 */
@@ -70,7 +89,7 @@ const toBox = (at: any, center: any, half: any): any => {
 	return max(outside.x, outside.y);
 };
 
-export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPlace): RoadWear {
+export function getRoadWear({road, edge, seed, busy, laneMeters, pixel, amount}: RoadPlace): RoadWear {
 	const soft = pixel.max(0.015).toVar();
 	// An alley is paved in one go, a big road lane by lane
 	const lane = floor(road.x.div(laneMeters)).toVar();
@@ -90,8 +109,8 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 		.add(groundNoise(road.mul(1.3)).sub(0.5).mul(0.06)).toVar();
 	const age = hash(piece.mul(2).add(step(0, seam)), 2).toVar();
 
-	tone.mulAssign(mix(0.84, 1.13, age));
-	tar.assign(paintLine(seam.abs(), 0.015, pixel).mul(0.6));
+	tone.mulAssign(mix(1, mix(0.84, 1.13, age), amount.piece));
+	tar.assign(paintLine(seam.abs(), 0.015, pixel).mul(0.6).mul(amount.seam));
 
 	// Repairs. The newer ones are nearly black, the old ones paler than the road
 	const mend = (border: any, exists: any, newness: any): void => {
@@ -101,40 +120,43 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 		repair.assign(max(repair, inside));
 		tar.assign(max(tar.mul(inside.oneMinus()), paintLine(border.abs(), 0.022, pixel).mul(exists)));
 	};
-	// Frayed a little, cut by a saw all the same
-	const frayed = road.add(vec2(groundNoise(road.mul(2.1)), groundNoise(road.mul(2.1).add(50))).sub(0.5).mul(0.025)).toVar();
 
-	// A trench for pipes, along the road
-	const ditch = floor(road.y.div(Trench)).toVar();
-	const ditchHalf = vec2(laneHash(ditch, 3).mul(0.18).add(0.28), laneHash(ditch, 4).mul(14).add(7)).toVar();
+	If(amount.repair.greaterThan(0), () => {
+		// Frayed a little, cut by a saw all the same
+		const frayed = road.add(vec2(groundNoise(road.mul(2.1)), groundNoise(road.mul(2.1).add(50))).sub(0.5).mul(0.025)).toVar();
 
-	mend(
-		toBox(
-			vec2(frayed.x.sub(lane.mul(laneMeters)), frayed.y.sub(ditch.mul(Trench))),
-			vec2(mix(0.9, laneMeters - 0.9, laneHash(ditch, 5)), mix(ditchHalf.y.add(1), ditchHalf.y.oneMinus().add(Trench - 2), laneHash(ditch, 6))),
-			ditchHalf
-		),
-		step(laneHash(ditch, 7), mix(0.42, 0.2, busy)),
-		laneHash(ditch, 8)
-	);
+		// A trench for pipes, along the road
+		const ditch = floor(road.y.div(Trench)).toVar();
+		const ditchHalf = vec2(laneHash(ditch, 3).mul(0.18).add(0.28), laneHash(ditch, 4).mul(14).add(7)).toVar();
 
-	// Holes that were filled: squares, in an alley also cuts across it to a house
-	const hole = floor(road.y.div(Repair)).toVar();
-	const isCut = step(laneHash(hole, 9), mix(0.4, 0.1, busy)).toVar();
-	const holeHalf = mix(
-		vec2(laneHash(hole, 10).mul(0.55).add(0.4), laneHash(hole, 11).mul(1.9).add(0.5)), vec2(laneMeters * 0.5, 0.3), isCut
-	).toVar();
-	const holePlace = vec2(laneHash(hole, 12), laneHash(hole, 13));
+		mend(
+			toBox(
+				vec2(frayed.x.sub(lane.mul(laneMeters)), frayed.y.sub(ditch.mul(Trench))),
+				vec2(mix(0.9, laneMeters - 0.9, laneHash(ditch, 5)), mix(ditchHalf.y.add(1), ditchHalf.y.oneMinus().add(Trench - 2), laneHash(ditch, 6))),
+				ditchHalf
+			),
+			step(laneHash(ditch, 7), mix(0.42, 0.2, busy).mul(amount.repair)),
+			laneHash(ditch, 8)
+		);
 
-	mend(
-		toBox(
-			vec2(frayed.x.sub(lane.mul(laneMeters)), frayed.y.sub(hole.mul(Repair))),
-			mix(holeHalf.add(0.15), vec2(laneMeters, Repair).sub(holeHalf).sub(0.15), holePlace),
-			holeHalf
-		),
-		step(laneHash(hole, 14), mix(0.36, 0.3, busy)),
-		laneHash(hole, 15)
-	);
+		// Holes that were filled: squares, in an alley also cuts across it to a house
+		const hole = floor(road.y.div(Repair)).toVar();
+		const isCut = step(laneHash(hole, 9), mix(0.4, 0.1, busy)).toVar();
+		const holeHalf = mix(
+			vec2(laneHash(hole, 10).mul(0.55).add(0.4), laneHash(hole, 11).mul(1.9).add(0.5)), vec2(laneMeters * 0.5, 0.3), isCut
+		).toVar();
+		const holePlace = vec2(laneHash(hole, 12), laneHash(hole, 13));
+
+		mend(
+			toBox(
+				vec2(frayed.x.sub(lane.mul(laneMeters)), frayed.y.sub(hole.mul(Repair))),
+				mix(holeHalf.add(0.15), vec2(laneMeters, Repair).sub(holeHalf).sub(0.15), holePlace),
+				holeHalf
+			),
+			step(laneHash(hole, 14), mix(0.36, 0.3, busy).mul(amount.repair)),
+			laneHash(hole, 15)
+		);
+	});
 
 	const whole = repair.oneMinus().toVar();
 
@@ -145,9 +167,11 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 	const oil = smoothstep(0.05, 0.4, inLane.abs()).oneMinus()
 		.mul(smoothstep(0.35, 0.8, groundNoise(road.mul(vec2(2.2, 0.5)).add(90)))).mul(mix(0.5, 1, busy)).mul(whole);
 
-	tone.mulAssign(track.mul(0.17).oneMinus().mul(oil.mul(0.16).oneMinus()));
+	const polish = track.mul(amount.track).toVar();
 
-	If(pixel.lessThan(CrackPixel), () => {
+	tone.mulAssign(polish.mul(0.17).oneMinus().mul(oil.mul(0.16).mul(amount.oil).oneMinus()));
+
+	If(pixel.lessThan(CrackPixel).and(amount.crack.greaterThan(0)), () => {
 		const tired = smoothstep(0.3, 0.85, age).toVar();
 		// Filled with tar: winding black bands along the road and across a lane
 		const run = floor(road.y.div(LongCrack)).toVar();
@@ -164,8 +188,8 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 		const crossEnds = step(hash(cross, 20).mul(1.6).sub(0.6), fract(road.x.div(laneMeters)));
 		const width = groundNoise(road.mul(1.6).add(33)).mul(0.018).sub(0.009).toVar();
 		const bands = max(
-			paintLine(longLine.add(width), 0.028, pixel).mul(longEnds).mul(step(hash(run, 21), tired.mul(0.7).add(0.1))),
-			paintLine(crossLine.add(width), 0.026, pixel).mul(crossEnds).mul(step(hash(cross, 22), tired.mul(0.7).add(0.1)))
+			paintLine(longLine.add(width), 0.028, pixel).mul(longEnds).mul(step(hash(run, 21), tired.mul(0.7).add(0.1).mul(amount.crack))),
+			paintLine(crossLine.add(width), 0.026, pixel).mul(crossEnds).mul(step(hash(cross, 22), tired.mul(0.7).add(0.1).mul(amount.crack)))
 		);
 
 		tar.assign(max(tar, bands.mul(whole)));
@@ -174,9 +198,9 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 		const gutter = edge.sub(0.42).add(groundNoise(vec2(road.y.div(0.7), seed)).sub(0.5).mul(0.24)).abs();
 		const bent = road.add(vec2(groundNoise(road.mul(3)), groundNoise(road.mul(3).add(20))).mul(0.12)).toVar();
 		const net = smoothstep(0.55, 0.68, groundNoise(vec2(road.x.div(1.6).add(strip), road.y.div(3.4)))
-			.mul(0.75).add(tired.mul(0.25)).sub(smoothstep(0.35, 0.75, inLane.abs().sub(WheelReach).abs()).mul(0.3))).toVar();
+			.mul(0.75).add(tired.mul(0.25)).sub(smoothstep(0.35, 0.75, inLane.abs().sub(WheelReach).abs()).mul(0.3))).mul(amount.crack.min(1)).toVar();
 
-		crack.assign(paintLine(gutter, 0.005, pixel).mul(step(0.55, groundNoise(vec2(road.y.div(6), seed.add(70))))));
+		crack.assign(paintLine(gutter, 0.005, pixel).mul(step(0.55, groundNoise(vec2(road.y.div(6), seed.add(70))))).mul(amount.crack.min(1)));
 
 		If(net.greaterThan(0.01).and(pixel.lessThan(0.04)), () => {
 			// Distance between the cells, brought back to meters
@@ -186,7 +210,7 @@ export function getRoadWear({road, edge, seed, busy, laneMeters, pixel}: RoadPla
 		crack.mulAssign(whole);
 	});
 
-	return {tone, track, tar, crack, repair};
+	return {tone, track, polish, tar, crack, repair};
 }
 
 /** Bitumen that was poured, not rolled */

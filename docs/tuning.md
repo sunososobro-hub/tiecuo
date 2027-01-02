@@ -395,6 +395,8 @@
 | `terrain` | 地形（土、草、水泥地） | `roughness` `normal` `grime` | 粗糙度寫死 0.9；法線用地面貼圖 |
 | `ground` | 路邊鋪面和圍籬 | `roughness` `normal` `grime` | 貼圖（圍籬沒有法線貼圖，`normal` 只影響鋪面） |
 | `road` | 馬路 | `roughness` `normal` | 粗糙度寫死 0.9（輪印、瀝青、積水在程式裡算）；法線用碎石貼圖 |
+| `roadWear` | 柏油舊化程度：國道以外的路（見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 畫法在 `app/three/roadWear.ts` |
+| `motorwayWear` | 同上，國道和匝道（`motorway`、`motorway_link`；預設見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 同上 |
 | `paint` | 路面白漆 | `roughness` | 寫死 0.85 |
 | `water` | 水 | `roughness` `normal` | 寫死 0.12～0.7（泡沫）；波紋用水的貼圖 |
 | `house` | 房子外牆、屋頂 | `roughness` `metalness` `normal` `grime` | 貼圖（含走近換的高解析牆面） |
@@ -413,6 +415,20 @@
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
+
+### 柏油的舊化程度 `materials.roadWear`、`motorwayWear`（#1443）
+
+依路種各一組，0 是完全沒有，1 是一般馬路原本的樣子，範圍 0～3。規則在 [map-rules.md](map-rules.md)「柏油的舊化」。
+
+| 名字 | 做什麼 | 一般的路 | 國道、匝道 |
+|---|---|---|---|
+| `piece` | 一段一段鋪面的深淺差 | 1 | 0.3 |
+| `seam` | 段和段之間的瀝青接縫 | 1 | 0 |
+| `track` | 輪印多深；下雨先積水的位置不受影響 | 1 | 0.35 |
+| `oil` | 車道中間的滴油 | 1 | 0 |
+| `repair` | 補丁和管線長溝有多少（乘在出現的機會上） | 1 | 0 |
+| `crack` | 瀝青補過的裂縫、龜裂、水溝旁的細縫有多少 | 1 | 0 |
+| `edge` | 路緣崩掉、積沙土碎石多少（超過 1 一樣） | 1 | 0 |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 

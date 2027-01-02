@@ -303,6 +303,10 @@ export class GroundShape {
 
 const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
 
+/** Where the concrete lies in LandPictures (ThreeRenderSystem.ts): color and normal */
+const ConcreteLayer = 0;
+const ConcreteNormalLayer = 1;
+
 export interface MapPictures {
 	houses: PictureArray;
 	nearHouses: PictureArray;
@@ -832,6 +836,8 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			this.sharpenConcrete(id, picture);
+
 			const color = picture.color.rgb.toVar();
 			const roughness = picture.mask.x.toVar();
 			const close = getCloseGround(select(isFringe, id.sub(FringeFlag), id), place, {
@@ -895,6 +901,32 @@ export default class MapMaterials {
 		const {ground} = this.pictures;
 
 		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
+	}
+
+	/**
+	 * Concrete before houses is also a picture of the land, which a phone with room keeps larger than those of the paving (#1464): it is
+	 * read there, for no memory at all. Where both are as large nothing is added to the shader
+	 */
+	private sharpenConcrete(id: any, picture: {color: any; normal: any}): void {
+		const {land, ground} = this.pictures;
+
+		if (land.size <= ground.size) {
+			return;
+		}
+
+		// Upside down here (`isFlipped`)
+		const place = vec2(uv().x, uv().y.oneMinus()).toVar();
+		const dx = dFdx(place).toVar();
+		const dy = dFdy(place).toVar();
+
+		picture.normal = picture.normal.toVar();
+
+		If(id.equal(ProjectedTextures.Concrete), () => {
+			const read = (layer: number): any => texture(land.texture, place).depth(int(layer)).grad(dx, dy);
+
+			picture.color.rgb.assign(read(ConcreteLayer).rgb);
+			picture.normal.xy.assign(read(ConcreteNormalLayer).xy.mul(2).sub(1));
+		});
 	}
 
 	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {

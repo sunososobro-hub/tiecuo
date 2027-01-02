@@ -784,6 +784,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	copyText(text: string): Promise<boolean>;
+	shareIt(what: {title?: string; text?: string; url?: string; files?: File[]}, options?: {sheet?: boolean}): Promise<'shared' | 'copied' | 'closed' | 'failed'>;
 	findSpared(load: {code: number; card: number | null}): 'code' | 'card' | null;
 	createPictures(): PartmoorPictures;
 	fitPicture(width: number, height: number, widest: number): {width: number; height: number};

@@ -100,6 +100,9 @@
 			}
 		}
 	},
+	"photo": {"fov": [28, 82], "mark": "tin.jovenven.com", "file": "taiwan-photo.png",
+		"selfie": {"fov": 55, "distance": [1.2, 4.5, 2.4], "height": 1.35, "look": 1.0, "clear": 0.4, "figure": 0.24, "bright": [0.7, 1.4], "size": [0.4, 2.2]}
+	},
 	"train": {
 		"on": false,
 		"drive": false,

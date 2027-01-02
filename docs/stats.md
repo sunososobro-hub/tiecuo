@@ -131,6 +131,7 @@ FROM pm_event e, d WHERE e.game='tiecuo' AND e.dev=0 AND e.name='btn' AND e.day>
 - `view` 換視角（按鈕或 V）、`crouch` 蹲（按鈕或 C）、`minimap` 小地圖／全島地圖（點、M、N）、`frame-meter` 幀率（選單或 P）、`copy-perf`（選單或 O）、`flight-mode` 小黃人／回飛行。
 - `menu-resume`、`menu-more`、`menu-github`、`menu-support`：齒輪打開的遊戲中選單（partmoor `menu`，partmoor#141）的「繼續」、「更多」、底部兩顆。畫質分段按鈕算 `setting-quality`。
 - `act-X` 是右下角那排動作鈕裡鍵盤 X 的那顆，做什麼看當下（`act-fire` 是左鍵那顆；`act-T` 是舌頭或開關電台）。
+- `photo-open` 拍照、`photo-shot` 按快門、`photo-share` 分享、`photo-save` 下載（放鬆模式，#1405，[photo.md](photo.md)）：只有次數，照片本身不離開裝置。
 - 不算：走路和開車方向的鍵（WASD、空白、Q）、滑桿、拖曳、點地圖、版權出處的文字連結、`?dev`／`?debug` 才有的工具。
 
 ## 停在載入（#967）

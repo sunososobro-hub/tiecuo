@@ -904,10 +904,10 @@ export default class MapMaterials {
 			const across = place.x.sub(code.mul(3)).sub(1).toVar();
 			const edge = across.sub(left).min(right.sub(across)).mul(width).toVar();
 			const road = vec2(across.sub(left).mul(width), place.y.mul(12)).toVar();
-			// The seed counts to 8, streets without a line in the middle add 8 to it. Motorways and their ramps have 16, or 17 without that line
+			// The seed counts to 8, streets without a line in the middle add 8 to it. Motorways and their ramps have -1, or -2 without that line
 			const look = floor(code.div(81)).toVar();
-			const isMotorway = look.greaterThan(15.5).toVar();
-			const isDivided = select(isMotorway, look.lessThan(16.5), look.lessThan(7.5)).toVar();
+			const isMotorway = look.lessThan(-0.5).toVar();
+			const isDivided = look.greaterThan(-1.5).and(look.lessThan(7.5)).toVar();
 			const {roadWear, motorwayWear} = MaterialScale;
 			const amount = Object.fromEntries(Object.entries(roadWear).map(([name, value]) => [
 				name, select(isMotorway, motorwayWear[name as keyof typeof motorwayWear], value).toVar()

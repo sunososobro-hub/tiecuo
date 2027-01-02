@@ -343,7 +343,7 @@ export declare function getFinerMaterials(): Record<FinerMaterial, GroundMateria
  * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
  * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
  * the map then says which ways go over them. `markMotorways`: the U of a motorway and of its ramps says that it is one, so that the game can
- * draw it another way: `floor(floor(U / 3) / 81)` is 16 or more there, and below that on all other roads. It is the same road, in the same place
+ * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place
  */
 export declare function createMapObjects(options: {
 	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;

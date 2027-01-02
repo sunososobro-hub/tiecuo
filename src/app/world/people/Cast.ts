@@ -272,8 +272,11 @@ export default class Cast {
 	public putFolk(who: object, look: number, dress: FolkDress, place: Place, pose: string | null, isWalking: boolean, start: number, shift: number): PartmoorMan {
 		const role = this.put(who, 'living', this.people.models[look], 'plain', look, place);
 		const {man} = role;
+
 		if (dress.wear && this.robe && this.people.models[look].undress) {
 			this.wearRobe(role, look, dress);
+		} else {
+			role.costume = this.lighten(role.costume);
 		}
 
 		const motion = pose && this.motions[folkMotion(pose)];

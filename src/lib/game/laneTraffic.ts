@@ -112,6 +112,8 @@ export interface Track extends Lane {
 	isComing: boolean;
 	/** Meters from the next one that drives in to the one before it, 0 until it is drawn */
 	gap: number;
+	/** So many times as far from each other are the vehicles on a lane of a motorway that soon ends, or that others come onto */
+	thin: number;
 }
 
 /** Somebody on a way through a junction. `tail`: how far along it its rear has come, metres; -Infinity before it is there */
@@ -183,6 +185,11 @@ const TileSize = 611.4962158203125;
 const MountainGrid = 100;
 /** Meters over the border that it is asked what is there */
 const OverBorder = 5;
+/** How much thinner the traffic is on a lane that ends, and for each lane that comes onto it; over so many places ahead, and at the most */
+const ThinEnding = 2.5;
+const ThinJoined = 0.5;
+const ThinAhead = 3;
+const MostThin = 5;
 /** Who drives onto a motorway out of sight keeps behind others this far ahead, meters */
 const MostGap = 150;
 /** As it is without a page: whatever is not there yet will come, and all of it is in sight */
@@ -438,7 +445,7 @@ export default class LaneTraffic {
 				length: getLength(points, scale), vehicles: [], next: [], before: [], way: null, scooterBox: 0, phase: 0, isSmall: false, isDead: false, isWayOut: false, isWayIn: false,
 				x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2,
 				isActive: false, isNear: false, isMountain: null, fresh: null, share: 1, conflicts: null, pace: Speed,
-				box: [minX, minZ, maxX, maxZ], isForCars: false, isOpen: true, isBlind: false, isComing: false, gap: 0
+				box: [minX, minZ, maxX, maxZ], isForCars: false, isOpen: true, isBlind: false, isComing: false, gap: 0, thin: 1
 			};
 		};
 		const tracks: Track[] = [];
@@ -631,6 +638,7 @@ export default class LaneTraffic {
 
 		for (const track of tracks) {
 			track.isForCars = !!track.road.highway;
+			track.thin = track.road.highway && !track.free ? getThinness(track) : 1;
 		}
 
 		const forCars = this.hasHighways ? tracks.filter(({isForCars}) => isForCars) : [];
@@ -725,10 +733,10 @@ export default class LaneTraffic {
 	}
 
 	/** Meters of a lane of a motorway for each vehicle */
-	private getSpacing({road: {highway}}: Track): number {
+	private getSpacing({road: {highway}, thin}: Track): number {
 		const {motorwayLaneSpacing, rampLaneSpacing} = Tuning.traffic;
 
-		return (highway === 'main' ? motorwayLaneSpacing : rampLaneSpacing) / Math.max(0.01, this.around.highwayShare ?? 1);
+		return (highway === 'main' ? motorwayLaneSpacing : rampLaneSpacing) * thin / Math.max(0.01, this.around.highwayShare ?? 1);
 	}
 
 	/** A lane, or of the ways through a place where roads part or join one that nobody else has to be asked about */
@@ -1259,6 +1267,30 @@ export default class LaneTraffic {
 /** Where a vehicle of this traffic is */
 const placeVehicle = (track: Track, vehicle: Vehicle, scale: number): ReturnType<typeof place> =>
 	(vehicle.type === 'car' ? placeCar : place)(track, vehicle, scale, false);
+
+/**
+ * Who knows the road has left a lane that soon ends, and makes room where a ramp comes up (#1439). Nobody changes lanes here, so fewer
+ * drive in on such a lane: with four lanes and a ramp of two onto three, as at Yuanshan, the outer one would stand still for good
+ */
+function getThinness(track: Track, places: number = ThinAhead): number {
+	let on = track;
+
+	// pieces of one lane, where a bridge begins
+	for (let n = 0; n < 20 && on.next.length === 1 && !on.next[0].free && !on.next[0].way; n++) {
+		on = on.next[0];
+	}
+
+	const way = (on.next.find(({free}) => free && !free.way.leaves) ?? on.next.find(({free}) => free))?.free.way;
+
+	if (!way || places === 0) {
+		return 1;
+	}
+
+	const joining = way.givesWay ? 0 : way.all.filter(other => other !== way && other.givesWay && other.to === way.to).length;
+	const isEnding = way.givesWay && on.road.highway === 'main';
+
+	return Math.min(MostThin, (isEnding ? ThinEnding : 1 + joining * ThinJoined) * getThinness(way.to, places - 1));
+}
 
 /** Who is first on a piece of road and those after it, and how far from its start */
 function getFirst({vehicles, length, next}: Track, meters: number): {s: number; length: number} {

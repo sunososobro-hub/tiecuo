@@ -371,6 +371,44 @@ test('in a light picture there are fewer of them, in the same proportion everywh
 	expect(count(0.5) / count(1)).toBeLessThan(0.65);
 });
 
+test('where four lanes become three the one that ends has fewer vehicles, and all of them flow', () => {
+	const tile = createTile({roads: [
+		{points: [[-20, 300], [420, 300]], roadClass: 'motorway', lanes: 4}, {points: [[420, 300], [Size + 20, 300]], roadClass: 'motorway', lanes: 3}
+	]});
+	const traffic = new LaneTraffic(getMapmoor(), seeded());
+	const look = (): void => traffic.look([tile], 300, 300, 180, 1, false, () => false, {getBeyond: () => 'unseen', isSeen: () => true});
+
+	look();
+
+	const ending = traffic.near.find(({free}) => free?.way.givesWay).free.way.from;
+	const others = ending.before.length === 0 ? traffic.near.filter(track => track !== ending && track.road.highway && !track.free && track.next.length > 0) : [];
+
+	expect(others).toHaveLength(3);
+	expect(ending.thin).toBeGreaterThan(2);
+	expect(Math.min(...others.map(({thin}) => thin))).toBe(1);
+
+	let [meters, steps] = [0, 0];
+
+	for (let i = 0; i < 120 / Step; i++) {
+		if (i % 20 === 0) {
+			look();
+		}
+
+		const before = new Map(getAll(traffic).map(one => [one.vehicle, one]));
+
+		traffic.drive(Step, 1, true, nobody);
+
+		for (const {vehicle, x, z} of getAll(traffic)) {
+			const was = before.get(vehicle);
+
+			meters += was ? Math.hypot(x - was.x, z - was.z) : 0;
+			steps += was ? 1 : 0;
+		}
+	}
+
+	expect(meters / steps / Step * 3.6).toBeGreaterThan(80);
+});
+
 const Real: {interchanges: string[]; tiles: Record<string, {roads: [string, number, number, number, ...number[]][]; signals: [number, number][]}>} =
 	JSON.parse(gunzipSync(readFileSync(`${__dirname}/interchanges.json.gz`)).toString());
 

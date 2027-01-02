@@ -1,7 +1,7 @@
 // The ground of the town and of the mountain trail of the island (#1194): node tools/scenery/land.mjs   after a change to the floors of an area
 //   heights.bin (meters of the scene it came from, x -80 to 70, z -110 to 170, one each meter, centimeters as int16), hill.bin (the mountain, in
-//   the squares the ground is drawn in, see `Hill`), park.bin (the raised block of the park by the sea, the same squares, `Park`), and the floors and ways of src/resources/reserved/town/*.json, and their files of paving
-//   -> land.bin, hill.bin, park.bin and land.json there. Both run into the heights of the island (tools/map/island) at their edges.
+//   the squares the ground is drawn in, see `Hill`), <block>.bin (parks and courts on ground of their own, the same squares, `Blocks`), and the floors and ways of src/resources/reserved/town/*.json, and their files of paving
+//   -> land.bin, hill.bin, the blocks and land.json there. Both run into the heights of the island (tools/map/island) at their edges.
 //   The rivers of an area (`water`) are dug, and what is rooted in the ground (`wood.rooted`) is set down on it: its heights in the area's file of trees are written anew.
 // The ground is drawn in squares of 2.2 m: their corners are lowered until none of it covers a floor, and no more than that.
 import fs from 'node:fs';
@@ -56,24 +56,34 @@ for (let j = 0, at = 0; j < Hill.rows; j++) for (let i = 0; i < Hill.columns; i+
 	// where the map has the sea its ground stays at 0
 	hill[at] = now < 0.05 ? now : now + (hillGiven[at] * Hill.unit + Lift - now) * share;
 }
-/** The park by the sea stands on a block above the land around it, in the same squares as the mountain */
-const Park = {i0: -247, j0: -46, columns: 66, rows: 103};
-/** Meters over which it runs into the heights of the island at its edges */
-const ParkEase = 12;
-const parkGiven = readNumbers(new URL('park.bin', import.meta.url));
-const parkX = i => cornerX + (Park.i0 + i) * Cell, parkZ = j => cornerZ + (Park.j0 + j) * Cell;
-const park = new Float64Array(Park.columns * Park.rows);
-for (let j = 0, at = 0; j < Park.rows; j++) for (let i = 0; i < Park.columns; i++, at++) {
-	const now = getIsland(parkX(i), parkZ(j));
-	const share = [i, Park.columns - 1 - i, j, Park.rows - 1 - j].reduce((share, cells) => share * smooth(cells * Cell / ParkEase), 1);
-	park[at] = now < 0.05 ? now : now + (parkGiven[at] / 100 + Lift - now) * share;
-}
-/** The land around the town: the mountain or the park, where one of them is, or the island */
+/** Where the scene raised or flattened the ground for a park or a court: blocks of it in the same squares as the mountain, `<name>.bin` */
+const Blocks = [
+	{name: 'park', i0: -247, j0: -46, columns: 66, rows: 103},
+	{name: 'sports', i0: -365, j0: -113, columns: 119, rows: 129},
+	{name: 'court', i0: -572, j0: -334, columns: 28, rows: 24}
+];
+/** Meters over which a block runs into the heights of the island at its edges */
+const BlockEase = 12;
+const blocks = Blocks.map(block => {
+	const given = readNumbers(new URL(`${block.name}.bin`, import.meta.url));
+	const x = i => cornerX + (block.i0 + i) * Cell, z = j => cornerZ + (block.j0 + j) * Cell;
+	const heights = new Float64Array(block.columns * block.rows);
+	for (let j = 0, at = 0; j < block.rows; j++) for (let i = 0; i < block.columns; i++, at++) {
+		const now = getIsland(x(i), z(j));
+		const share = [i, block.columns - 1 - i, j, block.rows - 1 - j].reduce((share, cells) => share * smooth(cells * Cell / BlockEase), 1);
+		// where the map has the sea its ground stays at 0
+		heights[at] = now < 0.05 ? now : now + (given[at] / 100 + Lift - now) * share;
+	}
+	return {...block, heights, x0: x(0), z0: z(0)};
+});
+/** The land around the town: the mountain or a block, where one of them is, or the island */
 function getAround(x, z) {
-	const [pu, pv] = [(x - parkX(0)) / Cell, (z - parkZ(0)) / Cell], [pi, pj] = [Math.floor(pu), Math.floor(pv)];
-	if (pi >= 0 && pj >= 0 && pi < Park.columns - 1 && pj < Park.rows - 1) {
-		const at = pj * Park.columns + pi;
-		return (park[at] * (1 - pu + pi) + park[at + 1] * (pu - pi)) * (1 - pv + pj) + (park[at + Park.columns] * (1 - pu + pi) + park[at + Park.columns + 1] * (pu - pi)) * (pv - pj);
+	for (const {x0, z0, columns, rows, heights} of blocks) {
+		const [u, v] = [(x - x0) / Cell, (z - z0) / Cell], [i, j] = [Math.floor(u), Math.floor(v)];
+		if (i >= 0 && j >= 0 && i < columns - 1 && j < rows - 1) {
+			const at = j * columns + i;
+			return (heights[at] * (1 - u + i) + heights[at + 1] * (u - i)) * (1 - v + j) + (heights[at + columns] * (1 - u + i) + heights[at + columns + 1] * (u - i)) * (v - j);
+		}
 	}
 	const [u, v] = [(x - hillX(0)) / Cell, (z - hillZ(0)) / Cell], [i, j] = [Math.floor(u), Math.floor(v)];
 	if (i < 0 || j < 0 || i > Hill.columns - 2 || j > Hill.rows - 2) return getIsland(x, z);
@@ -234,12 +244,12 @@ for (const {name, wood, solids} of areas) {
 }
 fs.writeFileSync(new URL('land.bin', town), Buffer.from(out.buffer));
 fs.writeFileSync(new URL('hill.bin', town), Buffer.from(Int16Array.from(hill, height => Math.floor(height / Hill.unit)).buffer));
-fs.writeFileSync(new URL('park.bin', town), Buffer.from(Int16Array.from(park, height => Math.round(height * 100)).buffer));
+for (const {name, heights} of blocks) fs.writeFileSync(new URL(`${name}.bin`, town), Buffer.from(Int16Array.from(heights, height => Math.round(height * 100)).buffer));
 fs.writeFileSync(new URL('land.json', town), JSON.stringify({note: '街區、登山步道和海邊公園的地面：每 step 公尺一格的高度（int16，一單位 unit 公尺）。x 東、z 南；由北到南一列一列，每列由西到東；幾份重疊的地方用前面那份。tools/scenery/land.mjs 產生',
 	lands: [
 		{file: 'land.bin', x0: Out.x0, z0: Out.z0, step: 1, columns: Out.columns, rows: Out.rows, unit: 0.01},
 		{file: 'hill.bin', x0: hillX(0), z0: hillZ(0), step: Cell, columns: Hill.columns, rows: Hill.rows, unit: Hill.unit},
-		{file: 'park.bin', x0: parkX(0), z0: parkZ(0), step: Cell, columns: Park.columns, rows: Park.rows, unit: 0.01}
+		...blocks.map(({name, x0, z0, columns, rows}) => ({file: `${name}.bin`, x0, z0, step: Cell, columns, rows, unit: 0.01}))
 	]}, null, '\t') + '\n');
 console.log(`land.bin: ${Out.columns} x ${Out.rows}, ${Math.min(...out) / 100} to ${Math.max(...out) / 100} m; hill.bin: ${Hill.columns} x ${Hill.rows}, to ${hill.reduce((a, b) => Math.max(a, b)).toFixed(1)} m; ` +
 	`${floors.length} floors, ${ways.length} ways and ${pavings.length} paved areas`);

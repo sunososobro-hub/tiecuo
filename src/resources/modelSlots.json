@@ -62,6 +62,8 @@
 		"townShopJinzhi": "styles/taiwan/lowpoly/buildings/shop_jinzhi.glb",
 		"townPavilion": "styles/taiwan/lowpoly/buildings/pavilion_mid.glb",
 		"townPalm": "styles/taiwan/lowpoly/nature/palm_mid.glb",
+		"townHut": "styles/taiwan/lowpoly/buildings/hut_far.glb",
+		"townHoop": "styles/taiwan/lowpoly/outdoor/basketball_hoop.glb",
 		"townRiverLantern": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 		"townTelescope": "styles/taiwan/lowpoly/outdoor/telescope_coin.glb",
 		"townBamboo": "styles/taiwan/lowpoly/nature/bamboo_far.glb",

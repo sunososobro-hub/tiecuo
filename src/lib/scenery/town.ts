@@ -105,7 +105,9 @@ export const AreaNames = [
 	// the road round the island by the sea, a stretch after another
 	...Array.from({length: 15}, (_, i) => `coast${i + 1}`),
 	// the park by the sea, north of the ring road
-	'park'
+	'park',
+	// the sports park, and all that stands along the roads
+	'sports', 'roadside'
 ];
 
 const Corners = 8;

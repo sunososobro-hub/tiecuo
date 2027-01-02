@@ -60,6 +60,8 @@ const Takeable: Tile3DInstanceType[] = [...ScooterColors.map((_, i): Tile3DInsta
 const MarkSlide = 1.1;
 /** 估：a called vehicle keeps this far from the others, metres */
 const CallGap = 0.8;
+/** 估：this near the own one another call is for another kind, metres */
+const Beside = 6;
 /** Where it is goes into the browser every so many seconds, and when the page is left */
 const KeepEvery = 5;
 const MaxEffects = 60;
@@ -708,7 +710,7 @@ export default class RideSystem extends System {
 	/** Near enough that another call is for another kind */
 	private isBesideMine(x: number, z: number): boolean {
 		return this.mine !== null && !this.isMineSunk &&
-			Math.hypot(this.mine.pose.x - x, this.mine.pose.z - z) < OwnRide.findFrom * getScale(x, z);
+			Math.hypot(this.mine.pose.x - x, this.mine.pose.z - z) < Beside * getScale(x, z);
 	}
 
 	/** It comes to the nearest road, upright, along it: the last one driven, or beside that one the next kind */
@@ -741,6 +743,7 @@ export default class RideSystem extends System {
 		this.mine = this.keep(vehicle, place, spec);
 		this.isMineSunk = false;
 		this.keepMine();
+		this.finder.say(`${RideNames[kind]}來了`);
 	}
 
 	/** The button for calling, and the way to the vehicle one is not in */
@@ -778,7 +781,9 @@ export default class RideSystem extends System {
 		const pointer = isOnFoot && lost ? pointTo({x, z, yaw: controls.walkYaw}, lost, scale) : null;
 
 		this.finder ??= new FindRide();
-		this.finder.show(lost ? RideNames[lost.kind] : '', pointer, pointer && this.project(lost.x, lost.z, scale),
+		this.finder.show(lost ? RideNames[lost.kind] : '', pointer,
+			// one that has just come is marked however near
+			isOnFoot && lost && (pointer || this.finder.isSaying) ? this.project(lost.x, lost.z, scale) : null,
 			isCalling && isHudHidden && name ? `B ${name}` : null, seconds);
 	}
 

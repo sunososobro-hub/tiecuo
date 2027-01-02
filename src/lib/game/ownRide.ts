@@ -22,7 +22,7 @@ const Usual = {
 	rest: 3,
 	reach: 150,
 	/** From how far off it is pointed out, and no farther than that, metres */
-	findFrom: 6,
+	findFrom: 3,
 	findTo: 3000,
 	/** A vehicle sliding on its side goes no farther from the road than this, metres, and down no steeper land (height over length) */
 	slideOff: 2,
@@ -72,12 +72,14 @@ export function askedKind(search: string): RideKind | null {
 /** Along a road one looks for room every so many metres, and it does not come down on the player's feet */
 const Every = 4;
 const Clear = 2.5;
+/** One behind the back is taken for so much farther away: what was called is to be seen coming, metres */
+const Behind = 20;
 /** Left between the wheels and the edge of the carriageway, metres */
 const Kerb = 0.3;
 
 /**
  * The nearest place on a road where a vehicle stands at its right edge, along it, and `isFree`. Null: no road near enough
- * @param facing heading one would rather go
+ * @param facing heading one looks along, and would rather go
  */
 export function findRoadside(
 	lanes: readonly Lane[], x: number, z: number, scale: number, facing: number, width: number, isFree: (place: Placed) => boolean
@@ -115,7 +117,9 @@ export function findRoadside(
 				const away = Math.hypot(place.x - x, place.z - z) / scale;
 
 				if (away <= OwnRide.reach && away >= Clear) {
-					places.push({...place, away});
+					const isBehind = (place.x - x) * Math.sin(facing) + (place.z - z) * Math.cos(facing) < -scale;
+
+					places.push({...place, away: away + (isBehind ? Behind : 0)});
 				}
 			}
 		}

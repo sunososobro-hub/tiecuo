@@ -50,6 +50,15 @@ test('it stands on the nearest road, at its right edge, the way one looks', () =
 	expect(findRoadside([road([[-200, -20], [200, -20]], {oneway: true})], 0, 0, 1, -Math.PI / 2, 0.7, () => true).heading).toBeCloseTo(Math.PI / 2);
 });
 
+test('it comes in front of the player rather than behind', () => {
+	// a little farther, but where one looks
+	for (const facing of [Math.PI / 2, -Math.PI / 2]) {
+		expect(findRoadside([north], 1, -20, 1, facing, 0.7, ({x}) => Math.abs(x - 1) > 3).x * Math.sin(facing)).toBeGreaterThan(2);
+	}
+
+	expect(findRoadside([road([[-200, -20], [1, -20]])], 1, -20, 1, Math.PI / 2, 0.7, ({x}) => x < -2).x).toBeLessThan(-2);
+});
+
 test('no room: farther along the road; no road or only a bridge: nowhere', () => {
 	const place = findRoadside([north], 0, 0, 1, Math.PI / 2, 0.7, ({x}) => Math.abs(x) > 10);
 	expect(Math.abs(place.x)).toBeCloseTo(12);
@@ -100,7 +109,7 @@ test('points the way one has to turn, and not at what one stands beside', () => 
 	expect(pointTo(me, {x: 0, z: 20}, 1).turn).toBeCloseTo(Math.PI / 2);
 	expect(pointTo(me, {x: 0, z: -20}, 2).turn).toBeCloseTo(-Math.PI / 2);
 	expect(pointTo(me, {x: 0, z: -20}, 2).away).toBe(10);
-	expect(pointTo(me, {x: 3, z: 3}, 1)).toBeNull();
+	expect(pointTo(me, {x: 2, z: 2}, 1)).toBeNull();
 	expect(pointTo(me, {x: 9000, z: 0}, 1)).toBeNull();
 	expect([describeAway(32), describeAway(1240)]).toEqual(['32 公尺', '1.2 公里']);
 });

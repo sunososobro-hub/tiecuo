@@ -14,6 +14,7 @@ export default class FindRide {
 	/** What the key does, for who has no button for it */
 	private readonly hint = document.createElement('div');
 	private said: number = 0;
+	private text: string = '';
 
 	public constructor() {
 		this.pill.className = styles.find;
@@ -31,7 +32,7 @@ export default class FindRide {
 	/** Said in the same place for a moment */
 	public say(text: string): void {
 		this.said = SaidFor;
-		this.write(text, null);
+		this.text = text;
 	}
 
 	private write(text: string, turn: number | null): void {
@@ -47,16 +48,23 @@ export default class FindRide {
 		}
 	}
 
+	/** Something is being said */
+	public get isSaying(): boolean {
+		return this.said > 0;
+	}
+
 	/**
 	 * Asked every frame
 	 * @param pointer null: nothing to find
-	 * @param at pixels where the vehicle is in the picture, null when it is not in it
+	 * @param at pixels where the vehicle is in the picture, null when it is not in it or needs no mark
 	 * @param hint of the key, null: none now
 	 */
 	public show(name: string, pointer: Pointer | null, at: {x: number; y: number} | null, hint: string | null, seconds: number): void {
 		this.said -= seconds;
 
-		if (this.said <= 0) {
+		if (this.said > 0) {
+			this.write(this.text, null);
+		} else {
 			if (pointer) {
 				this.write(`${name} ${describeAway(pointer.away)}`, pointer.turn);
 			} else {
@@ -64,7 +72,7 @@ export default class FindRide {
 			}
 		}
 
-		const isSeen = Boolean(pointer && at && at.x > 0 && at.x < window.innerWidth && at.y > 0 && at.y < window.innerHeight);
+		const isSeen = Boolean(at && at.x > 0 && at.x < window.innerWidth && at.y > 0 && at.y < window.innerHeight);
 
 		this.mark.hidden = !isSeen;
 

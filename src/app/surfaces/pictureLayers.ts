@@ -72,7 +72,7 @@ export const ProjectedLayers: string[] = [
 	'railDiffuse', 'railwayNormal', 'railwayMask',
 	'pitchGenericDiffuse', 'pitchGenericNormal', 'commonMask',
 	'concreteDiffuse', 'concreteNormal', 'concreteMask',
-	'drainGrateDiffuse', 'commonNormal', 'commonMask',
+	'drainGrateDiffuse', 'drainGrateNormal', 'drainGrateMask',
 	'manholeDiffuse', 'commonNormal', 'commonMask',
 	'quayConcreteDiffuse', 'quayConcreteNormal', 'quayConcreteMask',
 	'quayConcreteDiffuse', 'quayConcreteNormal', 'quayConcreteMask',

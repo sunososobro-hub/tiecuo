@@ -3,7 +3,7 @@ import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import * as config from "~/resources/config.json";
 
 /** Tried with this game; used online when the version list names none or cannot be read. The same release as the copy in mapmoor/ */
-export const MapmoorPin: ReleaseRef = {commit: 'c965ee74aa6a7addff1bbceece43f2ded69ddd00', build: '283ab590307f42c9'};
+export const MapmoorPin: ReleaseRef = {commit: '7e1cf439e031ae0a44cb383a9fc05e9d8ce38800', build: '5fca5e9a5b136b9e'};
 
 /** The text of the bundled copy, see webpack.config.js */
 const local: string = require('../../../../mapmoor/mapmoor.js');

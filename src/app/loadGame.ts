@@ -3,7 +3,7 @@ import Menu from "./menu/menuState";
 import {part} from "./playStats";
 import ResourceLoader, {ResourceJSON} from "./world/ResourceLoader";
 import ModelLibrary from "./world/ModelLibrary";
-import {loadPeopleFiles} from "./world/people/PeopleLoader";
+import {fetchPeopleAhead, loadPeopleFiles} from "./world/people/PeopleLoader";
 import resourcesList from "../resources/resources.json";
 
 async function loadEngine(): Promise<SystemType> {
@@ -14,6 +14,11 @@ async function loadEngine(): Promise<SystemType> {
 function loadPeople(): void {
 	loadPeopleFiles((share: number) => Menu.report('people', share))
 		.then(() => part('models'))
+		.then(() => {
+			// not awaited: nothing waits for these
+			fetchPeopleAhead(Boolean((navigator as {connection?: {saveData?: boolean}}).connection?.saveData))
+				.catch(e => console.warn('The neighbours are fetched on entering instead', e));
+		})
 		.catch(e => {
 			console.warn('No people: the model library is not available', e);
 			Menu.report('people', 1);

@@ -41,7 +41,7 @@ function getMotorcycle(): VehicleSpec {
 		length: 2.1, width: 0.7, maxSpeed: moto.topSpeed, reverseSpeed: 1.5, acceleration: moto.pull, braking: moto.brake, drag: moto.coast,
 		turnRadius: moto.bars, grip: moto.grip, lean: tilt, steerRate: moto.steerIn,
 		eye: {left: 0, up: 1.4, forward: -0.1}, chase: {back: 3.9, up: 1.5},
-		launch: moto.kick, fade: moto.topFade, offRoad: moto.offRoad,
+		launch: moto.kick, fade: moto.topFade, offRoad: moto.offRoad, offSpeed: moto.offSpeed, offDrag: moto.offDrag, crashAt: moto.crashAt,
 		horizon: {eyes: moto.horizonEyes, behind: moto.horizonBehind}, lookBehind: moto.lookBehind,
 		feel: {
 			...Common, response: 45, slip: 0.06, handbrakeGrip: 0.5, align: 3, stiffness: 8, damping: 0.6, bounce: 0.3, twist: 0.25, jolt: 0.1,

@@ -146,6 +146,8 @@ export default class Tile extends Object3D {
 	public trenches: Float32Array = null;
 	/** How deep, for each triangle of it. Meters */
 	public trenchDepths: Float32Array = null;
+	/** Height of the bed at its corners, map units; NaN or null: as `trenchDepths` says */
+	public trenchBeds: Float32Array = null;
 	/** Where water is seen, see mapmoor's `getWaterMap`; null without any */
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
@@ -157,6 +159,8 @@ export default class Tile extends Object3D {
 	public stairs: Float32Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
+	/** See mapmoor's motorways.d.ts; null or empty without a freeway */
+	public motorways: Float32Array = null;
 	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does, and until it is worked out */
 	public fittings: TileFittings = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
@@ -218,12 +222,14 @@ export default class Tile extends Object3D {
 		this.forestTypes = buffers.forestTypes ?? null;
 		this.trenches = buffers.trenches;
 		this.trenchDepths = buffers.trenchDepths ?? null;
+		this.trenchBeds = buffers.trenchBeds ?? null;
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
 		this.seaWalls = buffers.seaWalls ?? null;
 		this.ledges = buffers.ledges ?? null;
 		this.stairs = buffers.stairs ?? null;
 		this.bridges = buffers.bridges;
+		this.motorways = buffers.motorways ?? null;
 		buffers.fittings?.then(fittings => this.fittings = fittings);
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);

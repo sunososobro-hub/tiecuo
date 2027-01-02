@@ -1,33 +1,54 @@
-// The help in the bends is on, and how to stop it (#1554). At the bottom, under the road and over the line with the speed
+// The help in the bends, off and on (#1554): looks like the words of E beside it (Interact.ts)
 .hint {
 	position: fixed;
-	z-index: 6;
-	bottom: calc(62px + env(safe-area-inset-bottom, 0px));
-	left: 50%;
+	z-index: 21;
+	left: 16px;
+	bottom: 24px;
 	display: flex;
 	gap: 8px;
-	align-items: baseline;
-	padding: 5px 12px;
-	border: 1px solid rgba(255, 255, 255, 0.28);
-	border-radius: 14px;
+	align-items: center;
+	padding: 5px 14px;
+	border: 0;
+	border-radius: 10px;
 	background: rgba(20, 17, 13, 0.72);
-	color: #e8e0d0;
-	font: 14px sans-serif;
+	color: #fff;
+	font: 600 17px sans-serif;
 	white-space: nowrap;
 	cursor: pointer;
 	pointer-events: auto;
-	transform: translateX(-50%);
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
 
 	&[hidden] {
 		display: none;
 	}
 
+	// how it is now
 	b {
-		font-weight: 600;
+		padding: 0 6px;
+		border-radius: 6px;
+		background: rgba(255, 255, 255, 0.18);
+		font-size: 14px;
 	}
 
-	small {
-		font-size: 12px;
-		opacity: 0.75;
+	&[aria-pressed='true'] b {
+		background: #ffd23a;
+		color: #14110d;
 	}
+}
+
+// a phone: over 下車 (PhoneLayout.leave), and there also while that one is away at speed
+:global(html.phone-hud) .hint {
+	$down: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+
+	left: calc(env(safe-area-inset-left, 0px) + (100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) * 0.815);
+	top: calc(env(safe-area-inset-top, 0px) + #{$down} * 0.5 - clamp(56px, #{$down} * 0.16, 72px) / 2 - 8px);
+	bottom: auto;
+	min-height: 44px;
+	padding: 4px 10px;
+	border: 1.5px solid rgba(255, 255, 255, 0.6);
+	border-radius: 14px;
+	font-size: 14px;
+	transform: translate(-100%, -100%);
 }

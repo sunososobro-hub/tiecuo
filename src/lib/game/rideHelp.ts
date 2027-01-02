@@ -29,19 +29,11 @@ const Numbers = {
 
 type Start = GameMode | 'phone' | 'other';
 
-/** What the note on the screen says while 輕鬆 is on, and after it was put off or on again (#1554). {key}: the key that does it */
-const Hint = {
-	on: '彎道降速輔助開啟中',
-	off: '彎道降速輔助已關，只提示彎道',
-	/** How to, with a keyboard and with a finger */
-	close: '按 {key} 關閉',
-	open: '按 {key} 開回來',
-	tapClose: '點這裡關閉',
-	tapOpen: '點這裡開回來',
-	/** Seconds the note stays while it is on, 0 as long as one rides */
-	onSeconds: 0,
-	/** Seconds it stays after a change */
-	afterSeconds: 6
+/** What the button beside 下車 says (#1554): its name, and how the help is now */
+const Button = {
+	name: '過彎輔助',
+	on: '開',
+	off: '關'
 };
 
 const Usual = {
@@ -49,7 +41,7 @@ const Usual = {
 	kinds: ['moto'] as Vehicle['type'][],
 	/** Which one is on for who has chosen none: on a phone, or else by the way of playing */
 	start: {phone: 'easy', relax: 'easy', race: 'standard', other: 'easy'} as Partial<Record<Start, HelpLevel>>,
-	hint: Hint
+	button: Button
 };
 
 const usualNumbers = (): Record<keyof typeof Numbers, number> =>
@@ -79,10 +71,9 @@ export function applyRideHelp(raw?: unknown): void {
 		RideHelp.start = {...Usual.start, ...Object.fromEntries(Object.entries(given.start).filter(([, level]) => isLevel(level)))};
 	}
 
-	if (given.hint && typeof given.hint === 'object') {
-		// only what is of the same kind as the usual one; seconds are not below 0
-		RideHelp.hint = {...Hint, ...Object.fromEntries(Object.entries(given.hint).filter(([name, value]) =>
-			typeof value === typeof Hint[name as keyof typeof Hint] && (typeof value !== 'number' || value >= 0)))};
+	if (given.button && typeof given.button === 'object') {
+		RideHelp.button = {...Button, ...Object.fromEntries(Object.entries(given.button).filter(([name, value]) =>
+			name in Button && typeof value === 'string' && value !== ''))};
 	}
 }
 
@@ -96,29 +87,12 @@ export const readLevel = (kept: unknown): HelpLevel | null => isLevel(kept) ? ke
 export const getHelp = (level: HelpLevel): {slow: {hold: number; brake: number}; follow: number} | null =>
 	level === 'easy' ? {slow: {hold: RideHelp.hold, brake: RideHelp.brake}, follow: RideHelp.follow} : null;
 
-export interface HintView {
-	text: string;
-	how: string;
-}
-
-/**
- * The note about the help, or null. `since`: seconds it has been up since one got on or since the last change.
- * `isChanged`: the player has just put it off or on with the key or the note itself
- */
-export function getHint(level: HelpLevel, isChanged: boolean, since: number, isTouch: boolean, key: string): HintView | null {
-	const {hint} = RideHelp;
+/** The button that puts the help off and on (#1554). `key`: the one that does the same, empty for a finger */
+export function getButton(level: HelpLevel, key: string): {text: string; state: string; isOn: boolean} {
+	const {name, on, off} = RideHelp.button;
 	const isOn = level === 'easy';
-	const lasts = isChanged ? hint.afterSeconds : isOn ? hint.onSeconds || Infinity : 0;
-	// switched on, it stays as long as it does for one who just got on
-	const stays = isChanged && isOn ? Math.max(lasts, hint.onSeconds || Infinity) : lasts;
 
-	if (since >= stays) {
-		return null;
-	}
-
-	const how = isOn ? (isTouch ? hint.tapClose : hint.close) : (isTouch ? hint.tapOpen : hint.open);
-
-	return {text: isOn ? hint.on : hint.off, how: how.replace('{key}', key)};
+	return {text: key ? `${key} ${name}` : name, state: isOn ? on : off, isOn};
 }
 
 export interface BendView {

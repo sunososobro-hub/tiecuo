@@ -6,7 +6,7 @@ jest.mock('three/tsl', () => {
 	const node: any = new Proxy(() => node, {get: (_, name) => name === 'then' ? undefined : node});
 
 	return new Proxy({}, {get: () => (): any => node});
-});
+}, {virtual: true});
 jest.mock('./waterSurface', () => ({getOpenSea: (): object => ({color: 'sea'})}));
 
 afterEach(() => showIsland(false));

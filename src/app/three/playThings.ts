@@ -3,9 +3,9 @@ import parseGLB from "~/app/objects/models/parseGLB";
 import {buildModel, fetchReserved} from "~/app/three/sceneryModels";
 
 // What flies from the hand, and what is hung up or lies about, on the island (#1194): a coin, an egg, paper, a tag, a heap of leaves.
-// Each a node of play_things.glb
+// Each a node of one of the files
 
-const File = 'play_things.glb';
+const Files = ['play_things.glb', 'night_things.glb'];
 /** So many of a kind at once */
 const Most = 48;
 const FlySeconds = 0.9;
@@ -30,26 +30,29 @@ export interface Things {
 }
 
 export default async function createThings(parent: any): Promise<Things> {
-	const glb = parseGLB(await fetchReserved('town', File));
-	const model = await buildModel(glb);
 	const kinds: Map<string, any> = new Map();
 	const placed: Map<string, number[][]> = new Map();
 	const object = new THREE.Object3D();
 	let flights: Flight[] = [];
 	let hasFlown = false;
 
-	glb.parts.forEach(({node}, i) => {
-		const {geometry, material} = model.children[i];
-		const mesh = new THREE.InstancedMesh(geometry, material, Most);
+	for (const file of Files) {
+		const glb = parseGLB(await fetchReserved('town', file));
+		const model = await buildModel(glb);
 
-		mesh.frustumCulled = false;
-		mesh.count = 0;
-		mesh.visible = false;
-		mesh.receiveShadow = true;
-		mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-		kinds.set(node, mesh);
-		parent.add(mesh);
-	});
+		glb.parts.forEach(({node}, i) => {
+			const {geometry, material} = model.children[i];
+			const mesh = new THREE.InstancedMesh(geometry, material, Most);
+
+			mesh.frustumCulled = false;
+			mesh.count = 0;
+			mesh.visible = false;
+			mesh.receiveShadow = true;
+			mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+			kinds.set(node, mesh);
+			parent.add(mesh);
+		});
+	}
 
 	const draw = (): void => {
 		for (const [kind, mesh] of kinds) {

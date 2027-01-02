@@ -26,8 +26,19 @@ export interface LineLandmark {
 	ways?: number[];
 	/** Where it stands on the ground: x, z */
 	anchors?: number[][];
-	/** Of each: half a width, lanes one way and the other, meters of sidewalk on each side, then x, z and height over the land of each bend */
+	/**
+	 * Of each: half a width, lanes one way and the other, meters of sidewalk on each side, then x, z and height over the land of each bend.
+	 * Without lanes it is for people
+	 */
 	decks?: number[][];
+	/** Of a deck that changes its width, by its number: half a width at each bend */
+	widths?: Record<string, number[]>;
+	/** x, z and meters around of its towers, which the map has as buildings: those give way */
+	stands?: number[][];
+	/** OSM ids of paths that come down from its decks by themselves, `apart` of the rules of bridges */
+	apart?: number[];
+	/** The ways give way only as far as the decks go, see `isPastDecks` */
+	trim?: boolean;
 }
 
 /** What a group of a landmark is drawn with. `tinted`: its runs have colors, over the picture */
@@ -37,7 +48,22 @@ const index: {
 	landmarks: LineLandmark[]; materials: Record<string, LandmarkMaterial>;
 } = require('../../resources/landmarks/index.json');
 
-export const LineLandmarks = index.landmarks;
+/** Numbers of a deck before its bends */
+const Head = 4;
+/** x, z and height of a bend are kept in so many parts of a meter, each less the one of the bend before */
+const Units = [20, 20, 50];
+
+function unpackDeck(packed: number[]): number[] {
+	const deck = [...packed];
+
+	for (let i = Head; i < deck.length; i++) {
+		deck[i] += i < Head + 3 ? 0 : deck[i - 3];
+	}
+
+	return deck.map((v, i) => i < Head ? v : v / Units[(i - Head) % 3]);
+}
+
+export const LineLandmarks = index.landmarks.map(landmark => landmark.decks ? {...landmark, decks: landmark.decks.map(unpackDeck)} : landmark);
 export const LandmarkMaterials = index.materials;
 
 /** Names of those whose shapes are there. The decks of the others are drawn as any bridge */
@@ -54,6 +80,11 @@ const Ways = LineLandmarks.flatMap(({ways = []}) => ways);
 
 /** The ways of the map that give way, for the rules of its bridges */
 export const getOwnWays = (search: string): number[] => hasLineLandmarks(search) ? Ways : [];
+
+const Apart = LineLandmarks.flatMap(({apart = []}) => apart);
+
+/** The paths of the map that come down from landmarks, for the same rules */
+export const getApartWays = (search: string): number[] => hasLineLandmarks(search) ? Apart : [];
 
 interface Place {x: number; z: number; scale: number}
 
@@ -73,14 +104,14 @@ export function getPlace(landmark: LineLandmark): Place {
 /** Height of the land there, in map units; null where it is not known yet */
 export type GetGround = (x: number, z: number) => number | null;
 
-/** Numbers of a deck before its bends */
-const Head = 4;
-
 /** The bends of a deck: x, z and height over the land */
 export const getBends = (deck: number[]): number[][] =>
 	Array.from({length: (deck.length - Head) / 3}, (_, i) => deck.slice(Head + i * 3, Head + i * 3 + 3));
 
 const getCorners = (ring: number[]): number[][] => Array.from({length: ring.length / 2}, (_, i) => [ring[i * 2], ring[i * 2 + 1]]);
+
+/** Half the width of a deck at each bend */
+const getHalves = ({decks, widths}: LineLandmark, i: number): number[] => widths?.[i] ?? getBends(decks[i]).map(() => decks[i][0]);
 
 /** Places around a landmark that stands on one spot, as shares of its reach */
 const Around = [[0, 0], ...Array.from({length: 8}, (_, k) => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)])];
@@ -230,8 +261,11 @@ export function createLand(landmark: LineLandmark, getGround: GetGround): Land |
 
 export type GetPaint = (lanesForward: number, lanesBackward: number, walk: number) => BridgeSegment['paint'];
 
-/** The decks of a landmark as mapmoor has those of the map, in map units. Empty while its land is not known */
-export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPaint: GetPaint): BridgeSegment[] {
+/**
+ * The decks of a landmark as mapmoor has those of the map, in map units. Empty while its land is not known
+ * @param footFlags the marks of a deck for people
+ */
+export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPaint: GetPaint, footFlags: number = 0): BridgeSegment[] {
 	const land = landmark.decks && createLand(landmark, getGround);
 
 	if (!land) {
@@ -240,10 +274,11 @@ export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPai
 
 	const {x: atX, z: atZ, scale} = getPlace(landmark);
 
-	return landmark.decks.flatMap(deck => {
-		const [halfWidth, lanesForward, lanesBackward, walk] = deck;
-		const half = (halfWidth - walk) * scale;
-		const paint = getPaint(lanesForward, lanesBackward, walk * scale);
+	return landmark.decks.flatMap((deck, number) => {
+		const [, lanesForward, lanesBackward, walk] = deck;
+		const halves = getHalves(landmark, number).map(half => (half - walk) * scale);
+		const isFoot = !lanesForward && !lanesBackward;
+		const paint = isFoot ? null : getPaint(lanesForward, lanesBackward, walk * scale);
 		const bends = getBends(deck);
 		/** Across the deck at a bend, as long as it has to be there */
 		const across = bends.map((_, i): [number, number] => {
@@ -255,7 +290,7 @@ export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPai
 			});
 			const [ax, az] = ways[0];
 			const [bx, bz] = ways[ways.length - 1];
-			const share = half / Math.max(0.5, 1 + ax * bx + az * bz);
+			const share = halves[i] / Math.max(0.5, 1 + ax * bx + az * bz);
 
 			return [(ax + bx) * share, (az + bz) * share];
 		});
@@ -269,8 +304,8 @@ export function getOwnDecks(landmark: LineLandmark, getGround: GetGround, getPai
 			const a = points[i];
 
 			return {
-				ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, half, riseA: a.rise, riseB: b.rise, groundA: a.ground, groundB: b.ground,
-				flags: 0, square: true, paint, sideA: across[i], sideB: across[i + 1]
+				ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, half: (halves[i] + halves[i + 1]) / 2, riseA: a.rise, riseB: b.rise, groundA: a.ground, groundB: b.ground,
+				flags: isFoot ? footFlags : 0, square: true, paint, sideA: across[i], sideB: across[i + 1]
 			};
 		});
 	});
@@ -297,8 +332,12 @@ export function moveOntoDeck(x: number, z: number): [number, number] {
 			continue;
 		}
 
-		for (const deck of landmark.decks) {
-			const free = Math.max(0, deck[0] - deck[3] - Inside);
+		for (const [number, deck] of landmark.decks.entries()) {
+			if (!deck[1] && !deck[2]) {
+				continue;
+			}
+
+			const halves = getHalves(landmark, number);
 			const bends = getBends(deck);
 
 			for (let i = 1; i < bends.length; i++) {
@@ -307,6 +346,7 @@ export function moveOntoDeck(x: number, z: number): [number, number] {
 				const t = Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
 				const [ox, oz] = [px - ax - dx * t, pz - az - dz * t];
 				const away = Math.hypot(ox, oz);
+				const free = Math.max(0, halves[i - 1] + (halves[i] - halves[i - 1]) * t - deck[3] - Inside);
 
 				if (away <= free) {
 					return [x, z];
@@ -321,6 +361,45 @@ export function moveOntoDeck(x: number, z: number): [number, number] {
 	}
 
 	return found;
+}
+
+/** Meters beyond the end of a deck where it is over */
+const PastEnd = 1;
+/** Meters beside all decks where the way is none of theirs any more: the map has some up to 9 m beside where they are drawn */
+const OffDecks = 12;
+
+/** Is the place, in map units, beyond the ends of all decks of the landmark this way of the map gives way to: there the map has it again */
+export function isPastDecks(way: number, x: number, z: number): boolean {
+	const landmark = LineLandmarks.find(({trim, ways}) => trim && ways.includes(way));
+
+	if (!landmark) {
+		return false;
+	}
+
+	const {x: atX, z: atZ, scale} = getPlace(landmark);
+	const [px, pz] = [(x - atX) / scale, (z - atZ) / scale];
+	let nearest = OffDecks;
+	let isPast = true;
+
+	for (const deck of landmark.decks) {
+		const bends = getBends(deck);
+
+		for (let i = 1; i < bends.length; i++) {
+			const [[ax, az], [bx, bz]] = [bends[i - 1], bends[i]];
+			const [dx, dz] = [bx - ax, bz - az];
+			const length = Math.hypot(dx, dz);
+			const along = ((px - ax) * dx + (pz - az) * dz) / length;
+			const on = Math.min(length, Math.max(0, along));
+			const away = Math.max(0, Math.hypot(px - ax - dx * on / length, pz - az - dz * on / length) - deck[0]);
+
+			if (away < nearest || away === nearest && isPast) {
+				nearest = away;
+				isPast = i === 1 && along < -PastEnd || i === bends.length - 1 && along > length + PastEnd;
+			}
+		}
+	}
+
+	return isPast;
 }
 
 /** Meters around what stands on one spot where the map's own buildings and plants give way */
@@ -341,12 +420,13 @@ function isInside(rings: number[][], x: number, z: number): boolean {
 	return isIn;
 }
 
-/** Is this place, in map units, where a landmark that is no bridge stands */
+/** Is this place, in map units, where a landmark that is no bridge stands, or the tower of a bridge */
 export const isOnLineLandmark = (x: number, z: number): boolean => LineLandmarks.some(landmark => {
 	const {x: atX, z: atZ, scale} = getPlace(landmark);
 
 	return !landmark.decks && Math.hypot(x - atX, z - atZ) < (landmark.reach + Clear) * scale &&
-		(!landmark.outline || isInside(landmark.outline, (x - atX) / scale, (z - atZ) / scale));
+		(!landmark.outline || isInside(landmark.outline, (x - atX) / scale, (z - atZ) / scale)) ||
+		!!landmark.stands?.some(([px, pz, around]) => Math.hypot(x - atX - px * scale, z - atZ - pz * scale) < around * scale);
 });
 
 /** A building of the map is looked at in so many places each way, and gives way where a landmark has more than this share of them */
@@ -386,8 +466,8 @@ export function isBelowLineLandmark(ring: [number, number][]): boolean {
 export interface LandmarkShapes {
 	/** Meters: x, y over the land, z of each corner, three to a triangle */
 	position: Float32Array;
-	/** One after the other. `far`: how many corners of it are seen from afar. `runs`: [color, corners] */
-	groups: {key: string; far: number; runs: [string, number][]; first: number; count: number}[];
+	/** One after the other. `far`: how many corners of it are seen from afar, `only` of them not from nearby. `runs`: [color, corners] */
+	groups: {key: string; far: number; only: number; runs: [string, number][]; first: number; count: number}[];
 }
 
 /** Reads <name>.bin.gz, unpacked */
@@ -406,11 +486,11 @@ export function readShapes(data: ArrayBuffer): LandmarkShapes {
 
 	let first = 0;
 
-	return {position, groups: groups.map(([key, far, runs]: [string, number, [string, number][]]) => {
+	return {position, groups: groups.map(([key, far, runs, only = 0]: [string, number, [string, number][], number?]) => {
 		const count = runs.reduce((sum, [, corners]) => sum + corners, 0);
 
 		first += count;
 
-		return {key, far, runs, first: first - count, count};
+		return {key, far, only, runs, first: first - count, count};
 	})};
 }

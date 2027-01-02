@@ -7,10 +7,11 @@ interface Lap {
 
 import * as fs from 'fs';
 
-const {compare, findGrowth, findOverCap, MostMemory, Parts, pickParts}: {
+const {compare, findGrowth, findOverCap, judgeDownload, MostMemory, Parts, pickParts}: {
 	compare(base: object, now: object): string[];
 	findGrowth(laps: Lap[]): string | null;
 	findOverCap(where: 'bundled' | 'online', kinds: Lap): string | null;
+	judgeDownload(limits: Record<string, number>, next: Record<string, number>, before: Record<string, number>): {worse: string[]; known: string[]};
 	MostMemory: {bundled: number; online: number};
 	Parts: Record<string, string[]>;
 	pickParts(only?: string): string[];
@@ -65,4 +66,27 @@ test('the parts that CI runs side by side leave nothing of the base out (#1104)'
 	expect(pickParts('memory')).toEqual(['walk', 'online']);
 	expect(pickParts('views')).toEqual(['views']);
 	expect(() => pickParts('wlak')).toThrow('wlak');
+});
+
+const limits = {codeKB: 1809, assetsKB: 105852};
+
+test('1 KB more passes (#1512)', () => {
+	expect(judgeDownload(limits, {codeKB: 1810, assetsKB: 105852}, {codeKB: 1809, assetsKB: 105852})).toEqual({worse: [], known: []});
+	// main right under the line of the base: one more is over it, and main is asked
+	expect(judgeDownload(limits, {codeKB: 1990, assetsKB: 105852}, {codeKB: 1989, assetsKB: 105852}).worse).toEqual([]);
+});
+
+test('main over the base holds nobody who adds a little', () => {
+	expect(judgeDownload(limits, {codeKB: 2130, assetsKB: 105852}, {codeKB: 2098, assetsKB: 105852})).toEqual({worse: [], known: [expect.stringContaining('codeKB')]});
+});
+
+test('a pull request that itself adds more than a tenth is held', () => {
+	const before = {codeKB: 2000, assetsKB: 105852};
+
+	expect(judgeDownload(limits, {codeKB: 2200, assetsKB: 105852}, before).worse).toEqual([]);
+	expect(judgeDownload(limits, {codeKB: 2201, assetsKB: 105852}, before).worse).toEqual(['download codeKB: 2000 -> 2201 (+201, +10.1%), against main']);
+});
+
+test('without the sizes of main the base holds it', () => {
+	expect(judgeDownload(limits, {codeKB: 2098, assetsKB: 105852}, {}).worse).toEqual([expect.stringContaining('main not measured')]);
 });

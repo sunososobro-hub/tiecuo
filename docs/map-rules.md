@@ -114,7 +114,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 混法在 `three/materials.ts` 和 `groundNodes.ts`，邊緣另看 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `three/BuiltUpLand.ts`。
 
-碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
+碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`；國道是負的），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
 
 ### 柏油的舊化
 
@@ -128,8 +128,11 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 裂縫 | 彎的瀝青黑帶（沿路、橫向）和輪子壓出的龜裂，越舊的段越多；水溝蓋旁一條細縫 |
 | 路緣 | 柏油崩成不整齊的邊，沙土碎石在上面，不蓋過邊線 |
 | 下雨 | `ViewUniforms.wetness`（0～1）由天氣給（#1298）：慢慢濕，輪印先積水反光，雨停慢慢乾。什麼時候下雨在 `config.json` 的 `weather`（`tuning.md`），預設一直晴天；看下雨用 `?weather=rain` |
+| 走近看 | 龜裂、補丁有高低，巷子和老路偶爾一個坑洞（#1420，`engine-three.md`「地面近景」、`tuning.md` 的 `closeGround.asphalt`）；坑洞要少，國道沒有 |
 
-改前改後：`docs/shots/road-wear-282.jpg`。
+**依路種**（#1443）：上表是一般道路、快速道路、巷子。國道和匝道（`motorway`、`motorway_link`，平面、橋面都算）一直有人養護：沒有補丁、管線溝、裂縫、瀝青接縫、滴油，路緣不崩；只留很淡的輪印、每段鋪面微小的深淺差、石粒和下雨積水。全台同一套，不寫地點。程度在 `config.json` 的 `materials.roadWear`、`motorwayWear`（[tuning.md](tuning.md)）。哪條是國道由 mapmoor 的 `markMotorways` 寫在貼圖座標 U 裡，著色器從那裡讀。之後加在柏油上的東西（例如立體的坑洞）也要乘這張表。
+
+改前改後：`docs/shots/road-wear-282.jpg`；國道 `docs/shots/1443-motorway.jpg`（左改前、右改後：湖口、機場系統、圓山，各近看和高處往下）；國道接平面道路 `1443-junction.jpg`；市區大路和巷子不變 `1443-streets.jpg`。
 
 ## 山路
 
@@ -336,7 +339,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 ## 標線
 
-全台。程式：`taiwan/junctionPaint.ts`；車道線在 `app/three/materials.ts` 的 `getRoad`。線都是完整乾淨的白線（#203）。路邊黃線沒畫：圖資沒有。紅線用猜的（#508，`taiwan/redLines.ts`）：路緣石的一邊是鋪面（路磚或水泥，含地圖畫的步道、行人區）、另一邊是柏油，就在柏油上、緊貼水溝蓋外側畫 0.12 公尺寬的紅線；後面是草地、土地的不畫，沒有路緣石的地方（巷子、車道口）不畫。
+全台。程式：`taiwan/junctionPaint.ts`；車道線在 `app/three/materials.ts` 的 `getRoad`。線都是完整乾淨的白線（#203）。紅線、黃線：台北市照臺北市的開放圖資（mapmoor#175，規則在 mapmoor `docs/kerb-paint.md`；`config.json` 的 `kerbPaint.mapped`，網址 `?kerbpaint=0` 看猜的），有路緣石的漆在石頭正面和頂面，沒有的漆在柏油邊。其他地方沒有圖資：黃線不畫，紅線用猜的（#508，`taiwan/redLines.ts`）：路緣石的一邊是鋪面（路磚或水泥，含地圖畫的步道、行人區）、另一邊是柏油，就在柏油上、緊貼水溝蓋外側畫 0.12 公尺寬的紅線；後面是草地、土地的不畫，沒有路緣石的地方（巷子、車道口）不畫。
 
 路邊從路緣往路中間的順序（mapmoor#153，數字怎麼來的看 mapmoor `docs/geometry.md`「路邊誰在哪裡」）：水溝蓋 0～0.45、紅線 0.475～0.595、白邊線中心 0.7。沒有水溝蓋的路段紅線也在同一個位置。漆不蓋格柵：水溝蓋疊在所有漆上面（`ZIndexMap.DrainCover`），停止線和停等區在有水溝蓋或紅線的那側縮到白邊線，紅線到斑馬線就斷開。白邊線在著色器裡從 U 算，U 兩側各內縮 0.15 公尺要加回來；單線的路寬 4 公尺，線在 0.8 左右。
 
@@ -458,6 +461,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **大樓的高樓層**（#1189）：室內超過四層的大樓開門時只規劃一樓，其他樓層只留骨架（外圍、樓板高度、樓梯和樓梯口）。人走近（上一層、下一層、再上一層）才切房、算碰撞、擺家具，走遠 1.5 公尺以上再放掉；每層用自己的亂數，回來一模一樣。腳下的樓層如果還沒算好，當下先算完，不會穿牆。**留在沒載入樓層的 NPC、殭屍**：樓板和樓梯永遠都在，不會掉下去、不穿樓板；只是隔間和家具的碰撞不在。上限 80 層只防圖資寫錯，成本不隨樓層變。外形在高處變窄、樓梯放不下的，走到變窄前那一層為止。兩種走廊都排不出來的照舊隨機隔房、最多四層。做法：`House.planFloor`（`blockPlan.ts` 的 `planTowerInSteps`）、`WalkCollision.keepFloors`；檢查 `towers.test.ts`（真圖磚，走到頂樓每戶每房再走回街上）。圖 `shots/1189-s2.jpg`。
 
+**隔牆的轉角**（#1446）：牆是從兩間房中間那條線往房裡縮半個牆厚畫的（隔牆 6 公分、外牆 20 公分），凸出來的轉角兩面牆會分開、看得穿。畫之前把兩面各延長到油漆面相接；角太尖，或同一直線上厚牆接薄牆，就補一小片。門窗位置跟著換算，格局和碰撞不變。做法 `interiors/wallCorners.ts`，檢查 `wallCorners.test.ts`（從房裡往四周看，不准看穿、不准兩面牆疊在一起）。圖 `shots/1446-corners.jpg`。
+
 **圖磚邊界上的房子**（#1447）：每塊圖磚都帶著邊界外約 60 公尺的房子，同一棟在兩塊裡的牆面、頂點順序、看得到的鄰居可能不同，排出來的格局就不同。所以房子的中心落在哪塊，就固定由那塊畫、那塊開門，不管哪塊先載到；那塊還沒載到就先等（外觀照畫，門晚一點才有）。那塊圖磚沒有這棟（或同一個編號是別棟）才由手上這塊開。做法 `src/app/world/isMiddleIn.ts`（`TileBuilding` 決定誰畫，`WalkCollision.isOpenedIn` 決定誰開），檢查 `interiors/twoTiles/`（兩塊真圖磚，兩種先後）。圖 `shots/1447-two-tiles.jpg`。
 
 家具和樓上畫面只做人所在的上下各一層；一樓住戶的家具等附近的房子都開好才補。規劃 `interiors/blockPlan.ts`，檢查 `blockPlan.test.ts`（大小、缺角、藏身點）、`blocks.test.ts`（從大門走到每戶每房再走回街上）。圖 `shots/1189-s1-plans.png`、`shots/1189-s1.jpg`。
@@ -489,7 +494,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
-**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林還沒有模型（sunososobro-hub/meshmoor#552），先用柳杉和闊葉樹暫代，模型好了改那幾行就換。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
+**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林是另一套貼圖（meshmoor `nature/forest_trees/`），附近（電腦 1,600、手機 1,000 公尺內）有這些林才下載；載到以前、抓不到的時候種 `standIn` 那一行的樹（所以這套沒有隨遊戲附備份，省 3.5 MB）。每種樹的間距在 `woods.spacings`（公尺，沒寫的是 4.5），樹幹多粗、走路會撞到在 `woods.trunks`（半徑，沒寫的是 0.28）。改前改後：[圖](shots/1426.jpg)（#1426）。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
 
 ## 路旁的坡
 
@@ -559,7 +564,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 大小、位置、密度、碰撞照圖磚給的，沒改。四種各自看到才下載；共用一張葉子圖、一張遠景圖。
 - 遠景圖集是一列 4 格，山林的是 8 格：第四格是俯視圖，只有它投影，所以著色器要知道是哪一種（`Plants.ts` 把 4 格的 `uv.y` 加 2）。
 - 遠級、平面圖的亮度要跟前一級接得起來：水稻在 `plantPlacing.ts` 的 `FarTints`，平面圖在 `flatPlants.ts` 的 `tint`。數字是同機位量像素定的，換模型或改光要重量。
-- 平面圖重烤後先看檔案大小：`not-worse files` 跟線上那張比，多一成就紅，而這一關進了 `dev` 才跑（#1352 因此退回）。開 PR 前本機跑 `LIVE=<main 的 checkout> MESHMOOR=<checkout> ONLY=files node tools/promotegate.mjs <資料夾>`。大的多半是透明度（無損存），不是顏色：減階、補葉縫針孔的數字在素材庫 `tools/billboards/bake.mjs` 的 `LIGHT`。
+- 平面圖重烤後先看檔案大小：比線上那張多一成，每天的比較就會開單（#1352 因此退回）。開 PR 前本機跑 `LIVE=<main 的 checkout> MESHMOOR=<checkout> ONLY=files node tools/promotegate.mjs <資料夾>`。大的多半是透明度（無損存），不是顏色：減階、補葉縫針孔的數字在素材庫 `tools/billboards/bake.mjs` 的 `LIGHT`。
 - 改前改後：`docs/shots/1301-farm.jpg`（左改前、右改後；假地圖，`GROVES=1`）。三角形（含影子，WebGL2）：檳榔林 1290 萬 → 247 萬、相思樹林 1259 萬 → 235 萬、水稻田 649 萬 → 142 萬、香蕉園 732 萬 → 189 萬；繪製次數多 1～6 次。
 - 遠景（關霧 `?mist=0`，左起：低模版、第一版平面圖、減重後）：`docs/shots/1301-far-light.jpg`。關霧俯看還看得到一條換級線：遠級模型的樹冠從上面看是平的，平面圖不是；低模版也有。
 
@@ -653,7 +658,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 每一塊地面照這個順序決定，全台一樣。規則在 mapmoor 的 `src/materials.ts`（要改到那邊改，換版見 `mapmoor-release.md`）；哪個材質用哪張貼圖在 `tile3d/groundMaterials.ts`：
 
-1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `dev`、過關自動上線後生效。
+1. **這個物件有自己指定的**：`src/resources/config.json` 的 `ground`，例如 `{"ground": {"way/427462999": "concrete"}}`。只改這一個物件，合進 `main` 上線後生效。
 2. **物件有 `surface=paving_stones`／`concrete`／`asphalt`**：鋪面、停車場、行人廣場、步道用對應的材質。車道的柏油、水泥本來就照標籤（有標線的版本）；`paving_stones` 的車道改成路磚。自行車道保留自己的顏色。
 3. **沒有標籤**：同一種地面共用的預設材質。
 

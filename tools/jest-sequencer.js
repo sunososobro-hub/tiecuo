@@ -2,14 +2,8 @@
 // hash of the name: 60 seconds for one shard, 175 for another. Only the split and the order: every file runs in exactly one shard.
 const Sequencer = require('@jest/test-sequencer').default;
 
-/** Seconds on a runner of GitHub, 2026-12-31, of the files over ten. A wrong or missing number costs time, never a test */
-const Slow = {
-	'interiors/upstairsSlopeMap': 36, 'interiors/upstairsSlopeMapMore': 36, 'interiors/upstairsSteepMap': 51, 'wallWalk/indoors': 51, 'wallWalk/indoorsHill': 48, 'wallWalk/wallWalk': 44,
-	'roadScan/roadScan': 42, 'interiors/walkInSteep': 41, 'interiors/walkInSteepest': 41, 'interiors/upstairsSlope': 41, 'wallWalk/wallWalkLong': 40,
-	'interiors/upstairsMap': 39, 'interiors/towers': 75, 'interiors/blocks': 25, 'interiors/blocksSteep': 25, 'wallWalk/indoorsCityMore': 38, 'interiors/walkIn': 38, 'interiors/walkInGentle': 38, 'people/householder': 35,
-	'wallWalk/indoorsCity': 35, 'interiors/upstairsSteep': 32, 'coastScan/coastScan': 25, 'interiors/upstairs': 24, 'worker/shopsOnRoads': 23, 'worker/laneTraffic': 27, 'worker/parking': 16,
-	'three/bank': 18, 'interiors/furnish': 11
-};
+const {Slow} = require('./slow-tests.js');
+
 const Others = 4;
 const names = Object.keys(Slow);
 const secondsOf = file => Slow[names.find(name => file.replace(/\\/g, '/').endsWith(`/${name}.test.ts`))] ?? Others;
@@ -38,4 +32,3 @@ module.exports = class extends Sequencer {
 	}
 };
 module.exports.deal = deal;
-module.exports.Slow = Slow;

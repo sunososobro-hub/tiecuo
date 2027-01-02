@@ -38,7 +38,7 @@ import {paintSideWall} from './wallWear';
 import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
 import {getCloseGround, getCloseLand} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
-import {getRoadWear, TarColor} from './roadWear';
+import {getRoadWear, RoadAmount, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
 import {MaterialScale} from "~/app/three/materialScale";
@@ -334,6 +334,10 @@ export class GroundShape {
 }
 
 const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
+
+/** Where the concrete lies in LandPictures (ThreeRenderSystem.ts): color and normal */
+const ConcreteLayer = 0;
+const ConcreteNormalLayer = 1;
 
 export interface MapPictures {
 	houses: PictureArray;
@@ -934,6 +938,8 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			this.sharpenConcrete(id, picture);
+
 			const color = picture.color.rgb.toVar();
 			const roughness = picture.mask.x.toVar();
 			const close = getCloseGround(select(isFringe, id.sub(FringeFlag), id), place, {
@@ -1000,6 +1006,32 @@ export default class MapMaterials {
 		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
 	}
 
+	/**
+	 * Concrete before houses is also a picture of the land, which a phone with room keeps larger than those of the paving (#1464): it is
+	 * read there, for no memory at all. Where both are as large nothing is added to the shader
+	 */
+	private sharpenConcrete(id: any, picture: {color: any; normal: any}): void {
+		const {land, ground} = this.pictures;
+
+		if (land.size <= ground.size) {
+			return;
+		}
+
+		// Upside down here (`isFlipped`)
+		const place = vec2(uv().x, uv().y.oneMinus()).toVar();
+		const dx = dFdx(place).toVar();
+		const dy = dFdy(place).toVar();
+
+		picture.normal = picture.normal.toVar();
+
+		If(id.equal(ProjectedTextures.Concrete), () => {
+			const read = (layer: number): any => texture(land.texture, place).depth(int(layer)).grad(dx, dy);
+
+			picture.color.rgb.assign(read(ConcreteLayer).rgb);
+			picture.normal.xy.assign(read(ConcreteNormalLayer).xy.mul(2).sub(1));
+		});
+	}
+
 	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {
 		const {ground} = this.pictures;
 		const layers = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).toVar();
@@ -1053,13 +1085,21 @@ export default class MapMaterials {
 			const across = place.x.sub(code.mul(3)).sub(1).toVar();
 			const edge = across.sub(left).min(right.sub(across)).mul(width).toVar();
 			const road = vec2(across.sub(left).mul(width), place.y.mul(12)).toVar();
+			// The seed counts to 8, streets without a line in the middle add 8 to it. Motorways and their ramps have -1, or -2 without that line
+			const look = floor(code.div(81)).toVar();
+			const isMotorway = look.lessThan(-0.5).toVar();
+			const isDivided = look.greaterThan(-1.5).and(look.lessThan(7.5)).toVar();
+			const {roadWear, motorwayWear} = MaterialScale;
+			const amount = Object.fromEntries(Object.entries(roadWear).map(([name, value]) => [
+				name, select(isMotorway, motorwayWear[name as keyof typeof motorwayWear], value).toVar()
+			])) as unknown as RoadAmount;
 
 			If(isAsphalt, () => {
-				const seed = mod(floor(code.div(81)), 8);
-				const busy = select(isMarked.and(code.lessThan(81 * 8)), 1, 0);
-				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel});
+				const seed = mod(look, 8);
+				const busy = select(isMarked.and(isDivided), 1, 0);
+				const wear = getRoadWear({road, edge, seed, busy, laneMeters, pixel: ground.pixel, amount});
 				// Wheels and repairs leave less of the stones to see
-				const smooth = wear.track.mul(0.35).add(wear.repair.mul(0.3)).toVar();
+				const smooth = wear.polish.mul(0.35).add(wear.repair.mul(0.3)).toVar();
 				// Rain stands in the tracks first
 				const water = smoothstep(0, 0.35, wetness.sub(wear.track.mul(0.5).add(0.15).oneMinus().mul(0.65))).toVar();
 
@@ -1067,15 +1107,13 @@ export default class MapMaterials {
 				color.mulAssign(wear.crack.mul(0.62).oneMinus());
 				color.assign(mix(color, TarColor, wear.tar.mul(0.82)));
 				color.mulAssign(wetness.mul(0.4).oneMinus());
-				roughness.assign(mix(wear.track.mul(-0.2).add(0.9), 0.5, wear.tar));
+				roughness.assign(mix(wear.polish.mul(-0.2).add(0.9), 0.5, wear.tar));
 				roughness.assign(mix(roughness, 0.08, water));
 				bump.assign(mix(smooth.oneMinus(), 0, max(wear.tar.mul(0.8), water)));
 			});
 
 			If(isMarked, () => {
 				const middle = across.sub(0.5).mul(width).toVar();
-				// The seed counts to 8, streets without a line in the middle add 8 to it
-				const isDivided = code.lessThan(81 * 8);
 				const isTwoWay = isDivided.and(forward.greaterThan(0)).and(backward.greaterThan(0));
 				const yellow = select(isTwoWay, paintLine(middle.abs().sub(0.12).abs(), 0.06, sidePixel), 0);
 				// Between lanes of one direction: 4 m of line, 6 m without
@@ -1096,11 +1134,11 @@ export default class MapMaterials {
 			});
 
 			// The edge crumbles, dust and small stones collect there; they do not reach the line
-			If(edge.lessThan(0.5), () => {
+			If(edge.lessThan(0.5).and(amount.edge.greaterThan(0)), () => {
 				const ragged = groundNoise(road.mul(vec2(3.1, 2.3))).sub(0.5).mul(0.34).add(groundNoise(road.mul(11)).sub(0.5).mul(0.1));
 				const dust = smoothstep(0.2, 0.04, edge.add(ragged)).add(smoothstep(0.3, 0, edge).mul(0.25)).clamp(0, 1).toVar();
 
-				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8)));
+				color.assign(mix(color, groundTexture(pictures.texture, gravelLayer, ground, 2.2).rgb, dust.mul(0.8).mul(amount.edge.min(1))));
 			});
 		});
 

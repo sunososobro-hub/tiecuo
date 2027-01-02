@@ -30,6 +30,7 @@ import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {ExtrudedLayers, ProjectedLayers, TreePictures} from "~/app/surfaces/pictureLayers";
+import {GroundPictures} from "~/app/surfaces/groundPictures";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -528,8 +529,11 @@ export default class ThreeRenderSystem extends System {
 		const anisotropy = phone ? 4 : 8;
 		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, this.work, true);
 		const nearHouses = new PictureArray(NearPictures, 3, phone ? 512 : 1024, anisotropy, true, this.work);
-		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, this.work, true);
-		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
+		// Seen from nearer than any other picture. After a start that failed as little as possible (#1464)
+		const kept = phone && startRecord.isLight ? 'weak' : device;
+		const paving = GroundPictures.paving[kept];
+		const ground = new PictureArray(ProjectedLayers, 3, paving, anisotropy, true, this.work, true);
+		const land = new PictureArray(LandPictures, 1, GroundPictures.land[kept], 4, false, this.work);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
 		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false, this.work);
 		const water = createWaterPicture();

@@ -35,12 +35,14 @@ interface Model {
 	room: [near: number, mid: number, far: number];
 	/** Turned over to its other side: what begins where the model ends */
 	isMirrored?: boolean;
+	/** Too small for a shadow anybody sees from the middle distance */
+	isSlight?: boolean;
 }
 
 const Barrier = {near: 35, mid: 130, end: 700, room: [120, 400, 2000]} as const;
-const Tip = {near: 35, mid: 130, end: 500, room: [40, 80, 200]} as const;
+const Tip = {near: 35, mid: 130, end: 500, room: [40, 80, 200], isSlight: true} as const;
 const Post = {near: 40, mid: 200, end: 1500, room: [24, 64, 200]} as const;
-const Small = {near: 35, mid: 120, end: 450, room: [24, 64, 120]} as const;
+const Small = {near: 35, mid: 120, end: 450, room: [24, 64, 120], isSlight: true} as const;
 const Lamp = {near: 30, mid: 170, end: 1200, room: [24, 160, 800]} as const;
 
 const Models = {
@@ -81,7 +83,7 @@ const PoolLift = 0.2;
 const LightWithin = 500;
 
 /** What a part of a model is drawn with */
-type Look = 'concrete' | 'steel' | 'sign' | 'lamp';
+type Look = 'concrete' | 'paint';
 
 interface Batch {
 	at: any;
@@ -90,8 +92,24 @@ interface Batch {
 	count: number;
 }
 
-const getLook = (material: string): Look =>
-	material === 'Concrete' ? 'concrete' : material === 'SignFace' ? 'sign' : material === 'Lamp' ? 'lamp' : 'steel';
+const getLook = (material: string): Look => material === 'Concrete' ? 'concrete' : 'paint';
+
+/** For each corner of a model: is it the face of a sign, is it a lamp. Steel is neither. One look for all three is one draw for all three */
+function getShine({parts, position, indices}: GLBGeometry): Float32Array {
+	const shine = new Float32Array(position.length / 3 * 2);
+
+	for (const {name, start, count} of parts) {
+		const part = ['SignFace', 'Lamp'].indexOf(name);
+
+		if (part >= 0) {
+			indices.subarray(start, start + count).forEach(i => {
+				shine[i * 2 + part] = 1;
+			});
+		}
+	}
+
+	return shine;
+}
 
 /** Where the blank plates of a model are, its front and its back: the nodes `face_front` and `face_back` */
 const getFaceSpots = ({parts, position, indices}: GLBGeometry): (WordsPlate['spot'] | null)[] => ['face_front', 'face_back'].map(name => {
@@ -130,7 +148,7 @@ function mirror(glb: GLBGeometry): GLBGeometry {
 }
 
 function createMaterials({material: {map, normalMap, roughnessMap}}: Surface, scale: any, night: any, power: any): Record<Look, any> {
-	const {attribute, cameraViewMatrix, cross, float, normalize, positionGeometry, texture, uv, varying, vec2, vec3, vec4} = TSL;
+	const {attribute, cameraViewMatrix, cross, float, mix, normalize, positionGeometry, texture, uv, varying, vec2, vec3, vec4} = TSL;
 	const way = attribute('way', 'vec3');
 	const out = normalize(vec3(way.z.negate(), 0, way.x));
 	const position = attribute('at', 'vec3').add(way.mul(positionGeometry.x)).add(vec3(0, positionGeometry.y.mul(scale), 0)).add(out.mul(positionGeometry.z.mul(scale)));
@@ -154,18 +172,14 @@ function createMaterials({material: {map, normalMap, roughnessMap}}: Surface, sc
 	concrete.roughnessNode = roughnessMap ? texture(roughnessMap, uv()).g : float(0.9);
 
 	// there is nothing around for the zinc to mirror: as much of a metal as it is, it would be black
-	const steel = create({roughness: 0.5, metalness: 0.25});
-	const sign = create({roughness: 0.45});
-	const lamp = create({roughness: 0.35});
+	const painted = create({roughness: 0.5});
+	const shine = attribute('shine', 'vec2');
 
-	steel.colorNode = vec4(paint, 1);
-	sign.colorNode = vec4(paint, 1);
-	sign.emissiveNode = paint.mul(night).mul(SignGlow);
+	painted.colorNode = vec4(mix(paint, vec3(1, 0.96, 0.88), shine.y), 1);
+	painted.metalnessNode = float(0.25).mul(float(1).sub(shine.x).sub(shine.y));
+	painted.emissiveNode = paint.mul(night).mul(SignGlow).mul(shine.x).add(vec3(1, 0.8, 0.5).mul(power).mul(4).mul(shine.y));
 
-	lamp.colorNode = vec4(1, 0.96, 0.88, 1);
-	lamp.emissiveNode = vec3(1, 0.8, 0.5).mul(power).mul(4);
-
-	return {concrete, steel, sign, lamp};
+	return {concrete, paint: painted};
 }
 
 /** @param wall the concrete of the barriers, which the viaducts of the train have too */
@@ -198,7 +212,7 @@ export default async function createHighwayThings(context: ThreeContext, wall: S
 
 	wall.request();
 
-	const createBatch = (glb: GLBGeometry, room: number, level: number): Batch => {
+	const createBatch = (glb: GLBGeometry, room: number, hasShadow: boolean): Batch => {
 		const create = (size: number): any => {
 			const list = new THREE.InstancedBufferAttribute(new Float32Array(room * size), size);
 
@@ -207,7 +221,7 @@ export default async function createHighwayThings(context: ThreeContext, wall: S
 			return list;
 		};
 		const batch: Batch = {at: create(3), way: create(3), meshes: [], count: 0};
-		const shared = ([['position', glb.position, 3], ['normal', glb.normal, 3], ['color', glb.color, 3], ['uv', glb.uv, 2]] as const)
+		const shared = ([['position', glb.position, 3], ['normal', glb.normal, 3], ['color', glb.color, 3], ['uv', glb.uv, 2], ['shine', getShine(glb), 2]] as const)
 			.map(([name, array, size]) => [name, new THREE.BufferAttribute(array, size)] as const);
 		const parts = new Map<Look, number[]>();
 
@@ -231,7 +245,7 @@ export default async function createHighwayThings(context: ThreeContext, wall: S
 
 			// they are put in their places by the graphics card: nothing here knows where they are
 			mesh.frustumCulled = false;
-			mesh.castShadow = level < 2;
+			mesh.castShadow = hasShadow;
 			mesh.receiveShadow = true;
 			mesh.name = 'highways';
 			allowAlike(mesh);
@@ -245,13 +259,13 @@ export default async function createHighwayThings(context: ThreeContext, wall: S
 	const faces = new Map<StandModel, ReturnType<typeof getFaceSpots>>();
 
 	(await Promise.all(loaded)).forEach((levels, i) => levels.forEach((glb, level) => {
-		const {room, isMirrored} = Models[Names[i]];
+		const {room, isMirrored, isSlight} = Models[Names[i]];
 
 		if (!level) {
 			faces.set(Names[i], getFaceSpots(glb));
 		}
 
-		batches.set(`${Names[i]}${level}`, createBatch(isMirrored ? mirror(glb) : glb, room[level], level));
+		batches.set(`${Names[i]}${level}`, createBatch(isMirrored ? mirror(glb) : glb, room[level], level < (isSlight ? 1 : 2)));
 	}));
 
 	// one of each look, so that no shader is made in the middle of the game

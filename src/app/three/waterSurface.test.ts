@@ -1,13 +1,13 @@
 import Menu from "~/app/menu/menuState";
 import {getOpenSea, getSeaSurface, getStream} from "./waterSurface";
 
-jest.mock('three/webgpu', () => ({}));
+jest.mock('three/webgpu', () => ({}), {virtual: true});
 jest.mock('three/tsl', () => ({
 	cameraPosition: {sub: jest.fn()},
 	vec3: (...values: number[]): number[] => values,
 	mix: (from: unknown, to: unknown, weight: () => number): (() => unknown) => () => weight() === 1 ? to : from,
 	uniform: (): object => ({onRenderUpdate: (update: () => number): (() => number) => update})
-}));
+}), {virtual: true});
 jest.mock('../../../partmoor/water.js', () => ({}));
 jest.mock('./waterExtras', () => ({getWaterExtras: (): object => ({})}));
 jest.mock('~/app/menu/menuState', () => ({__esModule: true, default: {mode: 'zombie'}}));

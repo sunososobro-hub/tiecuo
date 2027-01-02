@@ -130,13 +130,12 @@ test('no camera: said in words, and the scenery can still be taken', async () =>
 });
 
 const Fetches: Record<string, string> = {
-	'cutout.js': 'fetch(root+name,{integrity:hashes[name],credentials:\'omit\',referrerPolicy:\'no-referrer\'}',
-	'portrait.js': 'fetch(root+path,{integrity:hash,credentials:\'omit\',referrerPolicy:\'no-referrer\',signal}'
+	'cutout.js': 'fetch(root+name,{integrity:hashes[name],credentials:\'omit\',referrerPolicy:\'no-referrer\'}'
 };
 
 test('no line of photo mode sends anything, and the report takes the canvas of the game alone', () => {
-	const files = ['PhotoMode.ts', 'PhotoScreen.ts', 'Selfie.ts', 'SelfiePanel.ts'].map(file => `src/app/photo/${file}`)
-		.concat(['frontcam', 'cutout', 'portrait', 'photo', 'phoneturn'].map(part => `partmoor/selfie/${part}.js`));
+	const files = ['PhotoMode.ts', 'PhotoScreen.ts', 'Selfie.ts', 'SelfiePanel.ts', 'portraitPart.ts'].map(file => `src/app/photo/${file}`)
+		.concat(['frontcam', 'cutout', 'photo', 'phoneturn'].map(part => `partmoor/selfie/${part}.js`));
 
 	for (const file of files) {
 		const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
@@ -149,4 +148,11 @@ test('no line of photo mode sends anything, and the report takes the canvas of t
 	}
 
 	expect(fs.readFileSync('src/app/screenshot.ts', 'utf8').match(/getElementById\('\w+'\)/g)).toEqual(['getElementById(\'canvas\')', 'getElementById(\'canvas\')']);
+});
+
+test('the part that is not shipped with the game: one commit of ours, and its hash', () => {
+	const {PortraitFile} = require('./portraitPart');
+
+	expect(PortraitFile.url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/gh\/sunososobro-hub\/partmoor@[0-9a-f]{40}\/dist\/portrait\.js$/);
+	expect(PortraitFile.integrity).toMatch(/^sha384-[A-Za-z0-9+/]{64}$/);
 });

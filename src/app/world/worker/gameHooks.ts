@@ -6,8 +6,8 @@ import {hasLanes, packCarLanes} from "~/lib/game/carLanes";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
 import {packBays} from "~/lib/game/parking";
-import {CarRoads, packRoads} from "~/lib/game/traffic";
-import {getOwnWays, isOnLineLandmark, moveOntoDeck} from "~/lib/scenery/landmarks";
+import {CarRoads, getHighway, packRoads} from "~/lib/game/traffic";
+import {getOwnWays, isOnLineLandmark, isPastDecks, moveOntoDeck} from "~/lib/scenery/landmarks";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import getMapmoor from "~/lib/mapmoor";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -36,7 +36,8 @@ const getRail = (line: LineData): ReturnType<typeof getLineRail> => {
 const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 	.filter(({roadClass}) => CarRoads.includes(roadClass))
 	.map(({points, half, oneway, roadClass, isBridge, material}) => ({
-		points, half, oneway, rank: getRoadRank(roadClass), isBridge, hasLanes: hasLanes(roadClass, material)
+		points, half, oneway, rank: getRoadRank(roadClass), isBridge, hasLanes: hasLanes(roadClass, material),
+		highway: getHighway(roadClass)
 	})));
 
 const packLanes: TileHooks['packLanes'] = (graph, roads, scale) => packCarLanes(
@@ -74,7 +75,7 @@ export function getGameParams(hasLandmarks: boolean, hasTrain: boolean = false, 
 			...(line ? {isReplacedRail: getRail(line), ...town} : {}),
 			...(hasLineLandmarks ? {
 				isBare: (x: number, z: number): boolean => isOnLineLandmark(x, z) || !!town?.isBare(x, z),
-				ownDecks: {ways: getOwnWays(''), moveTo: moveOntoDeck}
+				ownDecks: {ways: getOwnWays(''), moveTo: moveOntoDeck, isPast: isPastDecks}
 			} : {})
 		}
 	};

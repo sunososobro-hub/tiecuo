@@ -11,22 +11,23 @@ const Folder = 'styles/modern/realistic/nature/';
 const GardenPicture = 1024;
 
 /** Each picture is sent to the graphics card once, whoever draws with it: the trees of the map too (Plants.ts) */
-async function getPicture(path: string, isColor: boolean): Promise<any> {
+async function getPicture(path: string, isColor: boolean, isDetail: boolean): Promise<any> {
 	// repeated: rock on steep slopes goes on and on
 	const size = path.endsWith('/garden_c.webp') ? Math.min(GardenPicture, Limits[device].leafPicture) : Limits[device].leafPicture;
 
-	return getBitmapTexture(await openLibraryPicture(path, size), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
+	return getBitmapTexture(await openLibraryPicture(path, size, isDetail), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
 }
 
 /**
  * Plants and stones from the model library for `createForestAround`.
  * @param getFile the file of a name such as `fern_clump_mid`, under `styles/modern/realistic/nature/`, without its ending
  * @param kinds leave it out for all of the wood
+ * @param isDetail they have no bundled copy, and others can stand in for them
  */
-export default async function loadPlantAssets(getFile: (name: string) => string, kinds?: string[]): Promise<any> {
+export default async function loadPlantAssets(getFile: (name: string) => string, kinds?: string[], isDetail: boolean = false): Promise<any> {
 	return ForestParts.loadForestPlants(THREE, async (name: string) => {
 		const path = `${Folder}${getFile(name)}.glb`;
-		const model = parseGLB(await ModelLibrary.loadRemote(path));
+		const model = parseGLB(await ModelLibrary.loadRemote(path, isDetail));
 		const geometry = new THREE.BufferGeometry();
 		const color = new Float32Array(model.color.length / 3 * 4).fill(1);
 
@@ -47,9 +48,9 @@ export default async function loadPlantAssets(getFile: (name: string) => string,
 			isMesh: true,
 			geometry,
 			material: picture ? {
-				map: await getPicture(picture, true),
+				map: await getPicture(picture, true, isDetail),
 				// Only the leaves near by have one
-				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
+				normalMap: /\/forest(_trees)?_c\.webp$/.test(picture) ? await getPicture(picture.replace('_c.webp', '_n.webp'), false, isDetail) : null
 			} : {}
 		};
 

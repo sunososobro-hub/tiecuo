@@ -3,7 +3,7 @@
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
 - 目前遊戲用到 253 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
-- **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
+- **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `main` 就上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
 - 代號找檔、換檔、遠近三級、連不到用備份，算法在 partmoor 的 `assets`，要改去那裡改；這邊 `src/app/world/ModelLibrary.ts` 只有代號表、備份清單和接線（#1388）。換進來的檔素材庫沒有，就用原模型和它的尺寸。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
@@ -13,6 +13,7 @@
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
+- 換駕駛艙（`cockpitCar`）或機車車頭（`cockpitScooter`）不用改程式：眼睛、方向盤、雨刷的位置和轉軸寫在模型的 `extras.sockets`（meshmoor `docs/vehicle-sockets.md`，缺了那邊的檢查不過），遊戲用 `src/app/vehicles/cockpitMounts.ts` 讀；節點名要照舊（#1467）。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tin.jovenven.com/models.html
 
@@ -490,7 +491,7 @@
 
 代號、檔案、中文名、分類在 `src/resources/config.json` 的 `assets`；遊戲自己的預設檔在 `src/resources/assetSlots.json`。
 
-- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），合進 `dev`、過關自動上線，不用改程式。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
+- **換圖**：改 `config.json` 那一行的 `file`（新檔先放進 meshmoor），合進 `main` 就上線，不用改程式。共用同一個檔的地方會一起換。地面、道路、屋頂、外牆的圖疊成一組用，新圖的長寬要跟舊的一樣。
 - **新增**：`config.json` 和 `assetSlots.json` 各加一行，`library.test.ts` 沒加會紅。
 - `at` 是 `art`（保留圖：在 R2 `tiecuo-art` 上傳同名檔）、`site`（隨網站出貨）、`web`（外部）的，改 `file` 只影響圖鑑，遊戲不讀。
 

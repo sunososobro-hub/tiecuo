@@ -14,9 +14,10 @@ import {isPhone} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
 import {
-	createLane, createMoto, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
+	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
+import {createKept, KeptRide} from "../../lib/game/ownRide";
 import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
@@ -99,8 +100,8 @@ export default class StreetSystem extends System {
 	/** Somebody sits in them: until the outbreak */
 	public isTraffic: boolean = true;
 	/** The player's, at the door */
-	private ownCar: Vehicle = null;
-	private ownMoto: Vehicle = null;
+	private ownVehicle: Vehicle = null;
+	private ownOf: KeptRide = null;
 	/** The vehicles of the last frame: no other one is drawn into them */
 	private shown: Shown[] = [];
 	private shownUp: Shown[] = [];
@@ -357,14 +358,15 @@ export default class StreetSystem extends System {
 		this.shown = ride.owned.map(({vehicle, pose}) => ({vehicle, ...getFootprint(vehicle, pose)}));
 
 		if (people.parked) {
-			const {kind, color} = people.parked;
+			const {kind} = people.parked;
 
-			if (kind === 'car' && this.ownCar?.rider !== color) {
-				this.ownCar = createOwnCar(color);
+			if (kind !== 'scooter' && this.ownOf !== people.parked) {
+				this.ownOf = people.parked;
+				this.ownVehicle = createKept(people.parked);
 			}
 
 			if (kind === 'car') {
-				this.shown.push({vehicle: this.ownCar, ...getFootprint(this.ownCar, people.parked)});
+				this.shown.push({vehicle: this.ownVehicle, ...getFootprint(this.ownVehicle, people.parked)});
 			}
 		}
 
@@ -489,10 +491,9 @@ export default class StreetSystem extends System {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
 
 			if (kind === 'car') {
-				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
+				this.addCar(this.ownVehicle, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
 			} else if (kind === 'moto') {
-				this.ownMoto ??= createMoto(color);
-				this.addMotorcycle(this.ownMoto, {x: px, z: pz, heading}, scale, true, this.getDeckLift(people.parked, px, pz));
+				this.addMotorcycle(this.ownVehicle, {x: px, z: pz, heading}, scale, true, this.getDeckLift(people.parked, px, pz));
 			} else {
 				put(`parked${color % ScooterKinds}`, px, pz, heading, this.getDeckLift(people.parked, px, pz));
 			}

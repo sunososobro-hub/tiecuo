@@ -19,7 +19,7 @@ export interface PhotoActions {
 /** The buttons of photo mode (#1405) and the picture that was just taken. Everything else on the page is put away by its style sheet */
 export default class PhotoScreen {
 	private readonly root = document.createElement('div');
-	protected readonly row = document.createElement('div');
+	private readonly row = document.createElement('div');
 	private readonly zoom = document.createElement('input');
 	private readonly said = document.createElement('div');
 	private picture: {box: HTMLElement; url: string} = null;
@@ -64,18 +64,24 @@ export default class PhotoScreen {
 		return button;
 	}
 
+	/** More buttons: rows over the zoom, and one beside the shutter */
+	public addTools(sliders: HTMLElement, tools: HTMLElement, button: HTMLElement): void {
+		this.zoom.parentElement.before(sliders, tools);
+		this.row.prepend(button);
+	}
+
 	public setZoom(share: number): void {
 		this.zoom.value = String(share);
 	}
 
 	/** '' takes it away; what has `stay` is not taken away by itself */
-	public say(words: string, stay: boolean = false): void {
+	public say(words: string, stay: boolean = false, ms: number = 4000): void {
 		clearTimeout(this.quiet);
 		this.said.textContent = words;
 		this.said.hidden = !words;
 
 		if (words && !stay) {
-			this.quiet = setTimeout(() => this.say(''), 4000);
+			this.quiet = setTimeout(() => this.say(''), ms);
 		}
 	}
 
@@ -83,7 +89,7 @@ export default class PhotoScreen {
 		return this.picture !== null;
 	}
 
-	public show(file: File): void {
+	public show(file: File, isSelfie: boolean = false): void {
 		this.closePicture();
 
 		const box = document.createElement('div');
@@ -105,7 +111,7 @@ export default class PhotoScreen {
 		image.alt = '剛拍的照片';
 		row.append(
 			write('分享', () => {
-				pressed('photo-share');
+				pressed(isSelfie ? 'selfie-share' : 'photo-share');
 				// the share sheet of the phone; without one the file is put among the downloads
 				Partmoor.shareIt({files: [file]}).then(how => {
 					if (how === 'failed' || how === 'copied') {

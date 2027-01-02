@@ -77,7 +77,7 @@ const NavPanel: React.FC<{
 					<span>{hud.clock}</span>
 				</div>}
 			</div>}
-			{isScenery && <button className={styles.nav__icon} aria-label='拍照' onClick={(): void => actions.openPhoto(searchArea)}>
+			{isScenery && <button className={`${styles.nav__icon} ${styles.nav__photo}`} aria-label='拍照' onClick={(): void => actions.openPhoto(searchArea)}>
 				<IoCameraOutline size={24}/>
 			</button>}
 			<button data-stat='nav-menu'

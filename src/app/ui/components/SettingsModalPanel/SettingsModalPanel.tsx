@@ -21,6 +21,8 @@ import {AiOutlinePlus, AiOutlineUndo} from "react-icons/ai";
 import {Credits} from "~/app/ui/components/LegalAttributionPanel/LegalAttributionPanel";
 
 import {isPaced} from "~/app/framePace";
+import Menu from "~/app/menu/menuState";
+import GoogleMapLink from "~/app/ui/components/Minimap/GoogleMapLink";
 import AboutNotes from "~/app/ui/components/AboutNotes/AboutNotes";
 
 const SettingsModalPanel: React.FC<{
@@ -103,6 +105,10 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 				</ModalCategory>
+				{/* on the home page one stands nowhere yet */}
+				{(!isHome || Menu.paused) && Menu.mode !== 'guess' && <ModalCategory label={'真實世界'}>
+					<GoogleMapLink className={styles.mapLink}/>
+				</ModalCategory>}
 				<ModalCategory label={'回報問題'}>
 					<ReportSetting/>
 				</ModalCategory>

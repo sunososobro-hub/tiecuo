@@ -50,5 +50,6 @@ export const MaterialNumbers: GroundMaterialNumbers = {
 	manhole: ProjectedTextures.Manhole,
 	road_paint: ProjectedTextures.RoadPaint,
 	red_paint: ProjectedTextures.RedPaint,
+	yellow_paint: ProjectedTextures.YellowPaint,
 	shore: ProjectedTextures.Shore
 };

@@ -143,6 +143,8 @@ interface Surface {
 	forest?: ForestLand;
 }
 
+/** White, red and yellow paint */
+const isPaint = (id: any): any => id.greaterThan(ProjectedTextures.RoadPaint - 0.5).and(id.lessThan(ProjectedTextures.YellowPaint + 0.5));
 /** The old concrete of `harbourConcrete.ts` */
 const isHarbour = (id: any): any => id.greaterThan(ProjectedTextures.QuayConcrete - 0.5).and(id.lessThan(ProjectedTextures.SeaWall + 0.5));
 
@@ -705,7 +707,8 @@ export default class MapMaterials {
 		const id = varying(packed.w).mul(255).round();
 
 		if (isFence) {
-			material.maskNode = this.getGroundPicture(id).color.a.greaterThan(0.5);
+			// Paint has no picture
+			material.maskNode = isPaint(id).or(this.getGroundPicture(id).color.a.greaterThan(0.5));
 		}
 
 		setSurface(material, () => {
@@ -792,6 +795,14 @@ export default class MapMaterials {
 						roughness.assign(side.roughness);
 						normal.assign(normal.add(vec3(normal.z.negate(), 0, normal.x).mul(side.bump.x)).add(vec3(0, side.bump.y, 0)).normalize());
 					});
+				});
+
+				// Lines along the road that are painted on the stone (mapmoor#175)
+				If(isPaint(id), () => {
+					const paint = this.getPaint(at, id, normal);
+
+					curb.assign(paint.color);
+					roughness.assign(paint.roughness);
 				});
 
 				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
@@ -992,7 +1003,10 @@ export default class MapMaterials {
 		const wear = groundNoise(at.div(0.9).add(21)).mul(0.6).add(groundNoise(at.div(0.12).add(57)).mul(0.4)).toVar();
 
 		return {
-			color: select(id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03), vec3(0.82, 0.815, 0.79)).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
+			color: select(
+				id.equal(ProjectedTextures.RedPaint), vec3(0.45, 0.045, 0.03),
+				select(id.equal(ProjectedTextures.YellowPaint), vec3(0.8, 0.6, 0.1), vec3(0.82, 0.815, 0.79))
+			).mul(mix(1, 0.86, smoothstep(0.4, 0.8, wear))),
 			roughness: float(0.85),
 			normal: up
 		};

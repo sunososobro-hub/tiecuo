@@ -33,6 +33,8 @@ export interface TileRequestParams {
 	filledWoods: boolean;
 	/** What kind of wood grows where (`filledWoods.ts`) */
 	forestTypes: boolean;
+	/** Red and yellow lines along the roads as a city has mapped them (`kerbPaint.ts`) */
+	kerbPaint: boolean;
 	/** Null for plain blocks (#1330) */
 	fittings: FittingRules | null;
 }

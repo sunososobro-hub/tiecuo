@@ -126,7 +126,16 @@ export interface VectorAreaRing {nodes: VectorNode[]; type: number}
 export interface VectorArea {type: 'area'; osmReference: OSMReference; descriptor: VectorAreaDescriptor; rings: VectorAreaRing[]; isBuildingPartInRelation?: boolean}
 export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[];
 	/** What kind of wood grows where, for `readForestType`. Only with the option `forestTypes` and where the tile says so */
-	forestTypes?: Uint8Array | null}
+	forestTypes?: Uint8Array | null;
+	/** Red and yellow lines a city has mapped. Only with the option `kerbPaint` and where the tile has them */
+	kerbPaint?: MappedPaint | null}
+/** Points are in the units of the tile, from its south-west corner: to the north, to the east. Nothing to turn, unlike the nodes */
+export interface MappedPaint {
+	/** Where the real ones are: behind the edge of most roads of the map. `createRoadSurface` finds the edge each belongs to */
+	lines: {kind: 'red' | 'yellow'; points: TilePoint[]}[];
+	/** Outlines, holes among them, of where all lines are known: where there is none, none is painted */
+	areas: TilePoint[][];
+}
 export interface TileAddress {x: number; y: number; zoom: number}
 export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
 
@@ -157,6 +166,8 @@ export interface VectorTileReaderOptions {
 	filledWoods?: boolean;
 	/** Also say what kind of wood grows where, in `forestTypes` of `getCollection` (docs/forest-types.md). Left out: as if nobody knew */
 	forestTypes?: boolean;
+	/** Also read the red and yellow lines a city has mapped, into `kerbPaint` of `getCollection` (docs/kerb-paint.md). Left out: as if nobody knew */
+	kerbPaint?: boolean;
 }
 export declare function createVectorTileReader(fetchTile: FetchVectorTile, options?: VectorTileReaderOptions): VectorReader & {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;

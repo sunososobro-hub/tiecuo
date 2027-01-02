@@ -29,6 +29,8 @@ export interface GLBPart {
 	node?: string;
 	/** Where that node sits in the model */
 	pivot?: number[];
+	/** And how much that node makes it larger, along its own left, up and forward */
+	stretch?: number[];
 	/** Where this part's triangles are in `indices` */
 	start: number;
 	count: number;
@@ -226,7 +228,8 @@ export default function parseGLB(buffer: ArrayBuffer): GLBGeometry {
 		const map = gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture;
 		const laid = map?.extensions?.KHR_texture_transform;
 
-		parts.push({node, pivot: [m[12], m[13], m[14]], name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
+		parts.push({node, pivot: [m[12], m[13], m[14]], stretch: [0, 4, 8].map(k => Math.hypot(m[k], m[k + 1], m[k + 2])),
+			name: gltf.materials?.[primitive.material]?.name, material: materials[(primitive.material ?? -1) + 1],
 			start: indices.length, count: primitiveIndices.length,
 			image: readImage(readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)),
 			imageURI: readPicture(gltf.materials?.[primitive.material]?.pbrMetallicRoughness?.baseColorTexture)?.uri,

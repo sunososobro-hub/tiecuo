@@ -9,6 +9,12 @@ export const CarRoads = [
 	'tertiary', 'tertiary_link', 'unclassified', 'residential', 'living_street'
 ];
 
+export type Highway = 'main' | 'ramp';
+
+export const getHighway = (roadClass: string): Highway | undefined => (
+	roadClass === 'motorway' ? 'main' : roadClass === 'motorway_link' ? 'ramp' : undefined
+);
+
 export interface RoadLine {
 	/** x, z of the middle of the road, map units */
 	points: [number, number][];
@@ -19,15 +25,18 @@ export interface RoadLine {
 	isBridge?: boolean;
 	/** Cars keep to its lanes and turn at its junctions, see laneTraffic.ts (#1324) */
 	hasLanes?: boolean;
+	/** A motorway, or one of its ramps: what drives there and how fast is its own, see highway.ts (#1438) */
+	highway?: Highway;
 	/** Where `points` are the middle of one lane: how far the kerb on its right is, map units */
 	kerb?: number;
 	rank: RoadRank;
 }
 
-/** Flat numbers to hand over from the worker: points, half, oneway (1), bridge (2) and lanes (4), rank, then x and z of every point, road after road */
+/** Flat numbers to hand over from the worker: points, half, oneway (1), bridge (2), lanes (4), motorway (8) and ramp (16), rank, then x and z of every point, road after road */
 export function packRoads(roads: RoadLine[]): Float32Array {
-	return new Float32Array(roads.flatMap(({points, half, oneway, rank, isBridge, hasLanes}) => [
-		points.length, half, (oneway ? 1 : 0) + (isBridge ? 2 : 0) + (hasLanes ? 4 : 0), rank, ...points.flat()
+	return new Float32Array(roads.flatMap(({points, half, oneway, rank, isBridge, hasLanes, highway}) => [
+		points.length, half, (oneway ? 1 : 0) + (isBridge ? 2 : 0) + (hasLanes ? 4 : 0) + (highway === 'main' ? 8 : highway === 'ramp' ? 16 : 0), rank,
+		...points.flat()
 	]));
 }
 
@@ -42,7 +51,8 @@ export function unpackRoads(data: Float32Array, offsetX: number = 0, offsetZ: nu
 		const flags = data[i + 2];
 		roads.push({
 			points, half: data[i + 1], oneway: (flags & 1) > 0, rank: data[i + 3],
-			...((flags & 2) > 0 && {isBridge: true}), ...((flags & 4) > 0 && {hasLanes: true})
+			...((flags & 2) > 0 && {isBridge: true}), ...((flags & 4) > 0 && {hasLanes: true}),
+			...((flags & 24) > 0 && {highway: (flags & 8) > 0 ? 'main' as const : 'ramp' as const})
 		});
 		i += 4 + count * 2;
 	}
@@ -102,6 +112,8 @@ export interface Vehicle {
 	askew: number;
 	/** Would stand in another one: not shown, not to be got into (#541) */
 	hidden?: boolean;
+	/** On a motorway: metres to the right of the middle of the road. It goes on from one piece of road to the next with no jump */
+	aside?: number;
 	/** Where it goes from its lane and where it came from, the nearest first (laneTraffic.ts) */
 	route?: {ahead: Lane[]; behind: Lane[]};
 }
@@ -150,14 +162,16 @@ export function isMountainRoad(
 	return reliefs.length === 0 ? null : reliefs.reduce((sum, relief) => sum + relief, 0) / reliefs.length > MountainRelief;
 }
 
-/** One that a road like this has */
-export function createVehicle(rank: RoadRank, isMountain: boolean, random: () => number, rider: number, forward: boolean = true): Vehicle {
+/** One that a road like this has. On a motorway neither scooters nor motorcycles (#1438) */
+export function createVehicle(
+	rank: RoadRank, isMountain: boolean, random: () => number, rider: number, forward: boolean = true, isHighway: boolean = false
+): Vehicle {
 	const {scooterShare, motoShare, motoMountainShare} = Tuning.traffic;
-	const roll = random();
+	const roll = isHighway ? Infinity : random();
 	const scooter = roll < scooterShare;
 	// out of the same number, and with the room of a scooter: everything else on the road stays as it was
 	const moto = roll < scooterShare * (isMountain ? motoMountainShare : motoShare);
-	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain);
+	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain, isHighway);
 	const length = scooter ? ScooterLength : CarKinds[kind].length;
 
 	return {
@@ -184,8 +198,8 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 
 	const roadLength = getLength(road.points, scale);
 	const vehicles: Vehicle[] = [];
-	const {townSpacing, mountainSpacing} = Tuning.traffic;
-	const spacing = (isMountain ? mountainSpacing : townSpacing) / (share ?? 1);
+	const {townSpacing, mountainSpacing, motorwaySpacing} = Tuning.traffic;
+	const spacing = (road.highway ? motorwaySpacing : isMountain ? mountainSpacing : townSpacing) / (share ?? 1);
 
 	for (const forward of road.oneway ? [true] : [true, false]) {
 		const phase = random() * spacing;
@@ -194,7 +208,7 @@ export function createLane(road: RoadLine, scale: number, isMountain: boolean = 
 		let last: Vehicle = null;
 
 		for (let at = phase; at < roadLength; at += spacing) {
-			const vehicle = createVehicle(road.rank, isMountain, random, vehicles.length * 5 + Math.floor(phase), forward);
+			const vehicle = createVehicle(road.rank, isMountain, random, vehicles.length * 5 + Math.floor(phase), forward, !!road.highway);
 			const {length} = vehicle;
 
 			// moved back where it would stand in the one before it
@@ -241,9 +255,9 @@ export function createScooter(number: number = 0): Vehicle {
 	};
 }
 
-/** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
-export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
-	const {points, half, isBridge, kerb} = road;
+/** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb, on a motorway in their lane (#1438) */
+export function place({road, length}: Lane, {s, forward, askew, type, kind, aside: own}: Vehicle, scale: number, parked: boolean): Placed {
+	const {points, half, isBridge, kerb, highway} = road;
 	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
 	// between the railings of a bridge, also where it is hardly as wide as the car
 	const room = isBridge ? Math.max(0, (kerb ?? half) - (width / 2 + 0.2) * scale) : Infinity;
@@ -262,8 +276,8 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const t = size > 0 ? Math.min(1, rest / size) : 0;
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
-		const usual = kerb === undefined ? half / 2 : 0;
-		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual);
+		const usual = own !== undefined ? own * scale : kerb === undefined ? half / 2 : 0;
+		const aside = Math.min(room, parked && !highway ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {

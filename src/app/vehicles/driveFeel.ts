@@ -48,6 +48,20 @@ export const getGroundSpec = (spec: VehicleSpec, isOffRoad: boolean): VehicleSpe
 export const getHorizon = (spec: VehicleSpec, lean: number, isBehind: boolean): number =>
 	spec.lean > 0 ? lean * (isBehind ? spec.horizon?.behind ?? 0 : spec.horizon?.eyes ?? HeadTilt) : 0;
 
+/** How far the rider of a motorcycle hangs into the bend (#1335): 1 in the steepest to the right, -1 to the left. 估：little at first */
+export function getRiderShift(lean: number = 0, most: number): number {
+	const share = clamp(lean / most, -1, 1);
+
+	return share * (0.4 + 0.6 * Math.abs(share));
+}
+
+// 估：how far the handlebar of a motorcycle goes at full lock, radians, and the speed at which half of that is left, m/s
+const BarMost = 0.42;
+const BarHalf = 5;
+
+/** To the right is positive, as `steer`. At speed it hardly moves: the lean does the turning */
+export const getBarTurn = ({steer, speed}: DriveState): number => steer * BarMost / (1 + (speed / BarHalf) ** 2);
+
 export interface Framing {
 	/** 0 standing to 1 at full speed, a little behind */
 	fast: number;

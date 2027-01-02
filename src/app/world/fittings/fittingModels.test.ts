@@ -7,6 +7,7 @@ import {createShadowBox, getShadowPlace} from "~/app/objects/models/shadowBox";
 import {buildFitting, getShadowBounds, PartsOf} from "~/app/world/fittings/fittingModels";
 import {FittingKind, FittingKinds, isOnRoof, RoomSizes, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {BalconySize, PipeHeight, PipeRoom} from "~/lib/tile-processing/tile3d/wallAddons";
+import {ManyColored, ShutterSize} from "~/lib/tile-processing/tile3d/wallShutters";
 
 jest.mock('~/app/world/ModelLibrary', () => ({default: {}}));
 
@@ -23,7 +24,8 @@ test('every one of them stands on the wall, not in it', () => {
 	for (const kind of FittingKinds.filter(name => !isOnRoof(name))) {
 		const {min, max} = build(kind).boundingBox;
 
-		expect([kind, min.z > -0.01, max.z > 0.1, max.z < (kind === 'balcony' ? 1.3 : 0.8)]).toEqual([kind, true, true, true]);
+		// The box of a shutter reaches back into the wall, 4 cm behind the painted one it stands on
+		expect([kind, min.z > (kind === 'shutter' ? -0.065 : -0.01), max.z > 0.1, max.z < (kind === 'balcony' ? 1.3 : 0.8)]).toEqual([kind, true, true, true]);
 	}
 });
 
@@ -114,4 +116,62 @@ test('a balcony and a pipe are as large as the rules take them to be', () => {
 	expect(pipe.max.x).toBeLessThan(PipeRoom.right);
 	// its shadow is that of the low wall and the floor
 	expect(getShadowBounds('balcony', balcony).max.y).toBeLessThan(1.1);
+});
+
+test('a shutter is as large as the rules take it to be, in front of the painted one, its ribs all as high', () => {
+	const {position, normal, uv, color, indices, boundingBox: {min, max}} = build('shutter');
+	const ribs = new Set<number>();
+	const isPainted = (corner: number): boolean => uv[corner * 2] > ManyColored / 2;
+
+	expect([min.x, min.y, max.y].map(v => Math.round(v * 100) / 100)).toEqual([-ShutterSize.half, 0, Math.round(ShutterSize.height * 100) / 100]);
+	expect([normal.length, color.length, uv.length * 1.5]).toEqual([position.length, position.length, position.length]);
+
+	for (let i = 0; i < position.length / 3; i++) {
+		const [x, y, z] = position.subarray(i * 3, i * 3 + 3);
+
+		// The switch beside it is on the wall
+		expect(Math.abs(x) < ShutterSize.half + 0.01 || z < 0.02).toBe(true);
+
+		if (isPainted(i) && Math.abs(x) < 1.7 && y < 3) {
+			expect(z).toBeGreaterThan(0.015);
+			ribs.add(Math.round(y * 100) / 100);
+		}
+	}
+
+	expect(ribs.size).toBeGreaterThan(50);
+
+	// Slats of 8 cm and the 1.6 cm between two of them, from the foot to the box: none drawn longer, none twice
+	const slats = new Map<string, number>();
+
+	for (let i = 0; i < indices.length; i += 3) {
+		const corners = [0, 1, 2].map(k => indices[i + k]);
+
+		if (corners.every(corner => isPainted(corner) && position[corner * 3 + 2] < 0.05)) {
+			const heights = corners.map(corner => position[corner * 3 + 1]);
+			const [low, high] = [Math.min(...heights), Math.max(...heights)];
+
+			expect(high - low).toBeLessThan(0.085);
+			slats.set(low.toFixed(2), (slats.get(low.toFixed(2)) ?? 0) + 1);
+		}
+	}
+
+	expect(slats.size).toBeGreaterThan(60);
+	// The lowest ones are made of more triangles, for their rust
+	expect(Math.max(...[...slats].filter(([low]) => +low > 0.5).map(([, count]) => count))).toBe(8);
+
+	// From the street nothing is seen between the curtain and its box: rays at every few centimeters meet something painted
+	for (let y = 0.15; y < 3.25; y += 0.031) {
+		for (const x of [-1.5, 0.3, 1.7]) {
+			let isCovered = false;
+
+			for (let i = 0; i < indices.length && !isCovered; i += 3) {
+				const [a, b, c] = [0, 1, 2].map(k => position.subarray(indices[i + k] * 3, indices[i + k] * 3 + 2));
+				const sides = [[a, b], [b, c], [c, a]].map(([p, q]) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]));
+
+				isCovered = normal[indices[i] * 3 + 2] > 0 && sides.every(side => side >= -1e-6);
+			}
+
+			expect([x, y, isCovered]).toEqual([x, y, true]);
+		}
+	}
 });

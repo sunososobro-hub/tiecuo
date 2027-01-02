@@ -193,7 +193,7 @@ export default function createPeople(context: ThreeContext): ThreePart {
 	const putRow = (costume: Costume, row: number, away: number = 0): void => {
 		// a lower picture quality takes the lighter bodies sooner
 		const reach = Math.max(LeastReach, PeopleDetail.near / 8);
-		const level = costume.farther ? LevelFrom.filter(from => away > from * reach).length : 0;
+		const level = Math.min(costume.farther?.length ?? 0, LevelFrom.filter(from => away > from * reach).length);
 		const levels = groups.get(costume) ?? [];
 		const group = levels[level] ??= createGroup(costume, level > 0 ? costume.farther[level - 1] : costume.mesh);
 

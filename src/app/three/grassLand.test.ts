@@ -1,9 +1,9 @@
 import {describe, expect, it} from "@jest/globals";
-import {getCover, getGrowth, getStraw, getTuft, getWeeds, GroundIndex, groundHash, groundNoise, YardJoints} from "~/app/three/grassLand";
+import {getCover, getGrowth, getJointDistance, getStraw, getTuft, getWeeds, GroundIndex, groundHash, groundNoise, YardJoints} from "~/app/three/grassLand";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
-const {Asphalt, Farmland0, Grass, ManicuredGrass, Concrete, RoadPaint, Shore, Water} = ProjectedTextures;
+const {Asphalt, Farmland0, Grass, ManicuredGrass, Concrete, QuayConcrete, BreakwaterConcrete, RoadPaint, Shore, Water} = ProjectedTextures;
 const Places = Array.from({length: 4000}, (_, i): [number, number] => [i % 80 * 1.7 - 40, Math.floor(i / 80) * 2.3 + 900]);
 const mean = (f: (x: number, z: number) => number): number => Places.reduce((sum, [x, z]) => sum + f(x, z), 0) / Places.length;
 const never = (): boolean => false;
@@ -45,6 +45,22 @@ describe('where the blades grow', () => {
 		}
 
 		expect(getGrowth(0, 0, ManicuredGrass, 0, never).scale).toBeLessThan(getGrowth(0, 0, Grass, 0, never).scale / 2);
+	});
+
+	it('leaves the middle of a quay bare: weeds only in the joints and along walls and roads (#1334)', () => {
+		const fine = Array.from({length: 14400}, (_, i): [number, number] => [i % 120 * 0.11 + 300, Math.floor(i / 120) * 0.13 - 70]);
+		const average = (texture: number, isAtEdge: () => boolean): number =>
+			fine.reduce((sum, [x, z]) => sum + getGrowth(x, z, texture, 1, isAtEdge).density, 0) / fine.length;
+
+		for (const quay of [QuayConcrete, BreakwaterConcrete]) {
+			const grown = fine.filter(([x, z]) => getGrowth(x, z, quay, 1, never).density > 0);
+
+			expect(grown.length).toBeGreaterThan(0);
+			expect(Math.max(...grown.map(([x, z]) => getJointDistance(x, z)))).toBeLessThan(0.1);
+			expect(average(quay, never)).toBeLessThan(average(Concrete, never) / 2);
+			expect(average(quay, () => true)).toBeGreaterThan(average(quay, never) * 5);
+			expect(average(quay, () => true)).toBeLessThan(average(Concrete, () => true));
+		}
 	});
 
 	it('is thin beside houses, and stands in tufts and along walls on the concrete', () => {

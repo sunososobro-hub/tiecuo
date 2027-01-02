@@ -36,7 +36,7 @@ const LookEvery = 0.5;
 const FlameReach = 75;
 const BigFlame = 1.2;
 const BigReach = 900;
-const SeatReach = 1;
+const SeatReach = 1.45;
 const SteleReach = 4.5;
 /** One kneels so far in front of what has no cushion of its own. Meters */
 const Ahead = 1.1;
@@ -112,6 +112,8 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 	/** Whose buttons are there without being held: one goes away from them by walking */
 	let open: Spot = null;
 	let menuOpen = false;
+	/** Where one was sent a moment ago */
+	let arriving: {x: number; y: number; z: number; until: number; next: number} = null;
 
 	ground.position.set(origin.x, 0, origin.z);
 	ground.rotation.y = -Math.PI / 2;
@@ -729,6 +731,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 
 		system.teleport(place.x, place.z);
 		system.turnView(getTurn(system.walkYaw, toWalkYaw(turn)), -system.walkPitch);
+		arriving = {x, y, z, until: time + 60, next: time + 2};
 		say(`到了${name}`, y > 100 ? '山上的路和樹要一下子才會到齊' : '');
 	};
 
@@ -873,6 +876,19 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 		}
 
 		const isOnFoot = feet !== null && !system.isBusy && !system.isSwimming;
+
+		// one comes down before the paving is there, and it then lies over one's head: once more, until one stands on it
+		if (arriving && isOnFoot && time > arriving.next) {
+			arriving.next = time + 2;
+
+			if (time > arriving.until || Math.hypot(me.x - arriving.x, me.z - arriving.z) > 3) {
+				arriving = null;
+			} else if (arriving.y - me.y > 1) {
+				const at = toMap(arriving.x, arriving.z);
+
+				system.stepTo(at.x, at.z);
+			}
+		}
 
 		if (stay) {
 			const at = toMap(stay.x, stay.z);

@@ -149,7 +149,7 @@ export default async function planRun(course: RunCourse): Promise<PlannedRun | s
 
 		const isNear = (place: {x: number; z: number}): boolean => Partmoor.findRoute(net, place, {x: place.x + 1, z: place.z + 1}, {reach}) !== null;
 
-		return !isNear(from) ? '起點附近沒有車走的路' : !isNear(to) ? '終點附近沒有車走的路' : '這兩點之間的路接不起來';
+		return !isNear(from) ? '起點附近沒有能跑的路（產業道路、小路不算）' : !isNear(to) ? '終點附近沒有能跑的路（產業道路、小路不算）' : '這兩點之間的路接不起來';
 	}
 
 	if (route.length < least) {

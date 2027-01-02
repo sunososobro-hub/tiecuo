@@ -1,0 +1,35 @@
+{
+	"note": "環島路海邊第 2 段：椰子樹（遠看得到）、欄杆、消波塊、礁石、長椅（走近才畫），全是模型庫的。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [
+		-799,
+		53,
+		-354,
+		146
+	],
+	"lift": 4,
+	"without": [
+		"far",
+		"near"
+	],
+	"wood": [
+		"townPalm",
+		"townRail",
+		"tetrapod",
+		"seaRock",
+		"townBench"
+	],
+	"low": [
+		"townRail",
+		"tetrapod",
+		"seaRock",
+		"townBench"
+	],
+	"rooted": [
+		"townPalm"
+	],
+	"middle": [
+		-576,
+		4,
+		100
+	]
+}

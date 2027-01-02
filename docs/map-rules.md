@@ -153,6 +153,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 速度 | 平地每秒約 0.55 公尺，坡度 5% 約 1.6，60% 約 4；靠岸剩四成 |
 | 白水 | 坡度越大越多，平地幾乎沒有 |
 
+**山溪的河床**（#1508）：有坡的溪和河（`stream`、`river`，坡 4% 起、10% 以上整個做）放在自己的河床裡：水面兩岸同高，靠山側切、靠谷側填，往下游只降不升；路優先，路面不動。平地、`canal`、水溝、埤塘、海不變。規則和量到的數字在 mapmoor `docs/ground.md`「山溪的河床」；要調的數字寫在 `config.json` 的 `streamBeds`（空的就是用那邊的預設），接線在 `Tile3DFromVectorProvider` 的 `getEarthworks`。白水照河床的一階一階算有多陡：順著河岸彎的白線，陡處多、平緩處清，岸邊另有碎沫（partmoor `clearWaterNodes` 的 `rapids`，手機預設關，`?rapids=1` 開）。窄溪的岸線起伏小一點、水色深一點，照 `flowBuffer` 第四個 byte（多窄）。比較用 `?beds=0`。改前改後（左改前、右改後，尖石真圖磚，拍圖時拿掉樹）：`docs/shots/1508-bed.jpg`。
+
 程式：mapmoor `src/tile3d/shore/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
 
 走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、碼頭畫在水上的不算水（mapmoor `src/tile3d/shore/waterMap.ts`）；步道橋有自己的橋面，橋下照樣是水（#1160）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
@@ -243,6 +245,21 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 「一個在橋上、一個在橋下，互相碰不到」只看橋（`getBridgeHeight`），階梯不算。
 - 材質：房子旁邊用水泥，離房子遠的用石板，有 `surface` 標籤照標籤。扶手沒做。
 - 檢查：`src/app/controls/stairs/stairs.test.ts`（從底走到頂）。圖：`docs/shots/mapmoor-174/`。
+
+## 圍牆、圍籬、樹籬離路面留空地（mapmoor#195）
+
+牆朝路的那一面，離路緣至少 1 公尺；不夠的往遠離路的方向移，轉角接好，空出來的地鋪水泥（跟路肩同一種）。先讓位再開口，所以大門跟著牆走。全台同一套，不寫地點；規則在 mapmoor `src/tile3d/barrierRoom.ts`（那邊 `docs/geometry.md`「牆、圍籬、樹籬離路面留空地」），這裡只有數字。
+
+![左改前、右改後](shots/mapmoor-195/before-after.jpg)
+
+由上到下石牌兩道貼著路的牆和一個路口轉角。WebGL2 一樣：`docs/shots/mapmoor-195/webgl2.jpg`；離得夠遠的不變：`docs/shots/mapmoor-195/unchanged.jpg`。
+
+- 數字在 `config.json` 的 `barrierRoom`：`room` 空地（公尺），`most` 最多移多遠（公尺，6 公尺路的正中央要 4.4）。沒寫的用 mapmoor 的預設（`getBarrierRoomDefaults`）。
+- 不會移進房子、水、鐵路、步道；沒地方退就把牆變薄（最薄 0.2 公尺），再不行，壓在路面上的那段不立。本來就離得夠遠的牆不動。
+- 不歸它管：海堤、大排邊的矮牆（`createRoadBarriers`）、靠山的擋土牆。擋土牆讀移動後的牆，不會疊在一起（`barrierRoom.barriers`）。
+- 視線和鏡頭讀的是畫出來的牆面，跟著走。圍牆照舊只有畫面、不擋人（#950）。
+- 建磚時間（雲端容器，整塊從頭到尾，每塊 7 次取中位數）：石牌 5,130 → 5,256 ms、中壢 1,933 → 2,025、埔里 3,404 → 3,417、馬公 3,247 → 3,253；三角形多 0～2%，沒有新材質。真手機未實測。
+- 網址加 `?barriers=0` 照地圖原本的位置立，用來比對。
 
 ## 海堤（mapmoor#119）
 

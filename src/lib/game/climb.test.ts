@@ -71,6 +71,8 @@ test('from an arcade, facing the shop, up the front; not from a room', () => {
 	expect(wall.base.x).toBeLessThan(2);
 	expect(wall.top.feet).toBe(7);
 	expect(findWall(east(3), {...world, isClear: (): boolean => false})).toBeNull();
+	// a room with its door open: nothing between it and the sky, and still no way up from in it
+	expect(findWall(east(3), {...under, isInRoom: (): boolean => true})).toBeNull();
 });
 
 test('a window is gone through both ways, a door is not', () => {

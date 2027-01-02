@@ -1,0 +1,13 @@
+{
+	"note": "環島路海邊第 15 段：椰子樹（遠看得到）、欄杆、消波塊、礁石、長椅（走近才畫），全是模型庫的。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [66, 81, 86, 104],
+	"files": {},
+	"props": {
+
+	},
+	"floors": [],
+	"wood": {"file": "coast15_wood.bin", "kinds": {"townRail": 6, "tetrapod": 6, "seaRock": 2}, "rooted": ["townPalm"], "low": ["townRail", "tetrapod", "seaRock", "townBench"], "middle": [76, 4, 92]},
+	"solids": [
+		[76.9, 82.09, 74.11, 96.87, 74.38, 96.92, 77.18, 82.14, 0.8, 3]
+	]
+}

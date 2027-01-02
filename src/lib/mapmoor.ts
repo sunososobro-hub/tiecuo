@@ -12,7 +12,7 @@ export const MapmoorNeeds = [
 	// whether a place is in a town, in a village or neither (tile3d/villageRoads.ts)
 	'getSettlement', 'getSettlementTilesToAsk',
 	// what is built into the land (lib/earthworks)
-	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'getStreamBeds', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',

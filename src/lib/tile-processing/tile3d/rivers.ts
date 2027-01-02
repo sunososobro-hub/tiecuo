@@ -19,6 +19,28 @@ const Near = 90;
 export const getRiversNear = (shores: ShoreOnTile[], size: number): boolean => shores.some(({rivers = []}) => rivers.some(({points}) =>
 	[0, 1].every(k => points.some(p => p[k] > -Near) && points.some(p => p[k] < size + Near))));
 
+type GetHeight = (x: number, z: number) => number;
+
+/** The ground as streams have it: in a river it is the water of that, or the walls and the bed below it would count as steps of the stream. Map units */
+export const getHeightByRiver = (coast: Coast, getHeight: GetHeight, isThere: (x: number, z: number) => boolean = (x, z): boolean => coast.isInRiver(x, z)): GetHeight =>
+	(x, z) => isThere(x, z) && coast.getRiver(x, z) > 0 ? coast.getSurface(x, z) : getHeight(x, z);
+
+/** The same for many places, in meters */
+export function getHeightsByRiver(
+	coast: Coast | null, getHeights: (positions: Float64Array) => Promise<Float64Array>, scale: number
+): (positions: Float64Array) => Promise<Float64Array> {
+	return !coast?.hasRivers ? getHeights : async positions => {
+		const surfaces = Array.from({length: positions.length / 2}, (_, i) => {
+			const [x, z] = [positions[i * 2], positions[i * 2 + 1]];
+
+			return coast.isInRiver(x, z) && coast.getRiver(x, z) > 0 ? coast.getSurface(x, z) / scale : null;
+		});
+
+		// The positions are gone after this
+		return (await getHeights(positions)).map((height, i) => surfaces[i] ?? height);
+	};
+}
+
 /** After `levelSea`, before the map of the water is made */
 export default function addRivers(collection: Tile3DFeatureCollection, coast: Coast, scale: number): void {
 	const {levelRivers, getRiverWalls} = getMapmoor();

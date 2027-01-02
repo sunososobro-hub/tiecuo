@@ -100,6 +100,10 @@
 | `townShopBimo` | 筆墨鋪 | `styles/taiwan/lowpoly/buildings/shop_bimo.glb` |
 | `townShopJinzhi` | 金紙香燭店 | `styles/taiwan/lowpoly/buildings/shop_jinzhi.glb` |
 | `townPavilion` | 溪邊茶亭 | `styles/taiwan/lowpoly/buildings/pavilion_mid.glb` |
+| `townPalm` | 環島路椰子樹 | `styles/taiwan/lowpoly/nature/palm_mid.glb` |
+| `townBicycle` | 租車站的腳踏車 | `styles/taiwan/lowpoly/vehicles/bicycle.glb` |
+| `townHut` | 漁村與山腰的高腳屋 | `styles/taiwan/lowpoly/buildings/hut_far.glb` |
+| `townHoop` | 籃框 | `styles/taiwan/lowpoly/outdoor/basketball_hoop.glb` |
 | `townRiverLantern` | 茶亭燈籠 | `styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb` |
 | `townTelescope` | 投幣望遠鏡 | `styles/taiwan/lowpoly/outdoor/telescope_coin.glb` |
 | `townLighthouse` | 港口燈塔 | `styles/taiwan/lowpoly/temple/lighthouse.glb` |

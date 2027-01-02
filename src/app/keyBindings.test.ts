@@ -35,6 +35,8 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyM', 'mute', [...Alive, 'swim', 'drive'], ['controls/WalkSounds.ts']],
 	['KeyM', 'island map', Dead, ['ui/infection/IslandMap.ts']],
 	['Period', 'small map', Anywhere, ['ui/components/Minimap/Minimap.tsx']],
+	['Comma', 'big map', Anywhere, ['ui/components/Minimap/Minimap.tsx']],
+	['KeyB', 'call the vehicle', Alive, ['systems/RideSystem.ts']],
 	['Slash', 'search', Anywhere, ['ui/components/SearchPanel/SearchBar.tsx']],
 	['Backquote', 'frame meter', Anywhere, ['FrameMeter.ts']],
 	['Backslash', 'copy the frame record', Anywhere, ['FrameMeter.ts']],
@@ -64,7 +66,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 
 /** How a key is written where it is listened for: its code, or the letter of a button of the dock */
 const Patterns = [
-	/'(Key[A-Z]|Period|Slash|Backquote|Backslash)'/g,
+	/'(Key[A-Z]|Period|Comma|Slash|Backquote|Backslash)'/g,
 	/(?:show|showAction)\('([A-Z])'/g
 ];
 

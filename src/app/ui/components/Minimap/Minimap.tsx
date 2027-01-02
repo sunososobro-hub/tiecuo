@@ -1,17 +1,20 @@
 // 自己寫 minimap：partmoor 倉庫這次排程沒有權限，沒有現成的網頁套件合用（so 哥 12-25 21:10 快搜）；之後搬成 partmoor 零件
-import React, {useContext, useEffect, useRef, useState} from "react";
-import getMapmoor from "~/lib/mapmoor";
+import React, {useCallback, useContext, useEffect, useRef, useState} from "react";
 import {ActionsContext} from "~/app/ui/UI";
-import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
-import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
 import {getPlaces, Place} from "~/lib/game/survival";
 import {getRadar, onRadar, Point} from "~/lib/game/radar";
-import {isHudHidden} from "~/app/firstVersion";
+import {getOwnSpot, getTrack, onRiding} from "~/lib/game/whereabouts";
+import {findRoadName, joinPlace} from "~/lib/game/roadName";
+import Menu from "~/app/menu/menuState";
+import gameHud from "~/app/gameHud";
+import MapTiles, {drawMark, drawMe, drawTrack, OwnMark, toTile} from "./mapTiles";
+import getTownName from "./townName";
+import BigMap from "./BigMap";
 import MathUtils from "~/lib/math/MathUtils";
+import {IoMapOutline} from "react-icons/io5";
 import styles from './Minimap.scss';
 import {pressed} from '~/app/playStats';
 
-const Zoom = 16;
 /** Metres from the centre of the map to the edge of the drawn ground */
 const Range = 180;
 /** Canvas pixels, shown smaller by CSS */
@@ -19,6 +22,9 @@ const Size = 320;
 /** Width of the ring around the ground, kept for the four directions: place marks stay inside it */
 const Ring = 38;
 const GroundRadius = Size / 2 - Ring;
+/** Where one is called is looked up this often, ms; a road farther off than this is not the one one is on, metres */
+const NameEvery = 2000;
+const OnRoad = 25;
 /** Degrees clockwise from north */
 const Directions: [string, number][] = [['東', 90], ['南', 180], ['西', 270], ['北', 0]];
 
@@ -33,78 +39,93 @@ const Marks: Record<Place['kind'], {letter: string; color: string}> = {
 	military: {letter: '營', color: '#556b2f'}
 };
 
-/** Shapes of one vector tile, in parts of the tile (0 to 1, east and south) */
-interface Shapes {
-	areas: {path: Path2D; color: string}[];
-	roads: {path: Path2D; width: number}[];
-}
-
-function toShapes(tile: VectorTile.Tile): Shapes {
-	const shapes: Shapes = {areas: [], roads: []};
-	const trace = (path: Path2D, points: VectorTile.Point[]): void => {
-		points.forEach(([x, y], i) => i === 0 ? path.moveTo(x, y) : path.lineTo(x, y));
-	};
-
-	for (const layer of tile.layers.values()) {
-		for (const feature of layer.features) {
-			const type = feature.tags.type;
-			const path = new Path2D();
-
-			if (feature.type === VectorTile.FeatureType.Polygon) {
-				const color = type === 'building' ? '#8d8a82' : type === 'water' ? '#3f6f9a' : null;
-
-				if (color) {
-					(feature.geometry as VectorTile.Point[][]).forEach(ring => trace(path, ring));
-					shapes.areas.push({path, color});
-				}
-			} else if (feature.type === VectorTile.FeatureType.LineString && type === 'path') {
-				const kind = String(feature.tags.pathType);
-				const width = /motorway|trunk|primary|secondary|tertiary/.test(kind) ? 12 : /foot|path|steps|cycle/.test(kind) ? 2 : 7;
-
-				(feature.geometry as VectorTile.Point[][]).forEach(line => trace(path, line));
-				shapes.roads.push({path, width});
-			}
-		}
-	}
-
-	return shapes;
-}
-
-/** Fractional tile numbers of a place, and how many metres one tile is there */
-function toTile(lat: number, lon: number): {x: number; y: number; metres: number} {
-	const rad = lat * Math.PI / 180;
-	const count = 2 ** Zoom;
-
-	return {
-		x: (lon + 180) / 360 * count,
-		y: (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * count,
-		metres: 40075016.68 * Math.cos(rad) / count
-	};
-}
-
 /** A round map that turns with the view: what is ahead is up. A click turns the view back to north */
 const Minimap: React.FC = () => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	// #380: the map is away until asked for (.); at home nobody needs it
-	const [asked, setShown] = useState<boolean>(false);
+	const ground = useRef<MapTiles>(null);
+
+	ground.current ??= new MapTiles();
+
+	// it shows itself at the wheel (#1401) and is away on foot (#380), until one asks for the other
+	const [asked, setAsked] = useState<boolean>(null);
+	const [isRiding, setRiding] = useState<boolean>(false);
 	// #807: while playing the first of the dead it is always there, with everybody near on it
 	const [isHunt, setHunt] = useState<boolean>(false);
-	const shown = asked && !isHudHidden || isHunt;
+	const [isBig, setBig] = useState<boolean>(false);
+	const [place, setPlace] = useState<string>('');
+	const shown = isHunt || (asked ?? isRiding);
+	const latest = useRef({shown, isHunt, isBig});
+	const isRidingNow = useRef(isRiding);
+
+	latest.current = {shown, isHunt, isBig};
+	isRidingNow.current = isRiding;
+
+	const closeBig = useCallback((): void => setBig(false), []);
 
 	useEffect(() => onRadar(setHunt), []);
 
+	useEffect(() => onRiding(value => {
+		setRiding(value);
+		setAsked(null);
+	}), []);
+
 	useEffect(() => {
-		const toggle = (e: KeyboardEvent): void => {
+		const press = (e: KeyboardEvent): void => {
 			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
-			if (e.code === 'Period' && !typing && !e.repeat && !e.ctrlKey && !e.metaKey) {
-				setShown(value => !value);
+
+			if (typing || e.repeat || e.ctrlKey || e.metaKey || Menu.open || Menu.mode === 'guess' ||
+				// all but the picture is put away (#1405)
+				document.documentElement.classList.contains('photo-on')) {
+				return;
+			}
+
+			if (e.code === 'Period' && !latest.current.isBig) {
+				setAsked(!latest.current.shown);
 				pressed('minimap');
+			} else if (e.code === 'Comma' && !latest.current.isHunt && (latest.current.isBig || !gameHud.isPaused && actions.getStreetViewpoint())) {
+				setBig(!latest.current.isBig);
+				pressed('map-big');
 			}
 		};
-		window.addEventListener('keydown', toggle);
-		return () => window.removeEventListener('keydown', toggle);
+		window.addEventListener('keydown', press);
+		return () => window.removeEventListener('keydown', press);
 	}, []);
+
+	const isNamed = shown && !isHunt || isBig;
+
+	// what stands under the map
+	useEffect(() => {
+		if (!isNamed) {
+			return undefined;
+		}
+
+		let isGone = false;
+		const look = async (): Promise<void> => {
+			const view = actions.getStreetViewpoint();
+
+			if (!view) {
+				return;
+			}
+
+			const {x, y} = MathUtils.degrees2meters(view.lat, view.lon);
+			const {roads, x: inX, y: inY} = ground.current.getNamed(toTile({x, z: y}));
+			const metres = 40075016.68 / 2 ** 16 * Math.cos(MathUtils.toRad(view.lat));
+			const town = await getTownName(view.lat, view.lon);
+
+			if (!isGone) {
+				setPlace(joinPlace(findRoadName(roads, inX, inY, OnRoad / metres), town));
+			}
+		};
+		const timer = window.setInterval(look, NameEvery);
+
+		look();
+
+		return () => {
+			isGone = true;
+			window.clearInterval(timer);
+		};
+	}, [isNamed]);
 
 	useEffect(() => {
 		// the canvas is only there while the map is shown
@@ -113,23 +134,6 @@ const Minimap: React.FC = () => {
 		}
 
 		const context = canvas.current.getContext('2d');
-		const tiles = new Map<string, Shapes>();
-
-		const load = async (x: number, y: number, key: string): Promise<void> => {
-			tiles.set(key, null);
-
-			try {
-				const data = await fetchVectorTile(x, y, Zoom);
-
-				if (data) {
-					// coordinates in parts of a tile, so the tile size is 1
-					tiles.set(key, toShapes(getMapmoor().decodeVectorTile(data, 1)));
-				}
-			} catch (e) {
-				console.warn('No small map for tile', key, e);
-				window.setTimeout(() => tiles.delete(key), 30000);
-			}
-		};
 
 		const draw = (): void => {
 			const view = actions.getViewpoint();
@@ -140,8 +144,10 @@ const Minimap: React.FC = () => {
 				return;
 			}
 
-			const centre = toTile(view.lat, view.lon);
-			const scale = GroundRadius / Range * centre.metres;
+			const here = MathUtils.degrees2meters(view.lat, view.lon);
+			const centre = toTile({x: here.x, z: here.y});
+			const metres = 40075016.68 / 2 ** 16 * Math.cos(view.lat * Math.PI / 180);
+			const scale = GroundRadius / Range * metres;
 			const heading = view.heading * Math.PI / 180;
 
 			context.setTransform(1, 0, 0, 1, 0, 0);
@@ -155,58 +161,16 @@ const Minimap: React.FC = () => {
 			context.scale(scale, scale);
 			context.translate(-centre.x, -centre.y);
 
-			const near: {x: number; y: number; shapes: Shapes}[] = [];
-
-			for (let x = Math.floor(centre.x) - 1; x <= Math.floor(centre.x) + 1; x++) {
-				for (let y = Math.floor(centre.y) - 1; y <= Math.floor(centre.y) + 1; y++) {
-					const key = `${x}/${y}`;
-
-					if (!tiles.has(key)) {
-						load(x, y, key);
-					} else if (tiles.get(key)) {
-						near.push({x, y, shapes: tiles.get(key)});
-					}
-				}
-			}
-
-			// areas of all tiles first, so a tile drawn later does not cover the roads of the one before
-			for (const pass of ['areas', 'roads'] as const) {
-				for (const {x, y, shapes} of near) {
-					context.save();
-					context.translate(x, y);
-
-					if (pass === 'areas') {
-						for (const {path, color} of shapes.areas) {
-							context.fillStyle = color;
-							context.fill(path);
-						}
-					} else {
-						context.strokeStyle = '#e8e4d8';
-						context.lineCap = 'round';
-
-						for (const {path, width} of shapes.roads) {
-							context.lineWidth = width / centre.metres;
-							context.stroke(path);
-						}
-					}
-
-					context.restore();
-				}
-			}
-
+			ground.current.draw(context, centre, 1, 1, metres);
+			drawTrack(context, getTrack(), 4 / metres);
 			context.restore();
 			context.font = 'bold 18px system-ui, sans-serif';
 			context.textAlign = 'center';
 			context.textBaseline = 'middle';
 
-			const mark = (dx: number, dy: number, text: string, color: string): void => {
-				context.fillStyle = color;
-				context.beginPath();
-				context.arc(Size / 2 + dx, Size / 2 + dy, 14, 0, Math.PI * 2);
-				context.fill();
-				context.fillStyle = '#fff';
-				context.fillText(text, Size / 2 + dx, Size / 2 + dy + 1);
-			};
+			const mark = (dx: number, dy: number, text: string, color: string): void => (
+				drawMark(context, Size / 2 + dx, Size / 2 + dy, text, color)
+			);
 			const rim = GroundRadius - 15;
 			const offset = (x: number, y: number): [number, number] => [
 				(x * Math.cos(heading) + y * Math.sin(heading)) * scale,
@@ -220,7 +184,8 @@ const Minimap: React.FC = () => {
 
 			// where food and guns are is nothing to the dead
 			for (const place of radar ? [] : getPlaces()) {
-				const at = toTile(place.lat, place.lon);
+				const spot = MathUtils.degrees2meters(place.lat, place.lon);
+				const at = toTile({x: spot.x, z: spot.y});
 				const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
 				const distance = Math.hypot(dx, dy);
 
@@ -238,10 +203,20 @@ const Minimap: React.FC = () => {
 				}
 			}
 
+			const own = isRidingNow.current ? null : getOwnSpot();
+
+			// the vehicle one is not in: on the rim when it is farther than this map goes
+			if (own) {
+				const at = toTile(own);
+				const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
+				const share = Math.min(1, rim / Math.hypot(dx, dy));
+
+				mark(dx * share, dy * share, ...OwnMark);
+			}
+
 			if (radar) {
-				const place = ({x, z}: Point): [number, number] => {
-					const {lat, lon} = MathUtils.meters2degrees(x, z);
-					const at = toTile(lat, lon);
+				const place = (point: Point): [number, number] => {
+					const at = toTile(point);
 
 					return offset(at.x - centre.x, at.y - centre.y);
 				};
@@ -332,17 +307,10 @@ const Minimap: React.FC = () => {
 			}
 
 			// the player, always pointing up
-			context.fillStyle = '#ffd400';
-			context.strokeStyle = '#222';
-			context.lineWidth = 3;
-			context.beginPath();
-			context.moveTo(Size / 2, Size / 2 - 24);
-			context.lineTo(Size / 2 + 14, Size / 2 + 17);
-			context.lineTo(Size / 2, Size / 2 + 7);
-			context.lineTo(Size / 2 - 14, Size / 2 + 17);
-			context.closePath();
-			context.stroke();
-			context.fill();
+			context.save();
+			context.translate(Size / 2, Size / 2);
+			drawMe(context);
+			context.restore();
 		};
 
 		const timer = window.setInterval(draw, 100);
@@ -350,21 +318,36 @@ const Minimap: React.FC = () => {
 		return () => window.clearInterval(timer);
 	}, [shown]);
 
-	if (!shown) {
-		return null;
-	}
+	const openBig = (): void => {
+		if (actions.getStreetViewpoint()) {
+			setBig(true);
+		}
+	};
 
-	return <canvas
-		ref={canvas}
-		className={isHunt ? `${styles.minimap} ${styles.hunt}` : styles.minimap}
-		width={Size}
-		height={Size}
-		role='button'
-		data-stat='minimap'
-		aria-label={isHunt ? '全島地圖' : '回正北'}
-		title={isHunt ? '全島地圖（M）' : '回正北'}
-		onClick={isHunt ? (): void => getRadar()?.open() : actions.lookAtNorth}
-	/>;
-}
+	return <>
+		{shown && <div
+			className={isHunt ? `${styles.minimap} ${styles.hunt}` : styles.minimap}
+			role='button'
+			data-stat={isHunt ? 'minimap' : 'map-big'}
+			data-minimap=''
+			aria-label={isHunt ? '全島地圖' : '打開大地圖'}
+			title={isHunt ? '全島地圖（M）' : '大地圖（,）'}
+			onClick={isHunt ? (): void => getRadar()?.open() : openBig}
+		>
+			<canvas ref={canvas} width={Size} height={Size}/>
+			{!isHunt && place && <span className={styles.place}>{place}</span>}
+		</div>}
+		{/* on a phone there is no key for it (shown by Minimap.scss) */}
+		{!isHunt && <button
+			className={styles.toggle}
+			data-stat='minimap'
+			data-map-toggle=''
+			aria-label={shown ? '收起小地圖' : '小地圖'}
+			aria-pressed={shown}
+			onClick={(): void => setAsked(!shown)}
+		><IoMapOutline size={22}/></button>}
+		{isBig && <BigMap place={place} onClose={closeBig}/>}
+	</>;
+};
 
 export default React.memo(Minimap);

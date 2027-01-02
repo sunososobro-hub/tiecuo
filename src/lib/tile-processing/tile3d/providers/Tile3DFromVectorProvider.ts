@@ -156,6 +156,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			breakwater: 'quay',
 			// and a material of its own, `BreakwaterConcrete` (#1334)
 			keepBreakwaters: true,
+			// No wedges of bare ground between the quay and the road behind it (mapmoor#152)
+			rules: judged?.rules,
 			map: {...vectorTile, polylines: toGround(vectorTile.polylines)}, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		});
 
@@ -267,7 +269,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
 			// How much of a town a bank is goes by the buildings that are drawn
 			new PartHandler(map.createShoreGround({
-				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers
+				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers,
+				// The sea ends at the walls of its quays: no bank of a river on their concrete (mapmoor#152)
+				coast
 			})),
 			// Open concrete ditches (mapmoor#43)
 			new PartHandler(map.createDitches({lines: drawn.polylines.filter(isDitch), flow, scale, materialNumbers: ShoreNumbers}))

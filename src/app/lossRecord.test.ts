@@ -89,3 +89,68 @@ it('names the card in a report even when no frame of a game has run (#826)', () 
 
 	expect(record.facts().gpu).toBe('apple（WebGPU）');
 });
+
+describe('a page that died whole (#1249)', () => {
+	const open = (local: Record<string, string>): any => {
+		const storage: any = {
+			get length(): number {
+				return Object.keys(local).length;
+			},
+			key: (i: number): string => Object.keys(local)[i], getItem: (key: string): string => local[key] ?? null,
+			setItem: (key: string, value: string): void => void (local[key] = value), removeItem: (key: string): void => void delete local[key]
+		};
+		const held: string[] = [];
+
+		Object.assign(globalThis, {
+			localStorage: storage, sessionStorage: storage, addEventListener: () => {}, window: {},
+			document: {visibilityState: 'visible', wasDiscarded: false, addEventListener: () => {}}
+		});
+		Object.defineProperty(globalThis, 'navigator', {configurable: true, value: {locks: {
+			request: (name: string, hold: () => void): void => {
+				held.push(name);
+				hold();
+			},
+			query: async () => ({held: held.map(name => ({name}))})
+		}}});
+
+		return storage;
+	};
+	const settle = async (): Promise<void> => {
+		for (let i = 0; i < 20; i++) {
+			await Promise.resolve();
+		}
+	};
+
+	beforeEach(() => jest.useFakeTimers());
+	afterEach(() => jest.useRealTimers());
+
+	test('before there is a renderer: what it was doing is kept, and the next start tells', async () => {
+		const local: Record<string, string> = {};
+		const storage = open(local);
+		const first = new LossRecord();
+
+		first.describe(() => ['放鬆'], () => '');
+		first.begin();
+		await settle();
+		open(local);
+		const next = new LossRecord();
+
+		next.begin();
+		await settle();
+		expect(readLoss(storage).short).toMatch(/^上次分頁沒有正常關閉：在前面｜畫面還沒好，開頁 \d+ 秒｜放鬆｜分頁 1/);
+		expect(next.facts().errors[0]).toBe(readLoss(storage).short);
+	});
+
+	test('behind another tab, and nobody can tell why: told, but a crash kept from before is not lost for it', async () => {
+		const crash = JSON.stringify({at: 1, short: 'crash', text: 'crash'});
+		const local: Record<string, string> = {
+			'tiecuo-lost': crash, 'tiecuo-alive-other': JSON.stringify({at: 5, visible: false, tabs: 3, short: '第 59 秒', text: 'all'})
+		};
+		const storage = open(local);
+
+		new LossRecord().begin();
+		await settle();
+		expect(readLoss(storage).text).toBe('crash');
+		expect(readLoss(storage, true).short).toBe('上次背景分頁不見了（崩潰或被收掉，分不出來）：在背景｜第 59 秒');
+	});
+});

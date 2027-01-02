@@ -4,6 +4,7 @@ import '../../../partmoor/water.js';
 import {getWaterExtras} from "~/app/three/waterExtras";
 import type {WaterBank} from "~/app/three/waterBank";
 import type {SkyUniforms} from "~/app/three/parts";
+import {SeaConfig} from "~/lib/scenery/seaState";
 
 // How water looks is partmoor's (`clearWaterNodes`, #1086): here only what the map knows is handed to it
 const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, varying, vec2, vec3} = TSL;
@@ -56,9 +57,12 @@ export function getOpenSea(picture: any, at: any, time: any, strength: any, sky:
 	return draw({picture, at, time, strength, sky}, {bank: 0});
 }
 
-/** The sea near the camera, which rises (#1293). `waves`: of partmoor's `createSeaWaves`, `shore`: meters to the land */
-export function getSeaSurface(picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, waves: any): Water {
-	return draw({picture, at, time, strength, sky, shore, waves}, {bank: 0}, true);
+/** The sea near the camera, which rises (#1293). `waves`: of partmoor's `createSeaWaves`, `shore`: meters to the land. `isOffshore`: with foam along the wind and light in the crests (#1400) */
+export function getSeaSurface(
+	picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, waves: any, toSun: any, isOffshore: boolean
+): Water {
+	// the foam is paid with the pictures of the strands
+	return draw({picture, at, time, strength, sky, shore, waves, toSun}, {bank: 0, ...(isOffshore ? {...SeaConfig.offshore.look, strands: 0} : {})}, true);
 }
 
 /** Water with a shape of its own, which is not the map's (#1194). `shore`: meters to its edge, `flow`: the way it runs */

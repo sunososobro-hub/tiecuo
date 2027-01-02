@@ -558,10 +558,10 @@ export default class ControlsSystem extends System {
 		return this.snorkel?.isAfloat ?? false;
 	}
 
-	/** A wave has come ashore (#1400). @param loud 0 to 1 */
-	public hearWave(x: number, z: number, loud: number): void {
+	/** A wave has come ashore (#1400). @param name of lib/game/waveSounds.ts @param loud 0 to 1 */
+	public hearWave(name: string, x: number, z: number, loud: number): void {
 		if (this.walkState === 'walking') {
-			this.walkSounds.wave({x, z}, loud, {...this.personPosition, yaw: this.walkYaw});
+			this.walkSounds.wave(name, {x, z}, loud, {...this.personPosition, yaw: this.walkYaw});
 		}
 	}
 

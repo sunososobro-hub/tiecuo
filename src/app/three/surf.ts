@@ -10,15 +10,20 @@ import {groundNoise} from "~/app/three/groundNodes";
 import type {ThreeContext} from "~/app/three/parts";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
 import {getLandDistance, getWaveDepth, getWayOut, WaveReach} from "~/app/three/seaDepth";
+import type {ShoreSpray} from "~/app/three/seaSpray";
 import {fillSurfPicture, getSurfWater, SurfPlace} from "~/app/three/surfPlace";
 import type {SnowedGround} from "~/app/three/snow";
 import {getIslandFloor} from "~/app/terrain/islandLand";
+import {createWaveSounds} from "~/lib/game/waveSounds";
 import getMapmoor from "~/lib/mapmoor";
 import MathUtils from "~/lib/math/MathUtils";
+import {ArmourBlock, isOpenWater} from "~/lib/scenery/hardShore";
 import {readSeaCells} from "~/lib/scenery/sea";
 import {isUnderSea} from "~/lib/scenery/seaLift";
 import {asksForSurf, SeaConfig} from "~/lib/scenery/seaState";
 import {readShoreLand, ShoreCell, ShoreLand, ShoreSquares, workShoreLand} from "~/lib/scenery/shoreLand";
+import {getArmourBlock} from "~/lib/tile-processing/tile3d/armourOnTile";
+import {InstanceStructureSchemas, Tile3DInstanceLODConfig} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 
 // The waves that come ashore (#1400): partmoor's `surf` breaks them, runs them up the beach and wets the sand. Here is where that is: on
@@ -40,6 +45,9 @@ const High = [45, 70];
 /** Rings of squares from the surf to the horizon */
 const Rim = {full: 64, phone: 40};
 const Order = 100;
+/** Map units between two places that are asked whether they lie open to the sea, and from which on it has to be open */
+const OpenStep = 8;
+const OpenFrom = 12;
 /** Map units above the sea up to which open land is sand, and up to which it is nothing else */
 const SandTop = 0.95;
 const SandFull = 0.5;
@@ -65,8 +73,8 @@ interface ShoreTile {
 export type ShoreTiles = Map<Tile, ShoreTile>;
 
 export interface ShoreSurf {
-	/** True while it draws the sea */
-	update(seconds: number, sea: PartmoorSea, isSeen: boolean): boolean;
+	/** True while it draws the sea. `state`: what `sea` has now */
+	update(seconds: number, sea: PartmoorSea, isSeen: boolean, state: PartmoorSeaState): boolean;
 }
 
 /** What the ground near it wants to know, see groundMarks.ts */
@@ -79,8 +87,21 @@ export interface WetShore {
 const isNear = ({position}: Tile, x: number, z: number, reach: number): boolean =>
 	position.x < x + reach && position.x + Config.TileSize > x - reach && position.z < z + reach && position.z + Config.TileSize > z - reach;
 
-export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles, isBySea: (x: number, z: number) => boolean): ShoreSurf {
-	const {bed, rise, calm, runUp, look, sound} = SeaConfig.surf;
+/** The tetrapods of a tile, and the rocks between them (`armourOnTile.ts`) */
+const getArmour = ({position, instanceBuffers}: Tile): ArmourBlock[] => (['tetrapod', 'seaRock'] as const).flatMap(type => {
+	const raw = instanceBuffers.get(type)?.rawLOD0;
+	const size = InstanceStructureSchemas[Tile3DInstanceLODConfig[type].structure].componentsPerInstance;
+
+	return Array.from({length: (raw?.length ?? 0) / size}, (_, i) => {
+		const [x, y, z, scale] = raw.subarray(i * size, i * size + 4);
+
+		return {x: x + position.x, z: z + position.z, ...getArmourBlock(type, y, scale)};
+	});
+});
+
+export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles, isBySea: (x: number, z: number) => boolean, isOpenSea: (x: number, z: number) => boolean): ShoreSurf {
+	const {look, sound, ...rules} = SeaConfig.surf;
+	const {openReach} = SeaConfig.spray;
 	const {camera, pivot, view, heights, systemManager} = context;
 	const tier = isPhone() || asksForSurf(location.search) ? 'phone' : 'auto';
 	const center = uniform(new THREE.Vector2());
@@ -93,7 +114,9 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	let isWorking = false;
 	let amount = 0;
 	let sinceLook = Look;
-	let sinceSound = 0;
+	let spray: ShoreSpray = null;
+	let isSprayAsked = false;
+	const hearWaves = createWaveSounds(sound);
 	let isSpared = false;
 	let drops = 0;
 
@@ -115,12 +138,19 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	};
 
 	/** Of the tiles there are now. Places come row after row: the last tile is the likeliest */
-	const createAround = (scale: number): Parameters<typeof workShoreLand>[1] => {
+	const createAround = (scale: number, near: ShoreTile[]): Parameters<typeof workShoreLand>[1] => {
 		const {readWaterMap, readWallWater} = getMapmoor();
 		const {collision} = systemManager.getSystem(ControlsSystem);
 		const offset = view.patternOffset.value;
 		let last: ShoreTile = undefined;
+		const isOpen = new Map<string, boolean>();
 		const find = (x: number, z: number): ShoreTile | undefined => last && isNear(last.tile, x, z, 0) ? last : last = getTileAt(x, z);
+
+		const getTextureAt = (x: number, z: number): number => {
+			const entry = find(x, z);
+
+			return entry?.index?.getTexture(x - entry.tile.position.x, z - entry.tile.position.z, x - pivot.x + offset.x, z - pivot.y + offset.y) ?? -1;
+		};
 
 		return {
 			scale,
@@ -145,19 +175,35 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 				return readWallWater(tile.water, x - tile.position.x, z - tile.position.z);
 			},
 			getLand: (x, z): number => heights.getHeightAt(x, z),
-			isHard(x, z): boolean {
-				const entry = find(x, z);
+			isOpen(x, z): boolean {
+				// the same for all that lies so near together
+				const [i, j] = [Math.round(x / OpenStep), Math.round(z / OpenStep)];
+				const key = `${i},${j}`;
 
+				if (!isOpen.has(key)) {
+					isOpen.set(key, isOpenWater(i * OpenStep, j * OpenStep, isOpenSea, OpenFrom, openReach * scale));
+				}
+
+				return isOpen.get(key);
+			},
+			isRock: (x, z): boolean => getTextureAt(x, z) === T.Rock,
+			isHouse: (x, z): boolean => collision.getRoofHeight(x, z) !== null,
+			armour: near.flatMap(({tile}) => getArmour(tile)),
+			seaWalls: near.flatMap(({tile: {position, seaWalls}}) => Array.from({length: (seaWalls?.length ?? 0) / 6}, (_, i) => {
+				const [ax, az, bx, bz, , top] = seaWalls.subarray(i * 6, i * 6 + 6);
+
+				return [ax + position.x, az + position.z, bx + position.x, bz + position.z, top];
+			})),
+			isHard(x, z): boolean {
 				// not there yet
-				if (!entry) {
+				if (!find(x, z)) {
 					return true;
 				}
 
-				const {position} = entry.tile;
-				const texture = entry.index?.getTexture(x - position.x, z - position.z, x - pivot.x + offset.x, z - pivot.y + offset.y) ?? -1;
+				const texture = getTextureAt(x, z);
 
 				return texture >= 0 && (getGroundKind(texture) === GroundKind.Road || getGroundKind(texture) === GroundKind.Surface && !Soft.has(texture)) ||
-					collision.getFloorHeight(x, z, heights.getHeightAt(x, z)) !== null || collision.getRoofHeight(x, z) !== null;
+					collision.getFloorHeight(x, z, heights.getHeightAt(x, z)) !== null;
 			},
 			walls: [...tiles.values()].flatMap(({tile: {position, huggingMesh}}) => {
 				const walls: number[][] = [];
@@ -194,12 +240,13 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 				}
 
 				const next = yield* workShoreLand(
-					{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat)), {bed, rise, calm, runUp}
+					{x, z}, createAround(MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat), near), rules
 				);
 
 				// the picture and its place belong together
 				fillSurfPicture(next);
 				land = next;
+				spray?.place(next.faces);
 
 				if (isOther) {
 					surf?.groundChanged();
@@ -301,28 +348,35 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 		const {sun, skyLight} = context;
 		const toList = (color: any, power: number): number[] => [color.r, color.g, color.b].map(v => v * power / Math.PI);
 
-		surf.set({
-			sun: view.sun.value.toArray(), sunColor: toList(sun.color, sun.intensity), skyColor: toList(skyLight.color, skyLight.intensity)
-		});
+		const [way, sunColor, skyColor] = [view.sun.value.toArray(), toList(sun.color, sun.intensity), toList(skyLight.color, skyLight.intensity)];
+
+		surf.set({sun: way, sunColor, skyColor});
+		spray?.light(way, sunColor, skyColor);
 	};
 
-	/** A wave is heard where it comes ashore: the nearest loud one, and not all of them, or it is a noise */
+	/** With the first thing that waves strike */
+	const createSpray = async (): Promise<void> => {
+		isSprayAsked = true;
+		spray = (await import('./seaSpray')).default(context, surf, Order);
+		spray.setOrigin(pivot.x, pivot.y);
+		spray.place(land.faces);
+		light();
+	};
+
+	/** A wave is heard where it comes ashore. Both tell of one that strikes a wall: then only the spray counts */
 	const hear = (seconds: number): void => {
-		const controls = systemManager.getSystem(ControlsSystem);
-		const hits = surf.takeHits().map(({x, z, loud}) => ({
-			x: x + pivot.x, z: z + pivot.y, loud, near: loud / (1 + Math.hypot(x - camera.position.x, z - camera.position.z) / sound.near)
-		})).sort((a, b) => b.near - a.near);
+		const hits = [
+			...surf.takeHits().filter(({x, z}) => !spray?.isAt(x, z)).map(hit => ({...hit, on: 'beach' as const})), ...spray?.takeHits() ?? []
+		];
+		const heard = hearWaves(seconds, hits, camera.position);
 
-		sinceSound += seconds;
-
-		if (hits.length > 0 && hits[0].loud > sound.least && sinceSound > sound.gap) {
-			sinceSound = 0;
-			controls.hearWave(hits[0].x, hits[0].z, hits[0].loud);
+		if (heard) {
+			systemManager.getSystem(ControlsSystem).hearWave(heard.name, heard.x + pivot.x, heard.z + pivot.y, heard.loud);
 		}
 	};
 
 	return {
-		update(seconds, sea, isSeen): boolean {
+		update(seconds, sea, isSeen, state): boolean {
 			camera.getWorldDirection(facing);
 
 			const flat = Math.hypot(facing.x, facing.z) || 1;
@@ -337,6 +391,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 
 				if (surf && isReady) {
 					light();
+					spray?.blow(state);
 				}
 			}
 
@@ -356,7 +411,13 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			SurfPlace.amount.value = amount;
 			mesh.visible = surf.object.visible = amount > 0;
 
+			if (SeaConfig.spray.on && amount > 0 && land.faces.length > 0 && !isSprayAsked) {
+				createSpray();
+			}
+
 			if (amount === 0) {
+				spray?.update(seconds, false);
+
 				return false;
 			}
 
@@ -366,6 +427,8 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 			mesh.material.blendSrcAlpha = context.hasFinish ? THREE.ZeroFactor : THREE.OneFactor;
 			surf.setOrigin(pivot.x, pivot.y);
 			surf.update(seconds, x, z);
+			spray?.setOrigin(pivot.x, pivot.y);
+			spray?.update(seconds, true);
 			center.value.set(...Partmoor.surfSheetAt(x, z, {tier: surf.tier, origin: [pivot.x, pivot.y]}));
 			hear(seconds);
 

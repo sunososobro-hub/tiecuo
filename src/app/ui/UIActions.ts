@@ -32,4 +32,6 @@ export default interface UIActions {
 	getViewpoint: () => {lat: number; lon: number; heading: number} | null;
 	/** The same with where the eyes look and how wide, for Street View (#577) */
 	getStreetViewpoint: () => Viewpoint | null;
+	/** Photo mode of the scenery (#1405): its code comes with the first time */
+	openPhoto: (nameOf: (lat: number, lon: number) => Promise<string>) => void;
 }

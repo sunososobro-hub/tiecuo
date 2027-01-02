@@ -157,6 +157,10 @@ export default class UISystem extends System {
 				const controls = this.systemManager.getSystem(ControlsSystem);
 
 				return controls?.isTilesVisible ? controls.getStreetViewpoint() : null;
+			},
+			openPhoto: nameOf => {
+				import('../photo/PhotoMode').then(({openPhoto}) => openPhoto(this.systemManager, nameOf))
+					.catch(error => console.error('photo:', error));
 			}
 		}
 

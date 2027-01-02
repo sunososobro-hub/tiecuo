@@ -30,11 +30,13 @@ export const MapmoorNeeds = [
 	'layoutParkingLot',
 	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
 	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
-	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks',
+	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks', 'getLanePaint',
 	// buildings and the areas of the map, and the houses made of the game's parts
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
+	// and which trees a wood is of (app/three/forestKinds.ts)
+	'readForestType', 'getForestStands', 'getForestTypes', 'getForestTypeGrid',
 	// the one rule for doors, shutters and windows (#1203)
 	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
 	// where something may hang on a wall or stand on a roof (tile3d/fittings.ts)

@@ -751,7 +751,8 @@ export default class RideSystem extends System {
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const people = this.systemManager.getSystem(PeopleSystem);
 		const isOnFoot = !Menu.open && !this.current && !this.aboard && controls.walkState === 'walking';
-		const isFree = isOnFoot && !controls.thrown && !controls.isSwimming;
+		// nothing comes while a picture is taken (#1405)
+		const isFree = isOnFoot && !controls.thrown && !controls.isSwimming && !document.documentElement.classList.contains('photo-on');
 		const isCalling = canCall(Menu.mode, isDebugMode);
 		const {x, z} = controls.personPosition;
 		const scale = getScale(x, z);

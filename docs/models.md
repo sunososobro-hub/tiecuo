@@ -350,6 +350,14 @@
 | `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |
 | `farm_acacia` | 相思樹 | `styles/modern/realistic/nature/farm/acacia.glb` |
 | `farm_banana` | 香蕉叢 | `styles/modern/realistic/nature/farm/banana.glb` |
+| `garden_shrub_round` | 矮樹叢（修剪過，一整叢 7.6 公尺） | `styles/modern/realistic/nature/garden/shrub_round.glb` |
+| `garden_cherry_tree` | 櫻花（滿開） | `styles/modern/realistic/nature/garden/cherry_tree.glb` |
+| `garden_pine` | 庭院松樹 | `styles/modern/realistic/nature/garden/pine.glb` |
+| `garden_court_tree` | 柏樹（尖塔形） | `styles/modern/realistic/nature/garden/court_tree.glb` |
+| `garden_tree_round` | 圓樹（矮，遮蔭用） | `styles/modern/realistic/nature/garden/tree_round.glb` |
+| `garden_tree_round_tall` | 圓冠行道樹（修過下枝，5.5 公尺，最低葉離地 2.4 公尺） | `styles/modern/realistic/nature/garden/tree_round_tall.glb` |
+| `garden_shell_ginger` | 月桃 | `styles/modern/realistic/nature/garden/shell_ginger.glb` |
+| `garden_hibiscus` | 朱槿 | `styles/modern/realistic/nature/garden/hibiscus.glb` |
 | `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
 | `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
 | `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |

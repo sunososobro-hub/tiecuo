@@ -630,9 +630,13 @@ declare const Partmoor: {
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
 	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
 	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
-		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any; close?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		/** The floor near the camera: joints that go down, broken edges, stones. What it gives goes to concreteFloor as `close` */
+		concreteClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any}, look?: Record<string, any>): {at: any; lit: any; [name: string]: any};
 		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
 	};
+	/** The picture concreteClose reads, worked out while it is called (0.15 s): one for the whole game */
+	createConcreteGrit(three: any, options?: {size?: number}): any;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
@@ -778,6 +782,8 @@ declare const Partmoor: {
 		update(): void;
 		destroy(): void;
 	};
+	/** The offer nearest to the way one looks, the first of equals; `yaw` 0 is towards +x */
+	pickInteraction<T extends {x: number; z: number}>(offers: Iterable<T>, me: {x: number; z: number; yaw: number}): T | null;
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
 	press(element: HTMLElement, on: {down?(info: {x: number; y: number}): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {
@@ -785,6 +791,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	copyText(text: string): Promise<boolean>;
+	shareIt(what: {title?: string; text?: string; url?: string; files?: File[]}, options?: {sheet?: boolean}): Promise<'shared' | 'copied' | 'closed' | 'failed'>;
 	findSpared(load: {code: number; card: number | null}): 'code' | 'card' | null;
 	createPictures(): PartmoorPictures;
 	fitPicture(width: number, height: number, widest: number): {width: number; height: number};

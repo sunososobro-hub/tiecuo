@@ -6,7 +6,7 @@ import parseGLB from "~/app/objects/models/parseGLB";
 import {
 	FarmSizes, FarmSource, getPlantGroup, getPlantKinds, getPlantLevel, placePlant, PlantDistances, PlantSource, PlantSources
 } from "~/app/objects/models/plantPlacing";
-import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
+import {ConiferPicture, getTreeTextureScaling, RoundStreetTreePicture, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 const size = (): {width: number; height: number} => ({width: 2, height: 10});
 
@@ -41,6 +41,31 @@ describe('plants', () => {
 		expect(values[3]).toBeCloseTo(0.7);
 		// too far away for a model it is the picture of the wide broadleaf
 		expect(getTreeTextureScaling(StreetTreePicture)).toBe(getTreeTextureScaling(2));
+	});
+
+	test('the round one and the conifer are found by their pictures, and something there is stands for them far away', () => {
+		const kinds = [RoundStreetTreePicture, ConiferPicture].map(picture => place('tree', [3, 1, 4, 7, 0.5, picture])[0][0]);
+
+		expect(plants.roundStreetTrees).toContain(kinds[0]);
+		expect(plants.conifers).toContain(kinds[1]);
+
+		for (const [name, like] of Object.entries(plants.farLike)) {
+			const sources = (PlantSources as PlantSource[]).filter(source => getPlantKinds(source).includes(name));
+
+			expect(getPlantGroup(like)).toBe(getPlantGroup(name));
+			expect(sources).toHaveLength(1);
+			expect(getPlantKinds(sources[0])).toContain(like);
+			expect(plants.farLike[like]).toBeUndefined();
+		}
+	});
+
+	test('a clipped shrubbery is one plant, as wide as the three wild ones were', () => {
+		const [[kind, values]] = place('townShrub', [3, 1, 4, 0.9, 0.5]);
+
+		expect(plants.townShrubs).toContain(kind);
+		expect(getPlantGroup(kind)).toBe('bush');
+		expect(values).toHaveLength(5);
+		expect(values[3] * size().width).toBeCloseTo(0.9 * 7.4);
 	});
 
 	test('the taro is the one of the woods, as high as before', () => {

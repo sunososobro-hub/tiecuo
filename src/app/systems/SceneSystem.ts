@@ -46,6 +46,9 @@ const GenericModels: Tile3DInstanceType[] = [
 	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 
+/** Darker towards the water. In the palette a face between two of its colors runs over all that lies between them there: black and red spots (#1375) */
+const SmoothColors: Tile3DInstanceType[] = ['tetrapod'];
+
 export default class SceneSystem extends System {
 	public scene: Object3D;
 	public objects: SceneObjects;
@@ -92,7 +95,9 @@ export default class SceneSystem extends System {
 
 		this.objects.instancedObjects.set('tree', new InstancedTree(ModelManager.getTreeModel()));
 		// Only the names the tiles have them under: they have no models but those of Plants
-		this.objects.instancedObjects.set('giantTaro', new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
+		for (const source of ['giantTaro', 'townShrub']) {
+			this.objects.instancedObjects.set(source, new GenericInstancedObject(ModelManager.getEmptyModel('shrubbery')));
+		}
 
 		for (const source of Object.keys(FarmSizes)) {
 			this.objects.instancedObjects.set(source, new GenericInstancedObject(this.getEmptyFarmModel(source as FarmSource)));
@@ -181,7 +186,7 @@ export default class SceneSystem extends System {
 		}
 
 		for (const name of [...GenericModels, 'wire'] as Tile3DInstanceType[]) {
-			this.waitingModels.set(name, () => ModelManager.loadModel(name)
+			this.waitingModels.set(name, () => (SmoothColors.includes(name) ? ModelManager.loadExactColors(name) : ModelManager.loadModel(name))
 				.then(model => this.objects.instancedObjects.get(name).setModel(model))
 				.catch(e => console.error(e)));
 		}

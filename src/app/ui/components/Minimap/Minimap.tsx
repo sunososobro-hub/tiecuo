@@ -74,7 +74,9 @@ const Minimap: React.FC = () => {
 		const press = (e: KeyboardEvent): void => {
 			const typing = e.target instanceof HTMLElement && /INPUT|TEXTAREA/.test(e.target.tagName);
 
-			if (typing || e.repeat || e.ctrlKey || e.metaKey || Menu.open || Menu.mode === 'guess') {
+			if (typing || e.repeat || e.ctrlKey || e.metaKey || Menu.open || Menu.mode === 'guess' ||
+				// all but the picture is put away (#1405)
+				document.documentElement.classList.contains('photo-on')) {
 				return;
 			}
 

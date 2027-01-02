@@ -210,7 +210,7 @@
 		"field": {
 			"on": true,
 			"all": {
-				"picture": 50, "green": 0.6, "bumps": 0.6, "clodSize": 0.1,
+				"picture": 50, "green": 0.6, "bumps": 0.6, "clodSize": 0.1, "fade": [0.006, 0.08],
 				"clodColor": [0.75, 0.72, 0.68], "clodTop": [1.27, 1.26, 1.24]
 			},
 			"looks": {
@@ -220,7 +220,7 @@
 			},
 			"phone": {"fade": [0.008, 0.14]}
 		},
-		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5, "clodSize": 0.08, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
+		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5, "clods": 0.45, "clodSize": 0.08, "clodDepth": 0.016, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
 		"sand": {
 			"on": true, "all": {"bumps": 0.5, "shore": [0.3, 1]},
 			"looks": {"sand": {"turn": 0.8, "rippleSize": 0.12, "rippleDepth": 0.013}},

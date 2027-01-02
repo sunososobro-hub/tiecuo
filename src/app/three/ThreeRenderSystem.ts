@@ -46,6 +46,7 @@ import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
 import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuning";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import GroundTones from "~/app/three/GroundTones";
 import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
@@ -231,6 +232,7 @@ export default class ThreeRenderSystem extends System {
 	public heights: GroundHeights;
 	public snow: SnowCover;
 	public builtUp: BuiltUpLand;
+	private tones: GroundTones;
 	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
 		work();
 	}, {order: 0}));
@@ -530,8 +532,9 @@ export default class ThreeRenderSystem extends System {
 		this.heights = new GroundHeights(this.systemManager.getSystem(TerrainSystem), Config.TerrainRingCount, this.work);
 		this.snow = new SnowCover(this.systemManager.getSystem(TerrainSystem), this.work);
 		this.builtUp = new BuiltUpLand();
+		this.tones = new GroundTones(this.work);
 		this.materials = new MapMaterials(
-			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.palette, () => this.sky
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.tones, this.palette, () => this.sky
 		);
 	}
 
@@ -934,6 +937,7 @@ export default class ThreeRenderSystem extends System {
 		this.view.mapCorner.value.set(corner.x - this.pivot.x, corner.y - this.pivot.y);
 		this.view.time.value = now / 1000 % 3600;
 		this.builtUp.updateMap(maskOrigin.x, maskOrigin.y);
+		this.tones.update(camera.position, this.pivot, now);
 	}
 
 	private placeTile(tile: Tile, group: any): void {
@@ -1225,6 +1229,7 @@ export default class ThreeRenderSystem extends System {
 		tile.projectedMesh.release();
 		tile.huggingMesh.release();
 		yield* this.builtUp.add(tile);
+		this.tones.add(tile);
 		yield;
 
 		this.occupied.add(tile, ground);
@@ -1304,6 +1309,7 @@ export default class ThreeRenderSystem extends System {
 
 	private freeTile(tile: Tile, {houses, ground}: TileMeshes): void {
 		this.builtUp.remove(tile);
+		this.tones.remove(tile);
 
 		if (houses) {
 			this.getHousePages().remove(houses);

@@ -48,6 +48,7 @@ import {YardJoints} from "~/app/three/grassLand";
 import {ConcreteTint, YardPaving} from "~/app/three/yardColour";
 import {createLandOpening, isLandOpen, LandOpening} from "~/app/three/landOpening";
 import {getTrenchConcrete} from "~/app/three/waterBank";
+import type GroundTones from "~/app/three/GroundTones";
 import {TrenchFlag, TrenchMark} from "~/lib/tile-processing/tile3d/trenches";
 
 /** Meters that one picture of concrete is wide in a ditch; its V counts in them */
@@ -342,6 +343,7 @@ export default class MapMaterials {
 		heights: GroundHeights,
 		private readonly builtUp: BuiltUpLand,
 		private readonly snow: SnowCover,
+		private readonly tones: GroundTones,
 		public readonly palette: any,
 		/** Asked for when the shaders are built: the light is made after the materials */
 		private readonly getSky: () => SkyUniforms
@@ -493,7 +495,7 @@ export default class MapMaterials {
 			color.assign(mix(color, rock.color, rock.amount));
 			bump.assign(mix(bump, rock.bump, rock.amount));
 
-			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild));
+			const steep = getSteepGround(land.texture, vPlace.add(view.patternOffset), vHeight, vSlope, usage.clamp(0, 1).mul(wild), wall => this.tones.ageWall('retaining', vPlace, wall));
 
 			// Bare rock only where nothing can hold on, or behind concrete: up to there a steep slope is as green as any other
 			const bare = smoothstep(0.75, 1.25, vSlope.length().mul(firm).add(groundNoise(at.div(9).add(37)).sub(0.5).mul(0.4)));
@@ -752,7 +754,18 @@ export default class MapMaterials {
 				const aboveGround = varying(positionGeometry.y);
 
 				If(isTrench, () => {
-					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
+					const depth = uv().y.sub(TrenchMark).mul(-TrenchPicture).toVar();
+
+					curb.assign(getTrenchConcrete(curb, at, depth));
+
+					// not its bed, which lies in the water
+					const old = this.tones.ageWall('ditch', vPlace, {
+						at: vec2(wall.at.x, depth.negate()), pixel: wall.pixel, facing: vNormal.normalize(), below: depth
+					});
+
+					if (old) {
+						curb.assign(select(vNormal.y.greaterThan(0.99), curb, curb.mul(old)));
+					}
 				});
 
 				const isTop = vNormal.y.greaterThan(0.99);
@@ -761,16 +774,19 @@ export default class MapMaterials {
 
 				If(isHarbour(id), () => {
 					const isSea = id.equal(ProjectedTextures.SeaWall);
+					const tone = this.tones.read('concrete', vPlace);
 
 					If(isTop, () => {
-						const top = getHarbourFloor(this.harbourPictures, getHarbourPlace(place, vPlace, view), false, view.wetness, picture, {isSea});
+						const top = getHarbourFloor(this.harbourPictures, getHarbourPlace(place, vPlace, view), false, view.wetness, picture, {isSea, tone});
 
 						curb.assign(top.color);
 						roughness.assign(top.roughness);
 						normal.assign(tilt(up, top.bump));
 					}).Else(() => {
 						// The sea lies at 0; a wall on land counts from the ground it stands on
-						const side = getHarbourWall(this.harbourPictures, wall, select(isSea, aboveGround, positionWorld.y), isSea, view.wetness);
+						const side = getHarbourWall(this.harbourPictures, wall, select(isSea, aboveGround, positionWorld.y), isSea, view.wetness, {
+							tones: this.tones, tone, facing: vNormal.normalize()
+						});
 
 						curb.assign(side.color);
 						roughness.assign(side.roughness);
@@ -802,7 +818,8 @@ export default class MapMaterials {
 
 			If(isHarbour(id), () => {
 				const floor = getHarbourFloor(
-					this.harbourPictures, getHarbourPlace(place, vPlace, view), id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture, {near: view}
+					this.harbourPictures, getHarbourPlace(place, vPlace, view), id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture,
+					{near: view, tone: this.tones.read('concrete', vPlace)}
 				);
 
 				color.assign(floor.color);

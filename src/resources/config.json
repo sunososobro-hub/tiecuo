@@ -143,6 +143,22 @@
 			"fuji": {"snowLine": [2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500], "snowEdge": 500, "sun": 180, "rock": [1550, 2600], "summit": [35.3606, 138.7274]}
 		}
 	},
+	"tones": {
+		"on": true,
+		"walls": {
+			"on": true, "sunSide": [-1, 0],
+			"sea": {"damp": 0.8, "strength": 1},
+			"quay": {"damp": 0.8, "strength": 1},
+			"retaining": {"damp": 0.7, "strength": 1},
+			"ditch": {"damp": 0.8, "strength": 0.5}
+		},
+		"rain": {"on": true, "usual": 2000, "strength": 0.5, "least": 0.8, "most": 1.15},
+		"shore": {"on": true, "add": 0.15, "reach": 600},
+		"seen": {"on": true, "strength": 0.8, "least": 0.82, "most": 1.15},
+		"regions": [
+			{"name": "全台預設", "concrete": {"light": 1, "warm": 0, "damp": 1}}
+		]
+	},
 	"groundMarks": {
 		"pictures": {"high": {"size": 30, "texels": 1024}, "low": {"size": 16, "texels": 512}},
 		"surfaces": {

@@ -16,6 +16,8 @@ export const MapmoorNeeds = [
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// where snow lies (app/three/SnowCover.ts)
 	'createSnowMap',
+	// how old ground looks from place to place (app/three/GroundTones.ts)
+	'getYearlyRain', 'getHarbourLight',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',

@@ -161,14 +161,14 @@ export default class WalkSounds {
 	}
 
 	/** A wave that comes ashore somewhere around (#1400). From then on none is heard that nobody sees */
-	public wave(at: {x: number; z: number}, loud: number, me: {x: number; z: number; yaw: number}): void {
+	public wave(name: string, at: {x: number; z: number}, loud: number, me: {x: number; z: number; yaw: number}): void {
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(me.x, me.z).lat);
 
 		this.sinceWave = 0;
 
 		if (!this.indoors) {
 			this.sounds.ear(me.x / scale, me.z / scale, Math.cos(me.yaw), Math.sin(me.yaw));
-			this.sounds.voice('wave_slap', {x: at.x / scale, z: at.z / scale}, loud);
+			this.sounds.wave(name, {x: at.x / scale, z: at.z / scale}, loud);
 		}
 	}
 

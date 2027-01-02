@@ -950,16 +950,16 @@ export default class RideSystem extends System {
 		}
 	}
 
-	/** That the help is on, and how to stop it (#1554) */
-	private updateHint(seconds: number): void {
+	/** Whether the help is on, and the way to put it off and on (#1554) */
+	private updateHint(): void {
 		if (!this.current || !this.guide) {
-			this.rideHint?.rest();
+			this.rideHint?.show(false);
 
 			return;
 		}
 
 		this.rideHint ??= new RideHint();
-		this.rideHint.show(!this.ride.isStalled && !Menu.open && !document.documentElement.classList.contains('photo-on'), seconds);
+		this.rideHint.show(!this.ride.isStalled && !Menu.open && !document.documentElement.classList.contains('photo-on'));
 	}
 
 	private updateReadout(): void {
@@ -1051,7 +1051,7 @@ export default class RideSystem extends System {
 
 		this.updateReadout();
 		this.updateSign();
-		this.updateHint(deltaTime || 0);
+		this.updateHint();
 		this.tipOver(deltaTime || 0);
 		this.radio.update(this.current !== null && !Menu.open && controls.strain !== null, controls.strain?.chased ?? false);
 

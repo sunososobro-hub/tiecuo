@@ -1,7 +1,7 @@
 import type {Site} from "~/app/world/landmarks/site";
 import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
 import {Landmarks} from "~/app/world/landmarks/list";
-import {hasLineLandmarks, LineLandmarks} from "~/lib/scenery/landmarks";
+import {hasLineLandmarks, LandmarksNear} from "~/lib/scenery/landmarks";
 import MathUtils from "~/lib/math/MathUtils";
 
 // What of the ground every landmark takes (#1459): known before its model has come, so that nobody lands where its walls are going to
@@ -25,6 +25,6 @@ export function createSite(name: string, lat: number, lon: number): Site {
 export function getSites(search: string): Site[] {
 	return [
 		...(getLandmarkKey() ? Landmarks.map(({files, center}) => createSite(getName(files.near), center.lat, center.lon)) : []),
-		...(hasLineLandmarks(search) ? LineLandmarks.filter(({name}) => Outlines[name]).map(({name, lat, lon}) => createSite(name, lat, lon)) : [])
+		...(hasLineLandmarks(search) ? LandmarksNear.filter(({name}) => Outlines[name]).map(({name, lat, lon}) => createSite(name, lat, lon)) : [])
 	];
 }

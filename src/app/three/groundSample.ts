@@ -87,7 +87,8 @@ export function findTriangle(list: GroundArrays[], x: number, z: number, isDrawn
 			let height = (u * p[i + 1] + v * p[i + 4] + w * p[i + 7]) / sum;
 
 			if (height > SeaLevelFlag / 2) {
-				height -= SeaLevelFlag + ground;
+				// The sea, or a river: one flag for each
+				height -= Math.round(height / SeaLevelFlag) * SeaLevelFlag + ground;
 
 				if (height < -0.05) {
 					continue;

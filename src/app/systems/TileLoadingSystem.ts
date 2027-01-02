@@ -9,8 +9,10 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
+import {hasLineLandmarks} from "~/lib/scenery/landmarks";
 import getStairRules from "~/app/world/stairRules";
 import getCanalRules from "~/app/world/canalRules";
+import getRiverRules from "~/app/world/riverRules";
 import hasKerbPaint from "~/app/world/kerbPaint";
 import getMappedPlaces from "~/app/world/mappedPlaces";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
@@ -170,6 +172,8 @@ export default class TileLoadingSystem extends System {
 			// where the train is driven, and only there, the rail under it goes
 			...(wantsTrain(location.search) && Menu.mode === 'relax' && !isIslandShown() ?
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
+			...(isTerrainHeightEnabled && getRoadBridgeRules(location.search) && hasLineLandmarks(location.search) ?
+				{lineLandmarks: new URL('./landmarks/index.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
 			drainCovers: config.drainCovers,
@@ -179,6 +183,7 @@ export default class TileLoadingSystem extends System {
 			mapTags: getMapTagRules(location.search),
 			stairs: getStairRules(location.search),
 			canals: getCanalRules(location.search),
+			rivers: getRiverRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			kerbPaint: hasKerbPaint(location.search),

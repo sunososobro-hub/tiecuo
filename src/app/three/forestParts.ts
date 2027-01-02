@@ -4,8 +4,10 @@ export interface ForestGroup {
 	near: any;
 	far: any;
 	distant: any;
-	/** How many of the instances stand nearer than that */
-	within(meters: number): {near: number; far: number};
+	/** The instances of the picture begin there in the buffers, 0 without `apart` */
+	first?: {near: number; far: number};
+	/** How many of the instances stand nearer than that. `unseen`: how many more lie right before the first, out of the view, for their shadows */
+	within(meters: number): {near: number; far: number; unseen?: {near: number; far: number}};
 }
 
 /** The wood that grows around the camera, see `createForestAround` in partmoor's `forest` */
@@ -20,7 +22,8 @@ export interface AroundForest {
 	update(deltaTime: number, camera: any): void;
 	setOrigin(x: number, z: number): void;
 	setAmount(share: number): void;
-	within(meters: number): {near: number; far: number};
+	first?: ForestGroup['first'];
+	within: ForestGroup['within'];
 	/** One for each picture the plants have, the first is the one above */
 	groups: ForestGroup[];
 	/** Plants with another picture, which come later. Planted once the promise of `prepare` is done; gives the new groups */
@@ -76,6 +79,11 @@ interface ForestParts {
 			ready?: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 			[option: string]: any;
 		};
+		/** Depth first, then the color of the nearest leaf alone. `depthLift`: by how much the two may differ */
+		depthFirst?: boolean;
+		depthLift?: number;
+		/** What is out of the view and only throws a shadow lies apart in the buffers, see `ForestGroup.first` */
+		apart?: boolean;
 		[option: string]: any;
 	}): AroundForest;
 	forestCanopy(three: any, tsl: any, options: {sun: any; size?: number; soft?: number[]; hold?: number; patchy?: number}): {

@@ -1,8 +1,17 @@
 // The way of a run along the real roads (#1442). One tile of Taipei and nothing around it, © OpenStreetMap contributors (ODbL)
+/** So many tiles do not come, as while the map cannot be reached */
+const mockDown = {left: 0};
+
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
 	default: async (x: number, y: number): Promise<ArrayBuffer> => {
+		if (mockDown.left > 0) {
+			mockDown.left--;
+
+			return null;
+		}
+
 		const fs = jest.requireActual("fs");
 		const file = `${__dirname}/../../../lib/tile-processing/tile3d/roadScan/${x}_${y}.pbf`;
 
@@ -40,7 +49,18 @@ test('goes along the roads from one corner of the tile to the other', async () =
 test('says why there is none', async () => {
 	expect(await planRun({from: at(0.5, 0.5), to: at(0.52, 0.5)})).toMatch('太近');
 	expect(await planRun({from: at(0.5, 0.5), to: at(30, 0.5)})).toMatch('太遠');
-	// nothing is known there
-	expect(await planRun({from: at(0.5, 0.5), to: at(3, 0.5)})).toMatch('終點附近沒有');
-	expect(await planRun({from: at(3, 0.5), to: at(0.5, 0.5)})).toMatch('起點附近沒有');
+});
+
+describe('while the map does not answer', () => {
+	beforeEach(() => jest.spyOn(global, 'setTimeout').mockImplementation(((run: () => void): void => run()) as unknown as typeof setTimeout));
+	afterEach(() => jest.restoreAllMocks());
+
+	test('asks again, and goes off once it does', async () => {
+		mockDown.left = 12;
+		expect(typeof await planRun({from: at(0.1, 0.1), to: at(0.9, 0.9)})).toBe('object');
+	});
+
+	test('says that it is the map, not that there is no road', async () => {
+		expect(await planRun({from: at(0.5, 0.5), to: at(3, 0.5)})).toMatch('抓不到那裡的地圖');
+	});
 });

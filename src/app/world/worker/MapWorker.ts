@@ -6,6 +6,7 @@ import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
+import type {RiverRules} from "~/lib/tile-processing/tile3d/rivers";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
@@ -26,6 +27,7 @@ export interface TileRequestParams {
 	hasTrain?: boolean;
 	/** Address of the line of the scenery train, where it is driven: the map's rail along it is left out (#1163) */
 	trainLine?: string;
+	lineLandmarks?: string;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */
@@ -45,6 +47,8 @@ export interface TileRequestParams {
 	stairs: Partial<StairRules> | null;
 	/** Null where the water of canals leans with the land (`canalRules.ts`) */
 	canals: CanalRules | null;
+	/** Null where rivers and wide water lie on the land (`riverRules.ts`) */
+	rivers: RiverRules | null;
 	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
 	filledWoods: boolean;
 	/** What kind of wood grows where (`filledWoods.ts`) */

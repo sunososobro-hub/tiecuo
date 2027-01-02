@@ -1,7 +1,7 @@
 import * as TSL from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import {
-	attribute, cameraPosition, cameraViewMatrix, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
+	attribute, cameraPosition, cameraViewMatrix, context, cos, dFdx, dFdy, Discard, float, floor, Fn, fract, fwidth, If, int, ivec2, mat3, materialRoughness, max,
 	mix, mod, modelWorldMatrix, normalMap, positionGeometry, positionView, positionWorld, property, renderGroup, screenCoordinate, select, sin, smoothstep,
 	sqrt, step, texture, textureLoad,
 	uniform, uniformArray, uv, varying, varyingProperty, vec2, vec3, vec4, normalWorld
@@ -12,7 +12,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import PictureArray from "~/app/three/PictureArray";
 import {getNearTable, NearFrom, NearFull} from "~/app/three/nearFacades";
 import {ExtrudedTextures, ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
-import {SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
+import {NarrowRiverFlag, RiverLevelFlag, SeaLevelFlag, StripeMark} from "~/lib/tile-processing/tile3d/shoreNumbers";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {FineRings, RingCells} from "~/app/three/ringGrid";
 import {Nobody} from "~/app/three/vertexPacking";
@@ -27,11 +27,11 @@ import {isLeafSeen} from './sightClear';
 import {GroundMarks, layOnSnow, SnowedGround} from './snow';
 import {getRock} from './rock';
 import type SnowCover from './SnowCover';
-import {getSteepGround, isTooSteepToPave} from './steepGround';
+import {getSteepGround, isTooSteepToPave, PavedRagged, PavedUpTo} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getFlow, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
-import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWater} from "~/app/three/surfPlace";
+import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWet, hasOffshore} from "~/app/three/surfPlace";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -285,28 +285,34 @@ export class GroundShape {
 	}
 
 	/** The ground itself: beside the wall of a quay its corners are drawn up to it, see `fillWalls` */
-	public getGroundCorner(corner: any, ring: any): {xz: any; shape: any} {
+	public getGroundCorner(corner: any, ring: any): {xz: any; shape: any; from: any; sinks: any} {
 		const {xz, shape, morph} = this.getCorner(corner, ring);
+		const from = vec2(xz).toVar();
+		const sinks = float(1).toVar();
 
 		If(ring.lessThan(FineRings), () => {
 			const wall = textureLoad(this.heights.texture, corner).depth(ring.add(this.heights.origins.length)).toVar();
 
 			xz.addAssign(wall.xy);
 			shape.x.addAssign(mix(wall.z, wall.w, morph));
+			// the edge of a quay and the foot of its wall are in one place, and only the foot goes down
+			sinks.assign(select(wall.xy.abs().dot(vec2(1)).greaterThan(0.001).and(wall.z.greaterThan(-0.001)), 0, 1));
 		});
 
-		return {xz, shape};
+		return {xz, shape, from, sinks};
 	}
 
-	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293) */
-	public getSeaRoom(xz: any, ring: any): any {
-		return getSeaRoom(xz, this.view.camera, this.cells.element(ring));
+	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293). For a corner of `getGroundCorner` */
+	public getSeaRoom({from, sinks}: {from: any; sinks: any}, ring: any): any {
+		const room = getSeaRoom(from, this.view.camera, this.cells.element(ring));
+
+		return canSurf() ? room.mul(sinks) : room;
 	}
 
 	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
-	public getSeaHeight(level: any, xz: any, ground: any): any {
+	public getSeaHeight(level: any, xz: any, ground: any, ring: any = FineRings - 1): any {
 		const away = xz.sub(this.view.camera).abs();
-		const part = max(away.x, away.y).div(this.cells.element(FineRings - 1).mul(RingCells / 2)).mul(2).sub(1);
+		const part = max(away.x, away.y).div(this.cells.element(ring).mul(RingCells / 2)).mul(2).sub(1);
 
 		return mix(level, ground, smoothstep(0, 1, part.sub(0.1).mul(1.25)));
 	}
@@ -367,6 +373,17 @@ export class GroundShape {
 	}
 }
 
+/** The corners of a mesh that is drawn twice are in the same place both times, to the last bit */
+const SamePlace = context({invariant: true});
+/** How much of it has to be made ground before the first of a paving is gone, see `isMadeGround` */
+const MadeGroundFrom = 0.08;
+
+function pushBack(material: any): void {
+	material.polygonOffset = true;
+	material.polygonOffsetFactor = 1;
+	material.polygonOffsetUnits = 2;
+}
+
 const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
 
 /** Where the concrete lies in LandPictures (ThreeRenderSystem.ts): color and normal */
@@ -407,6 +424,7 @@ export default class MapMaterials {
 	/** For what lies or stands on the ground: height and slope at a place */
 	public readonly shape: GroundShape;
 	private readonly groundTable: any;
+	private isLandCovered: boolean = false;
 
 	public constructor(
 		private readonly view: ViewUniforms,
@@ -462,7 +480,8 @@ export default class MapMaterials {
 			Discard(depth(vAt).lessThanEqual(0));
 
 			return getSeaSurface(
-				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves,
+				this.view.sun, hasOffshore()
 			);
 		}, MaterialScale.water, true);
 
@@ -482,7 +501,8 @@ export default class MapMaterials {
 			Discard(isSeen.not());
 
 			const water = getSeaSurface(
-				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore, waves
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore, waves,
+				this.view.sun, hasOffshore()
 			);
 
 			return {...water, opacity: edge.mul(mix(1, water.opacity, share))};
@@ -495,10 +515,17 @@ export default class MapMaterials {
 	public get landPosition(): any {
 		return Fn(() => {
 			const corner = positionGeometry.toVar();
-			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const place = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const {xz, shape} = place;
 
-			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(place, int(corner.y))), xz.y);
 		})();
+	}
+
+	/** From now on covers are drawn before the land (`createCover`), and it lies a little behind them: as far as they do behind the roads */
+	public letLandBeCovered(): void {
+		this.isLandCovered = true;
+		pushBack(this.terrain);
 	}
 
 	/**
@@ -508,6 +535,11 @@ export default class MapMaterials {
 	public createTerrain(isOpen: boolean = false, marks: GroundMarks = null): any {
 		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
+
+		if (this.isLandCovered) {
+			pushBack(material);
+		}
+
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
@@ -517,17 +549,18 @@ export default class MapMaterials {
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
-			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const place = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const {xz, shape} = place;
 
 			if (marks?.soak) {
-				vSurf.assign(getSurfWater(xz).xy);
+				vSurf.assign(getSurfWet(xz));
 			}
 
 			vSlope.assign(shape.yz);
 			vPlace.assign(xz);
 			vHeight.assign(shape.x);
 
-			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(place, int(corner.y))), xz.y);
 		})();
 
 
@@ -578,9 +611,10 @@ export default class MapMaterials {
 			// Once for both grounds that ask: reading the snow costs more than most of them
 			let lying: any = null;
 			const getLying = (): any => lying ??= this.snow.getAmountNode(vPlace, vHeight).toVar();
+			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope, vHeight);
 			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
 				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), getLying())
-			)}, soil, noises);
+			)}, soil, noises, meadow?.lush);
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
 				...input, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, soil, noises);
@@ -607,16 +641,19 @@ export default class MapMaterials {
 
 			const bank = getBankGround(land.texture, at, vHeight, vSlope, vPlace.distance(view.camera));
 
+			/** How much of it is laid from the side, where the land is nearly a wall */
+			const aside = meadow?.draw(land.texture, soil, input.grown.cover.mul(smoothstep(0.2, 0.6, reached).oneMinus()));
+
+			if (meadow) {
+				color.assign(mix(color.mul(aside.tint), aside.color, aside.aside));
+				bump.assign(mix(bump, vec3(0.5, 0.5, 1), aside.aside));
+				// the dark earth of the banks of Taiwan is for the plants that hide it there
+				bank.amount.mulAssign(wild);
+			}
+
 			// At the very edge of a road there is still some gravel
 			color.assign(mix(color, bank.color, bank.amount.mul(smoothstep(0.7, 1, usage).mul(0.35).oneMinus())));
 			bump.assign(mix(bump, soilBump, bank.amount));
-
-			const {firm, wild, bare: rocky, meadow} = getIslandGround(vPlace, at, vSlope.length(), vHeight);
-
-			if (meadow) {
-				color.assign(mix(color, meadow.color, meadow.amount));
-				bump.assign(mix(bump, vec3(0.5, 0.5, 1), meadow.smooth));
-			}
 
 			const rock = getRock(vPlace, ground, vHeight, vSlope.length(), usage, coarse, soilBump);
 			color.assign(mix(color, rock.color, rock.amount));
@@ -641,7 +678,7 @@ export default class MapMaterials {
 
 			if (meadow) {
 				// where the wood has no trees yet its floor is not seen either
-				forest.amount = forest.amount.mul(meadow.amount.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
+				forest.amount = forest.amount.mul(meadow.open.mul(smoothstep(2.2, 4, room).oneMinus()).oneMinus());
 			}
 
 			const up = slopeToNormal(vSlope).toVar();
@@ -649,7 +686,7 @@ export default class MapMaterials {
 			const roughness = float(0.9).toVar();
 
 			/** What of the ground is left under banks, rocks and meadows */
-			const uncovered = (): any => bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(meadow ? meadow.amount.oneMinus() : 1);
+			const uncovered = (): any => bank.amount.oneMinus().mul(rock.amount.oneMinus()).mul(steepness.oneMinus()).mul(aside ? aside.aside.oneMinus() : 1);
 
 			if (close) {
 				seen.mulAssign(uncovered());
@@ -822,6 +859,31 @@ export default class MapMaterials {
 		};
 	}
 
+	/**
+	 * Roads and areas once more, before the land and for their depth alone: where they lie the land is not painted, which costs more than anything
+	 * else in the picture (#1493). Only where nothing of the land can show through: every `Discard` of the two has its like here, the rough ones wider.
+	 * `getGroundPages` draws it with the same corners
+	 */
+	public createCover(kind: 'surface' | 'road'): any {
+		const material = new THREE.MeshBasicNodeMaterial({colorWrite: false, fog: false});
+		const packed = attribute('normalId', 'vec4');
+		const id = varying(packed.w).mul(255).round();
+		const isWhole = id.lessThan(FringeFlag - 0.5);
+
+		material.positionNode = this[kind].positionNode;
+		material.contextNode = SamePlace;
+		material.maskNode = kind === 'road' ? isWhole : Fn(() => {
+			const flat = packed.xz.mul(255).sub(128).div(127);
+			const {ground} = this.pictures;
+			const layer = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).x;
+
+			return isWhole.and(varying(flat.x).lessThan(MadeGroundFrom))
+				.and(varyingProperty('vec2', 'vSlope').length().lessThan(PavedUpTo - PavedRagged / 2)).and(texture(ground.texture, uv()).depth(int(layer.round())).a.greaterThan(0.99));
+		})();
+
+		return material;
+	}
+
 	/** As `surface`, with what has trodden on it */
 	public createSurface(marks: GroundMarks): any {
 		return this.createOnGround('surface', marks);
@@ -838,6 +900,11 @@ export default class MapMaterials {
 			polygonOffsetFactor: -1,
 			polygonOffsetUnits: -2
 		});
+
+		if (kind === 'surface' || kind === 'road') {
+			material.contextNode = SamePlace;
+		}
+
 		const packed = attribute('normalId', 'vec4');
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
@@ -864,13 +931,18 @@ export default class MapMaterials {
 				}
 
 				if (marks?.soak) {
-					vSurf.assign(getSurfWater(xz).xy);
+					vSurf.assign(getSurfWet(xz));
 				}
 
 				const onGround = positionGeometry.y.add(kind === 'surface' && canSurf() ? shape.x.sub(getSurfRoomBelow(xz)) : shape.x);
+				// 0: it lies on the ground. Else the sea, a river, or a narrow one, which is on the ground again one ring nearer
+				const levelled = kind === 'water' ? positionGeometry.y.div(SeaLevelFlag).round().toVar() : null;
 				const height = kind === 'water' ? select(
-					positionGeometry.y.greaterThan(SeaLevelFlag / 2),
-					this.shape.getSeaHeight(positionGeometry.y.sub(SeaLevelFlag), xz, shape.x), onGround
+					levelled.greaterThan(0.5),
+					this.shape.getSeaHeight(
+						positionGeometry.y.sub(levelled.mul(SeaLevelFlag)), xz, shape.x,
+						int(select(levelled.greaterThan(NarrowRiverFlag / SeaLevelFlag - 0.5), FineRings - 2, FineRings - 1))
+					), onGround
 				) : onGround;
 
 				position.assign(vec3(positionGeometry.x, height, positionGeometry.z));
@@ -908,7 +980,12 @@ export default class MapMaterials {
 					Discard(id.equal(ProjectedTextures.Shore).and(uv().y.greaterThan(1.5)).and(uv().y.lessThan(TrenchFlag - 0.5))
 						.and(isLandOpen(view.opening, vPlace, true)));
 					// Corners of a coast tile say how high the sea lies there, see positionNode
-					const isSea = step(SeaLevelFlag / 2, varying(positionGeometry.y)).toVar();
+					const level = varying(positionGeometry.y).toVar();
+					const isRiver = step(RiverLevelFlag - SeaLevelFlag / 2, level).toVar();
+					const isSea = step(SeaLevelFlag / 2, level).sub(isRiver).toVar();
+
+					// It is level, whatever its bed does
+					up.assign(mix(up, vec3(0, 1, 0), isRiver));
 
 					// The waves are drawn there instead (`seaWaves.ts`)
 					Discard(isSea.greaterThan(0.5).and(getWaveDepth(vPlace, view.camera).greaterThan(WavesFrom)));
@@ -1075,7 +1152,7 @@ export default class MapMaterials {
 	private isMadeGround(at: any, share: any): any {
 		const patches = groundNoise(at.div(2.1).add(13)).mul(0.6).add(groundNoise(at.div(0.6).add(37)).mul(0.4));
 
-		return share.greaterThan(patches.mul(0.5).add(0.08));
+		return share.greaterThan(patches.mul(0.5).add(MadeGroundFrom));
 	}
 
 	/** The edge of an area: U runs across it. Ragged patches, fewer towards the outside and the inside */

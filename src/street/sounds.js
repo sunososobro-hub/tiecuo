@@ -51,6 +51,9 @@ export const CUTS = {
 /** Only there to be cut up */
 const Sources = ['rifle_indoor_burst'];
 
+/** Of the waves that are seen to come ashore (#1400), loaded with the first of them. Which one: lib/game/waveSounds.ts */
+const Waves = ['sea_hit_seawall', 'sea_hit_cliff', 'sea_burst_tetrapods', 'sea_drain_rocks', 'beach_wave_curl', 'beach_surf_rush', 'beach_backwash'];
+
 /** Sounds that are only files, never made on the spot. folder -> names */
 const RECORDED = {
 	zombie: ['growl_raspy', 'gurgle', 'screech', 'chew', 'death_rattle', 'body_drop', 'shuffle', 'tongue_out', 'tongue_stick', 'tongue_back'],
@@ -61,7 +64,8 @@ const RECORDED = {
 		'found_f_1', 'found_f_2', 'found_m_1', 'found_m_2', 'chase_f_1', 'chase_f_2', 'chase_m_1', 'chase_m_2', 'bitten_f_1', 'bitten_f_2', 'bitten_m_1', 'bitten_m_2', 'grunt_m_1'
 	],
 	ambience: ['mask_breath',   // one breath inside the helmet; how often and how hard is lib/game/breathing.ts
-		'dog_bark', 'rooster', 'songbird', 'palm_leaf_fall', 'seabird', 'wave_slap', 'boat_knock'],   // now and then around: lib/game/ambience.ts
+		'dog_bark', 'rooster', 'songbird', 'palm_leaf_fall', 'seabird', 'wave_slap', 'boat_knock',   // now and then around: lib/game/ambience.ts
+		...Waves],
 	engine: ['car_start', 'car_idle_loop', 'car_drive_loop', 'car_stop'], // loaded on first use by DriveSounds
 	vehicle: [   // played by app/controls/DriveSounds.ts, not with the walking sounds (#539)
 		'truck_start', 'truck_idle_loop', 'truck_rev', 'truck_drive_loop', 'truck_slowdown', 'truck_stop_clunk',
@@ -78,6 +82,7 @@ export const LEVELS = {
 	death_rattle: .6, body_drop: .8, found_f_1: .9, found_f_2: .9, found_m_1: .9, found_m_2: .9, chase_f_1: .9, chase_f_2: .9, chase_m_1: .9, chase_m_2: .9, bitten_f_1: .9, bitten_f_2: .9, bitten_m_1: .9, bitten_m_2: .9, grunt_m_1: .9, shuffle: .7, zombie_snarl: .9, zombie_fall: .6, casing_ring: .35, rifle_cock: .5, rifle_indoor: .7, door_creak: 1, glass_break: .9, floor_collapse: .9,
 	door_slam: .9, glass_crunch: .8,
 	dog_bark: .25, rooster: .2, songbird: .25, palm_leaf_fall: .3, seabird: .25, wave_slap: .35, boat_knock: .3,
+	sea_hit_seawall: .6, sea_hit_cliff: .6, sea_burst_tetrapods: .75, sea_drain_rocks: .3, beach_wave_curl: .5, beach_surf_rush: .4, beach_backwash: .25,
 	tongue_out: .8, tongue_stick: .9, tongue_back: .8,
 	smg: .6, bullet_body: .7, bullet_head: .9, body_drop_concrete: 1
 };
@@ -111,7 +116,7 @@ export function setVolume(key, value) {
 }
 
 /** Metres at which a sound somewhere around is half as loud (5 for the rest): the dead are to be heard from down the street (#491) */
-const NEAR = {groan: 9, moan: 9};
+const NEAR = {groan: 9, moan: 9, ...Object.fromEntries(Waves.map(name => [name, 12]))};
 
 /** What else a gun is heard doing: under a roof the rifle has its own sound, and the empty case rings on the floor */
 export function gunSounds(name, indoors) {
@@ -180,7 +185,7 @@ export function cutWav(bytes, from, seconds) {
 export function soundBanks(files = soundFiles()) {
 	const banks = {};
 	for (const [name, {file}] of Object.entries(files)) {
-		if (file.startsWith('base/sfx/vehicle/') || file.startsWith('base/sfx/engine/') || Sources.includes(name)) continue;
+		if (file.startsWith('base/sfx/vehicle/') || file.startsWith('base/sfx/engine/') || Sources.includes(name) || Waves.includes(name)) continue;
 		const bank = Object.keys(TAKES).find(one => TAKES[one].files.includes(name)) ?? name;
 		(banks[bank] ??= {files: [], volume: LEVELS[bank] ?? 1, group: groupOf(bank)}).files.push(file);
 	}
@@ -225,6 +230,18 @@ async function loadCuts(sound, load) {
 	}
 }
 
+/** `load` as for `createStreetSounds`. Until a file is there its sound is not played */
+async function loadWaves(sound, load) {
+	await Promise.all(Waves.map(async name => {
+		let url = null;
+		try {
+			url = URL.createObjectURL(new Blob([await load(`base/sfx/ambience/${name}.wav`)], {type: 'audio/wav'}));
+			await sound.load({[name]: {files: [name], volume: LEVELS[name]}}, () => url);
+		} catch (e) { console.error(`No sound ${name}`, e); }
+		if (url) URL.revokeObjectURL(url);
+	}));
+}
+
 let micWanted = false;
 /** The body camera's microphone on the chest (#403): everything squeezed together and the highs gone */
 export function setBodycamMic(on) { micWanted = !!on; }
@@ -260,7 +277,7 @@ export function createStreetSounds(load) {
 	// a burst alone is eleven shots a second, and each may hit something
 	const sound = Partmoor.createSound({maxPerSecond: 40});
 	const mic = createMic(sound);
-	let walked = 0, wind = null, air = null, inside = null, stream = null, streamAt = 0, quiet = false, gust = 4, asked = false;
+	let walked = 0, wind = null, air = null, inside = null, stream = null, streamAt = 0, quiet = false, gust = 4, asked = false, askedWaves = false;
 	try { quiet = localStorage.getItem('street.muted') === '1'; } catch {}
 	sound.mute(quiet);
 	const turn = () => { sound.setVolume(MASTER * volumes.all); for (const group in GROUPS) sound.setGroup(group, volumes[group]); };
@@ -306,6 +323,12 @@ export function createStreetSounds(load) {
 		breathe(volume, rate) { sound.play('mask_breath', {volume, rate, pitch: .04}); },
 		/** a recorded sound somewhere around: quieter and duller far off, to the left or right */
 		voice(name, at, volume = 1) { sound.play(name, {at, volume, pitch: .08, near: NEAR[name] ?? 5, range: 45}); },
+		/** a wave that comes ashore there: one of `Waves`, and the plain slap until those are here */
+		wave(name, at, volume) {
+			if (!sound.on) return;
+			if (!askedWaves && load) { askedWaves = true; loadWaves(sound, load); }
+			this.voice(sound.has(name) ? name : 'wave_slap', at, volume);
+		},
 		/** every frame: metres walked on a floor this frame, which floor, whether there is a house around the player,
 		    and whether a foot came down, for callers that count their own steps (left out, a step is every STRIDE metres);
 		    loudness scales the step only, under 1 for someone sneaking */

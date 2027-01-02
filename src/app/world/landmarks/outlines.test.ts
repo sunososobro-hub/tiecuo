@@ -4,12 +4,14 @@ import * as path from "path";
 import {Landmarks} from "~/app/world/landmarks/list";
 import {createSite, getName, getSites, Outlines} from "~/app/world/landmarks/outlines";
 import {isOnSite} from "~/app/world/landmarks/site";
-import {LineLandmarks} from "~/lib/scenery/landmarks";
+import {LineLandmarks, setLineLandmarks} from "~/lib/scenery/landmarks";
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('../../../resources/config.json')}));
 
 const Resources = path.join(__dirname, '../../../resources');
 // bridges have none
+setLineLandmarks(require('~/resources/landmarks/index.json'));
+
 const standing = LineLandmarks.filter(({decks}) => !decks);
 
 it('has the outline of every landmark, from the model there is now (node tools/landmark-outlines.mjs)', () => {

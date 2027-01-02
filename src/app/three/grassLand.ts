@@ -56,6 +56,9 @@ export function getStraw(x: number, z: number): number {
 	return smooth(0.25, 0.75, groundNoise(bx / 29 + 17, bz / 29 + 17));
 }
 
+/** `cover` of the profile the terrain is drawn with */
+const MostCover = 0.85;
+
 /** Open land: `cover` in the shader of the terrain, 0 to 0.85 */
 export function getCover(x: number, z: number): number {
 	const [bx, bz] = bend(x, z);
@@ -63,7 +66,17 @@ export function getCover(x: number, z: number): number {
 		groundNoise(x / 1.1 + 80, z / 1.1 + 80) * 0.15;
 	const trodden = smooth(0.35, 0.8, groundNoise(bx / 16 + 61, bz / 16 + 61) * 0.7 + groundNoise(x / 2.3 + 12, z / 2.3 + 12) * 0.3);
 
-	return smooth(0.25, 0.75, patchy) * (1 - 0.6 * trodden) * 0.85;
+	return smooth(0.25, 0.75, patchy) * (1 - 0.6 * trodden) * MostCover;
+}
+
+/** How much of the bare earth is left among lush grass */
+export const WornLeft = 0.5;
+
+/** What is thinly grown is overgrown, and what is bare is thinly grown: `getCloseLand` draws the ground of it with the same sum. lush: how much of that, 0 to 1 */
+export function getLushCover(cover: number, lush: number): number {
+	const left = 1 - cover / MostCover;
+
+	return MostCover * (1 - left + (left - left ** 3 * WornLeft) * lush);
 }
 
 /** Grass comes in clumps a step or two across, 0 to 1 */
@@ -144,8 +157,9 @@ function getQuayGrowth(x: number, z: number, isAtEdge: () => boolean, lot: numbe
  * @param usage how built up it is, 0 to 1, from `BuiltUpLand`
  * @param isAtEdge a wall, a pole or a road within reach: asked only where it matters
  * @param lot whoever needs no density up to this gets none
+ * @param lush how much greener open land is there, 0 to 1, see `getLushCover`
  */
-export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0): Growth {
+export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0, lush: number = 0): Growth {
 	if (texture >= 0) {
 		if (Paved.includes(texture)) {
 			return getYardGrowth(x, z, isAtEdge, lot);
@@ -160,10 +174,10 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 		return lawn === Bare ? Bare : {density: lawn.density, scale: lawn.scale * (0.8 + 0.4 * getClump(x, z))};
 	}
 
-	const cover = getCover(x, z);
+	const cover = getLushCover(getCover(x, z), lush);
 	const clump = getClump(x, z);
 	/** In the middle of a clump it is thick and tall, between them short and sparse */
-	const wild: Growth = {density: Math.min(1, cover * (0.25 + 1.3 * clump)), scale: 0.45 + 0.35 * cover + 0.6 * clump};
+	const wild: Growth = {density: Math.min(1, cover * (0.25 + 0.5 * lush + 1.3 * clump)), scale: 0.45 + 0.35 * cover + 0.6 * clump};
 
 	if (usage <= 0) {
 		return wild;

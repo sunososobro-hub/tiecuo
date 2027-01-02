@@ -19,6 +19,9 @@ export interface PlannedRun {
 }
 
 const AtOnce = 6;
+/** Where nothing came for one of the two ends it is asked for so many times more, ms apart */
+const Again = 4;
+const AgainAfter = 2500;
 /** Tiles to both sides of the straight line, one try after the other. A road through the hills goes far round */
 const Widths = [1, 2.2, 4];
 /** A way so many times as long as the straight line may have a shorter one a little farther out */
@@ -43,11 +46,12 @@ const toUnits = ({lat, lon}: Spot): {x: number; z: number} => {
 
 type Net = ReturnType<typeof Partmoor.createRoadNet>;
 
-async function addTile(net: Net, x: number, y: number, costs: Record<string, number>, kinds: string[]): Promise<void> {
+/** @returns false where nothing came: out at sea, or the map could not be reached just now */
+async function addTile(net: Net, x: number, y: number, costs: Record<string, number>, kinds: string[]): Promise<boolean> {
 	const data = await fetchVectorTile(x, y, Zoom);
 
 	if (!data) {
-		return;
+		return false;
 	}
 
 	const mapmoor = getMapmoor();
@@ -81,6 +85,8 @@ async function addTile(net: Net, x: number, y: number, costs: Record<string, num
 	}
 
 	Partmoor.addRoads(net, `${x}/${y}`, roads);
+
+	return true;
 }
 
 /** The tiles within `width` of the line from a to b */
@@ -101,8 +107,10 @@ function getTilesAlong(a: {x: number; y: number}, b: {x: number; y: number}, wid
 	return found;
 }
 
-/** @returns the way, or in words why there is none */
-/** @param only what a metre of these roads counts for; with it no other road is taken (「國道」, #1566) */
+/**
+ * @param only what a metre of these roads counts for; with it no other road is taken (「國道」, #1566)
+ * @returns the way, or in words why there is none
+ */
 export default async function planRun(course: RunCourse, only?: Record<string, number>): Promise<PlannedRun | string> {
 	const [costs, kinds] = only ? [only, Object.keys(only)] : [Costs, CarRoads];
 	const [from, to] = [toUnits(course.from), toUnits(course.to)];
@@ -120,23 +128,48 @@ export default async function planRun(course: RunCourse, only?: Record<string, n
 	}
 
 	const net = Partmoor.createRoadNet({scale});
-	const asked: Set<string> = new Set();
-	let route: ReturnType<typeof Partmoor.findRoute> = null;
-	let missing = 0;
+	const there: Set<string> = new Set();
+	const keyOf = ([x, y]: [number, number]): string => `${x}/${y}`;
+	const ends = [from, to].map((place): string => {
+		const {x, y} = toTile(place);
 
-	for (const width of Widths) {
-		const tiles = getTilesAlong(toTile(from), toTile(to), width).filter(([x, y]) => !asked.has(`${x}/${y}`));
+		return keyOf([Math.floor(x), Math.floor(y)]);
+	});
+	const load = async (tiles: [number, number][]): Promise<void> => {
 		const next = async (): Promise<void> => {
 			for (let tile = tiles.pop(); tile; tile = tiles.pop()) {
-				asked.add(tile.join('/'));
-				await addTile(net, ...tile, costs, kinds).catch(e => {
-					missing++;
-					console.warn('No roads of tile', tile, e);
+				const key = keyOf(tile);
+				const has = await addTile(net, ...tile, costs, kinds).catch((e): boolean => {
+					console.warn('No roads of tile', key, e);
+
+					return false;
 				});
+
+				if (has) {
+					there.add(key);
+				}
 			}
 		};
 
 		await Promise.all(Array.from({length: AtOnce}, next));
+	};
+	let route: ReturnType<typeof Partmoor.findRoute> = null;
+
+	for (const width of Widths) {
+		const getMissing = (): [number, number][] => getTilesAlong(toTile(from), toTile(to), width).filter(tile => !there.has(keyOf(tile)));
+
+		await load(getMissing());
+
+		// while the game loads the map does not always answer in time
+		for (let again = 0; again < Again && ends.some(key => !there.has(key)); again++) {
+			await new Promise(resolve => setTimeout(resolve, AgainAfter));
+			await load(getMissing());
+		}
+
+		if (ends.some(key => !there.has(key))) {
+			return '抓不到那裡的地圖，看一下網路再試';
+		}
+
 		route = Partmoor.findRoute(net, from, to, {reach});
 
 		if (route && route.length < Math.max(straight, TileUnits / scale) * Roundabout) {
@@ -145,10 +178,6 @@ export default async function planRun(course: RunCourse, only?: Record<string, n
 	}
 
 	if (!route) {
-		if (missing > 0 && net.size === 0) {
-			return '抓不到地圖，看一下網路再試';
-		}
-
 		const isNear = (place: {x: number; z: number}): boolean => Partmoor.findRoute(net, place, {x: place.x + 1, z: place.z + 1}, {reach}) !== null;
 
 		return !isNear(from) ? '起點附近沒有能跑的路（產業道路、小路不算）' : !isNear(to) ? '終點附近沒有能跑的路（產業道路、小路不算）' : '這兩點之間的路接不起來';

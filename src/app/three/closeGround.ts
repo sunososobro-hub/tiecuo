@@ -9,6 +9,7 @@ import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
 import {CloseRecipe, GroundMaterials, TerrainKind} from "~/app/three/groundCatalog";
+import {WornLeft} from "~/app/three/grassLand";
 import type {GroundPlace} from "~/app/three/groundNodes";
 import {getHarbourPlace} from "~/app/three/harbourConcrete";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
@@ -402,17 +403,32 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 }
 
 /**
+ * `lush`, only where it is told: how much greener the land is, 0 to 1 (islandGround.ts).
  * The same for the ground under everything. Also gives what `groundSoil` of partmoor is to be told instead of `ground`: where to read its pictures,
  * and where grass grows, which has been worked out here already
  */
 export function getCloseLand(
-	ground: GroundPlace, state: Omit<CloseState, 'grass' | 'trodden'>, profile: PartmoorSoilProfile, noises: any
+	ground: GroundPlace, state: Omit<CloseState, 'grass' | 'trodden'>, profile: PartmoorSoilProfile, noises: any, lush: any = null
 ): {close: CloseGround | null; input: {ground: GroundPlace; grown?: any}} {
-	if (!findGrounds(null, false, 'natural').length) {
+	const isClose = findGrounds(null, false, 'natural').length > 0;
+
+	if (!isClose && !lush) {
 		return {close: null, input: {ground}};
 	}
 
 	const grown = Partmoor.groundSoilCover(TSL, {ground}, profile, noises);
+
+	if (lush) {
+		// `getLushCover` of grassLand.ts
+		const left = grown.cover.div(profile.cover).oneMinus().toVar();
+
+		grown.cover = left.sub(left.pow3().mul(WornLeft)).mul(lush).add(left.oneMinus()).mul(profile.cover).toVar();
+	}
+
+	if (!isClose) {
+		return {close: null, input: {ground, grown}};
+	}
+
 	const close = getCloseGround(null, ground, {
 		...state, grass: grown.cover, trodden: grown.trodden,
 		getCover: () => state.getCover().max(smoothstep(Lawn[0], Lawn[1], grown.cover))

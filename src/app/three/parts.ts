@@ -76,6 +76,8 @@ export interface ThreeContext {
 	renderer: any;
 	scene: any;
 	camera: any;
+	/** `geometry.userData.parts` says what of a mesh is drawn (`drawParts.ts`); not on WebGL2, where whole meshes are */
+	hasParts: boolean;
 	/** For things that belong to no tile: placed in Mercator meters, as `Tile.position`, and kept in place when the pivot moves */
 	world: any;
 	/** Uniforms that change with the frame: time, camera, lit windows */

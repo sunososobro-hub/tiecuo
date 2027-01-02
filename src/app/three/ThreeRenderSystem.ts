@@ -266,9 +266,11 @@ export default class ThreeRenderSystem extends System {
 	/** One more each time the instances are chosen again */
 	private choice: number = 0;
 	/** The graphics card draws parts of a mesh, each camera its own (`drawParts.ts`); not on WebGL2 */
-	private hasParts: boolean = false;
+	public hasParts: boolean = false;
 	private readonly shadowViews: ShadowViews = new ShadowViews();
 	private housePages: TilePages = null;
+	/** What hides the land, see `MapMaterials.createCover`. Null where it is painted under everything */
+	private covers: Partial<Record<GroundKind, any>> = null;
 	private readonly viewVolume: any = new THREE.Frustum();
 	/** The ground around the camera, see `createRingGeometry` */
 	private landMesh: any = null;
@@ -600,7 +602,7 @@ export default class ThreeRenderSystem extends System {
 		// The first tile does not wait for these: the town would come seconds later on a slow phone (#598)
 		this.prepareSamples([
 			createSample(createHouseGeometry(flat as Tile3DBuffersExtruded, true), house, true),
-			...[surface, road, paint].map(material => createSample(ground, material)),
+			...[surface, road, paint, ...Object.values(this.covers ?? {})].map(material => createSample(ground, material)),
 			createSample(river, water),
 			createSample(ground, fence, true)
 		]);
@@ -657,6 +659,13 @@ export default class ThreeRenderSystem extends System {
 		mesh.renderOrder = 1;
 		this.scene.add(mesh);
 		this.landMesh = mesh;
+
+		// The land is not painted where a road or a pavement lies on it (#1493). On WebGL2 all tiles of a page would be drawn twice; a phone has
+		// `seenOnce.ts`. ?landcover=0 to compare
+		if (this.hasParts && !isPhone() && new URLSearchParams(location.search).get('landcover') !== '0') {
+			this.covers = {[GroundKind.Surface]: this.materials.createCover('surface'), [GroundKind.Road]: this.materials.createCover('road')};
+			this.materials.letLandBeCovered();
+		}
 
 		if (canMark(this.renderer)) {
 			const {surface, road, water, paint, landPosition} = this.materials;
@@ -1144,6 +1153,8 @@ export default class ThreeRenderSystem extends System {
 			const pages = new TilePages(this.scene, {
 				name: `ground ${key}`,
 				material,
+				// in the distance that is a few lines of pixels, and as many draws again
+				cover: isFar ? null : this.covers?.[kind as GroundKind],
 				layout: kind === GroundKind.Water ? WaterLayout : GroundLayout,
 				ring: GroundRing,
 				// after the ground

@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "a23253d9199d5e86",
+  "build": "cec9c17f91a0d25d",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -54,6 +54,7 @@
     "createOverpassReader",
     "createParks",
     "createPowerlines",
+    "createRivers",
     "createRoadBarriers",
     "createRoadSpace",
     "createRoadSurface",
@@ -128,6 +129,10 @@
     "getQuayWalls",
     "getRailSpan",
     "getReach",
+    "getRiverDefaults",
+    "getRiverEdges",
+    "getRiverSides",
+    "getRiverWalls",
     "getRoadBridges",
     "getRoadStrips",
     "getRoadWallDefaults",
@@ -165,6 +170,7 @@
     "keepWeedsOffDitches",
     "layQuays",
     "layoutParkingLot",
+    "levelRivers",
     "levelSea",
     "loadFineLand",
     "loadLandHeights",
@@ -207,9 +213,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 806779,
-      "gzip": 280108,
-      "sha256": "849e6092b3ea22d1a11e97b38797b68345bf2d072024c2d212fe08e2c24fc375"
+      "bytes": 820232,
+      "gzip": 284727,
+      "sha256": "78fd06c520a1d5d1eaffcbd28788925a486621ad690fc67234297dbec75ce8e3"
     },
     "loader.js": {
       "bytes": 10016,
@@ -222,9 +228,9 @@
       "sha256": "72267616b017f249f23ba72790a470186e9f084f4d37d46963e5d991e84c2c61"
     },
     "earthworks.d.ts": {
-      "bytes": 10879,
-      "gzip": 3714,
-      "sha256": "bdd42ae9d49080789cce43359a58ed1446658d2d8293a7b40e8485f3ab26530c"
+      "bytes": 12129,
+      "gzip": 4051,
+      "sha256": "a8bc5e060c6329a7c363ecec96fde56a85d07060fbd55176cc047acc42aecbdf"
     },
     "terrain.d.ts": {
       "bytes": 5830,
@@ -242,9 +248,9 @@
       "sha256": "06577bec28fa9fa90b3a3869661a71b8af87226b7358c883c8f3ecae39fc3ca1"
     },
     "shore.d.ts": {
-      "bytes": 24824,
-      "gzip": 7952,
-      "sha256": "c3abdb2e690abaf3450a81fecbf31d7db24b7f390de769f78481a14a435dcf19"
+      "bytes": 29324,
+      "gzip": 9068,
+      "sha256": "2a58002308918ae60182b165409b536a131ca2ac453de4a2b91004c642a2b03d"
     },
     "bridges.d.ts": {
       "bytes": 12712,

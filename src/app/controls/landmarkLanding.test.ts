@@ -9,7 +9,7 @@ import {createDriveState} from "~/app/vehicles/drive";
 import getVehicleSpec from "~/app/vehicles/specs";
 import type {Site} from "~/app/world/landmarks/site";
 import PerspectiveCamera from "~/lib/core/PerspectiveCamera";
-import {LineLandmarks, readShapes} from "~/lib/scenery/landmarks";
+import {LineLandmarks, readShapes, setLineLandmarks} from "~/lib/scenery/landmarks";
 
 // Nobody comes down inside a landmark, whether its walls are there, come later or never (#1459)
 
@@ -19,6 +19,8 @@ jest.mock('~/resources/config.json', () => {
 	// some take all of it and some its default
 	return {...config, __esModule: true, default: config};
 });
+
+setLineLandmarks(require('~/resources/landmarks/index.json'));
 
 const TileSize = 611.5;
 const Radius = 0.4;
@@ -179,8 +181,8 @@ describe.each(places)('%s', (name, place) => {
 
 		const wasShutIn = !canLeave(collision, site.x, site.z, land);
 
-		// one walks out under the wheel, and between the posts of the market, which is a roof without walls (#1435)
-		expect(wasShutIn).toBe(!['yuanshan_wheel', 'expo_market'].includes(name));
+		// one walks out under the wheel and the pipe bridge, and between the posts of the market, which is a roof without walls (#1435)
+		expect(wasShutIn).toBe(!['yuanshan_wheel', 'expo_market', 'yuanshan_water_pipe_bridge'].includes(name));
 		run(120);
 
 		const at = how === 'walk' ? navigator.eye : state;

@@ -35,14 +35,14 @@ describe('what the game hangs on the map', () => {
 		const {home} = getSurvival().outbreak;
 		const {x, y} = MathUtils.degrees2tile(home.lat, home.lon, 16);
 		const [tileX, tileY] = [Math.floor(x), Math.floor(y)];
-		const {getLots} = getGameParams(true, false, null, home).hooks;
+		const {getLots} = getGameParams(true, false, null, false, home).hooks;
 
 		expect(getLots(tileX, tileY)).toHaveLength(1);
 		expect(getLots(tileX - 1, tileY)).toEqual([]);
 		expect(getGameParams(true).hooks.getLots).toBeUndefined();
 
 		// its yard is bare, and only there (W7)
-		const {isBare} = getGameParams(true, false, null, home).hooks;
+		const {isBare} = getGameParams(true, false, null, false, home).hooks;
 		const at = MathUtils.degrees2meters(home.lat, home.lon);
 		expect([isBare(at.x, at.y), isBare(at.x + 200, at.y)]).toEqual([true, false]);
 		expect(getGameParams(true).hooks.isBare).toBeUndefined();

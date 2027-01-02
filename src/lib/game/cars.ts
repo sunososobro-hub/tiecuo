@@ -113,7 +113,7 @@ export const CarKinds: CarKind[] = [
 		paints: [[0xDCDDDA, 0xDCDDDA], [0xDCDDDA, 0xB4B8BB], [0x2A5FA5, 0xDCDDDA]],
 		axles: [axle('truck_wheel', 0.775, 0.38, 2.1, 0.95), axle('truck_wheel', 0.865, 0.38, -1.62, 0.95, 0.605)]
 	}, {
-		body: 'truck_garbage', share: 0.8, motorway: 0.2, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
+		body: 'truck_garbage', share: 0.8, motorway: 0, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
 		axles: [axle('truck_wheel', 0.9, 0.46, 2.62, 1.15), axle('truck_wheel', 0.965, 0.46, -1.3, 1.15, 0.65)]
 	}, {
 		body: 'truck_mixer', share: 0.8, motorway: 2, from: RoadRank.Street, length: 7.99, width: 2.5,

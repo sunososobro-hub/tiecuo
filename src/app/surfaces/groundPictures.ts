@@ -3,7 +3,7 @@
 import * as all from "~/resources/config.json";
 import type {DeviceClass} from "~/app/device";
 
-/** land: what the terrain is mixed from. paving: everything that is laid on it, some seventy pictures */
+/** land: what the terrain is mixed from. paving: everything that is laid on it, some ninety pictures */
 export type GroundPictureSet = 'land' | 'paving';
 export type GroundPictureSizes = Record<GroundPictureSet, Record<DeviceClass, number>>;
 

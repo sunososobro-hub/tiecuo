@@ -5,7 +5,7 @@ const plain = readGroundPictures(undefined);
 
 test('a phone with room keeps the land in full, one with little memory does not', () => {
 	expect(plain.land).toEqual({weak: 256, medium: 512, computer: 512});
-	// some seventy pictures: not all of them larger
+	// some ninety pictures: not all of them larger
 	expect(plain.paving).toEqual({weak: 256, medium: 256, computer: 512});
 });
 

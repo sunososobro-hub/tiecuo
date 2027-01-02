@@ -62,6 +62,15 @@ it('climbs with the road', () => {
 	expect(first.along[1] / first.along[0]).toBeCloseTo(0.05);
 });
 
+it('does not follow every bump on the land, and stays on it', () => {
+	const bumpy = line(0).map(([x, y, z], i): EdgePoint => [x, y + (i % 7 === 3 ? 0.5 : 0), z]);
+	const sections = layBarrier(barrier(bumpy), 1, [false, false]).map(({y}) => y);
+	const steps = sections.slice(1).map((y, i) => Math.abs(y - sections[i]));
+
+	expect(Math.max(...steps)).toBeLessThan(0.15);
+	expect(Math.min(...sections)).toBeGreaterThanOrEqual(10);
+});
+
 it('has an end only where the barrier ends', () => {
 	const cut = {...edges, barriers: [barrier(line(14.3, 0, 200)), barrier(line(14.3, 200, 400))]};
 

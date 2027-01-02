@@ -453,7 +453,9 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		const shoulder: ShoulderShape = {pavement: [], paint: []};
 
 		if (edges) {
-			yield* addShoulders(shoulder, edges.shoulders, {scale, lift: Lift * scale, origin, isNear: (x, z) => isNear(x, z, RailsWithin)});
+			yield* addShoulders(shoulder, edges.shoulders, {
+				scale, lift: Lift * scale, origin, getGround, isNear: (x, z) => isNear(x, z, RailsWithin)
+			});
 
 			for (const {points, kind} of edges.barriers) {
 				const top = (kind === 'bridge' ? RailHeight : BarrierWall) * scale;

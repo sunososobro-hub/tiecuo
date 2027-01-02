@@ -41,6 +41,10 @@ const BigOnBridge = 0.45;
 const ToBarrier = 0.3;
 /** Meters: an edge has a barrier when one of its points is no further than that. They are 4 m apart */
 const ToWall = 3;
+/** Sections to each side whose heights count for that of a barrier on the land, and meters it may hang over the ground or sink into it */
+const LevelOver = 3;
+const Float = 0.12;
+const Sink = 0.35;
 /** What a deck has to be above the road for a gantry to stand below it, and for a lamp */
 const GantryHigh = 8.6;
 const LampHigh = 13.2;
@@ -55,6 +59,24 @@ type Solid = [number, number, number];
 const rightOf = ([x, z]: Vector): Vector => [-z, x];
 /** The x axis of something whose front (+z) looks that way */
 const facing = ([x, z]: Vector): Solid => [z, 0, -x];
+
+/** On the land a barrier does not follow every bump between the roads: it sinks into some and its foot hides the gap below at others */
+function levelOut(places: Solid[], scale: number): void {
+	const heights = places.map(([, y]) => y);
+
+	places.forEach((place, i) => {
+		let [sum, all] = [0, 0];
+
+		for (let k = -LevelOver; k <= LevelOver; k++) {
+			const weight = LevelOver + 1 - Math.abs(k);
+
+			sum += (heights[i + k] ?? heights[i]) * weight;
+			all += weight;
+		}
+
+		place[1] = Math.min(heights[i] + Float * scale, Math.max(heights[i] - Sink * scale, sum / all));
+	});
+}
 
 /** The sections of one barrier, one after the other from its start, and its ends */
 export function layBarrier({kind, isMedian, traffic, points}: Barrier, scale: number, isOpen: [start: boolean, end: boolean]): HighwayStand[] {
@@ -77,6 +99,11 @@ export function layBarrier({kind, isMedian, traffic, points}: Barrier, scale: nu
 		return [0, 1, 2].map(k => points[step - 1][k] + (points[step][k] - points[step - 1][k]) * t) as Solid;
 	};
 	const places = Array.from({length: count + 1}, (_, i) => getAt(length * i / count));
+
+	if (kind !== 'bridge') {
+		levelOut(places, scale);
+	}
+
 	const isSteel = kind === 'outer' && !isMedian;
 	// The steel one turns its front to the traffic
 	const turn = isSteel ? traffic : 1;

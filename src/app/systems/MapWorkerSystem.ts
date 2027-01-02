@@ -5,10 +5,12 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import {getIslandLand} from "~/app/terrain/islandLand";
 import {measure} from "~/app/three/timing";
 import loadMapCode from "~/app/world/worker/mapmoorLoad";
+import {showMapFailed, showMapSlow} from "~/app/startNotice";
+import * as config from "~/resources/config.json";
 
 export default class MapWorkerSystem extends System {
 	private workers: MapWorker[] = [];
-	/** The map code is there, here and in all workers. No tile can be asked for earlier */
+	/** The map code is there, here and in all workers. No tile can be asked for earlier; those that wait are made when it comes */
 	public ready: Promise<void> = null;
 
 	public postInit(): void {
@@ -44,7 +46,23 @@ export default class MapWorkerSystem extends System {
 		}
 
 		this.ready = loadMapCode(this.workers);
-		this.ready.catch(error => console.error('No map code', error));
+		this.tellOfWaiting();
+	}
+
+	/** Not an empty map without a word (#1498) */
+	private tellOfWaiting(): void {
+		let hide: () => void = null;
+		const slow = setTimeout(() => hide = showMapSlow(), config.mapCode.slowNoticeSeconds * 1000);
+		const over = (): void => {
+			clearTimeout(slow);
+			hide?.();
+		};
+
+		this.ready.then(over, error => {
+			over();
+			console.error('No map code', error);
+			showMapFailed();
+		});
 	}
 
 	public getFreeWorker(): MapWorker {

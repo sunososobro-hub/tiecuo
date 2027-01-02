@@ -118,6 +118,27 @@ export function showLightNotice(): void {
 	setTimeout(() => box.remove(), 12000);
 }
 
+/** The map code is still on its way after a long while (#1498). The game goes on; the answer takes the box away */
+export function showMapSlow(): () => void {
+	const box = document.createElement('div');
+	const line = document.createElement('span');
+
+	box.id = 'map-slow';
+	box.style.cssText = `${Font}font-size:14px;position:fixed;left:50%;top:calc(env(safe-area-inset-top, 0px) + 64px);transform:translateX(-50%);` +
+		'z-index:100000;display:flex;align-items:center;gap:10px;width:max-content;max-width:92vw;box-sizing:border-box;padding:8px 12px;' +
+		'border-radius:10px;background:rgba(16,14,11,.88);';
+	line.textContent = '地圖載入比平常久，可以再等一下。';
+	box.append(line, button('stop-action', '重新整理', () => location.reload()));
+	document.body.appendChild(box);
+
+	return (): void => box.remove();
+}
+
+/** It did not come, however often it was asked for */
+export function showMapFailed(): void {
+	showStop('地圖沒有載到。請重新整理頁面。', '重新整理', () => location.reload(), 'start');
+}
+
 /** ?debug: what the last start left behind, which goes with the record the gear's menu copies (#1084) */
 export function describeLastStart(): string {
 	const {last} = startRecord;

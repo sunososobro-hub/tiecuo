@@ -81,8 +81,18 @@ function checked(candidate, build, needs) {
   return api;
 }
 var Link = class {
-  constructor(worker) {
+  constructor(worker, watch = false) {
     this.waiting = /* @__PURE__ */ new Map();
+    /** Rejects if the worker says `error`; null where that is not listened for */
+    this.broken = null;
+    const target = worker;
+    if (watch && typeof target.addEventListener === "function") {
+      this.broken = new Promise((_, reject) => {
+        target.addEventListener("error", (e) => reject(new Error(`worker: ${e.message || "broke"}`)));
+      });
+      this.broken.catch(() => {
+      });
+    }
     const { port1, port2 } = new MessageChannel();
     this.port = port1;
     port1.onmessage = (e) => {
@@ -92,10 +102,11 @@ var Link = class {
     worker.postMessage({ type: Hello }, [port2]);
   }
   async try(id, text, build, needs) {
-    const answer = await new Promise((resolve) => {
+    const asked = new Promise((resolve) => {
       this.waiting.set(id, resolve);
       this.send({ type: "try", id, text, build, needs });
     });
+    const answer = await (this.broken ? Promise.race([asked, this.broken]) : asked);
     if ("error" in answer) throw new Error(`worker: ${answer.error}`);
     if (answer.build !== build) throw new Error(`worker runs another build: page ${build}, worker ${answer.build}`);
   }
@@ -105,6 +116,7 @@ var Link = class {
   }
   stop(reason) {
     this.send({ type: "stop", reason });
+    this.port.close();
   }
   send(m) {
     this.port.postMessage(m);
@@ -149,50 +161,60 @@ async function loadMapmoor(options) {
     versionsTimeoutMs = 5e3,
     timeoutMs = 12e3,
     workerTimeoutMs = 5e3,
+    waitForWorkers = false,
+    retryWaitsMs = [],
+    newWorkers,
     fetch: request = fetch.bind(globalThis),
     evaluate = evaluateText
   } = options;
   if (pin && !isRef(pin)) throw new Error("mapmoor: pin needs a 40-character commit and a 16-character build");
   const started = performance.now();
-  const links = workers.map((w) => new Link(w));
+  const link = (w) => new Link(w, waitForWorkers);
+  let links = workers.map(link);
   let lastId = 0;
   const attempt = async (get) => {
-    const id2 = ++lastId;
+    const id2 = ++lastId, to = links;
     const t0 = performance.now();
     const { ref: ref2, text: text2 } = await get();
     const t1 = performance.now();
     const api2 = checked(await evaluate(text2), ref2 && ref2.build, needs);
     const t2 = performance.now();
-    await Promise.all(links.map((l) => l.try(id2, text2, api2.build, needs)));
+    await Promise.all(to.map((l) => l.try(id2, text2, api2.build, needs)));
     return { id: id2, api: api2, ref: ref2, text: text2, times: { downloadMs: t1 - t0, evaluateMs: t2 - t1, workersMs: performance.now() - t2 } };
   };
-  let onlineError = localOnly ? "local copy asked for" : null;
+  const patiently = (what, work) => waitForWorkers ? work : within(workerTimeoutMs, what, work);
+  let onlineError = null;
   let done = null;
-  if (!localOnly) {
-    const abort = new AbortController();
-    try {
-      done = await within(
-        timeoutMs,
-        "online release",
-        attempt(() => download(request, channel, pin, versionsTimeoutMs, abort.signal))
-      );
-    } catch (e) {
-      onlineError = message(e);
-      console.warn("mapmoor: using the local copy;", onlineError);
-    } finally {
-      abort.abort();
+  for (let round = 0; !done; round++) {
+    onlineError = localOnly ? "local copy asked for" : null;
+    if (!localOnly) {
+      const abort = new AbortController();
+      try {
+        done = await within(
+          timeoutMs,
+          "online release",
+          attempt(() => download(request, channel, pin, versionsTimeoutMs, abort.signal))
+        );
+      } catch (e) {
+        onlineError = message(e);
+        console.warn("mapmoor: using the local copy;", onlineError);
+      } finally {
+        abort.abort();
+      }
     }
-  }
-  if (!done) {
+    if (done) break;
     try {
-      done = await within(workerTimeoutMs, "local copy", attempt(async () => ({
+      done = await patiently("local copy", attempt(async () => ({
         ref: null,
         text: typeof local === "string" ? local : await local()
       })));
     } catch (e) {
-      const reason = `mapmoor: ${message(e)}`;
-      for (const l of links) l.stop(reason);
-      throw new Error(reason);
+      const reason = `mapmoor: ${message(e)}`, wait = retryWaitsMs[round];
+      if (wait === void 0 || newWorkers) for (const l of links) l.stop(reason);
+      if (wait === void 0) throw new Error(reason);
+      console.warn(`${reason}; trying again in ${wait} ms`);
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      if (newWorkers) links = newWorkers().map(link);
     }
   }
   const { id, api, ref, text, times } = done;
@@ -207,15 +229,15 @@ async function loadMapmoor(options) {
     onlineError,
     times: { ...times, totalMs: performance.now() - started },
     addWorker: async (worker) => {
-      const link = new Link(worker), late = ++lastId;
+      const added = link(worker), late = ++lastId;
       try {
-        await within(workerTimeoutMs, "worker", link.try(late, text, api.build, needs));
+        await patiently("worker", added.try(late, text, api.build, needs));
       } catch (e) {
         const reason = `mapmoor: ${message(e)}`;
-        link.stop(reason);
+        added.stop(reason);
         throw new Error(reason);
       }
-      link.use(late, source, commit);
+      added.use(late, source, commit);
     }
   };
 }

@@ -3,6 +3,7 @@
 	"contact": "",
 	"spawn": {"lat": 22.66045, "lon": 121.47445, "yaw": 190},
 	"weather": {"plan": [["clear", 0]], "wets": 40, "dries": 300, "wettest": 0.7},
+	"mapCode": {"listSeconds": 3, "onlineSeconds": 8, "retryAfterSeconds": [2, 6, 18], "slowNoticeSeconds": 60},
 	"home": {
 		"background": {"image": "home-bg.jpg", "at": "45% 50%", "upright": "80% 50%"},
 		"title": {"node": "title"},
@@ -37,6 +38,7 @@
 	"survival": "trial",
 	"guess": {"entry": false, "rounds": 5, "lookSeconds": 10, "canWalk": false, "walkSeconds": 60, "fullKm": 0.5, "halfKm": 10, "spreadKm": 3, "apartKm": 2},
 	"ownRide": {"callIn": ["relax", "race", "debug"], "kinds": ["moto", "scooter", "car"], "rest": 3, "reach": 150, "findFrom": 3, "findTo": 3000, "slideOff": 2, "slideSteep": 0.6},
+	"rideHelp": {"kinds": ["moto"], "start": {"phone": "easy", "relax": "easy", "race": "standard", "other": "easy"}, "hold": 5, "brake": 4, "follow": 1, "signHold": 5.5, "signBelow": 95, "signTurn": 15, "signSeconds": 4},
 	"places": [
 		{"name": "台北 101", "lat": 25.0326, "lon": 121.5648},
 		{"name": "淡水老街", "lat": 25.1697, "lon": 121.4395},
@@ -79,6 +81,23 @@
 		"tag": "實驗中",
 		"start": {"lat": 22.65498, "lon": 121.47393, "yaw": 15, "pitch": 5},
 		"sky": {"time": "2026-06-15T10:00:00Z", "clouds": 0},
+		"plants": {"light": 0.86, "levels": [20, 60, 800], "lowLevels": [9, 24, 70], "phoneLevels": [7, 22, 500], "phoneLowLevels": [4, 12, 40], "kinds": {
+			"townCherry": {"height": 5.76, "as": {"garden/cherry_tree": 1}},
+			"townPine": {"height": 3.9, "as": {"garden/pine": 1}},
+			"townPineFar": {"height": 3.9, "as": {"garden/pine": 1}, "tall": {"from": 8, "as": {"forest/cryptomeria_a": 1, "forest/cryptomeria_b": 1}}},
+			"townCourtTree": {"height": 10.5, "as": {"garden/court_tree": 1}},
+			"townRoundTree": {"height": 4.22, "as": {"garden/tree_round": 1}},
+			"townRoundTreeFar": {"height": 4.22, "as": {"garden/tree_round": 1}, "tall": {"from": 8, "as": {"forest/tree_slim_a": 1, "forest/tree_slim_b": 1, "forest/tree_round_a": 0.6}}},
+			"townCedar": {"height": 15.12, "as": {"forest/cryptomeria_a": 1, "forest/cryptomeria_b": 1}},
+			"townBroadleaf": {"height": 1.02, "as": {"forest/tree_round_a": 1, "forest/tree_round_b": 0.7, "forest/tree_slim_b": 0.5}},
+			"townBamboo": {"height": 4.15, "as": {"forest/bamboo_clump": 1}, "apart": 3, "phoneApart": 4},
+			"townFern": {"height": 0.5, "as": {"forest/fern_clump": 1}, "low": true},
+			"trailTree": {"height": 1, "as": {"forest/cryptomeria_b": 1, "forest/tree_slim_a": 0.7, "forest/tree_slim_b": 0.7}},
+			"trailCrown": {"height": 1, "as": {"forest/tree_round_b": 1}},
+			"trailBush": {"height": 0.62, "as": {"forest/shrub_wild": 1}, "low": true},
+			"trailTuft": {"height": 0.35, "as": {"forest/fern_clump": 1, "forest/weed_flower": 0.7}, "low": true},
+			"townBanyan": {"height": 14.9, "as": {"forest/tree_round_b": 1}, "without": "^body_[234]$"}}},
+		"finer": {"within": 12, "models": {"townPot": "townPotNear", "townPotStreet": "townPotStreetNear", "townPotShop": "townPotShopNear"}},
 		"snorkel": {
 			"reef": [[160, 22], [200, -10], [248, -79], [271, -149], [300, -280], [400, -400], [600, -520], [860, -640], [980, -930], [960, -1250], [800, -1570], [500, -1820]],
 			"reach": 140, "wadePace": 0.7, "swimPace": 0.75,
@@ -212,7 +231,35 @@
 			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
 		"gravel": {"on": true, "all": {}, "looks": {"gravel": {"size": 0.045, "depth": 0.021}}, "phone": {"fade": [0.007, 0.03]}},
-		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}}
+		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}},
+		"field": {
+			"on": true,
+			"all": {
+				"picture": 50, "soak": 0.55, "green": 0.6, "bumps": 0.6, "clodSize": 0.1, "fade": [0.006, 0.08],
+				"clodColor": [0.75, 0.72, 0.68], "clodTop": [1.27, 1.26, 1.24]
+			},
+			"looks": {
+				"farmland0": {"rows": 28, "top": 0.223, "depth": 0.1, "bed": 0.3, "drills": 4, "drillDepth": 0.04},
+				"farmland1": {"rows": 20, "top": 0.23, "depth": 0.04, "bed": 0.3, "drills": 6, "drillDepth": 0.06},
+				"farmland2": {"rows": 10, "top": 0.241, "depth": 0.13, "bed": 0.5, "drills": 8, "drillDepth": 0.035}
+			},
+			"phone": {"fade": [0.008, 0.14]}
+		},
+		"track": {"on": true, "all": {"bumps": 0.4, "soak": 0.6, "gauge": 1.5, "clods": 0.45, "clodSize": 0.08, "clodDepth": 0.016, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
+		"sand": {
+			"on": true, "all": {"bumps": 0.5, "soak": 0.5, "shore": [0.3, 1]},
+			"looks": {"sand": {"turn": 0.8, "rippleSize": 0.12, "rippleDepth": 0.013}},
+			"phone": {"fade": [0.012, 0.06], "crestColor": [1.24, 1.22, 1.19], "troughColor": [0.84, 0.82, 0.79]}
+		},
+		"woodland": {
+			"on": true,
+			"all": {"plain": [0.067, 0.07, 0.022], "soak": 0.5},
+			"looks": {
+				"forest": {"roots": 0.75},
+				"scrub": {"roots": 0}
+			},
+			"phone": {"fade": [0.01, 0.06], "leafSize": 0.13, "leaves": 0.9}
+		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
@@ -293,10 +340,7 @@
 		"templeLantern": "styles/taiwan/realistic/temple/stone_lantern_mid.glb",
 		"townColumn": "styles/taiwan/lowpoly/temple/column_mid.glb",
 		"townPot": "styles/taiwan/lowpoly/nature/flower_pot_large_far.glb",
-		"townCourtTree": "styles/taiwan/lowpoly/nature/court_tree_mid.glb",
-		"townPine": "styles/taiwan/lowpoly/nature/pine_mid.glb",
-		"townRoundTree": "styles/taiwan/lowpoly/nature/tree_round_mid.glb",
-		"townCherry": "styles/taiwan/lowpoly/nature/cherry_tree_mid.glb",
+		"townPotNear": "styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb",
 		"townRail": "styles/taiwan/lowpoly/outdoor/railing_mid.glb",
 		"townBench": "styles/taiwan/lowpoly/outdoor/bench_stone_mid.glb",
 		"townLantern": "styles/taiwan/lowpoly/lighting/lantern_temple_far.glb",
@@ -305,7 +349,9 @@
 		"townStreetLantern": "styles/taiwan/lowpoly/lighting/lantern_street_far.glb",
 		"townShopLantern": "styles/taiwan/lowpoly/lighting/lantern_shop_far.glb",
 		"townPotStreet": "styles/taiwan/lowpoly/nature/flower_pot_street_far.glb",
+		"townPotStreetNear": "styles/taiwan/lowpoly/nature/flower_pot_street_mid.glb",
 		"townPotShop": "styles/taiwan/lowpoly/nature/flower_pot_shop_far.glb",
+		"townPotShopNear": "styles/taiwan/lowpoly/nature/flower_pot_shop_mid.glb",
 		"townHouseBrick": "styles/taiwan/lowpoly/buildings/house_brick_old_mid.glb",
 		"townStall": "styles/taiwan/lowpoly/buildings/stall_old_mid.glb",
 		"townStool": "styles/taiwan/lowpoly/outdoor/stool_red_mid.glb",
@@ -324,16 +370,10 @@
 		"townPavilion": "styles/taiwan/lowpoly/buildings/pavilion_mid.glb",
 		"townRiverLantern": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 		"townTelescope": "styles/taiwan/lowpoly/outdoor/telescope_coin.glb",
-		"townBamboo": "styles/taiwan/lowpoly/nature/bamboo_far.glb",
-		"townPineFar": "styles/taiwan/lowpoly/nature/pine_far.glb",
-		"townRoundTreeFar": "styles/taiwan/lowpoly/nature/tree_round_far.glb",
 		"townLighthouse": "styles/taiwan/lowpoly/temple/lighthouse.glb",
 		"townFerry": "styles/taiwan/lowpoly/vehicles/ferry_small.glb",
 		"townMaitreya": "styles/taiwan/lowpoly/figures/maitreya.glb",
 		"townLionSmall": "styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb",
-		"townCedar": "styles/taiwan/lowpoly/nature/cedar.glb",
-		"townBroadleaf": "styles/taiwan/lowpoly/nature/broadleaf.glb",
-		"townFern": "styles/taiwan/lowpoly/nature/fern.glb",
 		"broom": "styles/taiwan/lowpoly/handheld/broom.glb",
 		"umbrella": "styles/taiwan/lowpoly/handheld/umbrella.glb",
 		"hawk": "styles/taiwan/lowpoly/animals/hawk.glb",
@@ -719,7 +759,7 @@
 		"winded": {"after": 14, "fade": 5, "bent": 3.5, "stagger": 0.9, "ease": 2},
 		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
-		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 3.2, "leanHeavy": 30, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "steerIn": 2.5, "steerBack": 4, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
+		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 5.5, "leanHeavy": 60, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "offSpeed": 12, "offDrag": 5, "crashAt": 9, "steerIn": 5, "steerBack": 9, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
 		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45, "motorwaySpacing": 45, "motorwaySpeed": 26.4, "rampSpeed": 13.9, "heavyPace": 0.87, "motorwayBrake": 5, "motorwayGap": 0.9},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},

@@ -189,6 +189,8 @@ class Menu {
 			} else {
 				this.close({who: defaultPlayer(), place: getTrainStart(location.search), mode: 'relax'});
 			}
+		} else if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('mode') === 'freeway' && !location.hash) {
+			this.close({who: defaultPlayer(), place: getStartPlace('freeway'), mode: 'freeway'});
 		} else if (typeof location !== 'undefined' && wantsRun(location.search) && !location.hash) {
 			this.close({who: defaultPlayer(), place: getStartPlace('race'), mode: 'race'});
 		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {

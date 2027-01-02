@@ -2,8 +2,9 @@
 // worked out: nothing moves them out of a house or off the stairs of a station.
 
 import {SceneryStart} from "../scenery/start";
+import {FreewayRules} from "./freeway";
 
-export type GameMode = 'zombie' | 'infect' | 'race' | 'relax' | 'guess';
+export type GameMode = 'zombie' | 'infect' | 'race' | 'relax' | 'guess' | 'freeway';
 
 // yaw: which way a new one looks, in degrees as in the address (0 without one)
 export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: number}> = {
@@ -16,6 +17,10 @@ export const StartPlaces: Record<GameMode, {lat: number; lon: number; yaw?: numb
 	// only where the map waits: every question of 「猜地點」 goes somewhere else (#1100)
 	get guess() {
 		return StartPlaces.zombie;
+	},
+	// 國道 1 號 south of 幼獅 (#1566): the way itself is "freeway" of config.json
+	get freeway() {
+		return {lat: FreewayRules.from[0], lon: FreewayRules.from[1]};
 	},
 	// 台7乙 at 三民, 復興 (owner 2026-12-27); the car is put on the nearest road
 	race: {lat: 24.83440, lon: 121.33000},

@@ -47,7 +47,7 @@ const toUnits = ({lat, lon}: Spot): {x: number; z: number} => {
 type Net = ReturnType<typeof Partmoor.createRoadNet>;
 
 /** @returns false where nothing came: out at sea, or the map could not be reached just now */
-async function addTile(net: Net, x: number, y: number): Promise<boolean> {
+async function addTile(net: Net, x: number, y: number, costs: Record<string, number>, kinds: string[]): Promise<boolean> {
 	const data = await fetchVectorTile(x, y, Zoom);
 
 	if (!data) {
@@ -63,7 +63,7 @@ async function addTile(net: Net, x: number, y: number): Promise<boolean> {
 		for (const {type, tags, geometry} of layer.features) {
 			const kind = String(tags.pathType);
 
-			if (type !== VectorTile.FeatureType.LineString || tags.type !== 'path' || !CarRoads.includes(kind)) {
+			if (type !== VectorTile.FeatureType.LineString || tags.type !== 'path' || !kinds.includes(kind)) {
 				continue;
 			}
 
@@ -77,7 +77,7 @@ async function addTile(net: Net, x: number, y: number): Promise<boolean> {
 
 							return [at.x, at.z];
 						}),
-						oneway: Boolean(tags.oneway), cost: Costs[kind] ?? 1, name: width / 2
+						oneway: Boolean(tags.oneway), cost: costs[kind] ?? 1, name: width / 2
 					});
 				}
 			}
@@ -107,8 +107,12 @@ function getTilesAlong(a: {x: number; y: number}, b: {x: number; y: number}, wid
 	return found;
 }
 
-/** @returns the way, or in words why there is none */
-export default async function planRun(course: RunCourse): Promise<PlannedRun | string> {
+/**
+ * @param only what a metre of these roads counts for; with it no other road is taken (「國道」, #1566)
+ * @returns the way, or in words why there is none
+ */
+export default async function planRun(course: RunCourse, only?: Record<string, number>): Promise<PlannedRun | string> {
+	const [costs, kinds] = only ? [only, Object.keys(only)] : [Costs, CarRoads];
 	const [from, to] = [toUnits(course.from), toUnits(course.to)];
 	const scale = MathUtils.getMercatorScaleFactor(course.from.lat);
 	const straight = Math.hypot(to.x - from.x, to.z - from.z) / scale;
@@ -135,7 +139,7 @@ export default async function planRun(course: RunCourse): Promise<PlannedRun | s
 		const next = async (): Promise<void> => {
 			for (let tile = tiles.pop(); tile; tile = tiles.pop()) {
 				const key = keyOf(tile);
-				const has = await addTile(net, ...tile).catch((e): boolean => {
+				const has = await addTile(net, ...tile, costs, kinds).catch((e): boolean => {
 					console.warn('No roads of tile', key, e);
 
 					return false;

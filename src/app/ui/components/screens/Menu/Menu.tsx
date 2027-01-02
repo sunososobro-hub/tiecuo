@@ -416,6 +416,7 @@ const MenuScreen: React.FC = () => {
 			play('infect');
 		},
 		race: (): void => play('race'),
+		freeway: (): void => play('freeway'),
 		// still being made (#804): the whole row can be hidden by the settings
 		survival: {hidden: survival === 'hidden', sub: survival === 'full' ? '' : undefined, onPick: (): void => {
 			if (!hasKept) {

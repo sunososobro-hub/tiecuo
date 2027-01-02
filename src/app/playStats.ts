@@ -18,7 +18,7 @@ export type Part = typeof Parts[number];
  * Only the name goes out. docs/stats.md says what each one is
  */
 export const Buttons = [
-	'home-infect', 'home-resume', 'home-race', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
+	'home-infect', 'home-resume', 'home-race', 'home-freeway', 'home-relax', 'home-board', 'home-settings', 'home-survival', 'home-market',
 	'choose-ok', 'choose-reroll', 'choose-back', 'continue-game', 'continue-back', 'trial-yes', 'trial-cancel',
 	'survival-resume', 'survival-restart', 'survival-cancel', 'replace-yes', 'replace-cancel', 'board-close',
 	'nav-menu', 'nav-records', 'nav-unpause', 'nav-home', 'nav-settings', 'nav-about', 'nav-fullscreen', 'fullscreen',

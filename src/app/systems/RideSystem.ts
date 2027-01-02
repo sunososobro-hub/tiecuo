@@ -101,6 +101,8 @@ export interface RideWatcher {
 	bump(isFall: boolean): void;
 	/** A vehicle was asked for: may it come */
 	mayCall(): boolean;
+	/** It drives itself in place of the car: 「國道」 (#1566), where nobody gets out either */
+	move?(input: DriveInput, pose: DriveState, seconds: number): void;
 }
 
 interface Candidate {
@@ -376,6 +378,7 @@ export default class RideSystem extends System {
 		this.isMineSunk = false;
 		this.ride = {
 			state: owned.pose,
+			move: this.watcher?.move && ((input, seconds): void => this.watcher.move(input, owned.pose, seconds)),
 			spec: owned.spec,
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
@@ -1082,7 +1085,9 @@ export default class RideSystem extends System {
 			this.knockLightThings(deltaTime || 0);
 			const {x, z} = this.current.pose;
 			// there is nothing else to do from a seat
-			offerInteraction('ride', {label: '下車', x, z, isAside: true, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
+			if (!this.watcher?.move) {
+				offerInteraction('ride', {label: '下車', x, z, isAside: true, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
+			}
 
 			return;
 		}

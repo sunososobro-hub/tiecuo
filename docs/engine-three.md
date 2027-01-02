@@ -162,7 +162,7 @@
 | `flatMap.ts` | 拉很遠時的 2D 地圖 |
 | `mist.ts` | 霧和飄動的霧粒子（#489），濃度在齒輪的設定（#693，預設濃）；網址 `?mist=` 優先：`0` 關（遠景霧氣也一起關，#694），`1`、`2`、`3` 是淡、中、濃，`4` 遠景（天候空氣散射的 1.8 倍，2.5 公里外幾乎不再變濃，所以近的山一層比一層淡、遠山還在；原本的四分之一在 2 公里外只差 4%，看不出來，#1207；不畫近地霧與粒子，第一個 100 m 照舊清楚），`&puffs=0` 不要粒子、`&puffs=2` 兩倍 |
 | `rain.ts`（狀態在 `app/world/weather/Weather.ts`，規則在 `lib/game/weather.ts`） | 下雨（#1298）：雨滴、雲量、霧、風、濕路面都讀同一份 `weather.state`（partmoor `weatherstate`），不要各算各的。雨是 partmoor `rain`，一次繪製；沒下過雨就不建、不編著色器。車內（第一人稱）、屋頂下、水裡、離地 500 公尺以上不畫。濕路面怎麼畫在 `materials.ts`，之後搬去 partmoor#101 |
-| `cockpit.ts`（擺動算法在 `lib/game/wipers.ts`） | 開車第一人稱的車內（#569）：方向盤跟著轉；下雨時兩支雨刷擺，雨越大越快，雨停擺完這一下就歸位 |
+| `cockpit.ts`（擺動算法在 `lib/game/wipers.ts`） | 開車第一人稱的車內（#569）：方向盤繞自己的軸轉，不隨車寬變形（`steeringWheel.ts`，軸跟著 meshmoor 的模型走，測試拿內附副本對；meshmoor#581）；下雨時兩支雨刷擺，雨越大越快，雨停擺完這一下就歸位 |
 | `mistWood.ts`、`mistWoodNodes.ts` | 飄霧片碰到樹林怎麼辦（#1005）：林內和林邊約 9 公尺不放（平面片切進樹冠，葉子像懸空），再外到約 27 公尺壓低成貼地薄霧，不蓋到樹冠；空曠處照舊。頂點階段查 `BuiltUpLand` 的樹林圖，逐像素不多查。規則在 `mistWood.ts`（有測試），節點在 `mistWoodNodes.ts`，兩邊共用同一組數字。改前改後 `docs/shots/1005-mist.jpg`、夜間 `1005-mist-night.jpg` |
 | `cars.ts`、`carMaterials.ts` | 路上的車（#261）：三級遠近、每輛的漆色、輪子轉、晚上開燈 |
 

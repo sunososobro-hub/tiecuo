@@ -101,6 +101,8 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
 | ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
 | 農業部 第四次森林資源調查全島森林林型分布圖（樹林種哪種樹，mapmoor#141） | 政府資料開放授權條款第 1 版，要用條款附件的標示文字 | 可，已標出處 |
+| Sentinel-2 L2A 2025～2026（港區地面的深淺，#1395；算好的數字在 mapmoor `docs/tones.md`） | Copernicus 免費、可商用、可改作，要標「Contains modified Copernicus Sentinel data」 | 可，已標出處 |
+| 中央氣象署 測站年平均雨量（牆多潮，#1395） | 政府網站資料開放宣告：可重製、改作，要註明出處 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 | Open-Meteo 風浪（海，#1293） | 資料 CC BY 4.0；免費版只限非商用 | **不可**：有廣告或收費前要換付費版，或把 `config.json` 的 `sea.live` 關掉。已標出處 |
 

@@ -4,6 +4,8 @@ import type VectorPolyline from "~/lib/tile-processing/vector/features/VectorPol
 /** Meters between the places that are looked at, and how exact the end is found */
 const Step = 4;
 const Exact = 0.05;
+/** Meters: a shorter end stays with the deck */
+const Least = 3;
 
 type Trimmed = Pick<VectorPolyline, 'nodes' | 'osmReference'>;
 
@@ -55,8 +57,14 @@ export default function trimOwnWays<Line extends Trimmed>(
 					}
 
 					const end = getBetween(a, b, on);
+					const before = [...from.slice(0, i), end];
+					const gone = before.slice(1).reduce((sum, {x, y}, n) => sum + Math.hypot(x - before[n].x, y - before[n].y), 0) / scale;
 
-					return [[...from.slice(0, i), end], [end, ...from.slice(i).filter(node => node !== b || on < 1)]];
+					if (gone < Least) {
+						return [[], from];
+					}
+
+					return [before, [end, ...from.slice(i).filter(node => node !== b || on < 1)]];
 				}
 			}
 

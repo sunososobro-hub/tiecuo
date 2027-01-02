@@ -341,10 +341,10 @@ export function moveOntoDeck(x: number, z: number): [number, number] {
 
 /** Meters beyond the end of a deck where it is over */
 const PastEnd = 1;
-/** Meters from the decks where nothing of them is near */
-const OffDecks = 40;
+/** Meters beside all decks where the way is none of theirs any more: the map has some up to 9 m beside where they are drawn */
+const OffDecks = 12;
 
-/** Is the place, in map units, beyond the ends of all decks of the landmark these ways of the map give way to: there the map has them again */
+/** Is the place, in map units, beyond the ends of all decks of the landmark this way of the map gives way to: there the map has it again */
 export function isPastDecks(way: number, x: number, z: number): boolean {
 	const landmark = LineLandmarks.find(({trim, ways}) => trim && ways.includes(way));
 

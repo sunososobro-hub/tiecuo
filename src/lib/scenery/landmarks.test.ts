@@ -256,6 +256,13 @@ describe('the bridge over the mouth of the river', () => {
 		// the other bridge gives way as a whole
 		expect(isPastDecks(bridge.ways[0], originX + past(5)[0] * size, originZ + past(5)[1] * size)).toBe(false);
 
+		// where the ring ends on the ground, below the ramps, the road goes on
+		const ring = getBends(harbour.decks[16]);
+
+		expect(ring[0][2]).toBeLessThan(0.1);
+		expect(isPastDecks(id, originX + 821.5 * size, originZ + 588.7 * size)).toBe(true);
+		expect(isPastDecks(id, originX + ring[3][0] * size, originZ + ring[3][1] * size)).toBe(false);
+
 		const hook = {ways: harbour.ways, isPast: isPastDecks};
 		const [given, kept, ...more] = trimOwnWays([line], hook, corner, size);
 

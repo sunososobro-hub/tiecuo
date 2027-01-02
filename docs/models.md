@@ -41,7 +41,7 @@
 | `gantryBay` | 門架的橫梁，一格 2 公尺 | `styles/modern/realistic/highway/gantry_bay.glb` |
 | `signCantilever` | 單邊懸臂的牌架 | `styles/modern/realistic/highway/sign_cantilever.glb` |
 | `signGreenLarge` | 綠底大牌（字由遊戲畫） | `styles/modern/realistic/highway/sign_green_large.glb` |
-| `signGreenMedium` | 綠底中牌（備用，還沒擺） | `styles/modern/realistic/highway/sign_green_medium.glb` |
+| `signGreenMedium` | 綠底中牌（出口前 2 公里，懸臂） | `styles/modern/realistic/highway/sign_green_medium.glb` |
 | `signGreenExit` | 出口小牌 | `styles/modern/realistic/highway/sign_green_exit.glb` |
 | `kilometrePlate` | 里程牌 | `styles/modern/realistic/highway/kilometre_plate.glb` |
 | `speedPlate` | 速限圓牌 | `styles/modern/realistic/highway/speed_plate.glb` |

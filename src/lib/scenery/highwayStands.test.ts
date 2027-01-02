@@ -88,6 +88,28 @@ it('spans the road with a gantry whose bays fit, and turns the plates to the dri
 	expect(plates[1].z - plates[0].z).toBeGreaterThan(4.8);
 });
 
+it('puts nothing between the road and a ramp beside it, but beyond both', () => {
+	// the ramp joins: no barrier at z 14.3 any more, but one beyond the ramp
+	const joined: MotorwayEdges = {
+		...edges, barriers: [barrier(line(20.3)), ...edges.barriers.slice(1)], shoulders: [...edges.shoulders, shoulder(line(20), 1), shoulder(line(15), -1)]
+	};
+	const stands = run({edges: joined, signs: [{x: 200, z: 7.5, sign: [0, 0, 0, 0, 0, 0, 1000, 1, 3]}]});
+
+	expect(stands.filter(({model}) => model === 'gantryLeg').map(({z}) => z).sort((a, b) => a - b)[1]).toBeCloseTo(21.25);
+});
+
+it('has an arm with one plate further out, the smaller plate first', () => {
+	const armOf = (meters: number): HighwayStand[] => run({signs: [{x: 200, z: 7.5, sign: [0, 0, 0, 0, 0, 0, meters]}]}).filter(({model}) => /^sign/.test(model));
+
+	expect(armOf(2000).map(({model}) => model)).toEqual(['signCantilever', 'signGreenMedium']);
+	expect(armOf(500).map(({model}) => model)).toEqual(['signCantilever', 'signGreenLarge']);
+
+	const [post, plate] = armOf(500);
+
+	expect(post.z).toBeCloseTo(15.25);
+	expect(plate.z).toBeCloseTo(11.25);
+});
+
 it('puts small plates behind the right barrier', () => {
 	const [plate] = run({signs: [{x: 200, z: 7.5, sign: [0, 0, 0, 2, 0, 23]}]}).filter(({model}) => model === 'kilometrePlate');
 

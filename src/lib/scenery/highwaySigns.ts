@@ -60,7 +60,6 @@ export interface SignFace {
 export const GreenWide = 1.5;
 export const KmWide = 0.5 / 0.7;
 
-const White = '#ffffff';
 const isLong = (text: string, most: number): boolean => text.length > most;
 
 /** 500 → 500 公尺, 2000 → 2 公里 */
@@ -150,6 +149,8 @@ export function getSpeedFace(limit: number): SignFace {
 export interface SignPlates {
 	stand: 'gantry' | 'arm' | 'exit' | 'km' | 'speed';
 	faces: SignFace[];
+	/** Of the green plates on an arm: the first one is the smaller */
+	isMedium?: boolean;
 }
 
 /** From so far before the exit the next one is on the sign too: over the whole road */
@@ -162,7 +163,7 @@ export function getPlates(data: HighwayData, [, , , kind, road, ...what]: Highwa
 			const ahead = getAheadFace(data.exits[exit], meters);
 
 			return meters === Gantry && next !== undefined ?
-				{stand: 'gantry', faces: [getThroughFace(data.roads[road], data.exits[next], kilometres), ahead]} : {stand: 'arm', faces: [ahead]};
+				{stand: 'gantry', faces: [getThroughFace(data.roads[road], data.exits[next], kilometres), ahead]} : {stand: 'arm', faces: [ahead], isMedium: meters > Gantry};
 		}
 
 		case SignKinds.exit:
@@ -173,5 +174,3 @@ export function getPlates(data: HighwayData, [, , , kind, road, ...what]: Highwa
 			return {stand: 'speed', faces: [getSpeedFace(what[0])]};
 	}
 }
-
-export const SignWhite = White;

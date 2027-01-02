@@ -31,7 +31,7 @@ const Bay = 2;
 const Level = 7.2;
 const Hang = 0.42;
 /** The two places for a plate on the arm, from its post: a large one and a medium one */
-const ArmAt = 4;
+const ArmAt = {large: 4, medium: 3.6};
 const Plate = 4.8;
 /** Meters from the barrier to what stands behind it on the ground, and to a big post, whose foot is wide. On a bridge small things stand on the barrier */
 const Behind = 0.6;
@@ -39,6 +39,8 @@ const BigBehind = 0.95;
 const BigOnBridge = 0.45;
 /** From the edge of the pavement to the middle of the barrier */
 const ToBarrier = 0.3;
+/** Meters: an edge has a barrier when one of its points is no further than that. They are 4 m apart */
+const ToWall = 3;
 /** What a deck has to be above the road for a gantry to stand below it, and for a lamp */
 const GantryHigh = 8.6;
 const LampHigh = 13.2;
@@ -214,9 +216,27 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 	}
 
 	const near = new Near<Edge>(Cell * scale);
+	const walls = new Near<EdgePoint>(ToWall * scale);
+
+	barriers.forEach(({points}) => points.forEach(point => walls.add(point[0], point[2], point)));
+
+	/** Where a ramp runs beside it there is no barrier: that is not where the road ends, and nothing may stand there */
+	const hasBarrier = ([x, y, z]: EdgePoint): boolean => {
+		for (const [bx, by, bz] of walls.at(x, z)) {
+			if (Math.hypot(bx - x, bz - z) < ToWall * scale && Math.abs(by - y) < 1.5 * scale) {
+				return true;
+			}
+		}
+
+		return false;
+	};
 
 	for (const {edge, side, isBridge} of shoulders) {
 		edge.forEach((at, i) => {
+			if (!hasBarrier(at)) {
+				return;
+			}
+
 			const [a, b] = [edge[Math.max(0, i - 1)], edge[Math.min(edge.length - 1, i + 1)]];
 			const long = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
 
@@ -265,7 +285,7 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 		const across = rightOf(way);
 		const at = (out: number): Vector => [px + across[0] * out, pz + across[1] * out];
 		const along: Solid = [across[0] * scale, 0, across[1] * scale];
-		const {stand, faces} = getPlates(data, sign);
+		const {stand, faces, isMedium} = getPlates(data, sign);
 		const edge = right.out + ToBarrier * scale;
 		const big = edge + (right.isBridge ? BigOnBridge : BigBehind) * scale;
 
@@ -279,10 +299,10 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 
 		const y = Math.max(left.y, right.y);
 		const isClear = (out: number): boolean => isFree(decks, ...[at(out)[0], y, at(out)[1]] as Solid, GantryHigh, scale);
-		const hang = (out: number, face: SignFace): void => {
+		const hang = (out: number, face: SignFace, model: StandModel = 'signGreenLarge'): void => {
 			const [x, z] = at(out);
 
-			stands.push({model: 'signGreenLarge', x: x - way[0] * Hang * scale, y: y + Level * scale, z: z - way[1] * Hang * scale, along, face});
+			stands.push({model, x: x - way[0] * Hang * scale, y: y + Level * scale, z: z - way[1] * Hang * scale, along, face});
 		};
 
 		const first = left.out - ToBarrier * scale;
@@ -314,7 +334,9 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 			return true;
 		}
 
-		if (!isClear(big) || !isClear(big - ArmAt * scale)) {
+		const middle = big - (isMedium ? ArmAt.medium : ArmAt.large) * scale;
+
+		if (!isClear(big) || !isClear(middle)) {
 			return false;
 		}
 
@@ -322,7 +344,7 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 
 		stands.push({model: 'signCantilever', x, y, z, along});
 		// what the gantry would have on its right
-		hang(big - ArmAt * scale, faces[faces.length - 1]);
+		hang(middle, faces[faces.length - 1], isMedium ? 'signGreenMedium' : 'signGreenLarge');
 
 		return true;
 	};

@@ -1,6 +1,6 @@
 // Does the build start (#1104): the home page loads, "當殭屍" gets into the street on WebGPU, and nothing goes wrong on the way.
 //   npm run build && node tools/smoke.mjs     Needs playwright and Chrome as preview.mjs does. No triangles drawn, bundled models, made-up map: half a minute
-// How it looks, how fast it is and what it costs is measured on dev (docs/perf-gate.md). SMOKE_BREAK='code' runs in the page first, to see it turn red.
+// How it looks, how fast it is and what it costs is compared once a day (docs/perf-gate.md). SMOKE_BREAK='code' runs in the page first, to see it turn red.
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,7 +17,7 @@ const env = {
 	NO_SHOTS: '1'
 };
 for (const name of ['LIBRARY', 'MESHMOOR', 'PLAY']) delete env[name];
-const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 5 * 60000, killSignal: 'SIGKILL'});
+const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 150000, killSignal: 'SIGKILL'});
 const line = stdout.split('\n').find(text => text.startsWith('SMOKE '));
 if (!line) throw new Error(`The home page did not load\n${(stdout + stderr).slice(-3000)}`);
 const {isIn, engine, stopped, errors} = JSON.parse(line.slice(6));

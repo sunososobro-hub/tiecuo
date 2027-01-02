@@ -38,7 +38,9 @@ def main(source, options, folder, area):
 	lift, props = opt.get('lift', 0), {}
 	middle = opt.get('middle', [0, 0, 0])
 	models = json.load(open(f'{folder}/../../models.json'))['models']
-	names = json.load(open(f'{folder}/../../modelSlots.json'))['models']
+	names = set(json.load(open(f'{folder}/../../modelSlots.json'))['models'])
+	# the plants have no model of that name: the game grows others in their places (`scenery.plants` of config.json)
+	names |= set(json.load(open(f'{folder}/../../config.json'))['scenery']['plants']['kinds'])
 
 	def put(slot, x, y, z, turn=0, scale=1, wide=None, deep=None):
 		wide = scale if wide is None else wide

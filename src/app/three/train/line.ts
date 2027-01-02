@@ -16,6 +16,7 @@ import createLayer, {createLook} from "~/app/three/train/looks";
 import createFittings from "~/app/three/train/fittings";
 import TrainSegments, {findChunk, findSwitches, getSpeedLimit, unpackShape} from "~/lib/scenery/trainSegments";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {fetchBytes, fetchPacked} from "~/app/three/train/fetchPacked";
 import {FootThickness, RoadThickness} from "~/app/three/deckSizes";
 
 // The scenery train on the map (#1163): the track, stations and viaducts of src/resources/train/ set on this game's land,
@@ -55,26 +56,7 @@ interface Chunk {
 	version: number;
 }
 
-async function fetchBytes(url: string): Promise<ArrayBuffer> {
-	const response = await fetch(url);
-
-	if (!response.ok) {
-		throw new Error(`${url}: ${response.status}`);
-	}
-
-	return response.arrayBuffer();
-}
-
-async function fetchRows(file: string): Promise<Int16Array> {
-	const packed = await fetchBytes(`./train/${file}`);
-	// some servers unpack on the way
-	const bytes = new Uint8Array(packed);
-	const data = bytes[0] === 0x1f && bytes[1] === 0x8b ?
-		await new Response(new Blob([bytes]).stream().pipeThrough(new (window as any).DecompressionStream('gzip'))).arrayBuffer() :
-		packed;
-
-	return new Int16Array(data);
-}
+const fetchRows = async (file: string): Promise<Int16Array> => new Int16Array(await fetchPacked(`./train/${file}`));
 
 export default async function createLine(context: ThreeContext): Promise<ThreePart> {
 	const {systemManager} = context;

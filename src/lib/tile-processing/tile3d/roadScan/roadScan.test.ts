@@ -13,7 +13,7 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 import * as fs from "fs";
 import Tile3DFromVectorProvider from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 import MathUtils from "~/lib/math/MathUtils";
-import {StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
+import {RoundStreetTreePicture, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 
 /** On roads by right, as the ticket says, or not standing on the ground */
@@ -80,5 +80,6 @@ it('has the trees of the street along the roads, and leaves the two behind the h
 	const trees = instances.filter(({instanceType}) => instanceType === 'tree');
 
 	expect(trees.length).toBeGreaterThan(100);
-	expect(trees.filter(({textureId}) => textureId !== StreetTreePicture)).toHaveLength(2);
+	expect(trees.filter(({textureId}) => textureId !== StreetTreePicture && textureId !== RoundStreetTreePicture)).toHaveLength(2);
+	expect(trees.filter(({textureId}) => textureId === RoundStreetTreePicture).length).toBeGreaterThan(20);
 }, 120000);

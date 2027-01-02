@@ -1,6 +1,7 @@
 import {ProjectedTextures as T} from "~/lib/tile-processing/tile3d/textures";
 import {FringeFlag} from "~/app/three/projectedRuns";
 import {Materials} from "~/lib/game/tuning";
+import {toHarbourPattern} from "~/app/three/harbourPattern";
 
 // Where the blades of grass stand (#223). The ground is drawn green by the shader in materials.ts; the same noise is
 // worked out here once more, so that the blades grow where the picture under them is green and leave out what is trodden bare
@@ -115,8 +116,9 @@ const Harbour: number[] = [T.QuayConcrete, T.BreakwaterConcrete];
 const JointReach = 0.07;
 
 /** Meters to the nearest joint of the concrete of harbours, where partmoor `concrete` draws it but for a few centimeters */
-export function getJointDistance(x: number, z: number): number {
+export function getJointDistance(patternX: number, patternZ: number): number {
 	const {turn, seamX, seamZ} = Materials.quay;
+	const [x, z] = [toHarbourPattern(patternX), toHarbourPattern(patternZ)];
 	const [c, s] = [Math.cos(turn), Math.sin(turn)];
 	const reach = (along: number, every: number): number => Math.abs(along - Math.round(along / every) * every);
 

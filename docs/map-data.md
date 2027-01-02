@@ -39,6 +39,7 @@
   - **橋面**跟地上的路同一個 shader（`MapMaterials.createDeck`），車道、邊線、黃線、磨損都一樣；人行道高 15 公分。欄杆是矮水泥加看得穿的鐵欄，會插進別條橋面的那段不蓋。引道離地不到 2 公尺的一段是實心的。橋墩避開底下的車道和橋面
   - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
   - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
+  - **有自己模型的橋**（#1356，關渡大橋）：讓位規則和怎麼加在 `docs/engine-three.md`「列車沿線地標」
   - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、車走的吊橋沒有塔和纜繩、倒地飛出去的身體、雙人對戰的對手
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些是 Mapmoor 的 `getFootbridges`（在圖磚 Worker 裡），高度和車道橋同一個 `buildBridgeDecksInSteps`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`
@@ -66,7 +67,7 @@
 - **細高度怎麼套上去**：地面照舊 38 公尺一格，島上比這細的部分當成整地（`Earthworks` 的 `getDetail`），走路、車、畫面都走原本的路。海面的地是 0；海底深度用 `getIslandFloor`（浮潛用）；東岸礁岸外 150 公尺內是水深 2～6 公尺的平台
 - **網頁開著時不能切換有沒有島**：第一塊圖磚之前就要決定（`showIsland`），所以換模式要重新載入
 - **進出**：首頁「放鬆」就是換到 `?mode=relax` 這個網址（`goToIsland`），重新整理、分享連結都還在島上；從島上去玩別的，先把它從網址拿掉再重新載入（`reloadOffIsland`）。載入畫面和分頁標題寫「綠島」（`IslandName`），不寫遊戲名字
-- **出生點和天空**（#1236）：進放鬆模式站在綠島石朗的海邊，不在雲蓮島；雲蓮島照舊在地圖上（`?mode=relax#緯度,經度,…`）。`config.json` 的 `scenery.start`（含進場時鏡頭往下看幾度）和 `scenery.sky`（停住的時刻、雲量）；只在放鬆模式用
+- **出生點和天空**（#1236）：進放鬆模式站在綠島石朗的海邊，不在雲蓮島；雲蓮島照舊在地圖上（`?mode=relax#緯度,經度,…`）。`config.json` 的 `scenery.start`（`pitch` 是第三人稱站定時鏡頭往下看幾度；進場是第一人稱、平視，#1403）和 `scenery.sky`（停住的時刻、雲量）；只在放鬆模式用
 - **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
 - **霧**：`config.json` 的 `looks.scenery`，只有放鬆模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；放鬆模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變

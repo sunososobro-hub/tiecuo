@@ -14,6 +14,7 @@ import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import digTrenches from "~/lib/tile-processing/tile3d/trenches";
+import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -71,7 +72,7 @@ import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittin
 import {isShutter} from "~/lib/tile-processing/tile3d/wallShutters";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
-import markStreetTrees, {getDescribedTrees, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
 type Point = [number, number];
 
@@ -81,7 +82,7 @@ const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
 const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
 /** What of the things that stand about grows */
-const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'rice'];
+const Plants = ['tree', 'shrubbery', 'flowerPot', 'betelPalm', 'banana', 'acacia', 'giantTaro', 'townShrub', 'rice'];
 /** Rivers and streams of tiles around the ones being built: every one is asked for by up to eight others */
 const WaterOfTiles: Map<string, Promise<WaterOnTile & {shore: ShoreOnTile}>> = new Map();
 const MaxWaterOfTiles = 100;
@@ -155,6 +156,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			breakwater: 'quay',
 			// and a material of its own, `BreakwaterConcrete` (#1334)
 			keepBreakwaters: true,
+			// No wedges of bare ground between the quay and the road behind it (mapmoor#152)
+			rules: judged?.rules,
 			map: {...vectorTile, polylines: toGround(vectorTile.polylines)}, scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
 		});
 
@@ -266,7 +269,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			new PartHandler(map.createPowerlines({map: drawn, scale})),
 			// How much of a town a bank is goes by the buildings that are drawn
 			new PartHandler(map.createShoreGround({
-				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers
+				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers,
+				// The sea ends at the walls of its quays: no bank of a river on their concrete (mapmoor#152)
+				coast
 			})),
 			// Open concrete ditches (mapmoor#43)
 			new PartHandler(map.createDitches({lines: drawn.polylines.filter(isDitch), flow, scale, materialNumbers: ShoreNumbers}))
@@ -307,9 +312,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
 
 			if (this.params.streetTrees) {
-				await markStreetTrees(collection.instances, described, {
-					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees
-				});
+				const places = {map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees};
+
+				await markStreetTrees(collection.instances, described, places);
+				markTownShrubs(collection.instances, places);
 			}
 
 			isClearOfRoads = ([px, pz]): boolean => space.gap(px / scale, pz / scale) > 0.3;
@@ -401,11 +407,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.instances = map.clearWeedClumps(collection.instances, (px, pz, reach) => occupied.mayStand('weedClump', px, pz, reach));
 
-		const carriageways = Tile3DFromVectorProvider.getRoads(whole, x, y, zoom, line => !!roadBridges?.isRaised(line));
+		const driven = hooks.ownDecks ? moveOntoDecks(whole, hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), scale) : whole;
+		const carriageways = Tile3DFromVectorProvider.getRoads(driven, x, y, zoom, line => !!roadBridges?.isRaised(line));
 
 		collection.roads = hooks.packRoads?.(carriageways);
 		// The rules of its lanes are those of Taiwan, as the paint is
-		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: whole}, scale}), carriageways, scale) : null;
+		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale}), carriageways, scale) : null;
 
 		if (isTaiwan && hooks.packParking) {
 			const parking = await this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['parking']);

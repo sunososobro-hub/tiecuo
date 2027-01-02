@@ -182,7 +182,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 **大排**（mapmoor#171）：圖上標 `canal`、或寬過 4 公尺的 `ditch`／`drain`，畫成兩側直壁的深溝：沒標寬度的寬 4 公尺，深 1.8、水深 0.5（一種溝一列：`tile3d/trenches.ts` 的 `DitchProfiles`）。水面在圖上畫成面的、`river` 照舊。
 - 從牆邊就是深水：人走不進去，車開進去會熄火，跟畫面看到的一樣（`getWaterMap` 的 `isBelowWall` 加上大排）。小溝照舊踩得到底、車子跨過。
 - 路邊 5 公尺內有大排，靠路那側立 0.7 公尺的矮牆，寬過 3 公尺再加 0.5 公尺護欄（`ChannelBarriers`）；路跨過去的地方不挖，兩側像橋一樣各一道（`isCover`，小溝也一樣：路底下是涵洞，貼著路的只露出路外那一半）。牆撞得到，跟海堤同一份碰撞（`solidWalls.ts`）。做法在 mapmoor `docs/ground.md`「路邊的矮牆」。
-- 改前改後：`docs/shots/mapmoor-171/channel.jpg`。
+- 改前改後：`docs/shots/mapmoor-171/channel.jpg`；烏來山溪不變：`hill.jpg`。
 
 **溝邊、溝蓋、人孔上不長東西**（mapmoor#82、#102）：什麼會擋什麼、各留多少，是 mapmoor 的一張表（`docs/placement.md` 的「占位」）。要在地上放東西，先問 `context.occupied.mayStand(種類, x, z, 伸到多遠)`（`three/OccupiedGround.ts`），不要自己另外寫退開。
 - 草葉、坡面植物和石塊、樹林地被都照自己的實際寬度問；做圖磚時鎮上的雜草叢問同一張表（`clearWeedClumps`）。這裡只留「哪張貼圖是哪種占位」（`tile3d/occupants.ts`）。

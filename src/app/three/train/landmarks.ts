@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import Config from "~/app/Config";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";

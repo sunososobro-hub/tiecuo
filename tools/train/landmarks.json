@@ -43,7 +43,7 @@
 		"花博_市集屋面": {"color": "#b0b9b0"},
 		"花博_市集屋底": {"color": "#c2c6b4"},
 		"花博_玻璃": {"key": "glass", "color": "#8c9ca0"},
-		"花博_金格柵": {"color": "#b0935c"},
+		"花博_金格柵": {"key": "ribbed", "color": "#a98d57"},
 		"花博_記分板": {"color": "#2c7f58"},
 		"橘瓦屋頂": {"key": "orange"},
 		"metal": {"color": "#a9adaf"}
@@ -51,9 +51,9 @@
 	"materials": {
 		"concrete": {"texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4},
 		"glass": {"texture": "facadeGlassDiffuse", "color": "#ffffff", "tile": 4, "tinted": true, "roughness": 0.25},
-		"ribbed": {"texture": "roofMetalDiffuse", "color": "#ffffff", "tile": 4, "tinted": true, "roughness": 0.55},
+		"ribbed": {"texture": "roofMetalDiffuse", "color": "#ffffff", "tile": 10, "tinted": true, "roughness": 0.55},
 		"panel": {"surface": "station_metal_panel", "color": "#ffffff", "tile": 6, "tinted": true},
-		"orange": {"surface": "roof_orange_top", "color": "#ffffff", "tile": 4}
+		"orange": {"surface": "roof_orange_top", "color": "#dccfc4", "tile": 4}
 	},
 	"small": 0.45,
 	"landmarks": [
@@ -78,7 +78,7 @@
 		{"name": "yuanshan_carousel", "files": ["圓山旋轉木馬.txt"], "ground": {"over": 0.4}, "solid": true, "within": 1500, "near": 300},
 		{"name": "taipei_arts_centre", "files": ["臺北表演藝術中心.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "smooth": 30, "within": 4000, "near": 400},
 		{
-			"name": "fine_arts_museum", "files": ["臺北市立美術館.txt"], "leave": ["北美館_地面東", "北美館_地面西", "北美館_館名"],
+			"name": "fine_arts_museum", "files": ["臺北市立美術館.txt"], "leave": ["北美館_地面東", "北美館_地面西", "北美館_館名", "北美館_色票 9"],
 			"ground": {"y": 0.3}, "solid": true, "clear": 2, "within": 2500, "near": 300
 		},
 		{"name": "expo_dome", "files": ["花博爭豔館.txt"], "ground": {"y": 0}, "solid": true, "clear": 2, "within": 2500, "near": 300},

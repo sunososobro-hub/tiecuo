@@ -137,6 +137,10 @@ def main(ref, out, any_commit):
     def look_of(picture):
         return next((rules['pictures'][k] for k in sorted(rules['pictures'], key=len, reverse=True) if picture.startswith(k)), None)
 
+    def swatch_of(look, uv):
+        n = look['across']
+        return int(uv[0] * n) + n * int((1 - uv[1]) * n)
+
     unknown, listed, report = {}, [], {}
     os.makedirs(out, exist_ok=True)
     for old in os.listdir(out):
@@ -152,7 +156,10 @@ def main(ref, out, any_commit):
             for kind, data in objects[source]:
                 _, vertices_of, file_at, uv_at = kinds[kind]
                 picture = os.path.splitext(os.path.basename(data[file_at] or ''))[0]
-                if picture in leave:
+                # a color of a palette alone: its name and the place of it
+                look = look_of(picture) or {}
+                swatch = swatch_of(look, data[uv_at:uv_at + 2]) if 'swatches' in look else None
+                if picture in leave or f'{picture} {swatch}' in leave:
                     continue
                 v = np.asarray(vertices_of(data), dtype=float)[:, :3]
                 if not len(v) or len(v) % 3 or not np.isfinite(v).all():
@@ -207,8 +214,7 @@ def main(ref, out, any_commit):
                 look = {'color': PLAIN}
             color = look.get('color', '#ffffff')
             if 'swatches' in look:
-                n = look['across']
-                color = look['swatches'][int(uv[0] * n) + n * int((1 - uv[1]) * n)]
+                color = look['swatches'][swatch_of(look, uv)]
             sizes = sorted(data[7:10] if kind == 'building' else [data[7] * 2, data[7] * 2, data[8]] if kind == 'cylinder' else np.ptp(v, axis=0))
             if 'card' in look and kind == 'building' and min(data[7:9]) <= CARD:
                 # from the box as it lies in itself to where it stands

@@ -53,14 +53,17 @@ function getDistance(x: number, z: number, corners: number[][]): number {
 }
 
 /** Whether a place lies in one of the triangles */
-export function isInTriangles(triangles: Float32Array, x: number, z: number): boolean {
+export const isInTriangles = (triangles: Float32Array, x: number, z: number): boolean => findTriangle(triangles, x, z) >= 0;
+
+/** Which of the triangles a place lies in, -1 for none */
+export function findTriangle(triangles: Float32Array, x: number, z: number): number {
 	for (let i = 0; i < triangles.length; i += 6) {
 		const corners = [0, 2, 4].map(k => [triangles[i + k], triangles[i + k + 1]]);
 
 		if (getDistance(x, z, corners) === 0) {
-			return true;
+			return i / 6;
 		}
 	}
 
-	return false;
+	return -1;
 }

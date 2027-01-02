@@ -46,8 +46,9 @@ const GenericModels: Tile3DInstanceType[] = [
 	'streetLamp', 'transformerBox', 'mailboxPair', 'trafficCone', 'trafficLight', 'steelFloorNet', 'steelFloorSlab', 'steelFloorFrame', 'steelTop', 'siteFence'
 ];
 
-/** Darker towards the water. In the palette a face between two of its colors runs over all that lies between them there: black and red spots (#1375) */
-const SmoothColors: Tile3DInstanceType[] = ['tetrapod'];
+/** Darker towards the water. In the palette a face between two of its colors runs over all that lies between them there: black and red spots (#1375).
+ * The plain poles are dirty at the foot and under the arm */
+const SmoothColors: Tile3DInstanceType[] = ['tetrapod', 'plainPole', 'plainPoleTransformer'];
 
 export default class SceneSystem extends System {
 	public scene: Object3D;

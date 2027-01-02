@@ -5,7 +5,7 @@ import type VectorFeatureCollection from "~/lib/tile-processing/vector/features/
 import getMapmoor from "~/lib/mapmoor";
 import MathUtils from "~/lib/math/MathUtils";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
-import * as kinds from "~/resources/townKinds.json";
+import * as townKinds from "~/resources/townKinds.json";
 
 // Roads through villages (mapmoor#162): no sidewalks, red lines and drains, plain poles, and upright walls where a hill is held. The rules are in
 // mapmoor (`docs/geometry.md`); here are the numbers of this game and what kind of district a place is in
@@ -20,6 +20,7 @@ export interface VillageRoadRules {
 
 /** The letters of townKinds.json (tools/town-kinds.mjs): 區, 市, 鎮, 鄉 */
 const Kinds: Record<string, string> = {d: 'district', c: 'city', t: 'town', s: 'township'};
+const kinds = {...townKinds};
 let rows: string[] = null;
 
 /** One letter for each square of a row, from the west: "3s2." is "sss.." */

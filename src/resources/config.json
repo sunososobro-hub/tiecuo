@@ -269,6 +269,14 @@
 				"scrub": {"roots": 0}
 			},
 			"phone": {"fade": [0.01, 0.06], "leafSize": 0.13, "leaves": 0.9}
+		},
+		"concrete": {
+			"on": true,
+			"all": {"gap": 0, "chip": 0, "step": 0, "corner": 0, "crack": 0, "seamCracks": 0, "seamGaps": 0, "seamEvery": [1000, 1000], "seamColor": [1, 1, 1]},
+			"looks": {"yard": {}},
+			"ditch": {},
+			"quay": {},
+			"phone": {"fade": [0.01, 0.04]}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

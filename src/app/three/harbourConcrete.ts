@@ -71,11 +71,12 @@ function readPictures(
  * Lying concrete. May stand inside an If(), as long as the derivatives of `place` are made outside. wetness: `view.wetness`, as on the roads
  * @param isSea on top of a sea wall
  * @param tone what the place makes of its color (#1395)
- * @param near the sun, where it is also to be drawn close by. Not on phones: a pixel there would read the pictures up to five times more
+ * @param near the sun, where it is also to be drawn close by. Not all of that on phones: a pixel there would read the pictures up to five times more
+ * @param grains what a phone draws there instead (#1464): the look of `concreteClose` that `closeGround.concrete.quay` says
  */
 export function getHarbourFloor(
 	pictures: Pictures, ground: GroundPlace, isBreakwater: any, wetness: any, plain: PlainPicture,
-	{isSea = false, near = null, tone = null}: {isSea?: any; near?: {sun: any; sunlit: any}; tone?: ToneNodes} = {}
+	{isSea = false, near = null, tone = null, grains = null}: {isSea?: any; near?: {sun: any; sunlit: any}; tone?: ToneNodes; grains?: object} = {}
 ): Concrete {
 	const {quay, breakwater, seaWall} = MaterialScale;
 	const phone = isPhone();
@@ -90,7 +91,8 @@ export function getHarbourFloor(
 	}, {
 		...joints, grain: quay.grain, bare: quay.bare.mul(only(breakwater.bare)).min(1), gapDepth: quay.gapDepth, chip: quay.chip, step: quay.step,
 		corner: quay.corner, cornerDrop: quay.cornerDrop, crack: quay.crack
-	}) : null;
+		// the floor of a phone draws no joints, so there is nothing to tell both the same about
+	}) : near && grains ? kit().concreteClose({...ground, grit: getGrit()}, grains) : null;
 	const place = close ? {...ground, at: close.at} : ground;
 	const picture = readPictures(pictures, place, plain);
 	const {color, roughness, slope, water} = kit().concreteFloor({at: place.at, pixel: place.pixel, wetness, ...(close && {close})}, {

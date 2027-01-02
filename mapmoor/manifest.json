@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "d9b51a60633cc0f9",
+  "build": "f27f931d74b43b14",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -181,9 +181,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 685823,
-      "gzip": 245825,
-      "sha256": "8e7bd27f1bac4741039f626aeb4e448915658c5ed6da115f1b4adb25aa5f2e38"
+      "bytes": 686589,
+      "gzip": 246142,
+      "sha256": "aa4fa4fb1acd8b66676841a4b7d98d08e6ee554a96193603380157086c0f80f6"
     },
     "loader.js": {
       "bytes": 8946,
@@ -216,9 +216,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 21421,
-      "gzip": 6921,
-      "sha256": "bcc5b83de2e4edffc790774b9ff49d5fb3bb9ef6a9f687e906e5594c18dacd88"
+      "bytes": 21932,
+      "gzip": 7061,
+      "sha256": "59260ed9036e8c1e0d2ec16063e2a61756b237b8bcff31095403680645a0baf0"
     },
     "bridges.d.ts": {
       "bytes": 9814,

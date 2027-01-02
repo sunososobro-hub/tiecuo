@@ -232,14 +232,19 @@ export declare function digDitches(options: {
 	 * left out. The narrower end at the deeper. Left out: all are alike
 	 */
 	profiles?: Readonly<Record<string, Partial<DitchSizes>>> | null;
+	/**
+	 * Ways that lie on the ground (#171): a ditch goes on below them and is not open there, with a wall and a rim on either side as at a culvert, and
+	 * one that runs half under a way is narrower. Left out: the ditch goes on, and its rim comes out of the road
+	 */
+	covers?: VectorPolyline[];
 }): DugDitches;
 
 /** Meters, if nothing else is said */
 export interface RoadBarrierRules {
 	/** A way needs one where the edge of its roadway is no further from the drop */
 	beside: number;
-	/** From the edge of the drop to the middle of the wall: negative is out on the land */
-	inset: number;
+	/** From the edge of the drop out to the middle of the wall */
+	outset: number;
 	wallHeight: number;
 	wallWidth: number;
 	/** Railings on top of it, so high, where the drop is at least `railFrom` wide. 0 for none */
@@ -248,6 +253,8 @@ export interface RoadBarrierRules {
 	railMaterial: 'metal' | 'chainLink' | 'wood' | 'concrete';
 	/** A shorter piece is not built, and a shorter gap between two is closed */
 	leastPiece: number;
+	/** So much land belongs to the edge of the drop: no nearer to a way than this does it begin (`rim` of `digDitches`) */
+	rim: number;
 	/** How walls are cut open where a way goes through */
 	gaps?: Partial<BarrierGapRules>;
 }
@@ -259,12 +266,13 @@ export interface RoadBarriers {
 	faces: Float32Array;
 }
 /**
- * Low walls, and railings on them, between a road and a drop beside it (#171): a channel, or whatever has such a line. Only where a road runs along, and
- * open where a way goes over
+ * Low walls, and railings on them, between a road and a drop beside it (#171): a channel, or whatever has such a line. Only where a road runs along.
+ * `covers`: as of `digDitches`. Where a road goes over, the walls stand on both sides of it, as on a bridge
  */
 export declare function createRoadBarriers(options: {
 	drops: VectorPolyline[];
 	map: {polylines: VectorPolyline[]; bridges?: VectorPolyline[]};
+	covers?: VectorPolyline[];
 	scale: number;
 	rules?: Partial<RoadBarrierRules>;
 }): RoadBarriers;

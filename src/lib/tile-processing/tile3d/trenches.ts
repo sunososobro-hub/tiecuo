@@ -17,18 +17,23 @@ export const TrenchDepth = 0.75;
  */
 export const DitchProfiles: Parameters<ReturnType<typeof getMapmoor>['digDitches']>[0]['profiles'] = {
 	ditch: {depth: TrenchDepth},
-	channel: {depth: 1.8, waterDepth: 0.5, rim: 0.35, lip: 0.08, pipe: 0.6}
+	channel: {depth: 1.8, waterDepth: 0.5, rim: 0.35, pipe: 0.6}
 };
 /** The wall between a road and a channel beside it, and the railings on that where it is a wide one. Meters */
 export const ChannelBarriers: Parameters<ReturnType<typeof getMapmoor>['createRoadBarriers']>[0]['rules'] = {
-	beside: 5, wallHeight: 0.7, wallWidth: 0.25, railHeight: 0.5, railFrom: 3
+	beside: 5, wallHeight: 0.7, wallWidth: 0.25, railHeight: 0.5, railFrom: 3, rim: 0.35
 };
 /** `getShoreMarks` of mapmoor: the V of the water in a trench, and of its concrete, which is less by a quarter of its depth. The shaders are made before the map code comes: trenches.test.ts */
 export const TrenchFlag = 3;
 export const TrenchMark = -64;
 
+/** What lies over a ditch where both meet, on the ground: there it goes on in a pipe */
+export const isCover = ({descriptor: {type, pathType}}: VectorPolyline): boolean => type === 'path' && pathType !== 'runway';
+
+/** @param covers see `isCover` */
 export default function digTrenches(
-	collection: Tile3DFeatureCollection, ditches: VectorPolyline[], others: VectorPolyline[], flow: WaterFlow, earthworks: Earthworks, scale: number
+	collection: Tile3DFeatureCollection, ditches: VectorPolyline[], others: VectorPolyline[], flow: WaterFlow, earthworks: Earthworks, scale: number,
+	covers: VectorPolyline[] = []
 ): void {
 	if (ditches.length === 0) {
 		return;
@@ -36,7 +41,7 @@ export default function digTrenches(
 
 	const {digDitches, useEarthworks} = getMapmoor();
 	const {ground, concrete, opening, depths, cutGround} = useEarthworks(earthworks, () => digDitches({
-		lines: <Parameters<typeof digDitches>[0]['lines']>ditches, others: <Parameters<typeof digDitches>[0]['lines']>others, flow, scale, profiles: DitchProfiles,
+		lines: <Parameters<typeof digDitches>[0]['lines']>ditches, others: <Parameters<typeof digDitches>[0]['lines']>others, covers: <Parameters<typeof digDitches>[0]['lines']>covers, flow, scale, profiles: DitchProfiles,
 		materialNumbers: ShoreNumbers
 	}));
 

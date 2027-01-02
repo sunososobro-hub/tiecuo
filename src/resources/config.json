@@ -320,7 +320,7 @@
 	"mappedCrossings": {"mapped": true, "rules": {}},
 	"mappedTemples": {"mapped": true, "rules": {}},
 	"mappedParks": {"mapped": true, "rules": {}},
-	"woods": {"filled": true, "types": true,
+	"woods": {"filled": true, "types": true, "depthFirst": true,
 		"stands": {
 			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
 			"cedar": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},

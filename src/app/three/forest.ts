@@ -12,6 +12,7 @@ import loadPlants, {loadLateTrees} from "~/app/three/forestPlants";
 import {createForestMix, LateTrees} from "~/app/three/forestKinds";
 import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
+import throwShadows from "~/app/three/throwShadows";
 import getMapmoor from "~/lib/mapmoor";
 import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getRockShare} from "~/app/three/rock";
@@ -31,6 +32,8 @@ const LargestUndergrowth = 1.35;
 /** The flat trees on the hills beyond (#1207): how far they go, meters, and how many there may be */
 const Distant = {to: 1600, most: 16000};
 const PhoneDistant = {to: 1000, most: 6000};
+/** The second look at a leaf may be off by so many steps of the depth: a tenth of a millimeter at 10 m */
+const DepthLift = 256;
 /** Share of rock in the ground from which on no tree stands there */
 const MostRock = 0.4;
 /** To both sides of a place, for how steep a hill is. Meters */
@@ -150,11 +153,16 @@ export default function createForest(context: ThreeContext): ThreePart {
 					(getTile((x0 + x1) / 2, (z0 + z1) / 2)?.localId ?? -1) + 2 + heights.cutVersion
 				)
 			},
+			apart: context.hasParts,
+			// Leaves lie several deep: their light is worked out for the nearest alone (#1493). A phone would rather not have all the corners twice.
+			// ?depthfirst=0 to compare
+			depthFirst: config.woods.depthFirst && context.hasParts && !phone && new URLSearchParams(location.search).get('depthfirst') !== '0',
+			depthLift: DepthLift,
 			...turn.options
 		});
 
 		// The shaders are made on the side, and the first picture with the woods does not wait for them
-		for (const mesh of [made.near, made.far, made.distant].filter(Boolean)) {
+		for (const mesh of made.object.children) {
 			mesh.visible = true;
 			mesh.geometry.instanceCount = 1;
 		}
@@ -185,26 +193,16 @@ export default function createForest(context: ThreeContext): ThreePart {
 		groups.forEach(limitShadows);
 	};
 
-	/** Each shadow map draws only the trees that stand within it: the plants are sorted by distance */
-	const limitShadows = ({near, far, within}: ForestGroup): void => {
-		for (const [mesh, key] of [[near, 'near'], [far, 'far']] as [any, 'near' | 'far'][]) {
-			let all = 0;
+	/** Each shadow map draws only the trees that stand within it */
+	const limitShadows = (group: ForestGroup): void => throwShadows(group, (kind, shadowCamera) => {
+		const {lights, breaks, maxFar} = context.shadows;
+		const map = lights.findIndex(({shadow}: any) => shadow.camera === shadowCamera);
+		const [from, to] = [map > 0 ? breaks[map - 1] * maxFar : 0, (breaks[map] ?? 1) * maxFar + ShadowLength];
+		// What has branches stands close to the camera, and no tree farther than the last
+		const isEmpty = from > (kind === 'near' ? CrownsFrom[1] / 4 : CrownsFrom[1]);
 
-			mesh.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
-				const {lights, breaks, maxFar} = context.shadows;
-				const map = lights.findIndex(({shadow}: any) => shadow.camera === shadowCamera);
-				const [from, to] = [map > 0 ? breaks[map - 1] * maxFar : 0, (breaks[map] ?? 1) * maxFar + ShadowLength];
-				// What has branches stands close to the camera, and no tree farther than the last
-				const isEmpty = from > (key === 'near' ? CrownsFrom[1] / 4 : CrownsFrom[1]);
-
-				all = mesh.geometry.instanceCount;
-				mesh.geometry.instanceCount = isEmpty ? 0 : Math.min(all, within(to * 1.2)[key]);
-			};
-			mesh.onAfterShadow = (): void => {
-				mesh.geometry.instanceCount = all;
-			};
-		}
-	};
+		return isEmpty ? 0 : to * 1.2;
+	});
 
 	const tryToStart = (): void => {
 		start().catch(error => {

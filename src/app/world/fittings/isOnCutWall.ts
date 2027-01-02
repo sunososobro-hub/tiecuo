@@ -1,6 +1,6 @@
 import type {Vertex} from "~/app/world/interiors/openBuilding";
 import {FittingKind, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
-import {BalconySize} from "~/lib/tile-processing/tile3d/wallAddons";
+import {BalconySize, PipeHeight} from "~/lib/tile-processing/tile3d/wallAddons";
 
 interface Hung {
 	kind: FittingKind;
@@ -18,12 +18,16 @@ const Inset = 0.96;
 const OffWall = 0.08;
 
 /** To each side, and from which height to which over its place, meters */
-function getReach(kind: FittingKind): [half: number, bottom: number, top: number] {
+export function getReach(kind: FittingKind): [half: number, bottom: number, top: number] {
 	if (kind.startsWith('window')) {
 		const [width, height] = WindowSizes[kind.replace('Caged', '') as keyof typeof WindowSizes];
 
 		// A cage is wider, and hangs a little lower
 		return kind.endsWith('Caged') ? [width / 2 + 0.18, -0.14, height + 0.1] : [width / 2, 0, height];
+	}
+
+	if (kind === 'pipe') {
+		return [0.3, 0, PipeHeight];
 	}
 
 	return kind === 'balcony' ? [BalconySize.half, BalconySize.bottom, BalconySize.top] : [0.52, -0.36, 0.56];

@@ -21,7 +21,7 @@ export interface CloseState {
 	slope: any;
 	view: {harbourOffset: any; wetness: any; sun: any; sunlit: any};
 	/** How much something else hides it: snow, paving, a wood. From 0.6 on nothing of it is left, and nothing is worked out */
-	getCover?(): any;
+	getCover(): any;
 	/** How much grows there, how hard it has been trodden on for years, and what feet pressed just now */
 	grass?: any;
 	trodden?: any;
@@ -49,6 +49,9 @@ const SunShare = 0.75;
 /** Half a strip without any of it where the pattern starts again, every 7,920 m: no line to see. Meters */
 const SeamHalf = 1.5;
 const SeamSoft = 2;
+
+/** Between blades this close together nobody sees the ground: nothing is worked out for it */
+const Lawn = [0.5, 0.85];
 
 const Recipes: Record<CloseRecipe, (place: any, look: object) => any> = {
 	soil: (place, look) => Partmoor.soilNodes(TSL, Partmoor.groundNodes(TSL)).soilClose(place, look)
@@ -129,7 +132,7 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 		}));
 		const names = [...new Set(grounds.flatMap(({look}) => Object.keys(look)))];
 		const isHere = id ? grounds.map(({is}) => is).reduce((a, b) => a.or(b)) : null;
-		const hidden = (getCover ? getCover().max(spot.seam) : spot.seam).toVar();
+		const hidden = getCover().max(spot.seam).toVar();
 		const near = Recipes[recipe]({
 			at: spot.at, dx: spot.dx, dy: spot.dy, pixel: spot.pixel, grit: getGrit(), view: toEye, sun: toSun, wetness: view.wetness,
 			cover: isHere ? select(isHere, hidden, 1) : hidden, ...(grass && {grass}), ...(pressed && {pressed})
@@ -162,7 +165,10 @@ export function getCloseLand(
 	}
 
 	const grown = Partmoor.groundSoilCover(TSL, {ground}, profile, noises);
-	const close = getCloseGround(null, ground, {...state, grass: grown.cover, trodden: grown.trodden});
+	const close = getCloseGround(null, ground, {
+		...state, grass: grown.cover, trodden: grown.trodden,
+		getCover: () => state.getCover().max(smoothstep(Lawn[0], Lawn[1], grown.cover))
+	});
 
 	return {close, input: {ground: {...ground, at: ground.at.add(close.shift).toVar()}, grown}};
 }

@@ -49,6 +49,7 @@
 ## 怎麼載入
 - `src/app/world/worker/mapmoorLoad.ts`：圖磚工人（Worker）一開好就載入。程式只下載一次，同一份文字交給每個 Worker，全部一致才開始做圖磚；開局後不換版。
 - 順序：mapmoor `versions.json` 的 `tiecuo`（沒有就 `default`）→ 清單讀不到或沒指定，用 `MapmoorPin` → 都不行，用 `mapmoor/` 裡同一版的副本。清單最多等 3 秒，線上整體最多 8 秒。
+- 慢不等於壞（#1498）：背景執行緒還沒回答就一直等（`waitForWorkers`）；真的出錯（程式壞掉、版本不對）才算失敗，重開背景執行緒再照同樣順序試。等太久跳一句話和「重新整理」，地圖到了自己收掉；重試用完蓋一層提示。秒數和重試間隔在 `config.json` 的 `mapCode`。
 - 地圖程式怎麼跟遊戲分開、遊戲怎麼掛東西上去，看 `docs/map-boundary.md`。
 - 遊戲程式從 `src/lib/mapmoor.ts` 的 `getMapmoor()` 呼叫。多用一個函式就加進 `MapmoorNeeds`，沒加的型別不給呼叫；線上版缺任何一個，整局用副本。
 - 除錯：`?mapmoor=local` 強制用副本；主控台 `Mapmoor source:` 或 `window.mapmoorSource` 看這次用的 commit 或 `local`。

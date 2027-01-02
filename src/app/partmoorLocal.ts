@@ -33,6 +33,7 @@ import '../../partmoor/random.js';
 import '../../partmoor/actions/sit.js';
 import '../../partmoor/engine/engine.js';
 import '../../partmoor/look/bodylight.js';
+import '../../partmoor/look/concrete.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
 import '../../partmoor/sea/seawaves.js';

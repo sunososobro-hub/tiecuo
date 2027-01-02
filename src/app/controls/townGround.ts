@@ -6,6 +6,8 @@ import {Area, getFloor, getWalls} from "~/lib/scenery/town";
 const Reach = 3.5;
 /** The planks along the cliffs stand this high, and whoever stepped off them finds no other way up there. Meters */
 const WayReach = 20;
+/** Who walks on the mountain is not drawn into the cave below. Meters */
+const UnderReach = 2.2;
 
 /** The floors and walls of an area of the town (#1194) for the walking person. Their heights are above the sea, whatever the ground does */
 export default function addTownGround(collision: WalkCollision, area: Area, tileSize: number): void {
@@ -20,8 +22,8 @@ export default function addTownGround(collision: WalkCollision, area: Area, tile
 		return floor === null ? null : floor * IslandRise;
 	};
 
-	getHeight.reach = area.ways ? WayReach : Reach;
-	collision.floors.push(getHeight);
+	getHeight.reach = area.under ? UnderReach : area.ways ? WayReach : Reach;
+	(area.under ? collision.beds : collision.floors).push(getHeight);
 	// they are looked for as those of a tile are, from its corner on
 	collision.solids.push({
 		position: {x: center.x - half, z: center.z - half},

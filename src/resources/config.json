@@ -421,6 +421,7 @@
 		"grandma": "styles/taiwan/realistic/characters/people/grandma_v3.glb",
 		"worker": "styles/taiwan/realistic/characters/people/worker_v3.glb",
 		"shopkeeper": "styles/taiwan/realistic/characters/people/shopkeeper_v3.glb",
+		"monk_robe": "styles/taiwan/realistic/characters/outfits/monk_robe.glb",
 		"raincoat_rider": "styles/taiwan/realistic/characters/outfits/raincoat_rider.glb",
 		"people_clips": "styles/modern/realistic/characters/people_clips.glb",
 		"people_moves": "styles/modern/realistic/characters/people_moves.glb",
@@ -861,6 +862,8 @@
 	},
 	"assets": {
 		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
+		"templeCoins": {"file": "base/sfx/fight/bowl_clatter.wav", "zh": "島上投幣、補財庫的叮噹聲", "group": "音效", "sub": "環境"},
+		"templeWater": {"file": "base/voice/wallman_young/pour_water.mp3", "zh": "島上舀水、餵魚的水聲", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},

@@ -191,7 +191,7 @@
 				"alley": {"holes": 0.06},
 				"yard": {"holes": 0.03}
 			},
-			"phone": {"fade": [0.014, 0.045], "crackWidth": 0.012, "crackDepth": 0.025, "sink": 0.016, "crackColor": [0.2, 0.19, 0.18]}
+			"phone": {"fade": [0.014, 0.045], "crackWidth": 0.0065, "crackDepth": 0.016, "crackColor": [0.28, 0.27, 0.26]}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

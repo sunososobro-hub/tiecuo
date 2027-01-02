@@ -82,9 +82,6 @@ interface Recipe {
 	isOfRoads?: boolean;
 }
 
-/** How much lower than the rest of a lane its tracks count for the rain: as `getRoad` has it */
-const TrackLow = [0.15, 0.5];
-
 const Recipes: Record<CloseRecipe, Recipe> = {
 	soil: {
 		draw: (place, look) => Partmoor.soilNodes(TSL, Partmoor.groundNodes(TSL)).soilClose(place, look),
@@ -92,9 +89,10 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	},
 	asphalt: {
 		isOfRoads: true,
+		// Not told that the tracks are lower: the rain that stands in them is drawn by `getRoad`, here it fills the cracks and holes
 		draw: (place, look: any, {road, hasLanes, laneMeters, seed, track, tired, holes, mend}) =>
 			Partmoor.asphaltNodes(TSL, Partmoor.groundNodes(TSL)).asphaltClose({
-				...place, road: select(hasLanes, road, place.at).toVar(), seed, track, tired, low: track.mul(TrackLow[1]).add(TrackLow[0]), ...(look.quality === 'high' && {mend})
+				...place, road: select(hasLanes, road, place.at).toVar(), seed, track, tired, ...(look.quality === 'high' && {mend})
 			}, {...look, lane: laneMeters, holes: look.holes === 0 ? 0 : holes.mul(look.holes)}),
 		getUsual: () => Partmoor.ASPHALT as ReturnType<Recipe['getUsual']>
 	}

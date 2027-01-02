@@ -20,6 +20,7 @@ import devTools from "~/app/ui/devTools";
 import DebugPanel from "~/app/ui/components/DebugPanel";
 import {isDebugMode} from "~/app/debug";
 import {isHudHidden} from "~/app/firstVersion";
+import {isStoryMode} from "~/app/storyMode";
 
 const MainScreen: React.FC = () => {
 	const atoms = useContext(AtomsContext);
@@ -56,7 +57,7 @@ const MainScreen: React.FC = () => {
 
 	return (
 		<div className={containerClassNames}>
-			{!isHudHidden && <SearchPanel/>}
+			{!isHudHidden && !isStoryMode && <SearchPanel/>}
 			<NavPanel
 				setActiveModalWindow={setActiveModalWindow}
 				activeModalWindow={activeModalWindow}

@@ -10,3 +10,6 @@ export const isStoryMode: boolean = typeof location !== 'undefined' && wantsStor
 if (isStoryMode) {
 	setOwnTuning(getStoryTuning(getSurvival()));
 }
+
+/** 「重新開始劇本」 of the menu (#1148); PeopleSystem says how */
+export const storyRestart: {run: (() => void) | null} = {run: null};

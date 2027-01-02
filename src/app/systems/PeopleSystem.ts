@@ -31,7 +31,8 @@ import {
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
-import {KeptRide, keepRide} from "../../lib/game/ownRide";
+import {getRideKey, KeptRide, keepRide} from "../../lib/game/ownRide";
+import {OthersKey} from "../../lib/game/slots";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
@@ -83,7 +84,7 @@ import {
 import {createTrigger, getClimb, letGo, pull, scatter, stepTrigger} from "../../lib/game/autofire";
 import {getAimClimb, getAimSpread, getBreathSway, Stance, stepAim} from "../../lib/game/aim";
 import {holdOnlyGuns, nextOnlyGun, OnlyGuns as FirstGuns} from "../../lib/game/onlyGun";
-import {isStoryMode} from "../storyMode";
+import {isStoryMode, storyRestart} from "../storyMode";
 import SurvivalGame from "../world/story/survival/SurvivalGame";
 import {goRound, pushOutOf} from "../../lib/game/story/jam";
 import {isWayOpen} from "../world/interiors/doors";
@@ -485,6 +486,10 @@ export default class PeopleSystem extends System {
 			}
 		});
 		window.addEventListener('pagehide', () => this.save());
+
+		if (isStoryMode) {
+			storyRestart.run = (): void => this.restartStory();
+		}
 		// kept before the home page comes back over the game (#560)
 		Menu.listen(() => {
 			if (Menu.paused) {
@@ -1316,6 +1321,15 @@ export default class PeopleSystem extends System {
 		getGameStorage().removeItem(SaveKey);
 		playZombieNext();
 		location.reload();
+	}
+
+	/** The survival story from day 0 again: its kept games go (#1148) */
+	private restartStory(): void {
+		const storage = getGameStorage();
+
+		storage.removeItem(OthersKey);
+		storage.removeItem(getRideKey('zombie'));
+		this.playAgain();
 	}
 
 	private updateVoices(x: number, z: number, scale: number, seconds: number): void {

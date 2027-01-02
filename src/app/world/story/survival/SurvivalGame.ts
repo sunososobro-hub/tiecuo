@@ -17,6 +17,8 @@ import {
 import type {Health} from "../../../../lib/game/health";
 import {isDead, Survivor} from "../../../../lib/game/hunger";
 import {dayToTime, getStoryTuning, resumeTime, storyClock, timeToDay} from "../../../../lib/game/story/clock";
+import weather from "../../weather/Weather";
+import {getSky} from "../../../../lib/game/story/sky";
 import {advanceStory, createStory, getDay, getDaySeconds, getEvents, getLightShare, getStage, isDark, Story} from "../../../../lib/game/story/progress";
 import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
@@ -172,6 +174,9 @@ export default class SurvivalGame {
 	private readonly met: Map<string, number> = new Map();
 	private heard: number = 0;
 	private step: number = -1;
+	/** The day the weather on the screen is counted from, and the seconds of the game's clock now */
+	private sky: number | null = null;
+	private seconds: number = 0;
 	/** The day asked for has not been reached yet (?debug) */
 	private toJump: boolean = false;
 	/** What goes on where the player lives */
@@ -381,6 +386,7 @@ export default class SurvivalGame {
 	public update(time: number, isOnFoot: boolean, {x, z, scale, survivor, stash}: Pick<Here, 'x' | 'z' | 'scale' | 'survivor' | 'stash'>): void {
 		advanceStory(this.scenario, this.progress, timeToDay(this.scenario, time));
 		this.phone.show(isOnFoot);
+		this.turnSky(time);
 
 		if (this.toJump) {
 			this.toJump = false;
@@ -409,6 +415,18 @@ export default class SurvivalGame {
 			}
 
 			this.ring();
+		}
+	}
+
+	/** Blue sky at first, later grey with rain now and then (`weather` of outbreak.json). `?weather=` goes before it */
+	private turnSky(time: number): void {
+		this.seconds = time;
+
+		const {plan, since} = getSky(this.scenario.outbreak.weather, getDay(this.progress));
+
+		if (this.sky !== since && !weather.isAsked) {
+			this.sky = since;
+			weather.share(plan, this.progress.seed, () => this.seconds - dayToTime(this.scenario, since));
 		}
 	}
 

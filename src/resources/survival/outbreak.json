@@ -1,6 +1,6 @@
 {
 	"start": {"name": "桃園機場", "lat": 25.08, "lon": 121.23},
-	"home": {"name": "關渡平原", "lat": 25.117100, "lon": 121.492738, "facing": 17, "lot": 3, "yard": 9, "drive": 16, "from": [90, 303], "car": {"out": 3, "right": -6},
+	"home": {"name": "關渡平原", "lat": 25.121423, "lon": 121.489000, "facing": 4, "lot": 3, "yard": 9, "drive": 16, "from": [77, 290], "car": {"out": 3, "right": -6},
 		"trees": {"count": 18, "reach": 28, "gap": 4.5, "height": [7, 12]}, "quiet": {"reach": 400, "share": 0.15}},
 	"time": {"lightSeconds": 600, "darkSeconds": 240},
 	"people": 23197511,
@@ -60,6 +60,7 @@
 		"looters": {"share": 0.7, "people": 2},
 		"sounds": {"passEvery": 9, "hornEvery": 11, "dogEvery": 9}
 	},
+	"weather": {"from": 3, "plan": [["cloudy", 150], ["drizzle", 60], ["cloudy", 200], ["rain", 90]]},
 	"trunk": {"size": 24},
 	"sleep": {"until": 5.5, "pace": 30, "knockWakes": true, "needs": 0.1},
 	"guide": {

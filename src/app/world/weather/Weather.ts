@@ -25,6 +25,11 @@ export class Weather {
 		return this.asked ?? WeatherRules.plan;
 	}
 
+	/** The address asks for a weather of its own */
+	public get isAsked(): boolean {
+		return this.asked !== null;
+	}
+
 	/** Always the same numbers for all who draw in one frame */
 	public get state(): PartmoorWeather {
 		return this.made.state;

@@ -39,6 +39,8 @@ export default interface Tile3DFeatureCollection {
 	sea?: Uint8Array;
 	/** See `solidWalls.ts` */
 	seaWalls?: Float32Array;
+	/** On top of the walls beside roads (mapmoor#162), see `app/controls/ledges.ts` */
+	ledges?: Float32Array;
 	/** Where one stands on the outdoor stairs, see mapmoor's `createStairs`. Null without any */
 	stairs?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */

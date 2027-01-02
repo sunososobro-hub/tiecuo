@@ -11,6 +11,7 @@ import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import getStairRules from "~/app/world/stairRules";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
+import getVillageRoadRules from "~/app/world/villageRoadRules";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -165,6 +166,7 @@ export default class TileLoadingSystem extends System {
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
+			villageRoads: getVillageRoadRules(location.search),
 			stairs: getStairRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),

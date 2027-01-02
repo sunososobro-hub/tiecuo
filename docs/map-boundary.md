@@ -12,6 +12,7 @@
 | `packParking` | 停車場的格子在哪、朝哪（`docs/traffic.md`「停車場」） | 圖磚的 `parking` |
 | `flagBuilding` | 沒人住的建物 | `extruded.flagBuffer` |
 | `isTaken` | 有自己模型的地標，地圖的建物讓位 | 那些建物不做 |
+| `ownDecks` | 遊戲自己帶橋面的路，車道搬到橋面上（#1356） | `roads`、`lanes` |
 
 - 要新的一種：在 `hooks.ts` 加一個不帶遊戲名詞的掛接點，不要引用遊戲。掛接點跑在 Worker，沒有頁面，也拿不到遊戲狀態。
 - 地形：高度檔網址、自製島疊上去的函式、要不要留全尺寸高度，都由 `TerrainSystem` 傳給 `src/app/terrain`。抓取和解碼是 mapmoor 的（mapmoor#6）。`islandLand.ts` 是這款遊戲的島：用 mapmoor 通用的「外加一塊地」（`createExtraLand`），島的數字留在 Tin。

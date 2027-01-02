@@ -39,6 +39,7 @@
   - **橋面**跟地上的路同一個 shader（`MapMaterials.createDeck`），車道、邊線、黃線、磨損都一樣；人行道高 15 公分。欄杆是矮水泥加看得穿的鐵欄，會插進別條橋面的那段不蓋。引道離地不到 2 公尺的一段是實心的。橋墩避開底下的車道和橋面
   - **遠近**：橋面跟著圖磚全部畫，橋墩、橋底只畫鏡頭 1500 公尺內，欄杆（三角形最多）只畫 600 公尺內。重算分成小步放進 `context.work`，算好一次換上（大台北 169 格、158 公里橋面，拆成 400 多步）
   - **車流**：`TileRoad.isBridge` 帶到 `RoadLine.isBridge`，車和機車照橋面高度放；橋上和橋下互不擋路、互不藏車，搶得到的只有同一層的車。玩家開的車、路人和殭屍沿引道上橋（`WalkCollision.followDeck`）
+  - **有自己模型的橋**（#1356，關渡大橋）：讓位規則和怎麼加在 `docs/engine-three.md`「列車沿線地標」
   - 還沒做：鐵路橋沒有橋面（照舊鋪在地上和水上）、車走的吊橋沒有塔和纜繩、倒地飛出去的身體、雙人對戰的對手
 - **步道橋**（#1160，預設開，`bridges.foot`；網址 `?footbridges=0` 關掉）：`footway`、`path`、`cycleway` 的橋也有橋面、欄杆，兩端接到地上。挑哪些是 Mapmoor 的 `getFootbridges`（在圖磚 Worker 裡），高度和車道橋同一個 `buildBridgeDecksInSteps`，畫法同一個 `three/bridges.ts`。跟車道橋的開關、數值分開。圖 `docs/shots/1160-footbridges.jpg`
   - 離兩端連線多高看下面是什麼：什麼都沒有（木棧道）`clearance`、跨 `waterway` 用 `overWater`、跨路或鐵路用 `overRoad`（坡道照全長的三分之一算，最陡 `steepest`）。寬度取圖上的 `width` 或橋的外框（`man_made=bridge` 的鋪面，不再鋪在水上），至少 `minWidth`

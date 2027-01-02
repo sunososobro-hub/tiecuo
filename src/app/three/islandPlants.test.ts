@@ -62,6 +62,7 @@ test('bamboo is a clump for several stems, and big trees are no garden trees', (
 	const {big} = growPlants(places, sizes);
 
 	expect(big.filter(({kind}) => kind === 'forest/bamboo_clump')).toHaveLength(2);
+	expect(growPlants({townBamboo: [[0, 1, 0, 0, 2], [3.5, 1, 0, 0, 2]]}, sizes, undefined, true).big).toHaveLength(1);
 	expect(big.filter(({kind}) => kind === 'garden/pine')).toHaveLength(1);
 	expect(big.filter(({kind}) => kind.startsWith('forest/cryptomeria'))).toHaveLength(1);
 });

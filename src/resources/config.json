@@ -79,7 +79,7 @@
 		"tag": "實驗中",
 		"start": {"lat": 22.65498, "lon": 121.47393, "yaw": 15, "pitch": 5},
 		"sky": {"time": "2026-06-15T10:00:00Z", "clouds": 0},
-		"plants": {"light": 0.86, "levels": [26, 80, 800], "lowLevels": [9, 24, 70], "phoneLevels": [12, 40, 500], "phoneLowLevels": [5, 14, 40], "kinds": {
+		"plants": {"light": 0.86, "levels": [20, 60, 800], "lowLevels": [9, 24, 70], "phoneLevels": [7, 22, 500], "phoneLowLevels": [4, 12, 40], "kinds": {
 			"townCherry": {"height": 5.76, "as": {"garden/cherry_tree": 1}},
 			"townPine": {"height": 3.9, "as": {"garden/pine": 1}},
 			"townPineFar": {"height": 3.9, "as": {"garden/pine": 1}, "tall": {"from": 8, "as": {"forest/cryptomeria_a": 1, "forest/cryptomeria_b": 1}}},
@@ -88,7 +88,7 @@
 			"townRoundTreeFar": {"height": 4.22, "as": {"garden/tree_round": 1}, "tall": {"from": 8, "as": {"forest/tree_slim_a": 1, "forest/tree_slim_b": 1, "forest/tree_round_a": 0.6}}},
 			"townCedar": {"height": 15.12, "as": {"forest/cryptomeria_a": 1, "forest/cryptomeria_b": 1}},
 			"townBroadleaf": {"height": 1.02, "as": {"forest/tree_round_a": 1, "forest/tree_round_b": 0.7, "forest/tree_slim_b": 0.5}},
-			"townBamboo": {"height": 4.15, "as": {"forest/bamboo_clump": 1}, "apart": 2.5},
+			"townBamboo": {"height": 4.15, "as": {"forest/bamboo_clump": 1}, "apart": 3, "phoneApart": 4},
 			"townFern": {"height": 0.5, "as": {"forest/fern_clump": 1}, "low": true},
 			"trailTree": {"height": 1, "as": {"forest/cryptomeria_b": 1, "forest/tree_slim_a": 0.7, "forest/tree_slim_b": 0.7}},
 			"trailCrown": {"height": 1, "as": {"forest/tree_round_b": 1}},

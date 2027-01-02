@@ -27,8 +27,9 @@ interface IslandKind {
 	as: Kinds;
 	/** Those at least so many meters high are others: a garden tree blown up to the size of one in a wood looks like a toy */
 	tall?: {from: number; as: Kinds};
-	/** One for all that stand closer than this to each other. Meters */
+	/** One for all that stand closer than this to each other, on a phone and elsewhere: leaves behind leaves are what costs most. Meters */
 	apart?: number;
+	phoneApart?: number;
 	/** No higher than a person: seen from close by only, and leaning with the ground */
 	low?: boolean;
 	/** This much of the old model stays: a pattern for the names of the nodes which do not */
@@ -100,14 +101,15 @@ const pick = (kinds: Kinds, lot: number): string => {
  * @param sizes how high each model is at scale 1. One that did not come from the library grows nowhere
  * @returns Mercator meters: x to the north, z to the east
  */
-export function growPlants(places: Record<string, number[][]>, sizes: Record<string, number>, {light, kinds} = Rules): {big: YardPlant[]; low: YardPlant[]} {
+export function growPlants(places: Record<string, number[][]>, sizes: Record<string, number>, {light, kinds} = Rules, onPhone: boolean = false): {big: YardPlant[]; low: YardPlant[]} {
 	const grown: {big: YardPlant[]; low: YardPlant[]} = {big: [], low: []};
 
-	for (const [slot, {height, as, tall, apart = 0, low}] of Object.entries(kinds)) {
+	for (const [slot, {height, as, tall, apart = 0, phoneApart = apart, low}] of Object.entries(kinds)) {
 		const kept: number[][] = [];
+		const room = onPhone ? phoneApart : apart;
 
 		for (const [x, y, z, turn, scale] of places[slot] ?? []) {
-			if (apart && kept.some(([px, pz]) => Math.hypot(x - px, z - pz) < apart)) {
+			if (room && kept.some(([px, pz]) => Math.hypot(x - px, z - pz) < room)) {
 				continue;
 			}
 
@@ -233,7 +235,7 @@ export default function createIslandPlants(context: ThreeContext): IslandPlants 
 			throw e;
 		});
 	const plantAgain = (): void => {
-		const grown = [...places.values()].filter(own => own).map(own => growPlants(own, sizes));
+		const grown = [...places.values()].filter(own => own).map(own => growPlants(own, sizes, Rules, phone));
 
 		squares = {big: new PlantSquares(grown.flatMap(({big}) => big)), low: new PlantSquares(grown.flatMap(({low}) => low))};
 		version++;

@@ -229,11 +229,8 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
-			if (!area.files.near) {
-				return [];
-			}
-
-			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
+			// an area of things of the library alone has no file of its own
+			const small = area.files.near ? await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true) : new THREE.Group();
 			const props = await Promise.all(Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot))
 				.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
 

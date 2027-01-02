@@ -101,7 +101,9 @@ export interface Area {
 export const AreaNames = [
 	'summit', 'street', 'river', 'harbor', 'altars', 'night',
 	// the trail up the mountain, and the two great figures in its cliffs
-	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs'
+	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs',
+	// the road round the island by the sea, a stretch after another
+	...Array.from({length: 15}, (_, i) => `coast${i + 1}`)
 ];
 
 const Corners = 8;

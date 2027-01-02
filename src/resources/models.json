@@ -673,6 +673,20 @@
 				2.445103406906128
 			]
 		},
+		"townPalm": {
+			"path": "styles/taiwan/lowpoly/nature/palm_mid.glb",
+			"local": "/models/palm_mid.glb",
+			"min": [
+				-3.101557970046997,
+				0.0,
+				-3.405057907104492
+			],
+			"max": [
+				3.101557970046997,
+				8.220802307128906,
+				3.405057907104492
+			]
+		},
 		"townRiverLantern": {
 			"path": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 			"local": "/models/lantern_riverside_far.glb",

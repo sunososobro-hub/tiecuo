@@ -69,6 +69,13 @@ export function getCover(x: number, z: number): number {
 	return smooth(0.25, 0.75, patchy) * (1 - 0.6 * trodden) * MostCover;
 }
 
+/** What is thinly grown is overgrown, and what is bare stays bare: `getCloseLand` draws the ground of it with the same sum. lush: how much of that, 0 to 1 */
+export function getLushCover(cover: number, lush: number): number {
+	const left = 1 - cover / MostCover;
+
+	return MostCover * (1 - left + (left - left ** 3) * lush);
+}
+
 /** Grass comes in clumps a step or two across, 0 to 1 */
 export const getClump = (x: number, z: number): number => (
 	smooth(0.35, 0.7, groundNoise(x / 1.3 + 7, z / 1.3 + 90) * 0.7 + groundNoise(x / 0.5 + 31, z / 0.5 + 13) * 0.3)
@@ -147,7 +154,7 @@ function getQuayGrowth(x: number, z: number, isAtEdge: () => boolean, lot: numbe
  * @param usage how built up it is, 0 to 1, from `BuiltUpLand`
  * @param isAtEdge a wall, a pole or a road within reach: asked only where it matters
  * @param lot whoever needs no density up to this gets none
- * @param lush open land there is so much nearer to being all green, 0 to 1: `lush` of `getCloseLand`
+ * @param lush how much greener open land is there, 0 to 1, see `getLushCover`
  */
 export function getGrowth(x: number, z: number, texture: number, usage: number, isAtEdge: () => boolean, lot: number = 0, lush: number = 0): Growth {
 	if (texture >= 0) {
@@ -164,11 +171,10 @@ export function getGrowth(x: number, z: number, texture: number, usage: number, 
 		return lawn === Bare ? Bare : {density: lawn.density, scale: lawn.scale * (0.8 + 0.4 * getClump(x, z))};
 	}
 
-	const sparse = getCover(x, z);
-	const cover = sparse + (MostCover - sparse) * lush;
+	const cover = getLushCover(getCover(x, z), lush);
 	const clump = getClump(x, z);
 	/** In the middle of a clump it is thick and tall, between them short and sparse */
-	const wild: Growth = {density: Math.min(1, cover * (0.25 + 1.3 * clump)), scale: 0.45 + 0.35 * cover + 0.6 * clump};
+	const wild: Growth = {density: Math.min(1, cover * (0.25 + 0.5 * lush + 1.3 * clump)), scale: 0.45 + 0.35 * cover + 0.6 * clump};
 
 	if (usage <= 0) {
 		return wild;

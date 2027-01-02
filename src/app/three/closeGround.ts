@@ -375,7 +375,7 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 }
 
 /**
- * `lush`, only where it is told: the land is so much nearer to being all green, 0 to 1 (islandGround.ts).
+ * `lush`, only where it is told: how much greener the land is, 0 to 1 (islandGround.ts).
  * The same for the ground under everything. Also gives what `groundSoil` of partmoor is to be told instead of `ground`: where to read its pictures,
  * and where grass grows, which has been worked out here already
  */
@@ -391,7 +391,10 @@ export function getCloseLand(
 	const grown = Partmoor.groundSoilCover(TSL, {ground}, profile, noises);
 
 	if (lush) {
-		grown.cover = mix(grown.cover, profile.cover, lush).toVar();
+		// `getLushCover` of grassLand.ts
+		const left = grown.cover.div(profile.cover).oneMinus().toVar();
+
+		grown.cover = left.sub(left.pow3()).mul(lush).add(left.oneMinus()).mul(profile.cover).toVar();
 	}
 
 	if (!isClose) {

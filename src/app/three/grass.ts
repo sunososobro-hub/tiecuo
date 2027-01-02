@@ -28,6 +28,8 @@ const [WallReach, RoadReach] = [0.24, 0.3];
 const [SlopeFrom, SlopeTo] = [0.3, 0.6];
 /** On a slope the foot of a tuft stands so much in the earth for each meter of rise per meter, or its lower side hangs in the air. Meters */
 const SlopeSink = 0.05;
+/** So much of the straw in the grass of open land is green there */
+const LushGreen = 0.65;
 /** Under the first trees of a wood it goes as far in as the ground is green there, see islandGround.ts. Meters */
 const [WoodFrom, WoodTo] = [2.2, 4];
 /** Reach of the feet, meters */
@@ -114,6 +116,8 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	/** How tall is asked right after how much, for the same place */
 	let lastScale = 0;
 
+	const getLushAt = (x: number, z: number): number => isIslandGround(x, z) ? getLush(heights.getSlopeAt(x, z)) : 0;
+
 	/** @param lot what the density has to be above for this one to grow: the costly questions are asked last, and only then */
 	const findGrowth = (x: number, z: number, lot: number): Growth => {
 		const tile = getTile(x, z);
@@ -177,7 +181,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			},
 			scale: () => lastScale,
 			// The lawns of the map are green, open land is yellowish everywhere
-			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
+			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : (0.4 + 0.5 * getStraw(...toPattern(x, z))) * (1 - LushGreen * getLushAt(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
 				if (!controls.collision || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;

@@ -577,6 +577,18 @@
 - 雨滴多少、多亮在 `three/rain.ts`，雨天的天空多亮在 `three/light.ts` 的 `RainySky`。
 - 雙人連線用房主的安排，見 [`multiplayer.md`](multiplayer.md)。
 
+## 路邊溝蓋 `drainCovers`（mapmoor#196）
+
+在 `config.json` 最外層，做圖磚時讀，改了要重開。沒寫的照 mapmoor 的 `getDrainCoverDefaults()`。長度都是公尺。
+
+| 名字 | 做什麼 | 現在 |
+|---|---|---|
+| `spacing`、`jitter` | 幾公尺一片單片格柵；長短差幾成 | 6、0.2 |
+| `dip` | 比兩邊低多少算低點（一定放一片） | 0.2 |
+| `hollow`、`hollowRow` | 低多少算低窪，鋪整條格柵；鋪多長 | 0.5、6 |
+| `parkingRow` | 停車場車道口兩側的整條格柵多長；0 是不鋪 | 3 |
+| `shares` | 水泥蓋板普通、磨損、潮濕三種的比例 | `[2, 1, 1]` |
+
 ## 雙人連線 `duel`（#890）
 
 在 `config.json` 最外層。`"on": false` 就整個關掉（按鈕不見、不連線）。改玩法的數字兩邊都要重新整理才一樣。

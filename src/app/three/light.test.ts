@@ -1,5 +1,6 @@
 jest.mock('~/app/three/nightDepth', () => ({__esModule: true, default: (): any => ({node: null, night: {value: 0}})}));
 jest.mock('~/app/three/townMist', () => ({withTownMist: (): any => ({})}));
+import {readFileSync} from 'fs';
 import '../../../partmoor/outdoor.js';
 import MapLight from './light';
 import {getShadowFar, getShadowSize, setShadowBias} from './shadowTuning';
@@ -35,7 +36,7 @@ function createLight(height: number): {light: any; asked: any; update: () => voi
 			const moment = outdoorMoment(height, {...options, clouds: now.clouds, mist: now.mist});
 
 			options.sun.intensity = 1;
-			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer, naturalStars: options.naturalStars});
+			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer, naturalStars: options.naturalStars, bounceAlways: options.bounceAlways});
 
 			return moment;
 		}
@@ -74,6 +75,15 @@ test('the cloud layer is enabled by default and can be disabled without changing
 	expect(disabled.asked.cloudLayer).toBe(false);
 	expect(disabled.asked.clouds).toBe(0.44);
 	expect(disabled.asked.moment).toEqual(enabled.asked.moment);
+});
+
+test('the land has one colour in every picture quality and while it loads, not only with the step that throws light back (#1411)', () => {
+	const {asked, update} = createLight(40);
+
+	update();
+	// what it does to the picture is checked in partmoor test/outdoor.mjs, on WebGPU and WebGL 2; here that it is asked for, of a copy that knows it
+	expect(asked.bounceAlways).toBe(true);
+	expect(readFileSync('partmoor/outdoor.js', 'utf8')).toContain('.bounceAlways');
 });
 
 test('natural stars are enabled by default and can be disabled without changing outdoor lighting', () => {

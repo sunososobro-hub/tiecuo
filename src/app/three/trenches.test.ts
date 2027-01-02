@@ -7,7 +7,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import stepFloorLift from "~/app/controls/floorLift";
 import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
-import digTrenches, {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
+import digTrenches, {DitchProfiles, TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
 import Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
 import {OpeningSize} from "./openingPicture";
 import createTrenches from "./trenches";
@@ -17,14 +17,14 @@ const Ground = 12;
 const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(corner.x, corner.y).lat);
 
 /** A ditch of 1.2 m along z, from 100 to 140, on level ground */
-function createPlace(): any {
+function createPlace(judged?: {type: string}, width: number = 1.2): any {
 	const collection = <Tile3DFeatureCollection><unknown>{hugging: [], projected: []};
 
 	digTrenches(collection, [<any>{
-		type: 'polyline', descriptor: {type: 'waterway', width: 1.2}, nodes: [{x: 300, y: 100}, {x: 300, y: 140}]
+		type: 'polyline', descriptor: {type: 'waterway', width, judged}, nodes: [{x: 300, y: 100}, {x: 300, y: 140}]
 	}], [], null, null, scale);
 
-	const tile = {position: {x: corner.x, z: corner.y}, trenches: collection.trenches};
+	const tile = {position: {x: corner.x, z: corner.y}, trenches: collection.trenches, trenchDepths: collection.trenchDepths};
 	const collision = new WalkCollision(() => [], Config.TileSize);
 	const land = {material: 'plain', geometry: {}};
 	const opening = {
@@ -118,6 +118,25 @@ it('has nobody step down into a ditch where a road goes over it (mapmoor#171)', 
 	expect(getFloor(110)).toBeCloseTo(Ground - TrenchDepth * scale, 3);
 	expect(getFloor(120)).toBeNull();
 	expect(getFloor(130)).toBeCloseTo(Ground - TrenchDepth * scale, 3);
+});
+
+it('lets nobody step down into a deep channel, and a car that gets in lies on its bed (mapmoor#171)', () => {
+	const {tile, collision, part} = createPlace({type: 'channel'}, 4);
+
+	part.addTile(tile, null, []);
+
+	const [x, z] = [300 + corner.x, 120 + corner.y];
+	const bed = Ground - DitchProfiles.channel.depth * scale;
+
+	expect(collision.getFloorHeight(x, z, Ground)).toBeNull();
+	expect(collision.getWheelHeight(x, z, Ground, Ground)).toBeCloseTo(bed, 3);
+	expect(collision.followDeck({}, x, z, Ground)).toBeCloseTo(bed, 3);
+	expect(collision.getWheelHeight(x + 4 * scale, z, Ground, Ground)).toBe(Ground);
+
+	const small = createPlace();
+
+	small.part.addTile(small.tile, null, []);
+	expect(small.collision.getWheelHeight(x, z, Ground, Ground)).toBe(Ground);
 });
 
 it('opens the land over the floor of an open house with land above it, and closes it when the house goes (mapmoor#69)', async () => {

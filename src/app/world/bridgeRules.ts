@@ -2,7 +2,8 @@ import type {BridgeRules, FootbridgeRules} from "../../../mapmoor/bridges";
 import {getApartWays, getOwnWays} from "~/lib/scenery/landmarks";
 import config from "~/resources/config.json";
 
-const isOn = (search: string, name: string, usual: boolean): boolean => {
+/** What the address says, else what is usual: `?name=0` is off */
+export const isOn = (search: string, name: string, usual: boolean): boolean => {
 	const asked = new URLSearchParams(search).get(name);
 
 	return asked === null ? usual : asked !== '0';

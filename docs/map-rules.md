@@ -175,7 +175,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 只畫鏡頭附近（電腦 28 公尺、手機 18 公尺），鏡頭後面和太遠看不到的不送顯示卡；一次繪製。鏡頭離地 30 公尺以上不畫。疏密跟著畫質走（`PictureQuality.ts` 的 `grass`）。圖：`shots/grass-223.jpg`（左改前、右改後）。
 
-**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal`、已標 `ditch`／`drain` 的照舊畫。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
+**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal` 照舊畫。附近沒有房子、但貼著主要道路（`tertiary` 以上）或在高架下，又直又平的也算水溝；圖上標 `ditch`／`drain` 的，靠路或靠房子是水泥溝，田中間、樹林裡的是土溝（照一般小水畫）（mapmoor#171，規則 `roadDrain`、`mappedDrain`，改前改後：`docs/shots/mapmoor-171/`）。「平」看原始地形高度（`measureLand`），所以山路旁的溪不會變水溝。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
@@ -213,6 +213,15 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 舊圖磚 | 圖磚要重切過才有 `harbourType` 和 `surface`；沒有的話防波堤仍整塊水泥 |
 | 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
+
+## 圍牆、圍籬、樹籬的開口（mapmoor#156）
+
+圖上的圍牆沿著整塊地畫一圈，大門只是線上的一個點。車道、步道、自行車道從牆線穿過去的地方剪開：路多寬就開多寬，兩側各留 0.6 公尺，斜著穿過開得長一點。全台同一套，不寫地點；規則和數字在 mapmoor `src/tile3d/barrierGaps.ts`（那邊 `docs/geometry.md`「牆、圍籬、樹籬的開口」）。
+
+- 不開的：路貼著牆平行走、從上面過的橋和高架；隧道、地下道不在圖磚裡。短到沒架起來、畫在地上的橋照樣開（`Tile3DFromVectorProvider` 的 `isLowBridge`）。
+- 海堤不歸這裡，見「海堤」。圍牆照舊只有畫面、不擋人（#950）；視線和鏡頭讀的是畫出來的牆面，所以跟著開。
+- 只有缺口，還沒有門：標了大門的點要重切圖磚才有（mapmoor#156 第 2 段）。
+- 檢查：`src/app/controls/gates/gates.test.ts`（真圖磚：牆不可以橫在路中線上）。圖：`docs/shots/mapmoor-156/`（左改前、右改後；綠島發電廠、學校、工廠、社區）。
 
 ## 海堤（mapmoor#119）
 

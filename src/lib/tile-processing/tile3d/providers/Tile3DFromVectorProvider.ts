@@ -151,7 +151,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		if (isTaiwan) {
 			judged = await judgeTile(vectorTile, this.vectorProvider, x, y, zoom,
-				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom),
+				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom), this.params.heightPromise,
 				this.params.villageRoads && getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)));
 			vectorTile.polylines = judged.polylines;
 			vectorTile.areas = vectorTile.areas.concat(judged.quays);
@@ -258,7 +258,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const drawn = {...vectorTile, areas: extruded};
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
-		const objects = map.createMapObjects({map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true});
+		const objects = map.createMapObjects({
+			map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
+			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
+			openBarriers: {isLowBridge: line => !roadBridges?.isRaised(line) && !footbridges?.isRaised(line)}
+		});
 		// No town everywhere: what stands along a road goes by that (mapmoor#162)
 		const roadside = {settlement: judged?.settlement ?? null, village: this.params.villageRoads?.village};
 		const handlers: Handler[] = [

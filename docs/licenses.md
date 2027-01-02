@@ -21,7 +21,7 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328）。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328），`tools/train/concrete.py` 把橋墩改成水泥材質（#1392）。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。

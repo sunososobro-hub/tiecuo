@@ -8,7 +8,7 @@ export const MapmoorNeeds = [
 	'classifyGround', 'parseGroundChoices', // reading map tiles and OSM tags (lib/tile-processing/vector)
 	'createVectorTileSource', 'createVectorTileReader', 'readVectorTileLayers', 'convertCommandsToPolygon', 'decodeVectorTile', 'getBuildingParams',
 	// what lines and bare ground are by their neighbours (tile3d/judgedLines.ts)
-	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'measureLand', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// whether a place is in a town, in a village or neither (tile3d/villageRoads.ts)
 	'getSettlement', 'getSettlementTilesToAsk',
 	// what is built into the land (lib/earthworks)

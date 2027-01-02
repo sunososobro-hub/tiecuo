@@ -2,7 +2,7 @@
 import type {GLBGeometry} from "~/app/objects/models/parseGLB";
 
 jest.mock("three/webgpu", () => ({}), {virtual: true});
-jest.mock("three/tsl", () => ({}), {virtual: true});
+jest.mock("three/tsl", () => ({uniform: (value: number): any => ({value, setGroup(): any { return this; }})}), {virtual: true});
 
 import {joinPlain, mergePlaced} from "./sceneryModels";
 

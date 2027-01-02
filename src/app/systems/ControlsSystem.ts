@@ -451,6 +451,13 @@ export default class ControlsSystem extends System {
 		}
 	}
 
+	/** Through a telescope, 1 without one */
+	public magnify(times: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.magnified = times;
+		}
+	}
+
 	public get walkPitch(): number {
 		return this.freeNavigator?.pitch ?? 0;
 	}

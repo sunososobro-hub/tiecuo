@@ -288,6 +288,8 @@
 		"forestLeavesFar": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp",
 		"farmLeaves": "styles/modern/realistic/nature/farm/tex/farm_c.webp",
 		"farmLeavesFar": "styles/modern/realistic/nature/farm/tex/farm_far_c.webp",
+		"gardenLeaves": "styles/modern/realistic/nature/garden/tex/garden_c.webp",
+		"gardenLeavesFar": "styles/modern/realistic/nature/garden/tex/garden_far_c.webp",
 		"potsPicture": "styles/modern/realistic/nature/pots/tex/pots_c.webp",
 		"peopleMasked": "styles/taiwan/realistic/characters/people/people_masked.webp",
 		"peopleDead": "styles/taiwan/realistic/characters/people/people_dead.webp",

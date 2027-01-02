@@ -1,7 +1,9 @@
-import React, {useCallback, useEffect, useState} from "react";
+import React, {useCallback, useContext, useEffect, useState} from "react";
+import {ActionsContext} from "~/app/ui/UI";
 import styles from './NavPanel.scss';
-import {IoMoonOutline, IoSettingsOutline, IoSkullOutline, IoSunnyOutline} from 'react-icons/io5';
+import {IoCameraOutline, IoMoonOutline, IoSettingsOutline, IoSkullOutline, IoSunnyOutline} from 'react-icons/io5';
 import gameHud from "~/app/gameHud";
+import {searchArea} from "~/app/ui/components/SearchPanel/searchPlaces";
 import GameMenu, {createGamePause} from "./GameMenu";
 import Menu from "~/app/menu/menuState";
 import {hasDead} from "~/lib/game/mode";
@@ -23,15 +25,20 @@ const NavPanel: React.FC<{
 		activeModalWindow
 	}
 ) => {
+	const actions = useContext(ActionsContext);
 	const [isOpen, setIsOpen] = useState(false);
 	const [hud, setHud] = useState(readHud);
 	const [hasRecords, setHasRecords] = useState(hasDead(Menu.mode));
+	const [isScenery, setScenery] = useState(Menu.mode === 'relax');
 	const [isPaused, setPaused] = useState(false);
 	const [pause] = useState(createGamePause);
 	const closeMenu = useCallback((): void => setIsOpen(false), []);
 
 	// what is played is chosen on the home page, after this has been drawn
-	useEffect(() => Menu.listen(() => setHasRecords(hasDead(Menu.mode))), []);
+	useEffect(() => Menu.listen(() => {
+		setHasRecords(hasDead(Menu.mode));
+		setScenery(Menu.mode === 'relax');
+	}), []);
 
 	useEffect(() => {
 		const timer = setInterval(() => setHud(old => {
@@ -70,6 +77,9 @@ const NavPanel: React.FC<{
 					<span>{hud.clock}</span>
 				</div>}
 			</div>}
+			{isScenery && <button className={styles.nav__icon} aria-label='拍照' onClick={(): void => actions.openPhoto(searchArea)}>
+				<IoCameraOutline size={24}/>
+			</button>}
 			<button data-stat='nav-menu'
 				className={styles.nav__icon}
 				aria-label='選單'

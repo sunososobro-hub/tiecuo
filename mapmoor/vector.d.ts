@@ -121,7 +121,9 @@ export interface VectorPolyline {type: 'polyline'; osmReference: OSMReference; d
 /** Ring type: 0 inner, 1 outer */
 export interface VectorAreaRing {nodes: VectorNode[]; type: number}
 export interface VectorArea {type: 'area'; osmReference: OSMReference; descriptor: VectorAreaDescriptor; rings: VectorAreaRing[]; isBuildingPartInRelation?: boolean}
-export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[]}
+export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[];
+	/** What kind of wood grows where, for `readForestType`. Only with the option `forestTypes` and where the tile says so */
+	forestTypes?: Uint8Array | null}
 export interface TileAddress {x: number; y: number; zoom: number}
 export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
 
@@ -150,6 +152,8 @@ export declare function createVectorTileSource(options: VectorTileSourceOptions)
 export interface VectorTileReaderOptions {
 	/** Also read the woods OpenStreetMap does not have, as forests with `isFilled` (docs/woods.md). Left out: as if they were not there */
 	filledWoods?: boolean;
+	/** Also say what kind of wood grows where, in `forestTypes` of `getCollection` (docs/forest-types.md). Left out: as if nobody knew */
+	forestTypes?: boolean;
 }
 export declare function createVectorTileReader(fetchTile: FetchVectorTile, options?: VectorTileReaderOptions): VectorReader & {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;

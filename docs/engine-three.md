@@ -216,6 +216,14 @@
 
 列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
 
+列車沿線地標（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
+- **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。
+- **下載**：走到 `within` 公尺內才抓程式和形狀（橋 6 公里 135 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每座最多兩次繪製（水泥、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
+- **橋讓位**：`landmarks.json` 的 `ways` 寫哪些 OSM 路（橋、引道、人行道）交給地標，`bridgeRules.ts` 傳給 mapmoor 的 `own`，地圖就不畫。橋面分段由 `lib/scenery/landmarks.ts` 的 `getOwnDecks` 算，交給 `three/bridges.ts` 跟其他橋一起用：路面、車道線、擋人的牆、人和車的高度都走原本那套；形狀還沒載到時照一般的橋畫。
+- **高度**：橋照落地的幾個點抬；真實地形比橋面高的地方（東岸兩個迴圈在山坡上）順著山坡爬過去。樂園放在腳下最高的地上，底座往下伸到地面。
+- **車**：引道上的路圖和形狀差到 1～3 公尺，車道搬到橋面上（`tile3d/moveOntoDecks.ts`），跟別條路共用的點不動。
+- 關掉比較：網址 `?landmarks=0`，或 `config.json` 的 `landmarks.on`。
+
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。
 - 起不來：試一次省電模式（電腦和手機一樣，#1065），之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。

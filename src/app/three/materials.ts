@@ -34,7 +34,8 @@ import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
-import {getHarbourFloor, getHarbourWall} from './harbourConcrete';
+import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
+import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
@@ -73,6 +74,8 @@ export interface ViewUniforms {
 	camera: any;
 	/** From the pivot to where the patterns on the ground start */
 	patternOffset: any;
+	/** The same for the concrete of harbours, close to 0: see `toHarbourPattern` */
+	harbourOffset: any;
 	/** North-west corner of the map of tiles in `BuiltUpLand` */
 	mapCorner: any;
 	time: any;
@@ -85,6 +88,8 @@ export interface ViewUniforms {
 	wetness: any;
 	/** Points to the sun */
 	sun: any;
+	/** How much of it gets to the ground, 0..1 */
+	sunlit: any;
 	ringOrigins: any;
 	/** Where the land is open above a ditch (#1156) */
 	opening: LandOpening;
@@ -104,6 +109,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		// Shared by all that is drawn in one go: written once, and not again for every mesh
 		camera: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		patternOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		harbourOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		time: uniform(0).setGroup(renderGroup),
 		windowLight: uniform(0).setGroup(renderGroup),
@@ -113,6 +119,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
+		sunlit: uniform(0).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
 		opening: createLandOpening(),
 		room: {
@@ -442,6 +449,19 @@ export default class MapMaterials {
 			const landUse = readLandUse(inPicture).toVar();
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
+			/** From tile to tile little by little: one color for 600 m would show its corners from a mountain */
+			const readNeedles = (byHeight: any): any => {
+				const from = tile.sub(0.5).toVar();
+				const share = fract(from).toVar();
+				const known = float(byHeight).toVar();
+				const at = (x: number, y: number): any => {
+					const needles = textureLoad(builtUp.map, ivec2(floor(from).add(vec2(x, y)).clamp(0, Config.TerrainMaskResolution - 1))).y.mul(255);
+
+					return select(needles.greaterThan(254.5), known, needles.div(254));
+				};
+
+				return mix(mix(at(0, 0), at(1, 0), share.x), mix(at(0, 1), at(1, 1), share.x), share.y);
+			};
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
@@ -483,7 +503,8 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus()
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus(),
+				needles: readNeedles
 			});
 
 			// No wood on a wall, and none on a cliff
@@ -742,7 +763,7 @@ export default class MapMaterials {
 					const isSea = id.equal(ProjectedTextures.SeaWall);
 
 					If(isTop, () => {
-						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, picture, isSea);
+						const top = getHarbourFloor(this.harbourPictures, getHarbourPlace(place, vPlace, view), false, view.wetness, picture, {isSea});
 
 						curb.assign(top.color);
 						roughness.assign(top.roughness);
@@ -780,7 +801,9 @@ export default class MapMaterials {
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
 			If(isHarbour(id), () => {
-				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture);
+				const floor = getHarbourFloor(
+					this.harbourPictures, getHarbourPlace(place, vPlace, view), id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture, {near: view}
+				);
 
 				color.assign(floor.color);
 				roughness.assign(floor.roughness);
@@ -1001,6 +1024,14 @@ export default class MapMaterials {
 		)));
 	}
 
+	/** The color of a shutter on the plain blocks, by the number of whole rounds in its turn (wallShutters.ts): one draw for all of them */
+	private getTurnColor(): any {
+		const colors = ShutterColors.map(color => vec3(...[16, 8, 0].map(shift => (color >> shift & 255) / 255) as [number, number, number]));
+		const number = attribute('turn', 'float').div(ColorTurn).round();
+
+		return colors.slice(1).reduce((found: any, color, i) => select(number.equal(i + 1), color, found), colors[0]);
+	}
+
 	private turnInstance(v: any): any {
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
@@ -1026,7 +1057,9 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
-			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
+			const isManyColored = uv().x.greaterThan(4);
+			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)).sub(isTownhouse ? isManyColored.select(ManyColored, 0) : 0), uv().y));
+			const tint = attribute('color', 'vec3').mul(isTownhouse ? select(isManyColored, this.getTurnColor(), vec3(1)) : 1);
 			const normal = attribute('normal', 'vec3').abs();
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
 			const color = (hasPicture ? ownPicture('picture', place) : texture(this.palette, place)).toVar();
@@ -1047,7 +1080,7 @@ export default class MapMaterials {
 				Discard(this.getNextDoor());
 			}
 
-			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
+			return vec4(toLinear(color.rgb.mul(varying(tint)).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();
 
 		return material;

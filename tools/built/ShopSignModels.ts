@@ -4,7 +4,7 @@ import {HouseBuilder} from "~/app/objects/models/HouseModels";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import AABB3D from "~/lib/math/AABB3D";
 import Vec3 from "~/lib/math/Vec3";
-import {ShopSign, ShopSigns} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
+import {BladeSign, ShopSign, ShopSigns} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
 
 type Point = [number, number, number];
@@ -16,7 +16,7 @@ const Half = HouseWidth / 2;
 /** The board over the arcade, on the beam and a little below it */
 const Board = {bottom: 2.72, top: 3.56, front: 0.24, margin: 0.12};
 /** The sign that sticks out of the wall of the first floors */
-const Blade = {x: -Half + 0.2, bottom: 4, char: 0.78, back: 0.12, thickness: 0.16};
+const Blade = {...BladeSign, x: -Half + 0.2, back: 0.12, thickness: 0.16};
 const TextGap = 0.012;
 
 /** Signs of the shops in ShopSigns, placed like a townhouse: the front wall is z = 0 and faces +z */
@@ -41,7 +41,7 @@ export default class ShopSignModels {
 			this.addGlyph(builder, char, size, (u, v) => [x + u, y + v, Board.front + TextGap], text);
 		});
 
-		const height = short.length * Blade.char + 0.2;
+		const height = short.length * Blade.char + Blade.margin;
 		const [x0, x1] = [Blade.x - Blade.thickness / 2, Blade.x + Blade.thickness / 2];
 		const [z0, z1] = [Blade.back, Blade.back + Blade.char + 0.1];
 
@@ -62,7 +62,7 @@ export default class ShopSignModels {
 
 		return builder.build(new AABB3D(
 			new Vec3(-Half, Board.bottom, 0),
-			new Vec3(Half, Blade.bottom + 3 * Blade.char + 0.2, z1)
+			new Vec3(Half, Blade.bottom + 3 * Blade.char + Blade.margin, z1)
 		));
 	}
 

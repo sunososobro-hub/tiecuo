@@ -1,6 +1,6 @@
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {soundFiles} from "~/street/sounds.js";
-import {cabinMuffle, EngineKind, GearedState, rideBuzz, stepGearedMix, stepScooterMix} from "~/lib/game/engineSound";
+import {cabinMuffle, EngineFrame, EngineKind, GearedState, rideBuzz, stepGearedMix, stepMotoMix, stepScooterMix} from "~/lib/game/engineSound";
 
 // Vehicle engine sounds (#539, #570). partmoor's `sound` cannot fade one of its own sounds into another,
 // so the nodes are made here and lead into its master: the total volume and the mute button count for them too
@@ -9,16 +9,27 @@ import {cabinMuffle, EngineKind, GearedState, rideBuzz, stepGearedMix, stepScoot
 const Levels = {
 	truck_start: -21, truck_idle_loop: -25, truck_drive_loop: -21, truck_stop_clunk: -20,
 	scooter_start: -23, scooter_idle_loop: -26, scooter_drive_loop: -25, scooter_stop: -24,
+	// 估：not heard yet, only measured (#1335)
+	sportbike_start: -22, sportbike_idle_loop: -26, sportbike_low_loop: -24, sportbike_mid_loop: -22, sportbike_high_loop: -20,
+	sportbike_blip: -23, sportbike_overrun: -22,
 	car_start: -23, car_idle_loop: -27, car_drive_loop: -24, car_stop: -25,
 	door_clunk_1: -20, door_clunk_2: -20, tire_screech: -18, crash_guardrail: -16, crash_heavy: -14
 };
 
 type Name = keyof typeof Levels;
-const EngineFiles: Record<EngineKind, {start: Name; idle: Name; drive: Name; stop: Name}> = {
-	scooter: {start: 'scooter_start', idle: 'scooter_idle_loop', drive: 'scooter_drive_loop', stop: 'scooter_stop'},
-	car: {start: 'car_start', idle: 'car_idle_loop', drive: 'car_drive_loop', stop: 'car_stop'},
-	truck: {start: 'truck_start', idle: 'truck_idle_loop', drive: 'truck_drive_loop', stop: 'truck_stop_clunk'}
+/** `loops` from the slowest to the fastest, as the mix of `lib/game/engineSound.ts` has them. `once`: in the middle of the ride */
+const EngineFiles: Record<EngineKind, {start: Name; loops: Name[]; stop?: Name; once?: Name[]}> = {
+	scooter: {start: 'scooter_start', loops: ['scooter_idle_loop', 'scooter_drive_loop'], stop: 'scooter_stop'},
+	car: {start: 'car_start', loops: ['car_idle_loop', 'car_drive_loop'], stop: 'car_stop'},
+	truck: {start: 'truck_start', loops: ['truck_idle_loop', 'truck_drive_loop'], stop: 'truck_stop_clunk'},
+	moto: {
+		start: 'sportbike_start', loops: ['sportbike_idle_loop', 'sportbike_low_loop', 'sportbike_mid_loop', 'sportbike_high_loop'],
+		once: ['sportbike_blip', 'sportbike_overrun']
+	}
 };
+const hasDoors = (kind: EngineKind): boolean => kind === 'car' || kind === 'truck';
+/** 估：seconds between two bangs of the exhaust or two touches of the throttle going down the gears */
+const OnceWait = 0.7;
 const SharedFiles: Name[] = ['door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy'];
 
 /** The sound of the walking game. What leads into `direct` stays clear while `muffle` dulls everything else (#570) */
@@ -79,7 +90,8 @@ function prepare(context: AudioContext, raw: AudioBuffer, name: Name): Clip {
 	const isLoop = name.endsWith('_loop');
 	const from = isLoop ? 0 : first * step;
 	const to = isLoop ? data.length : Math.min(data.length, (last + 1) * step);
-	const overlap = isLoop ? Math.floor(Math.min(raw.sampleRate * 0.15, (to - from) / 3)) : 0;
+	// those of the motorcycle go round without a seam already
+	const overlap = isLoop && !name.startsWith('sportbike') ? Math.floor(Math.min(raw.sampleRate * 0.15, (to - from) / 3)) : 0;
 	const buffer = context.createBuffer(1, to - from - overlap, raw.sampleRate);
 	const out = buffer.getChannelData(0);
 
@@ -102,8 +114,9 @@ export default class DriveSounds {
 	private engine: EngineKind = 'car';
 	private engineStarted: boolean = false;
 	private engineState: GearedState = {rpm: 0, gear: 0, shift: 0};
-	private idleLoop: Playing = null;
-	private driveLoop: Playing = null;
+	/** One for each of the loops of the engine, null where it has not come */
+	private engineLoops: Playing[] = [];
+	private onceWait: number = 0;
 	private driving: boolean = false;
 	private screechWait: number = 0;
 	private skid: Playing = null;
@@ -225,8 +238,33 @@ export default class DriveSounds {
 		source.stop(now + Fade);
 	}
 
+	/** How fast the engine turns, 0 standing to 1 at the red line: for the dials too, so also where nothing can be heard */
+	public get revs(): number {
+		return this.driving ? this.engineState.rpm : 0;
+	}
+
+	/** The engine goes on by a frame: how loud and how fast each of its loops is now, and what is heard once */
+	private stepEngine(seconds: number, frame: EngineFrame, maxSpeed: number): {loops: {gain: number; rate: number}[]; shot?: 'blip' | 'overrun'} {
+		if (this.engine === 'moto') {
+			const mix = stepMotoMix(this.engineState, frame, maxSpeed, seconds);
+
+			this.engineState = mix;
+
+			return mix;
+		}
+
+		const mix = this.engine === 'scooter' ?
+			stepScooterMix(this.engineState.rpm, frame, maxSpeed, seconds) :
+			stepGearedMix(this.engineState, frame, maxSpeed, seconds, this.engine);
+
+		this.engineState = {...this.engineState, ...mix};
+
+		return {loops: [{gain: mix.idleGain, rate: mix.idleRate}, {gain: mix.driveGain, rate: mix.driveRate}]};
+	}
+
 	private updateEngine(seconds: number, speed: number, throttle: number, handbrake: boolean, maxSpeed: number): void {
 		const graph = this.getGraph();
+		const {loops, shot} = this.stepEngine(seconds, {speed, throttle, handbrake}, maxSpeed);
 
 		if (!graph) {
 			return;
@@ -239,15 +277,8 @@ export default class DriveSounds {
 
 		if (!this.engineLoading.has(kind)) {
 			this.engineLoading.add(kind);
-			void this.load(graph.context, Object.values(files)).then(() => this.engineReady.add(kind));
+			void this.load(graph.context, [files.start, ...files.loops, ...files.once ?? [], files.stop].filter(Boolean)).then(() => this.engineReady.add(kind));
 		}
-
-		const frame = {speed, throttle, handbrake};
-		const mix = kind === 'scooter' ?
-			stepScooterMix(this.engineState.rpm, frame, maxSpeed, seconds) :
-			stepGearedMix(this.engineState, frame, maxSpeed, seconds, kind);
-
-		this.engineState = {...this.engineState, ...mix};
 
 		if (!this.engineReady.has(kind)) {
 			return;
@@ -256,7 +287,7 @@ export default class DriveSounds {
 		if (!this.engineStarted) {
 			this.engineStarted = true;
 
-			if (kind !== 'scooter') {
+			if (hasDoors(kind)) {
 				this.shot('door_clunk_1');
 			}
 
@@ -264,23 +295,29 @@ export default class DriveSounds {
 			this.buzz('start');
 		}
 
-		this.idleLoop = this.idleLoop ?? this.startEngineLoop(files.idle);
-		this.driveLoop = this.driveLoop ?? this.startEngineLoop(files.drive);
-
-		const set = (playing: Playing, gain: number, rate: number): void => {
-			if (!playing) {
-				return;
-			}
-
-			const now = playing.source.context.currentTime;
-
-			playing.gain.gain.setTargetAtTime(playing.level * gain, now, 0.08);
-			playing.source.playbackRate.setTargetAtTime(rate, now, 0.08);
-		};
+		this.engineLoops = files.loops.map((name, i) => this.engineLoops[i] ?? this.startEngineLoop(name));
 
 		// If one recording is missing, the remaining layer still follows the throttle.
-		set(this.idleLoop, this.driveLoop ? mix.idleGain : Math.hypot(mix.idleGain, mix.driveGain), mix.idleRate);
-		set(this.driveLoop, this.idleLoop ? mix.driveGain : Math.hypot(mix.idleGain, mix.driveGain), mix.driveRate);
+		const lost = Math.hypot(...loops.map(({gain}, i) => this.engineLoops[i] ? 0 : gain));
+		const first = this.engineLoops.findIndex(Boolean);
+		// a hand on the throttle of a motorcycle is heard at once
+		const ease = kind === 'moto' ? 0.03 : 0.08;
+
+		for (const [i, playing] of this.engineLoops.entries()) {
+			if (playing) {
+				const now = playing.source.context.currentTime;
+
+				playing.gain.gain.setTargetAtTime(playing.level * Math.hypot(loops[i].gain, i === first ? lost : 0), now, ease);
+				playing.source.playbackRate.setTargetAtTime(loops[i].rate, now, ease);
+			}
+		}
+
+		this.onceWait -= seconds;
+
+		if (shot && this.onceWait <= 0) {
+			this.onceWait = OnceWait;
+			this.shot(shot === 'blip' ? 'sportbike_blip' : 'sportbike_overrun');
+		}
 	}
 
 	/** A new engine plays a matching start, idle and running sound. */
@@ -300,15 +337,17 @@ export default class DriveSounds {
 
 		this.driving = false;
 		this.getGraph()?.muffle(0);
-		this.stopEngineLoop(this.idleLoop);
-		this.stopEngineLoop(this.driveLoop);
-		this.idleLoop = null;
-		this.driveLoop = null;
+		this.engineLoops.forEach(loop => this.stopEngineLoop(loop));
+		this.engineLoops = [];
 
 		if (isGettingOut && this.engineStarted) {
-			this.shot(EngineFiles[this.engine].stop);
+			const {stop} = EngineFiles[this.engine];
 
-			if (this.engine !== 'scooter') {
+			if (stop) {
+				this.shot(stop);
+			}
+
+			if (hasDoors(this.engine)) {
 				this.shot('door_clunk_2', 0.35);
 			}
 		}

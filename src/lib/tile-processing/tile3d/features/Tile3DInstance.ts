@@ -48,7 +48,7 @@ export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'tr
 
 export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'rice' | 'acacia' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'rice' | 'acacia' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'townShrub' | 'flowerPot' | 'trafficLight' | RoadsideType
 	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | 'tetrapod' | 'seaRock' | 'seaRockFar' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
@@ -300,6 +300,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	giantTaro: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	townShrub: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 800,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

@@ -28,7 +28,7 @@ export interface Spot {
 
 /** The vehicle one was driving when the page was left (#612): it stands there again */
 export interface LeftCar {
-	kind: 'scooter' | 'car';
+	kind: 'scooter' | 'car' | 'moto';
 	color: number;
 	x: number;
 	z: number;
@@ -116,7 +116,7 @@ function readSpot(value: any): Spot | null {
 }
 
 function readCar(value: any): LeftCar | null {
-	return ['scooter', 'car'].includes(value?.kind) && isAmount(value.color) &&
+	return ['scooter', 'car', 'moto'].includes(value?.kind) && isAmount(value.color) &&
 		isOnMap(value.x) && isOnMap(value.z) && Number.isFinite(value.heading) ?
 		{kind: value.kind, color: value.color, x: value.x, z: value.z, heading: value.heading} : null;
 }

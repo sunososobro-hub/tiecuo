@@ -653,13 +653,13 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			lens.name(sight ? `${sight.name}　約 ${Math.round(sight.away / 10) * 10} 公尺` : '');
 		}, left: () => {
 			lens.close();
-			controls().setLens(1);
+			controls().magnify(1);
 
 			if (wasThirdPerson && !controls().isThirdPerson) {
 				controls().toggleThirdPerson();
 			}
 		}});
-		controls().setLens(LensZoom);
+		controls().magnify(LensZoom);
 		lens.open();
 		rite.panel.open(name, [], () => letGo());
 	};

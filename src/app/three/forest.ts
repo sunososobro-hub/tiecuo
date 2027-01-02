@@ -8,6 +8,7 @@ import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {CrownsFrom, getForestShares, guessTrees} from "~/app/three/forestLand";
 import loadPlants from "~/app/three/forestPlants";
+import {createForestMix} from "~/app/three/forestKinds";
 import {getReaches} from "~/app/three/OccupiedGround";
 import PlantTurn from "~/app/three/plantTurn";
 import getMapmoor from "~/lib/mapmoor";
@@ -101,6 +102,7 @@ export default function createForest(context: ThreeContext): ThreePart {
 				return share > 0 && occupied.mayStand('woodPlant', x, z, reach) ? share : 0;
 			},
 			edge: (x, z) => getForestShares(getRoom(x, z)).edge,
+			mix: createForestMix(getTile, TileSize),
 			ready: (x0, z0, x1, z1) => {
 				if (turn.isOver || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;

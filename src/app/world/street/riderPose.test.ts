@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import {closeHands, getRidingPose, Scooter} from "./riderPose";
+import {closeHands, getMotorcyclePose, getRidingPose, Motorcycle, Scooter} from "./riderPose";
 import '../../../../partmoor/actions/stills.js';
 import parseGLB, {GLBGeometry} from "~/app/objects/models/parseGLB";
 import simplify from "~/app/objects/models/simplify";
@@ -87,6 +87,41 @@ describe('riding', () => {
 			// knees behind the front shield
 			expect(point(4)[2]).toBeLessThan(0.34);
 		});
+	}
+
+	for (const metres of [1.6, 1.7, 1.8]) {
+		for (const share of [0, 1, -1, -0.5]) {
+			test(`${metres} m tall on a motorcycle, leaning ${share}: hands on the grips, feet on the pegs, the body over to that side (#1335)`, () => {
+				const person = createPerson(metres / 1.7);
+				const pose = getMotorcyclePose(person, share);
+				const mesh = {...person.mesh, position: closeHands(person, Motorcycle)};
+				const {position} = Partmoor.bakePose({...person, mesh}, pose.tracks);
+				const point = (i: number): number[] => Array.from(position.subarray(i * 3, i * 3 + 3), v => v * person.tall);
+
+				for (const [palm, tips, side] of [[15, 16, -1], [17, 18, 1]]) {
+					for (const i of [palm, tips]) {
+						const [x, y, z] = point(i);
+
+						expect(Math.abs(x - Motorcycle.grip[0] * side)).toBeLessThan(0.03);
+						expect(Math.hypot(y - Motorcycle.grip[1], z - Motorcycle.grip[2])).toBeLessThan(0.06);
+					}
+				}
+
+				for (const [foot, side] of [[5, -1], [11, 1]]) {
+					const [x, , z] = point(foot);
+
+					expect(x).toBeCloseTo(Motorcycle.ankle[0] * side, 2);
+					expect(z).toBeCloseTo(Motorcycle.ankle[1], 2);
+				}
+
+				// to the rider's right is -x
+				const [chest] = point(1);
+
+				expect(Math.sign(Math.round(chest * 100))).toBe(Math.sign(-share) + 0);
+				// lying forward: the shoulders well before the hips
+				expect(point(6)[2] - point(3)[2]).toBeGreaterThan(0.2);
+			});
+		}
 	}
 });
 

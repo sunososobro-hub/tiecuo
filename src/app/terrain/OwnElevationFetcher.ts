@@ -24,7 +24,9 @@ export default class OwnElevationFetcher {
 			fallback: TerrariumElevationFetcher.fetch,
 			addOwn: this.addOwn,
 			// the store the players already have: another name would download every tile again
-			cacheName: 'tiecuo-map'
+			cacheName: 'tiecuo-map',
+			// The land where the map has it (#1577); `?oldheights=1` is as it was before, to compare
+			alignToMap: !new URLSearchParams(location.search).has('oldheights')
 		}));
 
 		return (await this.source).fetchHeights(x, y, zoom);

@@ -23,11 +23,20 @@ const Title = readTitle();
 const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
 
-// the modules of /street/, each still a file of its own, without their comments and long names (#1194)
+// the modules of /street/, each still a file of its own, without long names and comments (#1194)
 const shrinkStreet = async (content, from) => {
 	const text = withTitle(content, from);
 
-	return /\.js$/.test(from) ? (await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {module: true})).code : text;
+	if (!/\.js$/.test(from)) {
+		return text;
+	}
+
+	// what has to stay with the code: licences
+	const {code} = await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {
+		module: true, format: {comments: /licen[cs]e|copyright|MIT/i}
+	});
+
+	return code;
 };
 
 // the same file, a smaller download: the repository keeps it as the library has it

@@ -7,6 +7,7 @@ import PeopleSystem from "~/app/systems/PeopleSystem";
 import UISystem from "~/app/systems/UISystem";
 import offerInteraction from "~/app/world/story/Interact";
 import getActionDock from "~/app/world/story/ActionDock";
+import BoothPanel from "~/app/world/play/BoothPanel";
 import {Choice, Leave} from "~/app/world/play/PlayPanel";
 import createLens from "~/app/world/play/lens";
 import createGlows, {Glow} from "~/app/three/playGlows";
@@ -16,6 +17,7 @@ import {koiFood} from "~/app/three/islandLife";
 import getRite, {Act, engaged, RitePlace} from "~/app/three/rite";
 import {buildModel, fetchReserved, joinPlain} from "~/app/three/sceneryModels";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
+import {getPrize} from "~/lib/scenery/booths";
 import {getHour, isOut} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {
@@ -41,6 +43,7 @@ const SteleReach = 4.5;
 /** One kneels so far in front of what has no cushion of its own. Meters */
 const Ahead = 1.1;
 const Chest = 1.25;
+const EyeTall = 1.6;
 const Cushion = 0.17;
 /** One breath: in, and out */
 const [BreathIn, BreathOut] = [4, 6];
@@ -52,6 +55,11 @@ const FeedSeconds = 6;
 const SweepSeconds = 2.2;
 const HeapReach = 2.4;
 const Day = 24;
+/** What one eats standing is so far before one, and how far under the eyes, and goes up to the mouth that often. Meters, seconds */
+const [HandAhead, HandBelow, HandRise, BiteEvery] = [0.5, 0.38, 0.2, 1.5];
+/** Sitting, above the ground of the seat */
+const StoolTall = 0.42;
+const SeatTall = 0.49;
 
 /** Round the great figure by itself, meters a second, and how fast the head turns into the next stretch */
 const RoundPace = 2.7;
@@ -93,6 +101,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 	const ground = new THREE.Group();
 	const glows = createGlows(IslandScale);
 	const lens = createLens();
+	let booth: BoothPanel = null;
 	const heaps: Set<number> = new Set();
 	const floating: {at: number; where: Floating}[] = [];
 	const said: Map<string, number> = new Map();
@@ -388,7 +397,9 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			const notes = [...save.notes[deed.key] ?? []].reverse();
 
 			if (!notes.length) {
-				say('這裡還沒有你的', '點一盞、寫一張，就會留在這裡');
+				const [words, small] = deed.lines?.[0] ?? ['這裡還沒有你的', '點一盞、寫一張，就會留在這裡'];
+
+				say(words, small);
 				return;
 			}
 
@@ -441,8 +452,75 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			delete save.days[deed.key];
 			keep();
 		},
+		eat: deed => eat(deed),
+		booth: deed => playBooth(deed),
 		thread: askForThread,
 		round: deed => goRound(deed)
+	};
+
+	/** At a table of the noodle shop, or standing, with what was bought in the hand */
+	const eat = (deed: Deed): void => {
+		const {thing, seconds: long = 3, seats = []} = deed;
+		const seat = seats.filter(([x, , z]) => !people().folk?.isTaken(x, z))
+			.sort((a, b) => Math.hypot(a[0] - me.x, a[2] - me.z) - Math.hypot(b[0] - me.x, b[2] - me.z))[0];
+		let isOver = false;
+		const end = (seconds: number): void => {
+			if (seconds > long) {
+				isOver = true;
+				letGo();
+				finish(deed);
+			}
+		};
+		const left = (): void => {
+			things.put(thing, []);
+
+			if (!isOver) {
+				say('');
+			}
+		};
+
+		sound('soft');
+
+		if (seat) {
+			const [x, y, z, turn, ...bowl] = seat;
+
+			things.put(thing, [[...bowl, turn]]);
+			hold({x, z, turn, out: [me.x, me.z], tick: end, left}, 'table', y + StoolTall - SeatTall);
+			controls().setCrouchToggled(true);
+			rite.panel.say('老闆，一碗麵！', '走路鍵或推搖桿就起身', true);
+			return;
+		}
+
+		hold({x: me.x, z: me.z, turn: null, out: null, tick: seconds => {
+			const looks = Math.PI - controls().walkYaw;
+			const bite = Math.sin(seconds / BiteEvery * Math.PI) ** 2;
+			const ahead = HandAhead - bite * HandRise;
+
+			things.put(thing, [[me.x + Math.sin(looks) * ahead, me.y + EyeTall - HandBelow + bite * HandRise, me.z + Math.cos(looks) * ahead, looks]]);
+			end(seconds);
+		}, left}, 'snack');
+	};
+
+	/** One stands at the booth until the board is put away */
+	const playBooth = ({booth: name, prizes, label}: Deed): void => {
+		const sounds = {shot: 'soft', pop: 'coin', pin: 'pin', slot: 'coin'};
+
+		freePointer();
+		booth ??= new BoothPanel();
+		hold({x: me.x, z: me.z, turn: null, out: null});
+		booth.open({
+			name,
+			finish: score => {
+				const prize = getPrize(prizes, score);
+
+				sound('bell');
+				addNote(save, 'prizes', prize, label.replace(/^玩/, ''));
+				keep();
+				return `${score} ${name === 'balloon' ? '顆' : '分'}！獎品：${prize}`;
+			},
+			sound: what => sound(sounds[what]),
+			closed: () => letGo()
+		});
 	};
 
 	/** One is taken round it, three times, until one walks by oneself */
@@ -492,7 +570,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 
 		rite.enter({
 			...at, name: spot.name, y: collision?.getFloorHeight(at.x, at.z, feet) ?? feet, yaw: toWalkYaw(turn), pitch,
-			ahead: spot.ahead ?? Ahead, cushion: spot.ahead && !spot.id.startsWith('table') ? Cushion : 0.02, lot: spot.lot, asks: true,
+			ahead: spot.ahead ?? Ahead, cushion: spot.rest ?? (spot.ahead && !spot.id.startsWith('table') ? Cushion : 0.02), lot: spot.lot, asks: true,
 			choices: spot.deeds.map(({label, do: what}, i): Choice => [own.has(what) ? what : `${i}`, label]),
 			run: choice => {
 				waiting = answer = null;
@@ -626,7 +704,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			} else {
 				say('');
 			}
-		}}, pose, isCushion ? y : y - 0.49);
+		}}, pose, isCushion ? y : y - SeatTall);
 		controls().setCrouchToggled(true);
 
 		if (breath) {
@@ -894,7 +972,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			const at = toMap(stay.x, stay.z);
 			const away = Math.hypot(person.x - at.x, person.z - at.z);
 
-			if (!isOnFoot || system.isPushing && !rite.panel.isReading && stay.time > 0.6 || away > 8 && !stay.isMoving) {
+			if (!isOnFoot || system.isPushing && !rite.panel.isReading && !booth?.isOpen && stay.time > 0.6 || away > 8 && !stay.isMoving) {
 				letGo();
 				return;
 			}

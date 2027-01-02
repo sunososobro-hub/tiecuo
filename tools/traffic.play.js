@@ -2,6 +2,7 @@
 //   REAL=1 WAIT=60000 STEP=100 PICTURES=1 QUERY='mode=relax&nostats=1&day=1' PROBE=tools/systems-probe.js PLAY=tools/traffic.play.js node tools/preview.mjs <folder> yuanshan=25.07480,121.52640,24,115,45
 // NODRAW=1 draws nothing until the pictures begin, many times faster. SECONDS=300 without PICTURES: for long. HOLD=45 seconds before it begins: traffic on its way, models there.
 // Told: how many vehicles, how many of them move; jumps, those that came or went nearer than SIGHT=120 metres, two in each other, who stood for longer than STUCK=60 seconds
+// CLOCK=2026-12-26T13:00Z: the light of that time, in the scenery mode too, which has its own
 const E = process.env, seconds = +(E.SECONDS || 10), hold = +(E.HOLD || 0);
 await p.waitForFunction(() => window.gameSystems?.street?.nearLanes.length && window.gameSystems.street.isTuned, null, {timeout: 900000});
 await p.evaluate(([sight, stuck]) => {
@@ -32,6 +33,13 @@ await p.evaluate(([sight, stuck]) => {
 		return told;
 	};
 }, [+(E.SIGHT || 120), +(E.STUCK || 60)]);
+if (E.CLOCK) await p.evaluate(t => {
+	for (const e of document.querySelectorAll('*')) {
+		const key = Object.keys(e).find(k => k.startsWith('__reactContainer$')), todo = key ? [e[key]] : [];
+		while (todo.length) { const f = todo.pop(), v = f?.memoizedProps?.value; if (v && typeof v.setTime === 'function') return v.setTime(t); if (f) todo.push(f.sibling, f.child); }
+	}
+	throw new Error('no clock in the page');
+}, Date.parse(E.CLOCK));
 // the systems move by a tenth of a second in each frame at the most
 const go = () => p.evaluate(() => new Promise(y => { stepClock(100); let n = 0; const f = () => ++n < 2 ? requestAnimationFrame(f) : y(); requestAnimationFrame(f); }));
 for (let i = 0; i < hold * 10; i++) await go();

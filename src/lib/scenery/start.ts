@@ -10,3 +10,14 @@ const {start, sky} = (config as unknown as {scenery: {
 
 export const SceneryStart = start;
 export const ScenerySky = {time: Date.parse(sky.time), clouds: sky.clouds};
+
+const Hour = 3600000;
+/** Taiwan is so many hours ahead */
+const Ahead = 8;
+
+/** @param chosen an hour of the same day in Taiwan, or anything else for the one of the config (the setting `sceneryHour`) */
+export function getSceneryTime(chosen: string): number {
+	const hour = parseFloat(chosen);
+
+	return Number.isNaN(hour) ? ScenerySky.time : Math.floor((ScenerySky.time / Hour + Ahead) / 24) * 24 * Hour + (hour - Ahead) * Hour;
+}

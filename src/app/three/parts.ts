@@ -30,6 +30,7 @@ import createLineLandmarks from "~/app/three/lineLandmarks";
 import createTemple from "~/app/three/temple";
 import createFolkThings from "~/app/three/folkThings";
 import createIslandPlay from "~/app/three/islandPlay";
+import createIslandShows from "~/app/three/islandShows";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
@@ -150,6 +151,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['廟', createTemple],
 	['島上的東西', createFolkThings],
 	['島上的玩法', createIslandPlay],
+	['島上的戲', createIslandShows],
 	['橋', createBridges],
 	['水溝', createTrenches],
 	// after the ditches, which choose the material of the land too

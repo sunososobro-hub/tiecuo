@@ -5,15 +5,17 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
+import UISystem from "~/app/systems/UISystem";
 import Config from "~/app/Config";
-import addTownGround from "~/app/controls/townGround";
+import addTownGround, {buildWalls} from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain, lanternLight, mergePlaced} from "~/app/three/sceneryModels";
 import {placeIslandGround} from "~/app/three/islandGround";
 import buildTownWater from "~/app/three/townWater";
 import {buildClouds, townMist} from "~/app/three/townMist";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
-import {Area, AreaNames, getDistance, getMistAt, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
+import {getHour, isOut} from "~/lib/scenery/folk";
+import {Area, AreaNames, getDistance, getMistAt, isBuilt, isWithin, readWood, setPaving, Timed} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
 // of far away. In the scenery mode only. What stands where is in src/resources/reserved/town
@@ -181,6 +183,38 @@ function dispose(group: any): void {
 	group.clear();
 }
 
+/** What of an area comes and goes with the hour: seen or not, and in the way or not. @returns what is called for each picture */
+function createTimed(context: ThreeContext, area: Area, timed: Timed, piece: Piece): (isNear: boolean, hour: number) => boolean {
+	const walls = timed.solids && buildWalls({box: area.box, solids: timed.solids}, Config.TileSize);
+
+	return (isNear, hour) => {
+		const isThere = isOut(timed, hour);
+		const controls = context.systemManager.getSystem(ControlsSystem);
+		const solids = controls.collision?.solids;
+
+		piece.group.visible = isThere;
+
+		if (walls && solids && solids.includes(walls) !== (isThere && isNear)) {
+			if (!isThere || !isNear) {
+				solids.splice(solids.indexOf(walls), 1);
+				return isThere;
+			}
+
+			const at = toIsland(controls.personPosition.x, controls.personPosition.z);
+
+			solids.push(walls);
+
+			if (timed.room && isWithin(timed.room, at.x, at.z)) {
+				const out = toMap(timed.out[0], timed.out[1]);
+
+				controls.nudgeTo(out.x, out.z);
+			}
+		}
+
+		return isThere;
+	};
+}
+
 function createArea(context: ThreeContext, name: string, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
 	const far: Piece = {
@@ -208,11 +242,23 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 			return [small, ...props, ...area.wood?.low ? [await buildWood(area, true)] : []];
 		}
 	};
+	const timed = (area.timed ?? []).map(one => {
+		const piece: Piece = {
+			group: new THREE.Group(), state: 'gone', wait: 0, load: async () => {
+				const model = await buildModel(parseGLB(await fetchReserved('town', one.file)), true);
+
+				model.children.forEach((mesh: any) => mesh.castShadow = false);
+				return [model];
+			}
+		};
+
+		return {piece, update: createTimed(context, area, one, piece)};
+	});
 	let hasGround = false;
 	let hasPaving = false;
 	let pavingWait = 0;
 
-	for (const {group} of [far, near]) {
+	for (const {group} of [far, near, ...timed.map(({piece}) => piece)]) {
 		group.position.set(origin.x, 0, origin.z);
 		group.rotation.y = Turn;
 		group.scale.set(IslandScale, IslandRise, IslandScale);
@@ -264,6 +310,19 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 			keep(near, distance, LoadNearWithin, deltaTime);
 		} else {
 			standing.delete(name);
+		}
+
+		const hour = getHour(context.systemManager.getSystem(UISystem).mapTime);
+
+		for (const {piece, update} of timed) {
+			const isThere = update(distance < LoadNearWithin, hour);
+
+			// at its hour; then it stays until one goes away, as the rest does
+			if (far.state === 'there' && (isThere || piece.state === 'there')) {
+				keep(piece, distance, LoadNearWithin, deltaTime);
+			}
+
+			piece.group.visible &&= isShown;
 		}
 
 		far.group.visible = isShown;

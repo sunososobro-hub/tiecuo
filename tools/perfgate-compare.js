@@ -15,23 +15,23 @@ function compare(base, now) {
 	return worse;
 }
 
-/** A pull request that adds this much to a download that is over already makes it worse, whoever put it over */
-const AllowedAnyway = 0.01;
-
 /**
- * Whether a pull request puts the download over (#1268)
+ * Whether a pull request itself adds too much to the download (#1512). The base is only the cheap first look: main is measured when something is
+ * over it, and then only what the pull request adds to main counts, however big main already is
  * @param limits `download` of tools/perfgate-base.json
  * @param next sizes with the pull request
  * @param before sizes of main without it
- * @returns `worse` holds the pull request; `known` was over before it, and is for whoever put it there
+ * @returns `worse` holds the pull request; `known` is over the base, but not by its doing
  */
 function judgeDownload(limits, next, before) {
 	const worse = [], known = [];
 	for (const name of Object.keys(limits)) {
-		const isOver = sizes => compare({download: {[name]: limits[name]}}, {download: sizes}).length > 0;
-		if (!isOver(next)) continue;
-		const text = `${compare({download: {[name]: limits[name]}}, {download: next})[0]}, ${before[name] ?? 'not measured'} without this pull request`;
-		(isOver(before) && next[name] - before[name] <= limits[name] * AllowedAnyway ? known : worse).push(text);
+		const over = compare({download: {[name]: limits[name]}}, {download: next});
+		if (!over.length) continue;
+		// without the size of main the base is all there is to hold it to
+		const added = Number.isFinite(before[name]) ? compare({download: {[name]: before[name]}}, {download: next}) : over;
+		if (added.length) worse.push(Number.isFinite(before[name]) ? `${added[0]}, against main` : `${added[0]}, against the base: main not measured`);
+		else known.push(`${over[0]}, ${before[name]} without this pull request`);
 	}
 	return {worse, known};
 }
@@ -78,4 +78,19 @@ const pickParts = only => {
 	return parts;
 };
 
-module.exports = {compare, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};
+/**
+ * @param before the base, or what OUT= of perfgate.mjs wrote of the version before; `faults` are its own growth and memory over the most
+ * @param next the same of what is measured now
+ * @param parts what was measured
+ * @returns `worse` holds it; `known` are faults that were there before. The most memory of a phone is never excused (#883)
+ */
+function judge(before, next, parts) {
+	const names = parts.flatMap(part => Parts[part]);
+	const worse = compare(Object.fromEntries(names.map(name => [name, before.now[name] ?? {}])), next.now), known = [];
+	for (const [fault, text] of Object.entries(next.faults)) {
+		if (text) (fault !== 'online' && before.faults[fault] ? known : worse).push(text);
+	}
+	return {worse, known};
+}
+
+module.exports = {compare, judge, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};

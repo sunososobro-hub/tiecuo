@@ -77,6 +77,8 @@ export interface VectorAreaDescriptor {
 	material?: string;
 	/** Of `ground`: over so many meters its edge breaks up into what lies beside it. Left out: as that material always does */
 	fringe?: number;
+	/** Of `ground`: the trodden strip along a path in a park (`createParks`). It lies on the other ground there, under all the map draws */
+	isPathside?: boolean;
 	/** What it is by its neighbours (`typeGround`) */
 	judged?: {rule: string; type: string; confidence: number; width?: number; waterDepth?: number; material?: string; partOf?: 'quay'; isAsMapped?: boolean};
 	/** Meters, of a sea barrier */
@@ -149,6 +151,8 @@ export type VectorExtra<T, D> = T extends unknown ? Omit<T, 'descriptor'> & {des
 export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[];
 	/** What kind of wood grows where, for `readForestType`. Only with the option `forestTypes` and where the tile says so */
 	forestTypes?: Uint8Array | null;
+	/** Red and yellow lines a city has mapped. Only with the option `kerbPaint` and where the tile has them */
+	kerbPaint?: MappedPaint | null;
 	/** What the reader was asked for in `extras`, each only where the tile has any (#155). Apart from the lists above: nothing that draws sees them */
 	landUses?: VectorExtra<VectorArea, LandUseDescriptor>[];
 	parks?: VectorExtra<VectorArea, ParkDescriptor>[];
@@ -157,7 +161,13 @@ export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: Vector
 	lodgings?: VectorExtra<VectorNode, LodgingDescriptor>[];
 	crossings?: VectorExtra<VectorNode, CrossingDescriptor>[];
 	gates?: VectorExtra<VectorNode, GateDescriptor>[];
-	retainingWalls?: VectorExtra<VectorPolyline, RetainingWallDescriptor>[];
+	retainingWalls?: VectorExtra<VectorPolyline, RetainingWallDescriptor>[];}
+/** Points are in the units of the tile, from its south-west corner: to the north, to the east. Nothing to turn, unlike the nodes */
+export interface MappedPaint {
+	/** Where the real ones are: behind the edge of most roads of the map. `createRoadSurface` finds the edge each belongs to */
+	lines: {kind: 'red' | 'yellow'; points: TilePoint[]}[];
+	/** Outlines, holes among them, of where all lines are known: where there is none, none is painted */
+	areas: TilePoint[][];
 }
 export interface TileAddress {x: number; y: number; zoom: number}
 export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
@@ -190,6 +200,8 @@ export interface VectorTileReaderOptions {
 	filledWoods?: boolean;
 	/** Also say what kind of wood grows where, in `forestTypes` of `getCollection` (docs/forest-types.md). Left out: as if nobody knew */
 	forestTypes?: boolean;
+	/** Also read the red and yellow lines a city has mapped, into `kerbPaint` of `getCollection` (docs/kerb-paint.md). Left out: as if nobody knew */
+	kerbPaint?: boolean;
 	/** Also read these layers into the collection, under the same names (docs/vector.md). Left out: as if they were not there */
 	extras?: VectorExtraName[];
 }

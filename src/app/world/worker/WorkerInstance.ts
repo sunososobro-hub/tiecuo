@@ -10,9 +10,10 @@ import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules} from "../../../../mapmoor/roads";
+import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 import {setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
@@ -86,7 +87,10 @@ class WorkerInstance {
 					data.streetTrees,
 					data.stairs,
 					data.fittings,
-					data.villageRoads
+					data.villageRoads,
+					data.drainCovers,
+					data.canals,
+					data.barrierRoom
 				);
 			}
 		});
@@ -106,7 +110,10 @@ class WorkerInstance {
 		streetTrees?: StreetTreeRules,
 		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
-		villageRoads?: VillageRoadRules | null
+		villageRoads?: VillageRoadRules | null,
+		drainCovers?: StreetOptions['drainCovers'],
+		canals?: CanalRules | null,
+		barrierRoom?: Partial<BarrierRoomRules> | null
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			...getGameParams(isForestDense, hasTrain, line, !!roadBridges?.own?.length),
@@ -118,7 +125,10 @@ class WorkerInstance {
 			streetTrees,
 			stairs,
 			fittings,
+			drainCovers,
 			villageRoads,
+			canals,
+			barrierRoom,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,

@@ -30,6 +30,20 @@ function isUncovered({water}: Tile, x: number, z: number, scale: number): boolea
 	return !water || [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dz]) => readWaterMap(water, x + dx, z + dz));
 }
 
+/** Where the bed has a height of its own, and is not as deep below the land everywhere (mapmoor#214) */
+function getOwnBed({trenches: t, trenchBeds: beds}: Tile, found: number, x: number, z: number): number | null {
+	if (!beds || isNaN(beds[found * 3])) {
+		return null;
+	}
+
+	const [ax, az, bx, bz, cx, cz] = t.subarray(found * 6, found * 6 + 6);
+	const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+	const b = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / area;
+	const c = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / area;
+
+	return beds[found * 3] * (1 - b - c) + beds[found * 3 + 1] * b + beds[found * 3 + 2] * c;
+}
+
 /** The floor of an open house with land above it (mapmoor#69), x and z of each corner in the tile */
 function getFloorTriangles({floor}: OpenedBuilding): Float32Array {
 	return new Float32Array(floor.flatMap(triangle => triangle.flatMap(([x, z]) => [x, z])));
@@ -72,7 +86,11 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 				const ground = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 
-				return ground === null || depth > ClimbDepth !== isPit || !isUncovered(tile, localX, localZ, scale) ? null : ground - depth * scale;
+				const own = getOwnBed(tile, found, localX, localZ);
+
+				// A canal is never climbed into, also where the land beside it is low
+				return ground === null || (own !== null || depth > ClimbDepth) !== isPit || !isUncovered(tile, localX, localZ, scale) ? null :
+					own ?? ground - depth * scale;
 			}
 		}
 

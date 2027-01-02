@@ -24,6 +24,14 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # All but the pictures of the docs, which are half of the repo; one of them is in the game
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/shots/
+            !/docs/shots/*
+            /docs/shots/984-uncle.jpg
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -34,10 +42,12 @@ jobs:
           NO_LINT: '1'
         run: |
           npm install --no-save playwright@1.63.0 --prefix ../browser & browser=$!
+          npx --yes wrangler@4 --version & wrangler=$!
           npm run typecheck & types=$!
           npm run build
           wait $types
           wait $browser
+          wait $wrangler
       # Twice, as a slow machine may fail once
       - name: Smoke
         run: |
@@ -54,8 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TITLE: 【上線】main 的新版沒上線，正式站停在上一版
+          LABELS: P0,bug
         run: |
           body="沒換版的 commit：$GITHUB_SHA（$(git log -1 --format=%s)）。紅在哪一步看 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 。修好或退掉那張 PR，合進 main 就會再上線；上線了就關這張。"
-          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=P0&per_page=100" --jq "[.[]|select(.title==env.TITLE).number][0]//empty")
-          if [ -n "$open" ]; then gh api "repos/$GITHUB_REPOSITORY/issues/$open/comments" -f body="$body"
-          else gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$body" -f 'labels[]=P0' -f 'labels[]=bug'; fi
+          bash .github/tell.sh <<<"$body"

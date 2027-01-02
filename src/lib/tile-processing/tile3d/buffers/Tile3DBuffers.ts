@@ -89,6 +89,7 @@ export default interface Tile3DBuffers {
 	/** See `trenches.ts` */
 	trenches: Float32Array | null;
 	trenchDepths?: Float32Array | null;
+	trenchBeds?: Float32Array | null;
 	/** See mapmoor's `getWaterMap` */
 	water: Uint8Array | null;
 	/** See `lib/scenery/sea.ts` */
@@ -101,6 +102,8 @@ export default interface Tile3DBuffers {
 	stairs?: Float32Array | null;
 	/** See mapmoor's bridges.d.ts */
 	bridges: Float32Array | null;
+	/** See mapmoor's motorways.d.ts */
+	motorways?: Float32Array | null;
 	/** See `fittings.ts`. On the page only: they come after the tile */
 	fittings?: Promise<TileFittings | null>;
 }

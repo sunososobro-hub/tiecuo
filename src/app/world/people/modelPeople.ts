@@ -31,6 +31,11 @@ export function openPerson(path: string, size: number): Promise<Opened> {
 	return opened.get(path);
 }
 
+/** What `loadNeighbours` asks the library for */
+export const neighbourFiles = (dead: number): string[] => Neighbours.slice(0, Kinds).flatMap((kind, i) => (
+	[kind.path, ...(i >= dead ? [] : [deadPictureOf(kind), ...deadSurfacesOf(kind)])]
+));
+
 /**
  * @param dead how many of the looks, from the first, are also seen dead
  * @returns `looks` different neighbours, or null when the library does not have them all

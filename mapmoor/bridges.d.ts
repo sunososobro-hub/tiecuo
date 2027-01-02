@@ -48,6 +48,15 @@ export interface MotorwayDeckRules {
 	sideBySide?: number;
 	/** Of two decks that are one surface the lesser lies this much lower, 0.02, so that neither shows through the other */
 	under?: number;
+	/**
+	 * Decks go as high as the ground along them wants it, and not by the straight way between the two ends of a bridge, which may be kilometres
+	 * apart (#201): hills and valleys shorter than about six times this many meters are levelled out, 150 is good. How high a deck is then hangs
+	 * on what is a few hundred meters around it, and no more on how many tiles are there. Ends, ramps and junctions stay as they are, and of two
+	 * that cross one is `perLayer` above the other. Left out: by the straight way
+	 */
+	follow?: number;
+	/** Only with `follow`, 70: how far the ground may be below a deck at most, where there is a way down into the valley that is not too steep */
+	highest?: number;
 	/** Places this far beside the roadway are below the deck too (`isBelow`), 3: its shoulder */
 	shoulder?: number;
 }
@@ -83,7 +92,7 @@ export interface BridgeSegment {
 	bx: number; by: number; bz: number;
 	/** Half of the width; of a road without its sidewalks */
 	half: number;
-	/** Map units above the straight way between the ends, at a and b */
+	/** Map units above the straight way between the ends, at a and b; of a motorway with `follow` above the ground */
 	riseA: number;
 	riseB: number;
 	/** Height of the ground below a and b */

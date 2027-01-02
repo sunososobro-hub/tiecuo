@@ -150,7 +150,7 @@
 			"on": true, "sunSide": [-1, 0],
 			"sea": {"damp": 0.8, "strength": 1, "light": 1.25},
 			"quay": {"damp": 0.8, "strength": 1, "light": 1.1},
-			"retaining": {"damp": 0.7, "strength": 1, "light": 1.1},
+			"retaining": {"damp": 0.7, "strength": 1, "light": 1},
 			"ditch": {"damp": 0.8, "strength": 0.5, "light": 1}
 		},
 		"rain": {"on": true, "usual": 2000, "strength": 0.5, "least": 0.8, "most": 1.15},

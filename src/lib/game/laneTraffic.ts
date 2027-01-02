@@ -1,12 +1,16 @@
 // Traffic that keeps to its lanes (#1324): it turns where the arrows on the road let it, goes on over the border of a tile, and
 // waits at the stop line for the lights and for whoever crosses. Which lanes there are and where they lead is mapmoor's lane
-// graph; here is only who drives on them. Pure numbers: no drawing. Every number here is 估, a guess.
+// graph; here is only who drives on them. Motorways and ramps are in it too (#1439): how one drives there is freeFlow.ts. Pure numbers: no drawing. Every number here is 估, a guess.
 // 自己寫 traffic：partmoor 沒有車流零件，這裡接的是這款遊戲的車種、撞車和上車
 import type {LaneGraph} from "../../../mapmoor/roads";
 import {unpackCarLanes} from "./carLanes";
-import {CarKinds, RoadRank} from "./cars";
+import {CarKinds, isForHighway, RoadRank} from "./cars";
 import {isInTheWay} from "./footprint";
-import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Shown, Speed, StopGap, Vehicle} from "./traffic";
+import FreeFlow, {FreeWay, isFlowing} from "./freeFlow";
+import {getCruise, HighwayMargin} from "./highway";
+import RoadObstacles, {Box} from "./roadObstacles";
+import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Placed, Shown, Speed, StopGap, Vehicle} from "./traffic";
+import {Tuning} from "./tuning";
 
 /** What of mapmoor is used here */
 export interface LaneTools {
@@ -40,6 +44,10 @@ export interface Surroundings {
 	getBeyond(x: number, z: number): Beyond;
 	/** Is this in the picture */
 	isSeen(x: number, z: number): boolean;
+	/** Can something stand there on this lane: is the deck of its bridge here, or the ground. Asked for motorways, in sight only */
+	isThere?(lane: Lane, at: Placed): boolean;
+	/** How many of the vehicles of motorways there are, 0 to 1: fewer where the picture is a light one */
+	highwayShare?: number;
 }
 
 interface Junction {
@@ -90,6 +98,18 @@ export interface Track extends Lane {
 	conflicts: Map<Track, number> | null;
 	/** m/s: how fast one drives through it */
 	pace: number;
+	/** Map units: what it lies within */
+	box: Box;
+	/** A piece of a way through a place where roads part or join and nobody stops (#1439), and how far along it this piece begins */
+	free?: {way: FreeWay; at: number};
+	/** All ways on are motorways: nothing for scooters */
+	isForCars: boolean;
+	/** On a motorway. False: its deck or the ground is not here yet */
+	isOpen: boolean;
+	/** It leads to an end before one's eyes: whoever drove in would only join those who wait there */
+	isBlind: boolean;
+	/** Meters from the next one that drives in to the one before it, 0 until it is drawn */
+	gap: number;
 }
 
 /** Somebody on a way through a junction. `tail`: how far along it its rear has come, metres; -Infinity before it is there */
@@ -98,7 +118,7 @@ interface User {
 	tail: number;
 }
 
-interface DriverState {
+export interface DriverState {
 	/** m/s */
 	speed: number;
 	/** The way through a junction it has been let into */
@@ -112,6 +132,8 @@ interface DriverState {
 	crowded: Track | null;
 	/** What `waited` was when it last thought of another way */
 	rethought: number;
+	/** Where it has found room between the others, and has not come to yet */
+	admitted: Set<FreeWay>;
 }
 
 interface Net {
@@ -246,6 +268,12 @@ export default class LaneTraffic {
 	/** What is left on lanes of tiles that are gone, after the traffic has stopped for good: whoever took a car has it */
 	private readonly kept: Map<string, Vehicle[]> = new Map();
 	private readonly states: WeakMap<Vehicle, DriverState> = new WeakMap();
+	/** Is there a motorway in any of the tiles: without one all is as it was before there were any */
+	private hasHighways: boolean = false;
+	private readonly flow: FreeFlow = new FreeFlow({
+		isWayOff: (track): boolean => this.isWayOff(track), getState: (vehicle): DriverState => this.getState(vehicle)
+	});
+	private readonly obstacles: RoadObstacles<Track> = new RoadObstacles();
 
 	public constructor(private readonly tools: LaneTools, private readonly random: () => number = Math.random) {
 	}
@@ -287,6 +315,16 @@ export default class LaneTraffic {
 
 		this.active = [...this.near];
 
+		// what is fast comes from farther off
+		for (const track of this.hasHighways ? Array.from(this.nets.values()).flatMap(({tracks}) => tracks) : []) {
+			const wide = reach + HighwayMargin * scale;
+
+			if (!track.isActive && isFlowing(track) && Math.hypot(track.x - x, track.z - z) < wide + track.reach && isWithin(track, x, z, wide)) {
+				track.isActive = true;
+				this.active.push(track);
+			}
+		}
+
 		// one lane more on all sides, out of sight: there the traffic comes in and goes
 		const add = (track: Track): void => {
 			if (!track.isActive) {
@@ -297,6 +335,10 @@ export default class LaneTraffic {
 
 		for (const track of this.near) {
 			for (const other of [...track.next, ...track.before]) {
+				if (isFlowing(other)) {
+					continue;
+				}
+
 				add(other);
 
 				if (other.way) {
@@ -314,12 +356,17 @@ export default class LaneTraffic {
 			}
 		}
 
+		if (this.hasHighways) {
+			this.lookAtHighways();
+		}
+
 		for (const track of this.active) {
 			this.fill(track, scale, isStopped, isMountain);
 		}
 
 		if (!isStopped) {
 			this.letIn();
+			this.active.filter(isFlowing).forEach(track => this.letOnHighway(track));
 		}
 	}
 
@@ -370,7 +417,7 @@ export default class LaneTraffic {
 	}
 
 	private createNet(tile: LaneTile): Net {
-		const {graph, lanes: own, scale, density} = unpackCarLanes(tile.lanes, data => this.tools.unpackLaneGraph(data));
+		const {graph, lanes: own, scale, density, changes} = unpackCarLanes(tile.lanes, data => this.tools.unpackLaneGraph(data));
 		const counts: number[] = [];
 
 		graph.lanes.forEach(({road, index}) => counts[road] = Math.max(counts[road] ?? 0, index + 1));
@@ -384,11 +431,12 @@ export default class LaneTraffic {
 				road: {points, half: width / 2 * scale, oneway: true, rank, kerb: kerb * scale, ...(isBridge && {isBridge})},
 				length: getLength(points, scale), vehicles: [], next: [], before: [], way: null, scooterBox: 0, phase: 0, isSmall: false, isDead: false, isWayOut: false, isWayIn: false,
 				x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2,
-				isActive: false, isNear: false, isMountain: null, fresh: null, share: 1, conflicts: null, pace: Speed
+				isActive: false, isNear: false, isMountain: null, fresh: null, share: 1, conflicts: null, pace: Speed,
+				box: [minX, minZ, maxX, maxZ], isForCars: false, isOpen: true, isBlind: false, gap: 0
 			};
 		};
 		const tracks: Track[] = [];
-		const lanes = graph.lanes.map(({points, width, rank, road, scooterBox}, i) => {
+		const lanes = graph.lanes.map(({points, width, rank, road, scooterBox, motorway}, i) => {
 			const line = toMap(points);
 			const length = getLength(line, 1);
 			const cuts = own[i].decks.flat().map(at => at * scale).filter(at => at > scale && at < length - scale);
@@ -405,6 +453,10 @@ export default class LaneTraffic {
 				piece.next = pieces.slice(n + 1, n + 2);
 				piece.isSmall = rank < 2;
 				piece.share = density / counts[road];
+
+				if (motorway) {
+					piece.road.highway = motorway;
+				}
 			});
 			pieces[pieces.length - 1].scooterBox = scooterBox;
 			tracks.push(...pieces);
@@ -412,7 +464,17 @@ export default class LaneTraffic {
 			return {first: pieces[0], last: pieces[pieces.length - 1]};
 		});
 		const junctions = graph.junctions.map(({x, z, hasSignals}): Junction => ({shift: (x * 7 + z * 13) % (2 * (Green + Clear)), hasSignals, axis: null, ways: []}));
-		const comingIn = graph.connectors.map(({from, junction}) => ({lane: lanes[from].last, junction: junctions[junction], rank: graph.lanes[from].rank}));
+		// where only one-way roads part or join, with a motorway among them, the lines on the road do not stop anybody
+		const isFree = graph.junctions.map(({hasSignals}) => !hasSignals);
+		const isOnHighway = graph.junctions.map(() => false);
+
+		for (const {from, to, junction, turn} of graph.connectors) {
+			isFree[junction] &&= turn === 'ahead';
+			isOnHighway[junction] ||= !!(graph.lanes[from].motorway || graph.lanes[to].motorway);
+		}
+
+		const free = graph.junctions.map((_, i): FreeWay[] => isFree[i] && isOnHighway[i] ? [] : null);
+		const comingIn = graph.connectors.filter(({junction}) => !free[junction]).map(({from, junction}) => ({lane: lanes[from].last, junction: junctions[junction], rank: graph.lanes[from].rank}));
 
 		for (const {lane: {road: {points}}, junction} of [...comingIn].sort((a, b) => b.rank - a.rank)) {
 			junction.axis ??= getHeading(points[points.length - 2], points[points.length - 1]);
@@ -424,8 +486,36 @@ export default class LaneTraffic {
 			lane.phase = Math.abs(Math.cos(getHeading(points[points.length - 2], points[points.length - 1]) - junction.axis)) > Math.SQRT1_2 ? 0 : 1;
 		}
 
-		for (const {from, to, junction, turn, points} of graph.connectors) {
+		for (const [i, {from, to, junction, turn, points, givesWay = false, leaves = false}] of graph.connectors.entries()) {
 			const [a, b] = [lanes[from].last, lanes[to].first];
+
+			if (free[junction]) {
+				const line = toMap(points);
+				const length = getLength(line, scale);
+				const way: FreeWay = {points: line, length, givesWay, leaves, all: free[junction], from: a, to: b, meetings: null};
+				const change = changes[i] > 1 && changes[i] < length - 1 ? [changes[i]] : [];
+				const cuts = [0, ...change, length];
+				const pieces = cuts.slice(1).map((end, n): Track => {
+					const isUp = !!(n === 0 && change.length > 0 ? a : b).road.isBridge && (change.length > 0 || !!a.road.isBridge);
+					const piece = create(
+						cuts.length === 2 ? line : cut(line, cuts[n] * scale, end * scale), Math.min(graph.lanes[from].width, graph.lanes[to].width),
+						Math.min(a.road.kerb, b.road.kerb) / scale, Math.min(a.road.rank, b.road.rank), isUp
+					);
+
+					piece.free = {way, at: cuts[n]};
+					piece.road.highway = a.road.highway && b.road.highway ? graph.lanes[to].motorway : undefined;
+					piece.isSmall = b.isSmall;
+
+					return piece;
+				});
+
+				pieces.forEach((piece, n) => piece.next = [pieces[n + 1] ?? b]);
+				a.next.push(pieces[0]);
+				free[junction].push(way);
+				tracks.push(...pieces);
+				continue;
+			}
+
 			const way = create(
 				toMap(points), Math.min(graph.lanes[from].width, graph.lanes[to].width), Math.min(a.road.kerb, b.road.kerb) / scale,
 				Math.min(a.road.rank, b.road.rank), !!(a.road.isBridge && b.road.isBridge)
@@ -460,7 +550,8 @@ export default class LaneTraffic {
 			for (const to of nets) {
 				const [dx, dz] = [to.tile.x - from.tile.x, to.tile.z - from.tile.z];
 
-				if (from === to || Math.hypot(dx, dz) > from.size * 1.2) {
+				// a ramp may go on in the tile across the corner
+				if (from === to || Math.hypot(dx, dz) > from.size * 1.5) {
 					continue;
 				}
 
@@ -510,6 +601,19 @@ export default class LaneTraffic {
 			});
 		}
 
+		this.hasHighways = false;
+
+		// a tunnel is not on the map: who cannot be seen drives on into it
+		for (const track of tracks) {
+			if (track.road.highway) {
+				this.hasHighways = true;
+
+				if (track.next.length === 0) {
+					ends.add(track);
+				}
+			}
+		}
+
 		const left = new Map<Track, number>();
 
 		tracks.forEach(track => {
@@ -518,6 +622,21 @@ export default class LaneTraffic {
 			left.set(track, track.next.length);
 		});
 		tracks.forEach(track => track.next.forEach(next => next.before.push(track)));
+
+		for (const track of tracks) {
+			track.isForCars = !!track.road.highway;
+		}
+
+		const forCars = this.hasHighways ? tracks.filter(({isForCars}) => isForCars) : [];
+
+		for (const track of forCars) {
+			for (const before of track.before) {
+				if (!before.isForCars && before.next.every(({isForCars}) => isForCars)) {
+					before.isForCars = true;
+					forCars.push(before);
+				}
+			}
+		}
 
 		// Grows while it is read
 		const dead = tracks.filter(track => track.next.length === 0 && !ends.has(track));
@@ -537,7 +656,11 @@ export default class LaneTraffic {
 
 	/** The first vehicles of a lane, the same ones every time */
 	private fill(track: Track, scale: number, isStopped: boolean, isMountain: (x: number, z: number) => boolean | null): void {
-		if (track.fresh !== null || track.way || track.isSmall) {
+		const isFlow = isFlowing(track);
+
+		// of the ways through a place where roads part only the one straight on
+		if (track.fresh !== null || track.way || track.isSmall && !isFlow ||
+			track.free && (track.free.way.givesWay || track.free.way.leaves || track.free.way.from.next.find(({free}) => !free.way.leaves) !== track)) {
 			return;
 		}
 
@@ -550,6 +673,16 @@ export default class LaneTraffic {
 			return;
 		}
 
+		if (track.road.highway) {
+			const {vehicles} = createLane(track.road, scale, false, Tuning.traffic.motorwaySpacing / this.getSpacing(track));
+
+			track.fresh = vehicles.length;
+			track.vehicles = track.vehicles.length > 0 ? track.vehicles : track.isBlind && !isStopped ? [] : vehicles;
+			track.vehicles.forEach(vehicle => this.getState(vehicle, getCruise(track.road.highway, vehicle)));
+
+			return;
+		}
+
 		track.isMountain ??= isMountain(...<[number, number]>[track.x, track.z].map(at => Math.round(at / MountainGrid) * MountainGrid));
 
 		// the ground is not here yet: next time
@@ -557,7 +690,8 @@ export default class LaneTraffic {
 			return;
 		}
 
-		const {vehicles} = createLane(track.road, scale, track.isMountain, track.share);
+		const all = createLane(track.road, scale, track.isMountain, track.share).vehicles;
+		const vehicles = track.isForCars ? all.filter(isForMotorway) : all;
 
 		track.fresh = vehicles.length;
 		// somebody may have driven there meanwhile
@@ -566,24 +700,113 @@ export default class LaneTraffic {
 
 	/** As many drive in, out of sight, as have driven away */
 	private letIn(): void {
-		const isDoor = (track: Track): boolean => track.fresh !== null && !track.isDead &&
+		const isDoor = (track: Track): boolean => track.fresh !== null && !track.isDead && !isFlowing(track) &&
 			(this.isHidden(track.road.points[0]) || track.isWayIn && !this.isSeenAtStart(track)) &&
 			(track.isNear || track.next.some(({isNear, next}) => isNear || next[0]?.isNear));
 		// only where they come into sight
 		const doors = this.active.filter(isDoor);
 		// the lanes out of sight that lead away do not count: whoever is there has left
-		let missing = this.active.reduce((sum, track) => sum + (track.isNear || isDoor(track) ? (track.fresh ?? 0) - track.vehicles.length : 0), 0);
+		let missing = this.active.reduce((sum, track) => sum + (!isFlowing(track) && (track.isNear || isDoor(track)) ? (track.fresh ?? 0) - track.vehicles.length : 0), 0);
 
 		for (let i = 0; i < MostNew && missing > 0 && doors.length > 0; i++) {
 			const [door] = doors.splice(Math.floor(this.random() * doors.length), 1);
 			const one = createVehicle(door.road.rank, door.isMountain, this.random, Math.floor(this.random() * 1000));
 			const s = (one.length + StopGap) / 2;
 
-			if (s * 2 <= door.length && door.vehicles.every(other => other.s - s >= (one.length + other.length) / 2 + StopGap)) {
+			if (s * 2 <= door.length && (!door.isForCars || isForMotorway(one)) && door.vehicles.every(other => other.s - s >= (one.length + other.length) / 2 + StopGap)) {
 				door.vehicles.push({...one, s});
 				missing--;
 			}
 		}
+	}
+
+	/** Meters of a lane of a motorway for each vehicle */
+	private getSpacing({road: {highway}}: Track): number {
+		const {motorwayLaneSpacing, rampLaneSpacing} = Tuning.traffic;
+
+		return (highway === 'main' ? motorwayLaneSpacing : rampLaneSpacing) / Math.max(0.01, this.around.highwayShare ?? 1);
+	}
+
+	/** Nobody sees who drives off at the end of it */
+	private isWayOff(track: Track): boolean {
+		const {points} = track.road;
+
+		return track.isWayOut || this.isHidden(points[points.length - 1]);
+	}
+
+	/** Which pieces of motorway have something to stand on, and which of them lead on */
+	private lookAtHighways(): void {
+		const pieces = this.active.filter(isFlowing);
+		const open = pieces.filter(track => track.next.length === 0 ? this.isWayOff(track) :
+			track.next.some(next => !next.isActive || !isFlowing(next) && !next.isDead));
+
+		pieces.forEach(track => {
+			track.isOpen = this.isOpenAt(track);
+			track.isBlind = true;
+		});
+		open.forEach(track => track.isBlind = false);
+
+		// Grows while it is read
+		for (const track of open) {
+			for (const before of track.before) {
+				if (before.isActive && before.isBlind && isFlowing(before)) {
+					before.isBlind = false;
+					open.push(before);
+				}
+			}
+		}
+	}
+
+	/** One of the places in sight will do: at its ends the deck may be that of the next piece */
+	private isOpenAt(track: Track): boolean {
+		if (!this.around.isThere) {
+			return true;
+		}
+
+		const inSight = [0.5, 0.1, 0.9].map(share => getPlaceOn(track, track.length * share, this.scale)).filter(({x, z}) => !this.isHidden([x, z]));
+
+		return inSight.length === 0 || inSight.some(at => this.around.isThere(track, at));
+	}
+
+	/** Where a motorway comes out of what is not seen, somebody drives in as soon as there is room */
+	private letOnHighway(track: Track): void {
+		const {highway} = track.road;
+		const isOpenStart = track.isWayIn && !this.isSeenAtStart(track);
+
+		if (!highway || track.isBlind || !track.isOpen || track.before.some(({isActive}) => isActive) || track.free?.way.givesWay ||
+			track.free?.at > 0 || !isOpenStart && !this.isHidden(track.road.points[0])) {
+			return;
+		}
+
+		const first = track.vehicles.reduce((least, vehicle) => vehicle.s < least.s ? vehicle : least, {s: Infinity, length: 0});
+		const one = createVehicle(track.road.rank, false, this.random, Math.floor(this.random() * 1000), true, true);
+
+		track.gap ||= this.getSpacing(track) * (0.7 + 0.6 * this.random());
+
+		const start = one.length / 2;
+		// as far behind the first as it would be had it come in just then, or at the start
+		const room = Math.min(track.length - start, first.s - Math.max(track.gap, (first.length + one.length) / 2 + StopGap));
+		const s = [...first.s < Infinity ? [room] : [], start].find(where => {
+			const {x, z} = getPlaceOn(track, where, this.scale);
+
+			return where >= start && where <= room && (this.isHidden([x, z]) || isOpenStart && !this.around.isSeen(x, z));
+		});
+
+		if (s !== undefined) {
+			const vehicle = {...one, s};
+
+			track.vehicles.push(vehicle);
+			this.getState(vehicle, getCruise(highway, vehicle));
+			track.gap = 0;
+		}
+	}
+
+	private getState(vehicle: Vehicle, speed: number = Speed): DriverState {
+		if (!this.states.has(vehicle)) {
+			this.states.set(vehicle, {speed, pass: null, wanted: null, waited: 0, stood: 0, crowded: null, rethought: 0, admitted: new Set()});
+		}
+
+		return this.states.get(vehicle);
 	}
 
 	/** Is the first bus length of it in the picture */
@@ -640,11 +863,7 @@ export default class LaneTraffic {
 
 				vehicle.route ??= {ahead: [], behind: []};
 
-				if (!this.states.has(vehicle)) {
-					this.states.set(vehicle, {speed: Speed, pass: null, wanted: null, waited: 0, stood: 0, crowded: null, rethought: 0});
-				}
-
-				const {pass, wanted, crowded, waited, stood} = this.states.get(vehicle);
+				const {pass, wanted, crowded, waited, stood} = this.getState(vehicle);
 
 				if ((wanted || crowded) && waited > Patience) {
 					patient.push({vehicle, wanted, crowded, stood});
@@ -674,7 +893,18 @@ export default class LaneTraffic {
 			}
 		}
 
+		const flowing = this.hasHighways ? all.filter(({track, vehicle}) => {
+			this.plan(track, vehicle, Foresight);
+
+			return isFlowing(track) || (vehicle.route.ahead as Track[]).some(isFlowing);
+		}) : [];
+		const isFlow = new Set(flowing.map(({vehicle}) => vehicle));
+
 		for (const {track, vehicle} of all) {
+			if (isFlow.has(vehicle)) {
+				continue;
+			}
+
 			const state = this.states.get(vehicle);
 			const {person} = track.road.isBridge ? up : ground;
 
@@ -704,6 +934,60 @@ export default class LaneTraffic {
 			state.speed = Math.min(state.speed + Pull * seconds, most, Math.sqrt(2 * Brake * Math.max(0, free)));
 			this.move(track, vehicle, Math.min(state.speed * seconds, Math.max(0, free)));
 		}
+
+		if (flowing.length > 0) {
+			this.driveOnHighways(flowing, seconds, scale, isOnFoot, getLevel, (track, vehicle) => this.getFree(track, vehicle, users, use, scale, patient));
+		}
+	}
+
+	/** Those on motorways, and on the way there: first how fast each goes, then they move */
+	private driveOnHighways(
+		flowing: {track: Track; vehicle: Vehicle}[], seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level,
+		getFree: (track: Track, vehicle: Vehicle) => [number, number]
+	): void {
+		for (const {track, vehicle} of flowing) {
+			this.plan(track, vehicle, FreeFlow.getForesight(this.states.get(vehicle).speed));
+		}
+
+		this.flow.watch(flowing);
+
+		const obstacles = this.obstacles.find(this.active.filter(isFlowing), seconds, scale, isOnFoot, getLevel);
+		const levels = [getLevel(false), getLevel(true)];
+		const speeds = flowing.map(({track, vehicle}) => {
+			const state = this.states.get(vehicle);
+			const {person, others} = levels[track.road.isBridge ? 1 : 0];
+			let speed = track.isOpen ? this.flow.getSpeed(track, vehicle, seconds, scale, obstacles) : 0;
+
+			if (!isFlowing(track) && (others.length > 0 || person)) {
+				const own = getFootprint(vehicle, placeVehicle(track, vehicle, scale));
+
+				if (isHeldUp(own, scale, person, isOnFoot) || others.some(other => !other.vehicle.route && isInTheWay(own, other, scale, CrossGap))) {
+					speed = 0;
+				}
+			}
+
+			state.wanted = state.crowded = null;
+
+			// a junction with lines or lights, at the end of a ramp or before one
+			if (track.way || (vehicle.route.ahead as Track[]).some(({way}) => way)) {
+				const [free, most] = getFree(track, vehicle);
+
+				speed = Math.min(speed, most, Math.sqrt(2 * Brake * Math.max(0, free)), Math.max(0, free) / Math.max(seconds, 1e-3));
+			}
+
+			const isGoing = state.pass !== null || speed > 0.5;
+
+			state.waited = isGoing ? 0 : state.waited + seconds;
+			state.stood = isGoing ? 0 : state.stood + seconds;
+			state.rethought = Math.min(state.rethought, state.waited);
+
+			return speed;
+		});
+
+		flowing.forEach(({track, vehicle}, i) => {
+			this.states.get(vehicle).speed = speeds[i];
+			this.move(track, vehicle, speeds[i] * seconds);
+		});
 	}
 
 	/** Chooses the way on, as far as it has to be known now */
@@ -724,7 +1008,9 @@ export default class LaneTraffic {
 		}
 	}
 
-	private choose({next}: Track, vehicle: Vehicle): Track | null {
+	private choose({next: all}: Track, vehicle: Vehicle): Track | null {
+		// no scooters on motorways, and nothing that leads only there
+		const next = this.hasHighways && !isForMotorway(vehicle) && all.some(({isForCars}) => !isForCars) ? all.filter(({isForCars}) => !isForCars) : all;
 		const rules: ((to: Track) => boolean)[] = [
 			(to): boolean => !to.isDead && !to.isSmall && to.way?.turn !== 'back' && isCarFor(vehicle, to),
 			(to): boolean => !to.isDead && !to.isSmall && isCarFor(vehicle, to),
@@ -733,7 +1019,15 @@ export default class LaneTraffic {
 			(): boolean => true
 		];
 		const ways = next.length < 2 ? next : rules.map(rule => next.filter(rule)).find(some => some.length > 0);
-		const weights = ways.map(({way}) => way?.turn === 'ahead' ? AheadShare : 1);
+		const weights = ways.map(({way}): number => way?.turn === 'ahead' ? AheadShare : 1);
+		const exits = ways.filter(({free}) => free?.way.leaves);
+
+		if (exits.length > 0 && exits.length < ways.length) {
+			const {exitShare} = Tuning.traffic;
+
+			ways.forEach((way, i) => weights[i] = exits.includes(way) ? exitShare / exits.length : (1 - exitShare) / (ways.length - exits.length));
+		}
+
 		let rest = this.random() * weights.reduce((sum, weight) => sum + weight, 0);
 
 		return ways.find((_, i) => (rest -= weights[i]) < 0) ?? ways[ways.length - 1] ?? null;
@@ -744,14 +1038,16 @@ export default class LaneTraffic {
 		const state = this.states.get(vehicle);
 		const ahead = vehicle.route.ahead as Track[];
 		const half = vehicle.length / 2;
+		// who comes down a ramp is faster than others here, and has to see the line from farther off
+		const foresight = Math.max(Foresight, state.speed ** 2 / (2 * Brake) + 15);
 		let free = Infinity;
-		let most = track.pace;
+		let most = track.road.highway ? getCruise(track.road.highway, vehicle) : track.pace;
 		let last = track.road.points;
 		let from = track;
 		/** From the middle of the vehicle to where the piece begins */
 		let start = -vehicle.s;
 
-		for (let i = -1; i < ahead.length && start < Foresight; i++) {
+		for (let i = -1; i < ahead.length && start < foresight; i++) {
 			const piece = i < 0 ? track : ahead[i];
 
 			for (const other of piece.vehicles) {
@@ -807,7 +1103,7 @@ export default class LaneTraffic {
 		}
 
 		// at the end of what there is
-		if (start < Foresight) {
+		if (start < foresight) {
 			free = Math.min(free, Math.max(0, start - (from.isWayOut || this.isHidden(last[last.length - 1]) ? 0 : half)));
 		}
 
@@ -901,6 +1197,10 @@ export default class LaneTraffic {
 			if (on === state.pass) {
 				state.pass = null;
 			}
+
+			if (on.free) {
+				state.admitted.delete(on.free.way);
+			}
 		}
 
 		for (let i = 0, known = 0; i < route.behind.length; i++) {
@@ -928,6 +1228,14 @@ export default class LaneTraffic {
 /** Where a vehicle of this traffic is */
 const placeVehicle = (track: Track, vehicle: Vehicle, scale: number): ReturnType<typeof place> =>
 	(vehicle.type === 'car' ? placeCar : place)(track, vehicle, scale, false);
+
+/** Would it go on a motorway (#1438) */
+const isForMotorway = ({type, kind}: Vehicle): boolean => type === 'car' && isForHighway(kind);
+
+/** The middle of a lane after so many meters */
+const getPlaceOn = (track: Track, s: number, scale: number): Placed => place(track, {
+	type: 'car', kind: 0, paint: 0, rider: 0, length: 0, s, forward: true, left: false, askew: 0
+}, scale, false);
 
 const getKey = ({road: {points}}: Track): string => `${points[0].join()} ${points[points.length - 1].join()}`;
 

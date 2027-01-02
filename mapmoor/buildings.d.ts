@@ -193,6 +193,8 @@ export declare function createAreas(options: {
 	buildings: BuildingSettings;
 	/** Buildings, fields and building sites look as they do there; see `isInTaiwan` */
 	isTaiwan?: boolean;
+	/** `lodgings` of the tile reader (zoom 14, #155), in the map units of this tile: no shop signs on their buildings (#162). Left out: as if there were none */
+	lodgings?: readonly {x: number; y: number}[] | null;
 }): TilePart<BuildingPiece | GroundPiece | GroundMask | Thing>;
 /** The ground of `MapObjects.junctions`. Asks for no heights */
 export declare function createJunctions(options: {junctions: MapObjects['junctions']; ground: GroundSettings}): TilePart<GroundPiece | GroundMask>;
@@ -219,6 +221,8 @@ export declare function createHouses(options: {
 	floorToRoad?: boolean;
 	/** As in `BuildingSettings` (#120) */
 	isGroundCut?: boolean;
+	/** As in `createAreas`: a house that takes in guests gets no shop sign */
+	lodgings?: readonly {x: number; y: number}[] | null;
 }): TilePart<GroundPiece | GroundMask | Thing>;
 
 /**

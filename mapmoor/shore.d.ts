@@ -86,6 +86,8 @@ export interface RiverRules {
 	tilt: [from: number, to: number];
 	fall: [from: number, to: number];
 	along: number;
+	/** And what comes out is the mean of all of the river so near */
+	even: number;
 	/** A bank that is no wall is level with the bed up to the first, and as high as the land from the second, from the edge of the water */
 	bank: [from: number, to: number];
 	/** With a way or a house so near the bank is a wall */

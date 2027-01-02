@@ -37,7 +37,24 @@ export interface SettlementRules {
     region: Readonly<Record<string, number>>;
 }
 export declare const getSettlementDefaults: () => SettlementRules;
+/** A piece of ground the map says something about, as `landUses` of the tile reader. Map units of the tile */
+export interface SettlementLandUse {
+    descriptor: {
+        landUse: string;
+    };
+    rings: readonly {
+        nodes: readonly {
+            x: number;
+            y: number;
+        }[];
+    }[];
+}
 export interface SettlementOptions {
+    /**
+     * The `landuse` areas of the tile (#155): a place in one of them that `rules.landuse` names is what that says, as with the `landuse` of a hint.
+     * Left out: as if the map said nothing
+     */
+    landUses?: readonly SettlementLandUse[] | null;
     /** What is left out stays as in `getSettlementDefaults` */
     rules?: Partial<SettlementRules>;
     /** The kind of district a place is in, a name in `rules.region`; map units of the tile (x north, z east). Has to be the same whichever tile asks */

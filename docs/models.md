@@ -5,6 +5,7 @@
 - 目前遊戲用到 252 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
+- 代號找檔、換檔、遠近三級、連不到用備份，算法在 partmoor 的 `assets`，要改去那裡改；這邊 `src/app/world/ModelLibrary.ts` 只有代號表、備份清單和接線（#1388）。換進來的檔素材庫沒有，就用原模型和它的尺寸。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
 - 模型的中文名、大類、小類寫在 meshmoor `games/tiecuo/config.json` 的 `info`、`groups`（型錄，#453）；音效清單寫在本倉庫 `config.json` 的 `sounds`。改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。

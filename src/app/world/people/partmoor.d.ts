@@ -532,6 +532,18 @@ interface PartmoorDrivePad {
 	destroy(): void;
 }
 
+/** Where a file of the model library is, by its path there or its code name (`assets`), see app/world/ModelLibrary.ts */
+interface PartmoorAssets {
+	readonly loaded: {ref: string; date?: string} | null;
+	readonly missing: string[];
+	open(): Promise<PartmoorAssets>;
+	swap(entries: Record<string, any>, table?: Record<string, string>): void;
+	known(name: string, how?: {level?: string; copy?: string}): string[];
+	load<T>(name: string, how: {read: (data: ArrayBuffer) => T | Promise<T>; level?: string; copy?: string}): Promise<T>;
+	shape(name: string): {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>};
+	latest(): Promise<{ref: string; date?: string}>;
+}
+
 /** partmoor's `device`: what the browser tells; what it keeps to itself is undefined */
 interface PartmoorDeviceFacts {
 	/** A finger is the main pointer */
@@ -544,6 +556,12 @@ interface PartmoorDeviceFacts {
 }
 
 declare const Partmoor: {
+	createAssets(options: {
+		game: string; newest?: boolean; slots?: Record<string, string>; copies?: Record<string, string>; levelCopyFirst?: boolean;
+		shapes?: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}>;
+		listMs?: number; pinnedMs?: number; setup?: () => Promise<void>;
+		onMissing?: (path: string) => void; onError?: (message: string, error?: unknown) => void;
+	}): PartmoorAssets;
 	/** How far the last start got (`startlog`), see app/startRecord.ts */
 	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
 		readonly last: any; readonly fails: number; readonly safe: boolean; readonly seconds: number; readonly note: string;

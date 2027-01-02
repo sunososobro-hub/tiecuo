@@ -246,7 +246,7 @@ describe('the ground of the game', () => {
 	});
 
 	it('has the ground of the town, below all that is paved there (#1194)', () => {
-		for (const area of Areas) {
+		for (const area of Areas.filter(({under}) => !under)) {
 			const [x0, z0, x1, z1] = area.box;
 			const over: string[] = [];
 

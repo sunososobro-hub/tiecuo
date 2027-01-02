@@ -214,6 +214,15 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 路到海之間沒標示的地 | 離海水約 20 公尺內鋪礫石（碎石貼圖），再往內照一般的土和草；交界彎曲、碎開，不是直線（`judgedLines.ts` 的 `RuleNumbers.shore.rough`，公尺；mapmoor#87，`docs/shots/mapmoor-87/shore.jpg`）。要在路 60 公尺內、不跨過馬路、地面高於海面 8 公尺以下；圖上畫了任何東西的地、港區都不蓋。規則是 mapmoor 的 `shore`，海和高度的條件在 `tile3d/shoreGravel.ts`（#780）。改前改後（左改前、右改後；由上到下綠島南寮、南方澳、烏石）：`docs/shots/780/gravel.jpg` |
 | 還沒做到 | 只畫成線的防波堤沒有堤身，只有消波塊（見下一節） |
 
+## 圍牆、圍籬、樹籬的開口（mapmoor#156）
+
+圖上的圍牆沿著整塊地畫一圈，大門只是線上的一個點。車道、步道、自行車道從牆線穿過去的地方剪開：路多寬就開多寬，兩側各留 0.6 公尺，斜著穿過開得長一點。全台同一套，不寫地點；規則和數字在 mapmoor `src/tile3d/barrierGaps.ts`（那邊 `docs/geometry.md`「牆、圍籬、樹籬的開口」）。
+
+- 不開的：路貼著牆平行走、從上面過的橋和高架；隧道、地下道不在圖磚裡。短到沒架起來、畫在地上的橋照樣開（`Tile3DFromVectorProvider` 的 `isLowBridge`）。
+- 海堤不歸這裡，見「海堤」。圍牆照舊只有畫面、不擋人（#950）；視線和鏡頭讀的是畫出來的牆面，所以跟著開。
+- 只有缺口，還沒有門：標了大門的點要重切圖磚才有（mapmoor#156 第 2 段）。
+- 檢查：`src/app/controls/gates/gates.test.ts`（真圖磚：牆不可以橫在路中線上）。圖：`docs/shots/mapmoor-156/`（左改前、右改後；綠島發電廠、學校、工廠、社區）。
+
 ## 海堤（mapmoor#119）
 
 全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：[綠島南寮](shots/mapmoor-119/nanliao.jpg)、[公館、白沙、台中港](shots/mapmoor-119/harbours.jpg)、[出生點](shots/mapmoor-119/spawn.jpg)。

@@ -3,7 +3,7 @@
 	"pictures": {
 		"混凝土長面": {"key": "concrete"},
 		"紅鋼": {"color": "#a8261c"},
-		"素面": {"color": "#c9c6bf"},
+		"素面": {"key": "concrete"},
 		"淡江大橋_塔": {"key": "concrete"},
 		"藍海橋_鋼": {"color": "#dfe2e1"},
 		"鋼軌灰": {"color": "#8d8f90"},
@@ -25,7 +25,7 @@
 			[0.02, 0.34], [0.16, 0.52], [0.1, 0.5]
 		]}}
 	},
-	"materials": {"concrete": {"texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4}},
+	"materials": {"concrete": {"surface": "concrete_formed", "color": "#ffffff", "tile": 2.4, "lay": "cast"}},
 	"small": 0.45,
 	"landmarks": [
 		{

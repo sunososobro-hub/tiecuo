@@ -8,6 +8,9 @@ export interface Site {
 	rings: number[][][];
 }
 
+/** Of this game: filled by `markSites` of three/landmarks.ts when the map starts, read by the collision of the walking person */
+export const Sites: Site[] = [];
+
 export function isOnSite({x: atX, z: atZ, reach, rings}: Site, x: number, z: number): boolean {
 	if (Math.abs(x - atX) > reach || Math.abs(z - atZ) > reach) {
 		return false;

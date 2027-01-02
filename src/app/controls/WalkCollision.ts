@@ -505,7 +505,7 @@ export default class WalkCollision {
 	public readonly solids: CollisionTile[] = [];
 
 	/** The ground the landmarks take, known before their walls have come (#1459): nobody is put down there */
-	public readonly sites: Site[] = [];
+	public sites: Site[] = [];
 
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
 	public readonly floors: (((x: number, z: number) => number | null) & {reach?: number})[] = [];

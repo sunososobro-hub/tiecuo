@@ -36,7 +36,7 @@ const ClickSlop = 5;
 // A link that looks from no farther than this, in meters, is opened on foot at the point it looks at
 const MaxStreetLinkDistance = 100;
 import GardenWalls from "~/app/controls/gardenWalls";
-import {getSites} from "~/app/world/landmarks/outlines";
+import {Sites} from "~/app/world/landmarks/site";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
 import createLedges from "~/app/controls/ledges";
@@ -152,7 +152,7 @@ export default class ControlsSystem extends System {
 		const tileSize = MathUtils.getTileSizeInMeters(16);
 		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true, true);
 		this.collision.decks.push(createLedges(() => tileSystem.tiles.values(), tileSize));
-		this.collision.sites.push(...getSites(location.search));
+		this.collision.sites = Sites;
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
 		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));

@@ -643,7 +643,7 @@ function *divideOnce(
 				divide(shape, cut, {from: s, to: s + doorWidth, bottom: floorHeight, top: lintel, kind: 'door'}, half)
 			);
 			const from = !rules?.bath || !home.isBath ? usual :
-				[usual, ...choice, ...places].find(s => home.isBath(divideAt(s).sort((p, q) => areaOf(p) - areaOf(q))[0]));
+				Array.from(new Set([usual, ...[choice, places].flatMap(list => [list[0], list[list.length - 1]])])).find(s => home.isBath(divideAt(s).sort((p, q) => areaOf(p) - areaOf(q))[0]));
 
 			if (from === undefined) {
 				continue;

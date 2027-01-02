@@ -14,9 +14,9 @@ const Step = 0.1;
 /** Who comes in has to get past the shower: this much before the doorway is enough wherever the places fall that houseRooms.ts looks at */
 const Roomy = 1.15;
 /** A flat cut again, one after the other until there is a bathroom in it: so many rooms fewer than it should have */
-const Fewer = [0, 0, 0, 1, 1, 1, 2, 2, 3];
+const Fewer = [0, 0, 1, 1, 2];
 /** From this one on a wall may end at a window, which is only on the outside then */
-const OverWindows = 2;
+const OverWindows = 1;
 
 export interface FlatRequest {
 	floor: FloorShape;
@@ -35,11 +35,16 @@ export interface FlatCut {
 	partitions: Partition[];
 }
 
+const getBetween = (from: number, to: number, step: number): number[] => (
+	Array.from({length: Math.max(0, Math.ceil((to - from) / step) - 1)}, (_, i) => from + (i + 1) * step)
+);
+
 /**
  * Can a shower stand in this room, clear of its doorways
  * @param clearance from a doorway to a shower across from it
+ * @param isThorough not only in the corners
  */
-export function hasShowerPlace(sides: Side[], unit: number, clearance: number = DoorClearance): boolean {
+export function hasShowerPlace(sides: Side[], unit: number, clearance: number = DoorClearance, isThorough: boolean = true): boolean {
 	const [width, depth] = (SIZES as Record<string, number[]>).shower_stall.map(v => v * unit);
 	const clear = clearance * unit;
 	const thresholds = sides.flatMap(({ax, az, inX, inZ, gaps}) => gaps.filter(({kind}) => kind === 'door').map(({from, to}): Point[] => {
@@ -48,12 +53,15 @@ export function hasShowerPlace(sides: Side[], unit: number, clearance: number = 
 		return [at(from, 0), at(to, 0), at(to, clear), at(from, clear)];
 	}));
 
-	return sides.some(side => {
+	return sides.some((side, i) => {
 		const {ax, az, inX, inZ, inset} = side;
-		const last = lengthOf(side) - width - Gap * unit;
+		const [before, after] = [sides[(i + sides.length - 1) % sides.length], sides[(i + 1) % sides.length]];
+		const first = before.inset + Gap * unit;
+		const last = lengthOf(side) - after.inset - width - Gap * unit;
 		const off = inset + Gap * unit;
 
-		for (let s = Gap * unit; s <= last; s += Step * unit) {
+		// in the corners first
+		for (const s of last < first ? [] : [first, last, ...isThorough ? getBetween(first, last, Step * unit) : []]) {
 			const at = (along: number, out: number): Point => [ax + inZ * along + inX * out, az - inX * along + inZ * out];
 			const place = [at(s, off), at(s + width, off), at(s + width, off + depth), at(s, off + depth)];
 
@@ -104,7 +112,7 @@ export default function *cutFlat(request: FlatRequest, attempts: number, random:
 		yield;
 
 		const next = yield* cut(request, rooms - fewer, own, {
-			attempts: 1, isBath: sides => hasShowerPlace(sides, unit, Roomy), isOverWindows: n >= OverWindows
+			attempts: 1, isBath: sides => hasShowerPlace(sides, unit, Roomy, false), isOverWindows: n >= OverWindows
 		});
 
 		if (hasBath(next.rooms, request)) {

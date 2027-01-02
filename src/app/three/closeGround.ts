@@ -119,6 +119,13 @@ export const getLook = (recipe: CloseRecipe, look: string, low: boolean): Look =
 /** The same number for all of them stays a number: what is plain 0 is not in the shader */
 function pickNumber(grounds: {is: any; look: Look}[], name: string, usual: Look, trodden: any): any {
 	const values = grounds.map(({look}) => look[name] ?? usual[name]);
+	const plain = usual[name];
+
+	// From here to there, as `fade`: no numbers for two grounds. One for all looks of a recipe
+	if (Array.isArray(plain) && plain.length === 2) {
+		return values[0];
+	}
+
 	const toNode = (value: number | number[]): any => !Array.isArray(value) ? value :
 		value.length === 3 ? vec3(...value) : trodden === undefined ? value[0] : mix(value[0], value[1], trodden);
 

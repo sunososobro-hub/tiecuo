@@ -1,6 +1,7 @@
 import type {Vertex} from "~/app/world/interiors/openBuilding";
 import {FittingKind, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {BalconySize, PipeHeight} from "~/lib/tile-processing/tile3d/wallAddons";
+import {ShutterSize} from "~/lib/tile-processing/tile3d/wallShutters";
 
 interface Hung {
 	kind: FittingKind;
@@ -28,6 +29,10 @@ export function getReach(kind: FittingKind): [half: number, bottom: number, top:
 
 	if (kind === 'pipe') {
 		return [0.3, 0, PipeHeight];
+	}
+
+	if (kind === 'shutter') {
+		return [ShutterSize.half, 0, ShutterSize.height];
 	}
 
 	return kind === 'balcony' ? [BalconySize.half, BalconySize.bottom, BalconySize.top] : [0.52, -0.36, 0.56];

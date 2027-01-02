@@ -6,8 +6,9 @@ import config from "~/resources/config.json";
 
 jest.mock("~/resources/config.json", () => ({__esModule: true, default: jest.requireActual("~/resources/config.json")}));
 // no graphics card here: nothing of a shader is built in these tests
-jest.mock('three/webgpu', () => ({}));
-jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value})}));
+// `virtual` as in rock.test.ts: both load groundNodes.ts, and in one worker the first decides under which name it finds these
+jest.mock('three/webgpu', () => ({}), {virtual: true});
+jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value})}), {virtual: true});
 jest.mock('~/app/three/engineChoice', () => ({isPhone: (): boolean => false}));
 
 const used = GroundMaterials.filter(({close}) => close);

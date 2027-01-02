@@ -189,13 +189,13 @@
 		},
 		"asphalt": {
 			"on": true,
-			"all": {"mends": 0, "crackWidth": 0.006, "holeColor": [1.5, 1.42, 1.3]},
+			"all": {"mends": 0, "fade": [0.008, 0.035], "crackWidth": 0.0065, "crackDepth": 0.016, "crackColor": [0.28, 0.27, 0.26], "holeColor": [1.5, 1.42, 1.3]},
 			"looks": {
 				"street": {"holes": 0.03},
 				"alley": {"holes": 0.06},
 				"yard": {"holes": 0.03}
 			},
-			"phone": {"fade": [0.014, 0.045], "crackWidth": 0.0065, "crackDepth": 0.016, "crackColor": [0.28, 0.27, 0.26]}
+			"phone": {"fade": [0.014, 0.045]}
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

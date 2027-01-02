@@ -27,6 +27,7 @@ import {addTrack, setOwnSpot} from "../../lib/game/whereabouts";
 import {HuntKey} from "../../lib/game/island";
 import FindRide from "../world/story/FindRide";
 import BendSign from "../world/story/BendSign";
+import RideHint from "../world/story/RideHint";
 import type RideGuide from "../vehicles/rideGuide";
 import {getRideHelpLevel} from "../rideHelpChoice";
 import {HelpLevel, RideHelp} from "../../lib/game/rideHelp";
@@ -135,6 +136,7 @@ export default class RideSystem extends System {
 	/** Fetched when somebody first gets on one that has it: most never ride */
 	private guideKit: typeof RideGuide = null;
 	private bendSign: BendSign = null;
+	private rideHint: RideHint = null;
 	/** Taken by whoever draws them */
 	public readonly effects: DriveEffect[] = [];
 	/** Time goes slower for the moment of a crash */
@@ -898,6 +900,18 @@ export default class RideSystem extends System {
 		}
 	}
 
+	/** That the help is on, and how to stop it (#1554) */
+	private updateHint(seconds: number): void {
+		if (!this.current || !this.guide) {
+			this.rideHint?.rest();
+
+			return;
+		}
+
+		this.rideHint ??= new RideHint();
+		this.rideHint.show(!this.ride.isStalled && !Menu.open && !document.documentElement.classList.contains('photo-on'), seconds);
+	}
+
 	private updateReadout(): void {
 		// the panels hide what is only for walking
 		document.body.classList.toggle('riding', this.current !== null || this.aboard !== null);
@@ -987,6 +1001,7 @@ export default class RideSystem extends System {
 
 		this.updateReadout();
 		this.updateSign();
+		this.updateHint(deltaTime || 0);
 		this.tipOver(deltaTime || 0);
 		this.radio.update(this.current !== null && !Menu.open && controls.strain !== null, controls.strain?.chased ?? false);
 

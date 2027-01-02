@@ -10,6 +10,7 @@ import {createSolidGeometry, createSolidMaterial} from "~/app/three/tiltedScoote
 import standOwned from "~/app/three/standOwned";
 import {isPhone} from "~/app/three/engineChoice";
 import StreetSystem from "~/app/systems/StreetSystem";
+import PeopleSystem from "~/app/systems/PeopleSystem";
 import RideSystem from "~/app/systems/RideSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import Menu from "~/app/menu/menuState";
@@ -280,8 +281,9 @@ export default function createMotorcycles(context: ThreeContext): ThreePart {
 					lights: !isRidden ? 0 : ride.isBraking ? 2 : 1
 				});
 
-				// whoever plays one of the dead is drawn with the other people (world/infection). Nobody floats there without the motorcycle
-				if (isMine && rider && levels.size > 0) {
+				// the player is drawn with the other people (PeopleSystem, world/infection); this one sits there until they have come.
+				// Nobody floats there without the motorcycle
+				if (isMine && rider && levels.size > 0 && !systemManager.getSystem(PeopleSystem).isRiderDrawn) {
 					rider.visible = true;
 					rider.position.set(x - holder.position.x, stance.y, z - holder.position.z);
 					rider.quaternion.setFromEuler(angles.set(stance.slope + stance.dive, heading, stance.lean));

@@ -26,6 +26,10 @@ import {
 import {addTrack, setOwnSpot} from "../../lib/game/whereabouts";
 import {HuntKey} from "../../lib/game/island";
 import FindRide from "../world/story/FindRide";
+import BendSign from "../world/story/BendSign";
+import RideGuide from "../vehicles/rideGuide";
+import {getRideHelpLevel} from "../rideHelpChoice";
+import {HelpLevel, RideHelp} from "../../lib/game/rideHelp";
 import SceneSystem from "./SceneSystem";
 import Vec3 from "~/lib/math/Vec3";
 import {getGameStorage, isDebugMode} from "../debug";
@@ -126,6 +130,9 @@ export default class RideSystem extends System {
 	/** ?debug asked for one, and how long the road may still take */
 	private asked: {type: RideKind; wait: number} = null;
 	private readout: HTMLElement = null;
+	/** The road ahead and the help in its bends, on what `rideHelp.kinds` names (#1408) */
+	private guide: RideGuide = null;
+	private bendSign: BendSign = null;
 	/** Taken by whoever draws them */
 	public readonly effects: DriveEffect[] = [];
 	/** Time goes slower for the moment of a crash */
@@ -154,6 +161,11 @@ export default class RideSystem extends System {
 	/** The one being driven, or null */
 	public get driven(): Owned | null {
 		return this.current;
+	}
+
+	/** How much help there is in the bends now, null where there is none to have: times and lists may be kept apart by it (#1408) */
+	public get helpLevel(): HelpLevel | null {
+		return this.current && this.guide ? this.guide.level : null;
 	}
 
 	/** How fast the engine of the one being driven turns, 0 to 1 */
@@ -355,6 +367,8 @@ export default class RideSystem extends System {
 			spec: owned.spec,
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
+			help: (input, seconds): DriveInput => this.guide ? this.guide.step(input, owned.pose, owned.spec, seconds) : input,
+			keepCamera: (x, z): [number, number] => this.guide ? this.guide.keepCamera(x, z) : [x, z],
 			onDrive: (input, hit, seconds): void => {
 				this.isBraking = input.handbrake || input.throttle * owned.pose.speed < 0;
 
@@ -367,6 +381,8 @@ export default class RideSystem extends System {
 				this.feel(owned, input, hit, seconds);
 			}
 		};
+		const street = this.systemManager.getSystem(StreetSystem);
+		this.guide = RideHelp.kinds.includes(owned.vehicle.type) ? new RideGuide(() => street.nearLanes.map(({road}) => road), this.ride.scale) : null;
 		this.sounds.prepare();
 
 		this.sounds.start(getVehicleEngineKind(owned.vehicle.type, owned.vehicle.kind));
@@ -386,7 +402,9 @@ export default class RideSystem extends System {
 			return;
 		}
 
-		this.ride.isOffRoad = !this.systemManager.getSystem(StreetSystem).isOnRoad(pose.x, pose.z);
+		// a bridge is road too
+		this.ride.isOffRoad = !this.systemManager.getSystem(StreetSystem).isOnRoad(pose.x, pose.z) &&
+			this.systemManager.getSystem(ControlsSystem).collision.getDeckHeight(pose.x, pose.z, this.getHeight(pose, pose.x, pose.z)) === null;
 
 		if (this.ride.isOffRoad && Math.abs(pose.speed) > RumbleSpeed) {
 			this.systemManager.getSystem(ControlsSystem).jolt(Rumble);
@@ -837,6 +855,20 @@ export default class RideSystem extends System {
 		}
 	}
 
+	/** Before a bend, and nowhere else */
+	private updateSign(): void {
+		if (this.guide) {
+			this.guide.level = getRideHelpLevel();
+		}
+
+		const view = this.current && this.guide && !this.ride.isStalled && !Menu.open ? this.guide.sign : null;
+
+		if (view || this.bendSign) {
+			this.bendSign ??= new BendSign();
+			this.bendSign.show(view);
+		}
+	}
+
 	private updateReadout(): void {
 		// the panels hide what is only for walking
 		document.body.classList.toggle('riding', this.current !== null || this.aboard !== null);
@@ -858,7 +890,8 @@ export default class RideSystem extends System {
 			document.body.appendChild(this.readout);
 		}
 
-		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' : 'W S A D 開，空白煞車';
+		const hint = window.matchMedia('(pointer: coarse)').matches ? '左邊拖＝開' :
+			this.current?.vehicle.type === 'moto' ? 'W S A D 開，S 煞車，空白甩尾' : 'W S A D 開，空白煞車';
 		const text = this.aboard ? this.train.words :
 			this.ride.isStalled ? '泡水熄火了，下車吧' : `${Math.round(Math.abs(this.current.pose.speed) * 3.6)} km/h　${hint}`;
 
@@ -924,6 +957,7 @@ export default class RideSystem extends System {
 		}
 
 		this.updateReadout();
+		this.updateSign();
 		this.tipOver(deltaTime || 0);
 		this.radio.update(this.current !== null && !Menu.open && controls.strain !== null, controls.strain?.chased ?? false);
 

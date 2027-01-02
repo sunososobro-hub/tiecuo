@@ -702,25 +702,7 @@ export default class PeopleSystem extends System {
 					controls: this.systemManager.getSystem(ControlsSystem),
 					getHeight: (px, pz) => heights.getHeightGlobalInterpolated(px, pz, true),
 					park: (type, px, pz, heading) => this.systemManager.getSystem(RideSystem).leave(type, {x: px, z: pz, heading}),
-					getSaddle: (): Saddle | null => {
-						const ride = this.systemManager.getSystem(RideSystem);
-						const owned = ride.driven;
-
-						if (!owned || owned.vehicle.type === 'car' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
-							return null;
-						}
-
-						const {pose, spec} = owned;
-						const {collision} = this.systemManager.getSystem(ControlsSystem);
-						const under = collision.followDeck(pose, pose.x, pose.z, heights.getHeightGlobalInterpolated(pose.x, pose.z, true) ?? 0);
-						const stance = getStance(
-							(px, pz) => collision.getWheelHeight(px, pz, under, heights.getHeightGlobalInterpolated(px, pz, true)),
-							pose, spec.length, ride.scale
-						);
-
-						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance,
-							...(owned.vehicle.type === 'moto' && {over: getRiderShift(pose.lean, spec.lean)})};
-					},
+					getSaddle: () => this.getSaddle(),
 					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
 						const owned = this.systemManager.getSystem(RideSystem).driven;
 
@@ -2279,12 +2261,48 @@ export default class PeopleSystem extends System {
 		this.save();
 	}
 
+	/** Where the two-wheeler is that the player rides, when it is seen from behind */
+	private getSaddle(): Saddle | null {
+		const ride = this.systemManager.getSystem(RideSystem);
+		const owned = ride.driven;
+
+		if (!owned || owned.vehicle.type === 'car' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+			return null;
+		}
+
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const {pose, spec} = owned;
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const under = collision.followDeck(pose, pose.x, pose.z, heights.getHeightGlobalInterpolated(pose.x, pose.z, true) ?? 0);
+		const stance = getStance(
+			(px, pz) => collision.getWheelHeight(px, pz, under, heights.getHeightGlobalInterpolated(px, pz, true)),
+			pose, spec.length, ride.scale
+		);
+
+		return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance,
+			...(owned.vehicle.type === 'moto' && {over: getRiderShift(pose.lean, spec.lean)})};
+	}
+
+	/** The player sits on the scooter or motorcycle as they walk (#1408): nobody else is to be drawn there */
+	public get isRiderDrawn(): boolean {
+		return this.riderReady;
+	}
+
+	private riderReady: boolean = false;
+
 	/** The player's own body, seen from behind the shoulder */
 	private drawPlayer(scale: number, deltaTime: number): void {
 		const body = this.systemManager.getSystem(ControlsSystem).body;
 
+		this.riderReady = false;
+
 		if (!body) {
+			const saddle = this.getSaddle();
+
 			this.player = null;
+			this.cast.playerGunPose = null;
+			this.riderReady = saddle !== null && this.cast.putPlayerRider(this.fighter, this.heroBody, PlayerLook, saddle);
+
 			return;
 		}
 

@@ -88,6 +88,11 @@ export function getEdgeLines(field: Float32Array, side: number, cell: number, at
 
 			for (let k = 0; k + 1 < ends.length; k += 2) {
 				const [[ax, az], [bx, bz]] = [ends[k], ends[k + 1]];
+
+				if (Math.hypot(bx - ax, bz - az) < 0.01) {
+					continue;
+				}
+
 				const wet = values.indexOf(Math.max(...values));
 				// where the water is from the middle of the piece
 				const [wx, wz] = [corners[wet][0] - (ax + bx) / 2, corners[wet][1] - (az + bz) / 2];

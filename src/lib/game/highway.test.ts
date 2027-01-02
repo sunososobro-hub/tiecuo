@@ -11,7 +11,11 @@ import {applyTuning, Tuning} from './tuning';
 const Size = 611.4962158203125;
 const Step = 1 / 20;
 const nobody = (): Level => ({person: null, others: []});
-const createRandom = (seed: number = 7) => (): number => (seed = seed * 16807 % 2147483647) / 2147483647;
+const createRandom = (seed: number = 7): (() => number) => {
+	let last = seed;
+
+	return () => (last = last * 16807 % 2147483647) / 2147483647;
+};
 
 const main = (points: [number, number][], more: Partial<RoadLine> = {}): RoadLine => ({
 	points, half: 6, oneway: true, rank: RoadRank.Main, highway: 'main', ...more
@@ -180,7 +184,7 @@ test('a car somebody has left on the road is in the way, one that is driven alon
 
 test('at the border of a tile that is not here yet they wait, then drive on into it', () => {
 	const whole: [number, number][] = [[-1000, 0], [1000, 0]];
-	const [west, east] = [-1000, 50].map((x, i) => ({getRoads: () => [main(whole)], x, z: -525 * (i + 1), size: 1050 * (i + 1)}));
+	const [west, east] = [-1000, 50].map((x, i): HighwayTile => ({getRoads: () => [main(whole)], x, z: -525 * (i + 1), size: 1050 * (i + 1)}));
 	const traffic = start([west], 0);
 	const {stretch, vehicle} = only(traffic, 900);
 

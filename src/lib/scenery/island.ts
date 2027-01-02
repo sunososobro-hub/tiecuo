@@ -6,10 +6,10 @@ const World = 40075016.68;
 /** The peak: its own meters (x to the east, z to the south) and its place on the map */
 const Origin = {x: 60, z: -950, lat: 22.36, lon: 120.44};
 /** Its own meters: the land and 400 m of sea around it. Outside of this everything comes from where it always did */
-const Box = {x0: -1690, x1: 1380, z0: -2380, z1: 652};
+export const IslandBox = {x0: -1690, x1: 1380, z0: -2380, z1: 652};
 
 /** For `createExtraLand` of mapmoor */
-export const Island = {origin: Origin, box: Box};
+export const Island = {origin: Origin, box: IslandBox};
 
 const Rad = Math.PI / 180;
 /** Mercator meters in a meter, the same all over the island to 1 in 10,000 */
@@ -48,7 +48,7 @@ export const IslandName = '綠島';
 /** On the quay at its south end, looking out over the harbor */
 export const IslandStart = {...toDegrees(72.5, 108), yaw: 90};
 
-const [NorthWest, SouthEast] = [toMap(Box.x0, Box.z0), toMap(Box.x1, Box.z1)];
+const [NorthWest, SouthEast] = [toMap(IslandBox.x0, IslandBox.z0), toMap(IslandBox.x1, IslandBox.z1)];
 
 /** Whether a tile touches the box. The files have those tiles whole */
 export function isOnIslandTile(x: number, y: number, zoom: number): boolean {

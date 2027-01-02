@@ -37,7 +37,7 @@ function getFlash(view: ViewUniforms, late: number): any {
 	return step(turn, 0.38).mul(step(0.4, fract(turn.mul(5.2)).oneMinus()));
 }
 
-/** Per car: place and size, how it is turned (quaternion), paint and whether somebody drives it, second paint */
+/** Per car: place and size, how it is turned (quaternion), paint and whether somebody drives it (2: and brakes), second paint */
 export const CarStride = 16;
 const Layout: [name: string, size: number, offset: number][] = [['place', 4, 0], ['turned', 4, 4], ['paint', 4, 8], ['accent', 3, 12]];
 
@@ -47,8 +47,11 @@ function placeInstances(geometry: any, buffer: any): void {
 	}
 }
 
-/** Everything of one car in one mesh, its glass in a second: the numbers of the materials go with the corners */
-export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: any; glass: any} {
+/**
+ * Everything of one car in one mesh, its glass in a second: the numbers of the materials go with the corners
+ * @param isShaded the corners of the model have colors and shade of their own, also under the paint: those of the cars have none that count
+ */
+export function createCarGeometries(model: GLBGeometry, buffer: any, isShaded: boolean = false): {solid: any; glass: any} {
 	const count = model.position.length / 3;
 	const tone = new Uint8Array(count * 4);
 	const look = new Uint8Array(count * 4);
@@ -65,6 +68,18 @@ export function createCarGeometries(model: GLBGeometry, buffer: any): {solid: an
 
 		for (const i of own) {
 			tone.set(rgba, i * 4);
+
+			if (isShaded) {
+				const own = [0, 1, 2].map(k => model.color[i * 3 + k]);
+
+				tone.set(own.map(value => Math.round(linearToSRGB(value) * 255)), i * 4);
+
+				// painted over: only how dark it is stays, in the place of how solid it is
+				if (stuff === Stuff.Paint || stuff === Stuff.Accent) {
+					tone[i * 4 + 3] = Math.round(Math.min(1, own[0] / (color[0] || 1)) * 255);
+				}
+			}
+
 			look.set(numbers, i * 4);
 		}
 
@@ -184,7 +199,7 @@ function getMirrored(sky: SkyUniforms, normal: any): any {
 const getGloss = (normal: any): any => pow(float(1).sub(normal.dot(positionViewDirection).clamp(0, 1)), 5).mul(0.96).add(0.04);
 
 /** Paint, plastic, chrome, rubber and lamps of all cars. Each mesh brings its own `CarPictures` in `userData` (`ownPicture.ts`) */
-export function createSolidMaterial({sky, view}: ThreeContext): any {
+function createSolidMaterial({sky, view}: ThreeContext): any {
 	const material = new THREE.MeshStandardNodeMaterial({side: THREE.DoubleSide});
 	const normal = property('vec3', 'carNormal');
 	const roughness = property('float', 'carRoughness');
@@ -200,7 +215,7 @@ export function createSolidMaterial({sky, view}: ThreeContext): any {
 		const is = (kind: Stuff): any => stuff.equal(kind);
 		const hasPicture = look.w.greaterThan(0.5).toVar();
 		const surface = ownPicture('surface', uv()).toVar();
-		const own = select(is(Stuff.Paint), paint.rgb, select(is(Stuff.Accent), varying(attribute('accent', 'vec3')), toLinear(tone.rgb)));
+		const own = select(is(Stuff.Paint), paint.rgb.mul(tone.a), select(is(Stuff.Accent), varying(attribute('accent', 'vec3')).mul(tone.a), toLinear(tone.rgb)));
 		const color = own.mul(select(hasPicture, ownPicture('color', uv(), true).rgb, vec3(1))).toVar();
 		const open = select(hasPicture, surface.x, 1).toVar();
 
@@ -213,9 +228,9 @@ export function createSolidMaterial({sky, view}: ThreeContext): any {
 		// Nothing else in the picture mirrors yet (docs/engine-three.md, part 2): cars look like plaster without it
 		const shine = float(1).sub(roughness);
 		const mirrored = getMirrored(sky, normal).mul(open).mul(shine.mul(shine));
-		const lamps = smoothstep(0, 0.1, view.windowLight).mul(paint.w).toVar();
+		const lamps = smoothstep(0, 0.1, view.windowLight).mul(paint.w.min(1)).toVar();
 		const light = select(is(Stuff.Headlight), lamps.mul(6), 0)
-			.add(select(is(Stuff.Taillight), lamps.mul(2.5), 0))
+			.add(select(is(Stuff.Taillight), lamps.mul(2.5).add(paint.w.sub(1).max(0).mul(7)), 0))
 			.add(select(is(Stuff.SignLamp), lamps.mul(1.2), 0))
 			.add(select(is(Stuff.Sign), paint.w.mul(0.9), 0))
 			.add(select(is(Stuff.Beacon_red), getFlash(view, 0).mul(paint.w).mul(1.5), 0))
@@ -234,7 +249,7 @@ export function createSolidMaterial({sky, view}: ThreeContext): any {
 }
 
 /** One for all cars: windows and the covers of lamps have no picture */
-export function createGlassMaterial({sky, view}: ThreeContext): any {
+function createGlassMaterial({sky, view}: ThreeContext): any {
 	const material = new THREE.MeshStandardNodeMaterial({
 		side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true, roughness: 0.08, metalness: 0
 	});
@@ -284,4 +299,15 @@ export function createUnderside(buffer: any): any {
 	material.opacityNode = smoothstep(0, 0.55, fromEdge.x).mul(smoothstep(0, 0.55, fromEdge.y)).mul(0.6);
 
 	return new THREE.Mesh(geometry, material);
+}
+
+const shared: WeakMap<ThreeContext, {solid: any; glass: any}> = new WeakMap();
+
+/** One pair for everything on wheels, so that motorcycles (#1335) need no shaders of their own */
+export function getCarMaterials(context: ThreeContext): {solid: any; glass: any} {
+	if (!shared.has(context)) {
+		shared.set(context, {solid: createSolidMaterial(context), glass: createGlassMaterial(context)});
+	}
+
+	return shared.get(context);
 }

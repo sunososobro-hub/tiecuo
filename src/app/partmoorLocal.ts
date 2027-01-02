@@ -11,6 +11,8 @@ import '../street/partmoor/sound.js';
 import '../../partmoor/screen.js';
 import '../../partmoor/buttons.js';
 import '../../partmoor/budget.js';
+import '../../partmoor/interact/interact.js';
+import '../../partmoor/load/assets.js';
 import '../../partmoor/smooth/quality.js';
 import '../../partmoor/smooth/warmup.js';
 import '../../partmoor/smooth/sendless.js';

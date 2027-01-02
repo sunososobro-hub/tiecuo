@@ -72,5 +72,7 @@ test('a place that is none is left out and the game still read', () => {
 		expect(change({at})).toEqual(game());
 	}
 
+	const moto = {kind: 'moto' as const, color: 2, x: 1, z: 1, heading: 0};
+	expect(change({car: moto})).toEqual({...game(), car: moto});
 	expect(change({car: {kind: 'boat', color: 1, x: 1, z: 1, heading: 0}})).toEqual(game());
 });

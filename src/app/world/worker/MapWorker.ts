@@ -28,6 +28,8 @@ export interface TileRequestParams {
 	streetTrees: StreetTreeRules;
 	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
 	filledWoods: boolean;
+	/** What kind of wood grows where (`filledWoods.ts`) */
+	forestTypes: boolean;
 	/** Null for plain blocks (#1330) */
 	fittings: FittingRules | null;
 }

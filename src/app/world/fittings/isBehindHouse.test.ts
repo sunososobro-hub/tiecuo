@@ -22,7 +22,7 @@ test.each([0, 1, 2.5])('what hangs on a block inside of a townhouse is not drawn
 	expect(houses).toHaveLength(1);
 
 	// its side and its front
-	for (const kind of ['windowWide', 'windowHalfCaged', 'balcony', 'coolerSplit', 'pipe']) {
+	for (const kind of ['windowWide', 'windowHalfCaged', 'balcony', 'coolerSplit', 'pipe', 'shutter']) {
 		expect([kind, isHidden(kind, 2.2, -6, 4, Math.PI / 2), isHidden(kind, 0, -0.05, 4, 0)]).toEqual([kind, true, true]);
 		// a block before it, and one beside it that looks the same way
 		expect([kind, isHidden(kind, 2.3, -6, 4, Math.PI / 2), isHidden(kind, 5, -0.05, 4, 0)]).toEqual([kind, false, false]);

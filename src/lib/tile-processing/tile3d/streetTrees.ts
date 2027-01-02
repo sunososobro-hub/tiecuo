@@ -1,4 +1,4 @@
-import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
+import {ConiferPicture, getTreeTextureScaling, RoundStreetTreePicture, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 import type Tile3DInstance from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 import type VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import type VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
@@ -18,7 +18,16 @@ export interface StreetTreeRules {
 	crown: number;
 	/** Beside a wall a tree is smaller, so that the crown stays outside, but not below this: people walk under it */
 	lowest: number;
+	/** The rounder tree among them, `share` of all */
+	round: {share: number} & Size;
+	/** What the map calls a conifer and stands beside a road, or so near a house, is one of a garden */
+	conifer: {toHouse: number} & Size;
+	/** A mapped shrubbery of no more than so many square meters, so near a house or beside a road, is a clipped one */
+	shrub: {largest: number; toHouse: number};
 }
+
+/** As those of the other trees */
+type Size = Pick<StreetTreeRules, 'height' | 'crown' | 'lowest'>;
 
 interface Places {
 	map: {nodes: VectorNode[]; areas: VectorArea[]};
@@ -35,6 +44,10 @@ type Ring = {points: [number, number][]; box: [number, number, number, number]};
 
 /** Trees there are not of the street, however near it is */
 const Planted = ['forest', 'garden'];
+const Walls = ['building', 'buildingPart'];
+/** The picture of the conifers, `treeType` of the map */
+const ConiferImage = 1;
+const SmallestBush = 0.5;
 const SlopeStep = 4;
 
 const toRings = (areas: VectorArea[], types: string[]): Ring[] => areas.filter(({descriptor}) => types.includes(descriptor.type))
@@ -65,6 +78,13 @@ function isInside(rings: Ring[], x: number, z: number): boolean {
 	return inside;
 }
 
+/** Square map units */
+const getSize = (points: [number, number][]): number => Math.abs(points.reduce((sum, [x, z], i) => {
+	const [px, pz] = points[(i + points.length - 1) % points.length];
+
+	return sum + px * z - x * pz;
+}, 0)) / 2;
+
 /** To the nearest line of the rings, or `reach` when there is none within it */
 function getGap(rings: Ring[], x: number, z: number, reach: number): number {
 	let gap = reach;
@@ -83,26 +103,37 @@ function getGap(rings: Ring[], x: number, z: number, reach: number): number {
 }
 
 /**
- * The trees the map says something about: how high they are, or of what kind. They stay as they are.
+ * The trees the map says something about: how high they are, or of what kind, and whether it is the height. They stay as they are,
+ * but for the conifers in a town.
  * To be asked before anything is moved: a tree is known by where the map has it
  */
-export function getDescribedTrees(instances: Tile3DInstance[], nodes: VectorNode[]): Set<Tile3DInstance> {
-	const described = new Set(nodes
+export function getDescribedTrees(instances: Tile3DInstance[], nodes: VectorNode[]): Map<Tile3DInstance, {hasHeight: boolean}> {
+	const described = new Map(nodes
 		.filter(({descriptor}) => descriptor?.type === 'tree' && (
 			descriptor.height !== undefined || (descriptor.treeType ?? 'genericBroadleaved') !== 'genericBroadleaved'
 		))
-		.map(({x, y}) => `${x},${y}`));
+		.map(({x, y, descriptor}) => [`${x},${y}`, {hasHeight: descriptor.height !== undefined}]));
 
-	return new Set(instances.filter(({instanceType, x, z}) => instanceType === 'tree' && described.has(`${x},${z}`)));
+	return new Map(instances.filter(({instanceType, x, z}) => instanceType === 'tree' && described.has(`${x},${z}`))
+		.map(tree => [tree, described.get(`${tree.x},${tree.z}`)]));
 }
 
-/** Changes the trees along the roads, where they stand in the end: picture and height */
+/** 0 to 1, the same every time for the same place. @param salt another number for another question */
+const getLot = ({x, z}: Tile3DInstance, salt: number): number =>
+	Math.floor(Math.abs(x * 31 + z * 17) * (1 + salt * 0.37) + salt * 29) % 100 / 99;
+
+/** Changes the trees along the roads, where they stand in the end: picture, height and which way they look */
 export default async function markStreetTrees(
-	instances: Tile3DInstance[], described: Set<Tile3DInstance>, {map, space, scale, getHeights, rules}: Places
+	instances: Tile3DInstance[], described: Map<Tile3DInstance, {hasHeight: boolean}>, {map, space, scale, getHeights, rules}: Places
 ): Promise<void> {
 	const planted = toRings(map.areas, Planted);
-	const beside = instances.filter(instance => instance.instanceType === 'tree' && !described.has(instance) &&
-		space.gap(instance.x / scale, instance.z / scale) <= rules.toRoad && !isInside(planted, instance.x, instance.z));
+	const walls = toRings(map.areas, Walls);
+	const isBeside = ({x, z}: Tile3DInstance): boolean => space.gap(x / scale, z / scale) <= rules.toRoad;
+	const isConifer = (tree: Tile3DInstance): boolean => described.has(tree) && Math.trunc(tree.textureId) === ConiferImage;
+	const beside = instances.filter(tree => tree.instanceType === 'tree' && (described.has(tree) ?
+		isConifer(tree) && (isBeside(tree) || getGap(walls, tree.x, tree.z, rules.conifer.toHouse * scale) < rules.conifer.toHouse * scale) :
+		isBeside(tree)
+	) && !isInside(planted, tree.x, tree.z));
 
 	if (beside.length === 0) {
 		return;
@@ -110,7 +141,6 @@ export default async function markStreetTrees(
 
 	const step = SlopeStep * scale;
 	const heights = await getHeights(new Float64Array(beside.flatMap(({x, z}) => [x + step, z, x - step, z, x, z + step, x, z - step])));
-	const walls = toRings(map.areas, ['building', 'buildingPart']);
 
 	beside.forEach((tree, i) => {
 		const [north, south, east, west] = heights.subarray(i * 4, i * 4 + 4);
@@ -119,12 +149,37 @@ export default async function markStreetTrees(
 			return;
 		}
 
-		const [least, most] = rules.height;
-		// the same every time for the same place
-		const wanted = least + (most - least) * (Math.floor(Math.abs(tree.x * 31 + tree.z * 17)) % 100 / 99);
-		const room = getGap(walls, tree.x, tree.z, wanted * rules.crown * scale) / scale;
+		if (described.get(tree)?.hasHeight) {
+			tree.textureId = ConiferPicture;
 
-		tree.textureId = StreetTreePicture;
-		tree.scale = Math.max(rules.lowest, Math.min(wanted, room / rules.crown)) * getTreeTextureScaling(StreetTreePicture) * scale;
+			return;
+		}
+
+		const [picture, size]: [number, Size] = isConifer(tree) ? [ConiferPicture, rules.conifer] :
+			(getLot(tree, 1) < rules.round.share ? [RoundStreetTreePicture, rules.round] : [StreetTreePicture, rules]);
+		const [least, most] = size.height;
+		const wanted = least + (most - least) * getLot(tree, 0);
+		const room = getGap(walls, tree.x, tree.z, wanted * size.crown * scale) / scale;
+
+		tree.textureId = picture;
+		tree.scale = Math.max(size.lowest, Math.min(wanted, room / size.crown)) * getTreeTextureScaling(picture) * scale;
+		tree.rotation = getLot(tree, 2) * Math.PI * 2;
 	});
+}
+
+/** The bushes of a small mapped shrubbery in a town are round ones that somebody clips, those of the hills stay wild. All of one shrubbery alike */
+export function markTownShrubs(instances: Tile3DInstance[], {map, space, scale, rules: {shrub, toRoad}}: Places): void {
+	const walls = toRings(map.areas, Walls);
+	const small = map.areas.filter(area => area.descriptor.type === 'shrubbery').map(area => toRings([area], ['shrubbery']))
+		.filter(rings => rings.reduce((sum, {points}) => sum + getSize(points), 0) <= shrub.largest * scale ** 2)
+		.filter(rings => rings.some(({points}) => points.some(([x, z]) =>
+			space.gap(x / scale, z / scale) <= toRoad || getGap(walls, x, z, shrub.toHouse * scale) < shrub.toHouse * scale
+		)));
+
+	for (const bush of instances) {
+		// the small ones are the weeds between houses (plantPlacing.ts)
+		if (bush.instanceType === 'shrubbery' && bush.scale > SmallestBush && small.some(rings => isInside(rings, bush.x, bush.z))) {
+			bush.instanceType = 'townShrub';
+		}
+	}
 }

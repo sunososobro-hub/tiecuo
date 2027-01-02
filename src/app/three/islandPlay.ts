@@ -19,7 +19,7 @@ import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getHour, isOut} from "~/lib/scenery/folk";
 import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
 import {
-	addNote, askAgain, beginAsking, Deed, findSight, getDay, getFerry, hearAnswer, isPitied, keepSave, loadSave, pickNearest, pickSpot, PlayFile,
+	addNote, askAgain, beginAsking, Deed, findSight, getAlong, getDay, getFerry, hearAnswer, isPitied, keepSave, loadSave, pickNearest, pickSpot, PlayFile,
 	Rounds, Seat, Spot, Stele, ThreadRounds, ThreadStreak, toWalkYaw
 } from "~/lib/scenery/play";
 import {getTurn, Jiao} from "~/lib/scenery/worship";
@@ -46,11 +46,16 @@ const Cushion = 0.17;
 const [BreathIn, BreathOut] = [4, 6];
 const LanternSeconds = 60;
 const ThreadSeconds = 3.2;
+const TowerSeconds = 5;
 const LensZoom = 7;
 const FeedSeconds = 6;
 const SweepSeconds = 2.2;
 const HeapReach = 2.4;
 const Day = 24;
+
+/** Round the great figure by itself, meters a second, and how fast the head turns into the next stretch */
+const RoundPace = 2.7;
+const RoundTurn = 2.5;
 
 const loadPlay = async (): Promise<PlayFile> => JSON.parse(new TextDecoder().decode(await fetchReserved('town', 'play.json')));
 
@@ -62,10 +67,12 @@ interface Stay {
 	x: number;
 	z: number;
 	turn: number;
-	/** Where one goes back to */
-	out: number[];
+	/** Where one goes back to, if not where one is */
+	out: number[] | null;
 	time: number;
 	isSettled: boolean;
+	/** It goes somewhere with one: no place to be held at */
+	isMoving?: boolean;
 	tick?(time: number, deltaTime: number): void;
 	left?(): void;
 }
@@ -262,6 +269,18 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 		}});
 	};
 
+	/** The lighthouse flares up, and a beam goes round it once */
+	const answerFromTower = (): void => {
+		const {at: [[x, y, z]], color: [r, g, b]} = file.lamps.lighthouse;
+
+		floating.push({at: time, where: t => t > TowerSeconds ? null : Array.from({length: 14}, (_, i): Glow => {
+			const angle = t / TowerSeconds * Math.PI * 2 - Math.PI / 2;
+			const strength = Math.sin(t / TowerSeconds * Math.PI);
+
+			return [x + Math.sin(angle) * i * 2.2, y, z + Math.cos(angle) * i * 2.2, i ? 3 + i * 0.35 : 9, r, g, b, strength * (i ? 0.3 * (1 - i / 14) : 1)];
+		})});
+	};
+
 	/** The red thread goes round the burner three times and comes to one's wrist */
 	const sendThread = ({at: [x, , z]}: Spot, turn: number): void => {
 		const [fx, fz] = [Math.sin(turn), Math.cos(turn)];
@@ -381,6 +400,10 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			}
 
 			finish(deed, t, k);
+
+			if (deed.lamp === 'randeng') {
+				answerFromTower();
+			}
 		}),
 		card: ({card}) => {
 			freePointer();
@@ -416,7 +439,31 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			delete save.days[deed.key];
 			keep();
 		},
-		thread: askForThread
+		thread: askForThread,
+		round: deed => goRound(deed)
+	};
+
+	/** One is taken round it, three times, until one walks by oneself */
+	const goRound = (deed: Deed): void => {
+		const {path, laps, middle, radius, heights, lines} = file.round;
+		const from = [me.x, me.z];
+		const own = new Rounds({path, laps, middle, radius, heights, lines});
+
+		say(...deed.lines[0] as [string, string]);
+		hold({x: me.x, z: me.z, turn: null, out: null, isMoving: true, tick: (seconds, deltaTime) => {
+			const {x, z, turn} = getAlong(path, from, seconds * RoundPace);
+			const at = toMap(x, z);
+			const system = controls();
+
+			system.nudgeTo(at.x, at.z);
+			system.turnView(getTurn(system.walkYaw, toWalkYaw(turn)) * Math.min(1, deltaTime * RoundTurn), (0.05 - system.walkPitch) * Math.min(1, deltaTime));
+
+			if (own.walk(me.x, me.y, me.z) && own.laps === laps) {
+				letGo();
+			}
+		}});
+		// it goes on from wherever one is
+		stay.out = null;
 	};
 
 	const run = (deed: Deed, spot: Spot): Act | null => {
@@ -474,7 +521,15 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			const act = run(deed, spot);
 
 			if (act) {
-				hold({x: me.x, z: me.z, turn: null, out: null, tick: t => !act(t) && letGo()}, deed.pose);
+				let isOver = false;
+
+				hold({x: me.x, z: me.z, turn: null, out: null, tick: t => {
+					isOver = !act(t);
+
+					if (isOver) {
+						letGo();
+					}
+				}, left: () => !isOver && say('')}, deed.pose);
 			}
 		};
 
@@ -495,7 +550,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 	};
 
 	/** One stays in a place until one pushes the stick. @param height of the seat above the sea, meters */
-	const hold = (place: Pick<Stay, 'x' | 'z' | 'turn' | 'out' | 'tick' | 'left'>, pose: string = null, height: number = null): void => {
+	const hold = (place: Pick<Stay, 'x' | 'z' | 'turn' | 'out' | 'tick' | 'left' | 'isMoving'>, pose: string = null, height: number = null): void => {
 		shut();
 		stay = {...place, out: place.out ?? [me.x, me.z], time: 0, isSettled: false};
 		engaged.by = 'stay';
@@ -515,13 +570,18 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 		}
 
 		const {left, out} = stay;
-		const back = toMap(out[0], out[1]);
 
 		stay = null;
 		engaged.by = null;
 		people().posing = null;
 		controls().setCrouchToggled(false);
-		controls().nudgeTo(back.x, back.z);
+
+		if (out) {
+			const back = toMap(out[0], out[1]);
+
+			controls().nudgeTo(back.x, back.z);
+		}
+
 		controls().setHeld(false);
 		systemManager.getSystem(HandsSystem).isAway = false;
 		rite.panel.close();
@@ -746,6 +806,23 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 		getActionDock().show('G', isFree && Math.hypot(me.x, me.z) < AskWithin ? '傳送' : null, showPlaces);
 	};
 
+	/** With it to one's right, three times */
+	const countRounds = (): void => {
+		if (!rounds.walk(me.x, me.y, me.z)) {
+			return;
+		}
+
+		const {laps, lines} = file.round;
+		const [words, small] = lines[rounds.laps === laps ? 1 : 0];
+
+		say(words.replace('{n}', `${rounds.laps}`), small.replace('{m}', `${laps - rounds.laps}`));
+
+		if (rounds.laps === laps) {
+			rounds.laps = 0;
+			sound('bell');
+		}
+	};
+
 	const update = (deltaTime: number): void => {
 		const system = controls();
 		const feet = system.feetHeight;
@@ -801,14 +878,14 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			const at = toMap(stay.x, stay.z);
 			const away = Math.hypot(person.x - at.x, person.z - at.z);
 
-			if (!isOnFoot || system.isPushing && !rite.panel.isReading && stay.time > 0.6 || away > 8) {
+			if (!isOnFoot || system.isPushing && !rite.panel.isReading && stay.time > 0.6 || away > 8 && !stay.isMoving) {
 				letGo();
 				return;
 			}
 
 			stay.time += deltaTime;
 
-			if (!stay.isSettled) {
+			if (!stay.isSettled && !stay.isMoving) {
 				const share = 1 - Math.exp(-7 * deltaTime);
 
 				system.nudgeTo(person.x + (at.x - person.x) * share, person.z + (at.z - person.z) * share);
@@ -821,6 +898,11 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			}
 
 			stay.tick?.(stay.time, deltaTime);
+
+			if (stay?.isMoving) {
+				countRounds();
+			}
+
 			offer(false);
 			return;
 		}
@@ -829,16 +911,8 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 			shut();
 		}
 
-		if (isOnFoot && !engaged.by && rounds.walk(me.x, me.y, me.z)) {
-			const {laps, lines} = file.round;
-			const [words, small] = lines[rounds.laps === laps ? 1 : 0];
-
-			say(words.replace('{n}', `${rounds.laps}`), small.replace('{m}', `${laps - rounds.laps}`));
-
-			if (rounds.laps === laps) {
-				rounds.laps = 0;
-				sound('bell');
-			}
+		if (isOnFoot && !engaged.by) {
+			countRounds();
 		}
 
 		menuOpen = menuOpen && rite.panel.isReading;

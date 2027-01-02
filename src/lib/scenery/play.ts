@@ -93,7 +93,7 @@ export interface PlayFile {
 	scopes: {name: string; at: number[]; eye: number[]}[];
 	sights: [name: string, x: number, y: number, z: number][];
 	ferry: {line: number[][]; speed: number; stay: number};
-	round: {middle: number[]; radius: number; heights: number[]; laps: number; lines: string[][]};
+	round: {middle: number[]; radius: number; heights: number[]; laps: number; lines: string[][]; /** x, z: all the way round, to the right */ path: number[][]};
 	heaps: number[][];
 	ponds: {at: number[]; half: number[]}[];
 	sounds: Record<string, {path: string; volume: number; rate: number}>;
@@ -298,6 +298,28 @@ export class Rounds {
 		this.laps++;
 		return true;
 	}
+}
+
+/** So many meters along a closed path from the point nearest to where one began. x, z each */
+export function getAlong(path: number[][], from: number[], walked: number): {x: number; z: number; turn: number} {
+	const legs = path.map((a, i) => {
+		const b = path[(i + 1) % path.length];
+
+		return {a, b, long: Math.hypot(b[0] - a[0], b[1] - a[1])};
+	});
+	const away = path.map(([x, z]) => Math.hypot(x - from[0], z - from[1]));
+	const whole = legs.reduce((sum, {long}) => sum + long, 0);
+	let index = away.indexOf(Math.min(...away));
+	let left = walked % whole;
+
+	while (left > legs[index].long) {
+		left -= legs[index].long;
+		index = (index + 1) % legs.length;
+	}
+
+	const {a, b, long} = legs[index];
+
+	return {x: a[0] + (b[0] - a[0]) * left / long, z: a[1] + (b[1] - a[1]) * left / long, turn: Math.atan2(b[0] - a[0], b[1] - a[1])};
 }
 
 /** Where the boat is, `time` seconds on: it lies at one end, crosses, lies at the other and comes back */

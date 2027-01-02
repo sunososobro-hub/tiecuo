@@ -138,9 +138,26 @@ test('a shutter is as large as the rules take it to be, in front of the painted 
 		}
 	}
 
-	const steps = [...ribs].sort((a, b) => a - b).slice(2).map((y, i, all) => y - (all[i - 2] ?? NaN)).filter(step => step > 0);
+	expect(ribs.size).toBeGreaterThan(50);
 
-	expect(Math.max(...steps.slice(0, -4))).toBeLessThan(0.115);
+	// Slats of 8 cm and the 1.6 cm between two of them, from the foot to the box: none drawn longer, none twice
+	const slats = new Map<string, number>();
+
+	for (let i = 0; i < indices.length; i += 3) {
+		const corners = [0, 1, 2].map(k => indices[i + k]);
+
+		if (corners.every(corner => isPainted(corner) && position[corner * 3 + 2] < 0.05)) {
+			const heights = corners.map(corner => position[corner * 3 + 1]);
+			const [low, high] = [Math.min(...heights), Math.max(...heights)];
+
+			expect(high - low).toBeLessThan(0.085);
+			slats.set(low.toFixed(2), (slats.get(low.toFixed(2)) ?? 0) + 1);
+		}
+	}
+
+	expect(slats.size).toBeGreaterThan(60);
+	// The lowest ones are made of more triangles, for their rust
+	expect(Math.max(...[...slats].filter(([low]) => +low > 0.5).map(([, count]) => count))).toBe(8);
 
 	// From the street nothing is seen between the curtain and its box: rays at every few centimeters meet something painted
 	for (let y = 0.15; y < 3.25; y += 0.031) {

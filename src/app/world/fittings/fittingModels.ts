@@ -87,11 +87,11 @@ function dropBack(part: GLBGeometry): GLBGeometry {
 }
 
 /** Every corner of it moved */
-function bend(part: GLBGeometry, move: (x: number, y: number, z: number) => [number, number, number]): GLBGeometry {
+function bend(part: GLBGeometry, move: (x: number, y: number, z: number, corner: number) => [number, number, number]): GLBGeometry {
 	const position = new Float32Array(part.position.length);
 
 	for (let i = 0; i < position.length; i += 3) {
-		position.set(move(part.position[i], part.position[i + 1], part.position[i + 2]), i);
+		position.set(move(part.position[i], part.position[i + 1], part.position[i + 2], i / 3), i);
 	}
 
 	return {...part, position};
@@ -100,22 +100,27 @@ function bend(part: GLBGeometry, move: (x: number, y: number, z: number) => [num
 /** Ribs put in, and the switch on the wall */
 function raiseShutter(part: GLBGeometry): GLBGeometry {
 	const more = RibHeight * MoreRibs;
-	const isRib = (corner: number): boolean => {
-		const [, y, z] = part.position.subarray(corner * 3, corner * 3 + 3);
-
-		return Boolean(part.tint[corner]) && z < -0.09 && y > RibsFrom - more - 0.01 && y < RibsFrom + 0.01;
-	};
+	const heightOf = (corner: number): number => part.position[corner * 3 + 1];
+	const isOfCurtain = (corner: number): boolean => Boolean(part.tint[corner]) && part.position[corner * 3 + 2] < -0.09;
 	const ribs: number[] = [];
+	/** The upper edge of the last rib below the cut is as high as the lower edge of the first one over it, and stays */
+	const below = new Set<number>();
 
 	for (let i = 0; i < part.indices.length; i += 3) {
 		const corners = part.indices.subarray(i, i + 3);
 
-		if (corners.every(isRib)) {
-			ribs.push(...corners);
+		if (corners.every(corner => isOfCurtain(corner) && heightOf(corner) < RibsFrom + 0.01)) {
+			corners.forEach(corner => below.add(corner));
+
+			if (corners.every(corner => heightOf(corner) > RibsFrom - more - 0.01)) {
+				ribs.push(...corners);
+			}
 		}
 	}
 
-	const raised = bend(part, (x, y, z) => [x, y > RibsFrom - 0.01 ? y + more : y, x > SwitchFrom ? z + SwitchOut - ShutterOut : z]);
+	const raised = bend(part, (x, y, z, corner) => [
+		x, y > RibsFrom - 0.01 && !below.has(corner) ? y + more : y, x > SwitchFrom ? z + SwitchOut - ShutterOut : z
+	]);
 	const first = part.position.length / 3;
 	const copy = (from: Float32Array, move: number = 0): Float32Array => {
 		const all = new Float32Array(from.length + ribs.length * 3);
@@ -129,7 +134,6 @@ function raiseShutter(part: GLBGeometry): GLBGeometry {
 		return all;
 	};
 
-	// The ribs below the cut stay, their copies go over them: where they come from is not moved, so `raised` has the same there
 	const position = copy(part.position, more);
 
 	position.set(raised.position);

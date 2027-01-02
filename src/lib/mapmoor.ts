@@ -9,6 +9,8 @@ export const MapmoorNeeds = [
 	'createVectorTileSource', 'createVectorTileReader', 'readVectorTileLayers', 'convertCommandsToPolygon', 'decodeVectorTile', 'getBuildingParams',
 	// what lines and bare ground are by their neighbours (tile3d/judgedLines.ts)
 	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'measureLand', 'typeGround', 'getSurroundingRules', 'adjustRules',
+	// whether a place is in a town, in a village or neither (tile3d/villageRoads.ts)
+	'getSettlement', 'getSettlementTilesToAsk',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
@@ -24,8 +26,10 @@ export const MapmoorNeeds = [
 	'createSeaWalls', 'getSeaWallTypes',
 	'createDitches', 'digDitches', 'createRoadBarriers', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
-	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'getDrainCoverDefaults', 'createRoadSpace', 'createMapRoadSpace',
+	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'getDrainCoverDefaults', 'createRoadWalls', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// outdoor stairs step by step, and who stands on them (app/controls/WalkCollision.ts)
+	'createStairs', 'createStairFinder',
 	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
 	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',
 	// where cars stand on parking lots (lib/game/parking.ts)

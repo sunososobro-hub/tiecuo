@@ -8,7 +8,7 @@ const LeastHeight = 2;
 const Below = 1;
 
 /**
- * @param faces of mapmoor's `createSeaWalls` or `createRoadBarriers`: x, z, x, z and the height at both ends
+ * @param faces of mapmoor's `createSeaWalls`, `createRoadBarriers` or `createRoadWalls`: x, z, x, z and the height at both ends
  * @param least those lower than this are left out, meters
  * @returns six numbers for each that is in the way: x, z, x, z, bottom, top, in the heights of the map
  */

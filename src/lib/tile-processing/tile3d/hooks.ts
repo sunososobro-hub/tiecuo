@@ -54,7 +54,12 @@ export interface TileHooks {
 	 * Ways of the map whose decks the game brings itself (`own` of the rules of bridges), and where a place of such a road is on them, in
 	 * Mercator meters: cars go there. Only by the place, so that tiles agree
 	 */
-	ownDecks?: {ways: readonly number[]; moveTo: (x: number, z: number) => [number, number]};
+	ownDecks?: {
+		ways: readonly number[];
+		moveTo: (x: number, z: number) => [number, number];
+		/** Is the decks' end behind this place of such a way: from there on the map keeps it */
+		isPast?: (way: number, x: number, z: number) => boolean;
+	};
 	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
 	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

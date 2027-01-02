@@ -1,5 +1,6 @@
 import {coverFloor, Flight, getCorners, House, isInRing, Point, RailHeight, Side, StairRun, StairWidth} from "./housePlan";
 import type {Fitting, Panel, RoomShell} from "./roomShell";
+import closeCorners from "./wallCorners";
 
 // The rooms of a planned house (housePlan.ts) as three/roomMesh.ts draws them, with the stairs and rails that stand in them
 
@@ -69,16 +70,21 @@ function getRoomShell(house: House, level: number, sides: Side[]): RoomShell {
 	const has = (corners: Point[] | null): boolean => corners !== null && isInRing(
 		(corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2, ring
 	);
-	const shell: RoomShell = {
-		walls: sides.map(({ax, az, bx, bz, inX, inZ, inset}) => ({
-			ax: ax + inX * inset, az: az + inZ * inset, bx: bx + inX * inset, bz: bz + inZ * inset, inX, inZ
+	const {walls, openings} = closeCorners(
+		sides.map(({ax, az, bx, bz, inX, inZ, inset}) => ({
+			ax: ax + inX * inset, az: az + inZ * inset, bx: bx + inX * inset, bz: bz + inZ * inset, inX, inZ, inset
 		})),
+		sides.flatMap(({gaps, isPartition, inset}, wall) => gaps.map(gap => ({
+			wall, ...gap, ...isPartition ? {depth: inset} : {}
+		}))),
+		unit
+	);
+	const shell: RoomShell = {
+		walls,
 		floor: coverFloor(ring, has(hole) ? hole : null),
 		ceiling: coverFloor(ring, has(above) ? above : null),
 		floorHeight: floorHeight + FloorLift * unit, ceilingHeight,
-		openings: sides.flatMap(({gaps, isPartition, inset}, wall) => gaps.map(gap => ({
-			wall, ...gap, ...isPartition ? {depth: inset} : {}
-		}))),
+		openings,
 		// One house is painted floor by floor
 		seed: seed + level * 7919, unit, hasLamps: true, fittings: [], panels: []
 	};

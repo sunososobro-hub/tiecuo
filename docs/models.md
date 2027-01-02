@@ -23,6 +23,8 @@
 
 地標要照圖資的輪廓擺（#509）：本機和 PR 檢查沒有金鑰、看不到地標，站錯地方只有線上看得出來。101 的塔對準圖上的塔身，裙樓由 `fitPodium` 收進圖上購物中心的輪廓；圓山對準主樓、右轉 21.7 度（`drawn` 最後一個參數）。加新的或移動時，先拿輪廓和路面比過。改前改後：`docs/shots/509-landmark-101.jpg`（左改前、右改後）。
 
+地標佔的地（#1459）：`src/app/world/landmarks/outlines.json`，由模型算出來的外框，模型還沒下載就知道，落地一律避開；牆後到、人已經被關在裡面，就移到最近的戶外（`FreeControlsNavigator.leaveLandmark`），走得出去的（台階、屋簷、摩天輪下）不動。新增、移動、轉向或換模型後跑 `node tools/landmark-outlines.mjs`，換了檔沒跑 `outlines.test.ts` 會紅；移動和轉向測不出來，要記得跑。沿線的地標（`src/resources/landmarks/`）一起算，橋沒有外框。
+
 ## 地圖上的東西、店面、公共建築（101）
 
 | 代號 | 是什麼 | 接哪個檔 |
@@ -101,6 +103,9 @@
 | `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
 | `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |
 | `dolphin` | 海豚 | `styles/taiwan/lowpoly/animals/dolphin.glb` |
+| `puppetHero` | 布袋戲偶：少俠（廟埕戲台，#1194） | `styles/taiwan/lowpoly/festival/puppet_hero_far.glb` |
+| `puppetRival` | 布袋戲偶：紅袍對手 | `styles/taiwan/lowpoly/festival/puppet_rival_far.glb` |
+| `puppetElder` | 布袋戲偶：丑角 | `styles/taiwan/lowpoly/festival/puppet_elder_far.glb` |
 | `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
 | `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
 | `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |

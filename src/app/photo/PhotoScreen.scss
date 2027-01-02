@@ -98,6 +98,19 @@
 	}
 }
 
+// a ring that goes round while the photo is made
+.busy {
+	border-color: rgba(255, 255, 255, 0.35);
+	border-top-color: #fff;
+	animation: photo-busy 0.9s linear infinite;
+}
+
+@keyframes photo-busy {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 .lit {
 	border-color: #fff;
 	background: rgba(179, 38, 30, 0.85);

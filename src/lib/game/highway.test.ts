@@ -14,7 +14,7 @@ const nobody = (): Level => ({person: null, others: []});
 const createRandom = (seed: number = 7): (() => number) => {
 	let last = seed;
 
-	return () => (last = last * 16807 % 2147483647) / 2147483647;
+	return (): number => (last = last * 16807 % 2147483647) / 2147483647;
 };
 
 const main = (points: [number, number][], more: Partial<RoadLine> = {}): RoadLine => ({
@@ -22,7 +22,7 @@ const main = (points: [number, number][], more: Partial<RoadLine> = {}): RoadLin
 });
 /** One big tile, or several side by side along x */
 const tile = (roads: RoadLine[], x: number = -5000, size: number = 10000): HighwayTile => ({getRoads: () => roads, x, z: -size / 2, size});
-const start = (tiles: HighwayTile[], x: number, reach: number = 180, isThere: () => boolean = () => true): HighwayTraffic => {
+const start = (tiles: HighwayTile[], x: number, reach: number = 180, isThere: () => boolean = (): boolean => true): HighwayTraffic => {
 	const traffic = new HighwayTraffic(createRandom());
 
 	traffic.look(tiles, x, 0, reach, 1, false, isThere);

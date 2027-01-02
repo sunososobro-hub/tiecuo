@@ -148,7 +148,7 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true);
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true, true);
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
 		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));

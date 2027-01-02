@@ -37,11 +37,11 @@ const Tests = {name: 'lint, typecheck', run: Lint};
 const Fast = {name: 'tests', run: 'TESTS=fast npm test -- --maxWorkers=100%'};
 const Shards = 4;
 const SlowTests = Array.from({length: Shards}, (_, i) => ({name: `slow tests ${i + 1}/${Shards}`, run: `TESTS=slow npm test -- --maxWorkers=100% --shard=${i + 1}/${Shards}`}));
-// Few machines for many pull requests (#1466): what fits side by side on one runs there. NO_LINT: the lint runs beside the build.
+// Few machines for many pull requests (#1466): what fits side by side on one runs there. NO_LINT: the lint runs beside the build and the start.
 // The browser driver lies in a folder of its own, as the build reads node_modules
 const Smoke = {name: 'lint, typecheck, build, smoke', run: [
-	`${Browser} --prefix ../browser & browser=$!`, `${Lint} & lint=$!`, 'NO_LINT=1 npm run build', 'wait $browser', 'wait $lint',
-	'PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs', 'node tools/sizegate.mjs'
+	`${Browser} --prefix ../browser & browser=$!`, `${Lint} & lint=$!`, 'NO_LINT=1 npm run build', 'wait $browser',
+	'PLAYWRIGHT=$PWD/../browser/node_modules/playwright node tools/smoke.mjs', 'node tools/sizegate.mjs', 'wait $lint'
 ].join('\n')};
 const PhoneMemory = {name: 'phone memory', run: [
 	'NO_LINT=1 npm run build', Browser, 'npx playwright install --with-deps chromium',

@@ -20,7 +20,7 @@ const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name
 const areas = names.map(name => ({name, ...JSON.parse(fs.readFileSync(new URL(name, town), 'utf8'))})).filter(area => area.floors);
 const floors = areas.flatMap(area => area.floors);
 // a way through the mountain has the land over it
-const ways = areas.flatMap(area => area.under ? [] : area.ways ?? []);
+const ways = areas.flatMap(area => area.under || area.laid ? [] : area.ways ?? []);
 const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, base: paved.base ?? 0, heights: readNumbers(new URL(paved.file, town))}));
 const waters = areas.filter(area => area.water).map(area => area.water);
 

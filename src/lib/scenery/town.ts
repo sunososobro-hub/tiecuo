@@ -107,7 +107,9 @@ export const AreaNames = [
 	// the park by the sea, north of the ring road
 	'park',
 	// the sports park, and all that stands along the roads
-	'sports', 'roadside'
+	'sports', 'roadside',
+	// the country lanes
+	'lanes'
 ];
 
 const Corners = 8;

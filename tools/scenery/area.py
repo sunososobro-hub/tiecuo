@@ -70,7 +70,7 @@ def main(source, options, folder, area):
 		more.append('\t"paved": ' + json.dumps({'file': f'{area}_floor.bin', **taken['grid'], **({'base': middle[1]} if middle[1] else {})}))
 	if taken.get('ways'):
 		more.append('\t"ways": [\n' + ',\n'.join('\t\t{"half": %s, "line": %s}' % (w['half'], json.dumps([[short(x), short(z), short(y + lift + Paving)] for x, z, y in w['line']], separators=(',', ':'))) for w in taken['ways']) + '\n\t]')
-	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('top', 'seen', 'open', 'bare', 'under', 'pads') if key in opt]
+	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('top', 'seen', 'open', 'bare', 'under', 'laid', 'pads') if key in opt]
 	if 'timed' in opt:
 		more.append('\t"timed": [\n' + ',\n'.join('\t\t' + json.dumps(one) for one in opt['timed']) + '\n\t]')
 	if 'mist' in opt:

@@ -285,6 +285,11 @@ const MaterialRanges = {
 	terrain: {...Bumpy, grime: Scale},
 	ground: {...Bumpy, grime: Scale},
 	road: Bumpy,
+	// how the asphalt has aged (#282, app/three/roadWear.ts): 1 is an old street, 0 none of it. Motorways and their ramps are kept well (#1443)
+	roadWear: {piece: Scale, seam: Scale, track: Scale, oil: Scale, repair: Scale, crack: Scale, edge: Scale},
+	motorwayWear: {
+		piece: [0.3, 0, 3], seam: [0, 0, 3], track: [0.35, 0, 3], oil: [0, 0, 3], repair: [0, 0, 3], crack: [0, 0, 3], edge: [0, 0, 3]
+	},
 	paint: Rough,
 	water: Bumpy,
 	house: {...Metal, grime: Scale},

@@ -93,6 +93,8 @@ module.exports = (env, argv) => ([{
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				// the line of the scenery train (#1163): only asked for when there is a train
 				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
+				// landmarks beside it (#1356): only asked for near them; index.json is in the program
+				{from: './src/resources/landmarks', to: path.resolve(__dirname, 'build/landmarks'), filter: file => file.endsWith('.gz')},
 				// the town borders of 「猜地點」 (#1100): only asked for in that mode
 				{from: './src/resources/taiwanTowns.json', to: path.resolve(__dirname, 'build/guess/taiwanTowns.json')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
@@ -101,6 +103,8 @@ module.exports = (env, argv) => ([{
 				// the world under water, a page of its own (#1118); asked for as one comes down to the water
 				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => makeGardenPage()},
 				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
+				// part of partmoor's concrete is rewritten from GroundsJS (#1375): its licence goes with the game
+				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},

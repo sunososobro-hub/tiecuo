@@ -16,6 +16,8 @@ import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getIslandSteep} from "~/app/three/islandGround";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
+import createYardLayers, {getSizes, YardRules} from "~/app/three/yards";
+import config from "~/resources/config.json";
 import getMapmoor from "~/lib/mapmoor";
 
 /** The land of tiles nearer than this is known in detail, that of tiles much farther is forgotten. Meters */
@@ -24,6 +26,9 @@ const LandReach = 260;
 const WidestShadow = 260;
 /** Rock lies on the ground: only what is close by throws a shadow one can see */
 const WidestRockShadow = 60;
+/** Trees are higher: the nearest shadow map shows them from a low flight too, but not with the camera so far above the ground. Meters */
+const WidestYardShadow = 450;
+const HighestForYardShadow = 30;
 /** How far the wind bends the tips of long grass and shrubs. Meters */
 const Sway = 0.06;
 const RetryAfter = 20000;
@@ -36,7 +41,7 @@ type AroundReady = (x0: number, z0: number, x1: number, z1: number) => number | 
 
 /**
  * The slopes beside roads (#297): long grass over the kerb, shrubs and stones that lie half in the earth; bare rock where it is
- * too steep for them. Four draw calls
+ * too steep for them. Four draw calls, and one more where yards are near, for the trees and bushes there (yards.ts, #1301)
  */
 export default function createBank(context: ThreeContext): ThreePart {
 	const {scene, pivot, sun, quality, warmup, work, heights, occupied, snow} = context;
@@ -49,7 +54,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	});
 	// nothing grows on the track of the scenery train (#1163), not on the banks beside it either
 	const isBare = (x: number, z: number): boolean => heights.isCleared(x, z);
-	const growth = new BankGrowth(land, height, (x, z) => {
+	const isWood = (x: number, z: number): boolean => {
 		for (const [{position, forestRoom}] of tiles) {
 			if (x >= position.x && z >= position.z && x < position.x + TileSize && z < position.z + TileSize) {
 				return !!forestRoom && getMapmoor().readForestRoom(forestRoom, (x - position.x) / TileSize, (z - position.z) / TileSize) > 0;
@@ -57,9 +62,10 @@ export default function createBank(context: ThreeContext): ThreePart {
 		}
 
 		return false;
-	});
+	};
+	const growth = new BankGrowth(land, height, isWood);
 	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0), getIslandSteep);
-	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean}[] = [];
+	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean; highest: number}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
 	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();
 	const isSteep = (x0: number, z0: number, x1: number, z1: number): boolean => {
@@ -89,10 +95,15 @@ export default function createBank(context: ThreeContext): ThreePart {
 		stony: (x, z) => isBare(x, z) ? 0 : faces.getStones(x, z)
 	});
 
-	const add = async (kinds: string[], own: BankLayers, options: Record<string, unknown>, widestShadow: number = WidestShadow): Promise<void> => {
+	const add = async (kinds: string[], own: BankLayers | ((assets: any) => BankLayers), options: Record<string, unknown>, widestShadow: number = WidestShadow, highest: number = Infinity): Promise<void> => {
 		const assets = await loadPlantAssets(name => {
 			// The nearest silvergrass is its middle model: the full one has 4000 triangles
 			const isFull = name === 'silvergrass';
+
+			// Those of yards end before they would turn into flat pictures: a second draw and a second picture less. What is never seen is one that is there anyway
+			if (name.startsWith('garden/')) {
+				return name.endsWith('_far') ? 'forest/shrub_wild_far' : name;
+			}
 
 			return isFull ? 'silvergrass_mid' : (/^(bank|silvergrass)_/.exec(name) ? (name.startsWith('bank') ? 'bank/' : '') : 'forest/') + name;
 		}, kinds);
@@ -101,7 +112,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 			((x0: number, z0: number, x1: number, z1: number): string | false => land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now()));
 		const grove = ForestParts.createForestAround(THREE, TSL, {
 			assets,
-			rules: keepClear(own, options.solid ? 'bankStone' : 'bankPlant', getReaches(assets.plants), options.solid ? 0 : Sway, occupied),
+			rules: keepClear(typeof own === 'function' ? own(assets) : own, options.solid ? 'bankStone' : 'bankPlant', getReaches(assets.plants), options.solid ? 0 : Sway, occupied),
 			height,
 			sun,
 			lean: true,
@@ -132,7 +143,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 		await warmup.prepare(grove.object);
 		scene.add(grove.object);
-		groves.push({grove, turn, isSolid: Boolean(options.solid)});
+		groves.push({grove, turn, isSolid: Boolean(options.solid), highest});
 		quality.onChange(({forest}) => grove.setAmount(forest));
 	};
 	const near = isPhone() ? 0.65 : 1;
@@ -150,6 +161,14 @@ export default function createBank(context: ThreeContext): ThreePart {
 	tryToAdd(plants.bank.stones, rules.stones, {
 		solid: true, sway: 0, levels: reach(14, 40, 120), underLevels: reach(6, 14, 34), most: [8000]
 	});
+
+	tryToAdd(plants.yards, ({plants: models}) => createYardLayers({
+		land, growth, faces, height, isWood, isBare: (x, z) => isBare(x, z) || snow.isSnowy(x, z), sizes: getSizes(models),
+		rules: config.yards as unknown as YardRules
+	}), {
+		// the last before the middle one: nothing is ever drawn in the far material
+		sway: 0.8, levels: reach(22, 180, 140), underLevels: reach(14, 100, 75), most: [16000, 1]
+	}, WidestYardShadow, HighestForYardShadow);
 
 	const getLandState = (x0: number, z0: number, x1: number, z1: number): string | false =>
 		land.getState((x0 + x1) / 2, (z0 + z1) / 2, performance.now());
@@ -216,7 +235,12 @@ export default function createBank(context: ThreeContext): ThreePart {
 
 			setLeafSight(body, pivot);
 
-			for (const {grove, turn, isSolid} of groves) {
+			const {x, y, z} = context.camera.position;
+			const above = y - height(x + pivot.x, z + pivot.y);
+
+			for (const {grove, turn, isSolid, highest} of groves) {
+				// not only left out of the map: what throws none needs no shader for it either
+				grove.near.castShadow = !(above > highest);
 				// shrubs and long grass between the camera and the person are left out as in the woods (#991), stones are not
 				grove.uniforms.clear.value = isSolid ? 0 : leafClear;
 				grove.object.visible = context.mapShare < 1;

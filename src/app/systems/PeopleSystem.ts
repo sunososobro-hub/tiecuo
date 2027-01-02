@@ -29,6 +29,7 @@ import {
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
+import {KeptRide, keepRide} from "../../lib/game/ownRide";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
@@ -70,6 +71,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {groundExits} from "../world/interiors/windows";
+import groundStairs from "../world/interiors/groundStairs";
 import {isNight} from "../../lib/game/night";
 import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
@@ -257,7 +259,7 @@ export default class PeopleSystem extends System {
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** The player's scooter or car, at the door (#292); drawn by StreetSystem */
-	public parked: {kind: 'scooter' | 'car' | 'moto'; color: number; x: number; z: number; heading: number} = null;
+	public parked: KeptRide = null;
 	private life: Life = null;
 	/** Meals those at home are owed */
 	private readonly table: Table = {owed: 0};
@@ -275,12 +277,14 @@ export default class PeopleSystem extends System {
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
 				const moved = ({x, z}: {x: number; z: number}): {x: number; z: number} => ({x: x + tile.position.x, z: z + tile.position.z});
+				const stairs = house && groundStairs(house);
 				const home = {
 					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
 					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight,
 					// only of the floor they are on (#812)
 					exits: house && Math.abs(house.storeys[0].floorHeight - floorHeight) < 0.5 * house.unit ?
-						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : []
+						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : [],
+					stairs: stairs && {foot: moved(stairs.foot), head: moved(stairs.head), floor: stairs.floor}
 				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
@@ -581,7 +585,7 @@ export default class PeopleSystem extends System {
 	 */
 	private keepPlace(): LeftCar | null {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const driven = this.systemManager.getSystem(RideSystem).driven;
+		const {driven, mine} = this.systemManager.getSystem(RideSystem);
 
 		if (controls.walkState === 'walking') {
 			let {x, z}: {x: number; z: number} = controls.thrown ?? controls.personPosition;
@@ -596,16 +600,17 @@ export default class PeopleSystem extends System {
 			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
 		}
 
-		if (driven) {
-			const {vehicle, pose} = driven;
+		// the one driven, or got out of (#1401)
+		return mine ? keepRide(mine.vehicle, mine.pose) : this.left;
+	}
 
-			return {
-				kind: vehicle.type, color: vehicle.type === 'car' ? this.leftCar?.color ?? 0 : vehicle.kind,
-				x: pose.x, z: pose.z, heading: pose.heading
-			};
-		}
+	/** Something is for sale where one stands: its buttons are the shop's */
+	public get isAtShop(): boolean {
+		return Boolean(this.offer);
+	}
 
-		// still where the page before left it, and nobody has got in since
+	/** The vehicle the page before left, still there: nobody has got in since */
+	public get left(): LeftCar | null {
 		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;
 	}
 

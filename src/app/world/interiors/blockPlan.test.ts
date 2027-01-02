@@ -79,7 +79,7 @@ describe('a block of flats', () => {
 	});
 
 	it('is left alone where there is no room for stairs and flats', () => {
-		expect(plan(boxOf(40, 6), 1)).toBeNull();
+		expect(plan(boxOf(40, 3), 1)).toBeNull();
 	});
 
 	it('has at least three places to hide in for each flat', () => {

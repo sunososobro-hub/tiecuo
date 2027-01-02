@@ -80,7 +80,7 @@ it('has a place in the library for every flat texture', () => {
 });
 
 // all rights reserved, so they cannot be in the library, which is CC0 (#328, LICENSE-RESERVED.md)
-const Reserved = ['/reserved/home-bg.jpg'];
+const Reserved = ['/reserved/home-bg.jpg', '/reserved/home-dive.jpg', '/reserved/home-guess.jpg'];
 // temporary stand-ins decided in #1033, until meshmoor#440 has the models; templeAssets.test.ts holds the folder to temple.json
 // and the town around the temple as it was (#1194), held to its settings by town.test.ts
 const Temporary = ['/reserved/temple/', '/reserved/town/'];

@@ -324,8 +324,8 @@
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
 | `wallGrime` | 牆上髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `footHeight` `footRagged` `foot` `streak` `stain` `footPatchy` | partmoor `grime` |
 | `groundGrime` | 鋪面髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `patch` `spot` | partmoor `grime` |
-| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `grassEdge` `grassSeam` | partmoor `concrete` |
-| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` | 照 `quay` |
+| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `stainEdge` `stainStretch` `seamShade` `openShade` `gap` `grain` `bare` `chip` `crack` `corner` `gapDepth` `step` `cornerDrop` `grassEdge` `grassSeam` | partmoor `concrete` |
+| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 
@@ -353,10 +353,15 @@
 | `normal` | 貼圖凹凸（骨材、裂縫）的強度，牆也用 `quay` 的 | 0～3 |
 | `tone` | 大片深淺 | 0～2 |
 | `stain` `stainSize` `stainShare` | 乾掉的水漬：多深、多大（公尺）、占幾成地 | 0～1、0.5～20、0～1 |
+| `stainEdge` `stainStretch` | 水漬的邊多軟（0.035 一條清楚的線，0.3 沒有線）；順著 `turn` 的方向拉長幾倍 | 0.001～1、1～10 |
 | `ring` `salt` | 水漬邊線、白色鹽漬；手機不畫 | 0～1 |
 | `worn` `patch` | 磨白的長痕、後來補的水泥塊；手機不畫 | 0～1 |
 | `seam` `seamX` `seamZ` `turn` | 填過的縫：多明顯（手機不畫）、兩個方向每幾公尺一條、轉幾弧度 | 0～1、1～50、±3.15 |
+| `seamShade` `openShade` `gap` | 縫的顏色：填料多深、沒填料的地方積的土多深（越小越黑）；沒填料的縫半寬（公尺）。遠近兩層吃同一組，縫才對得上 | 0～2、0～2、0～0.1 |
 | `standing` | 晴天低處剩多少積水；下雨照濕路面的濕度變多（#1298） | 0～1 |
+| `grain` `bare` | 近景（#1375，只有電腦）：石子和砂的起伏；石子露出幾成（堤頂再乘 `breakwater.bare`） | 0～3、0～1 |
+| `chip` `crack` `corner` | 近景：板邊崩多少、裂縫開多少、幾成的板缺一角 | 0～2、0～1、0～1 |
+| `gapDepth` `step` `cornerDrop` | 近景，公尺：沒填料的縫多深、板和板最多差多高、缺角陷多深。地面網格是平的，東西的腳底最多比看到的板面高 `step` 加 `cornerDrop` | 0.001～0.1、0～0.05、0～0.05 |
 | `grassEdge` `grassSeam` | 雜草：牆腳、柱子、路邊長多少，縫裡長多少；其他地方一律不長 | 0～1 |
 | `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
 | `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
@@ -427,6 +432,18 @@
 | `selected` | 一開始亮哪一列；它在的那組先展開 |
 | `background`、`title`、`tagline`、`foot`、`corners`、`colors` | 背景圖（保留素材的檔名，橫的、直的各看哪裡）、招牌、直拿手機的標語、左下、角落、顏色；整段拿掉就不顯示 |
 
+- **選到哪一列就換哪張背景**（#1404）：列或組多寫一個 `background`，格式同整頁的。用這一列的，沒有就用那組的，再沒有就用整頁的；`"keep"` 是沿用目前那張（設定、繼續）。滑鼠移過去、上下鍵、點組名都會換，手機靠點組名。
+
+  | 選到 | 圖 |
+  |---|---|
+  | 殭屍模式整組 | `home-bg.jpg` |
+  | 放鬆模式整組、浮潛 | `home-dive.jpg`（水下世界：海龜、珊瑚、魚） |
+  | 看點猜點 | `home-guess.jpg`（台 7 乙線的山路；入口關著時不下載） |
+  | 設定、繼續 | 沿用目前那張 |
+
+  - 換圖：遠端 `tiecuo-art` 上傳同名檔（先讀遠端，沒有就用隨站的 `src/resources/reserved/`）；換檔名就改 `image`。圖要 1838×856 上下、400 KB 內，左邊三分之一會被選單蓋住，主體放右邊；手機直拿只看得到寬度的四成多，`upright` 第一個數字對準主體。
+  - 其他列的圖等首頁那張出來、瀏覽器閒下來才載，載好才淡入。
+  - 圖：`docs/shots/1404-home-art.jpg`。
 - 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
 - 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
 - 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。

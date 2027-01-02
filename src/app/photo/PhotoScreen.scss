@@ -1,0 +1,304 @@
+// Photo mode (#1405): only the picture and its own buttons. What is on the canvas is what is kept, so no grain and no filter over it
+:global(html.photo-on) {
+	:global(body) > *:not(:global(#wrapper)):not([data-photo]),
+	:global(#ui) {
+		display: none !important;
+	}
+
+	:global(body.walking)::after {
+		display: none;
+	}
+
+	:global(body.walking) canvas {
+		filter: none;
+	}
+}
+
+.photo {
+	position: fixed;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 10px;
+	padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+	color: var(--ui-text);
+	font: 600 15px/1.5 system-ui, sans-serif;
+	text-shadow: 0 1px 3px #000;
+	pointer-events: none;
+	user-select: none;
+
+	button,
+	label {
+		pointer-events: auto;
+	}
+
+	&[hidden],
+	[hidden] {
+		display: none !important;
+	}
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+}
+
+.plain,
+.main,
+.close {
+	min-width: 48px;
+	min-height: 48px;
+	padding: 8px 18px;
+	border: 1.5px solid rgba(255, 255, 255, 0.45);
+	border-radius: 24px;
+	background: rgba(12, 12, 14, 0.55);
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.main {
+	border-color: #fff;
+	background: #fff;
+	color: #17181b;
+	text-shadow: none;
+}
+
+.close {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top));
+	right: calc(12px + env(safe-area-inset-right));
+	padding: 11px;
+
+	svg {
+		display: block;
+		width: 24px;
+		height: 24px;
+	}
+}
+
+.shutter {
+	width: 72px;
+	height: 72px;
+	padding: 0;
+	border: 4px solid #fff;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.35);
+	cursor: pointer;
+	touch-action: manipulation;
+
+	&:active {
+		background: #fff;
+	}
+}
+
+.lit {
+	border-color: #fff;
+	background: rgba(179, 38, 30, 0.85);
+}
+
+.plain[aria-pressed='true'],
+.plain[aria-expanded='true'] {
+	border-color: #fff;
+	background: rgba(255, 255, 255, 0.85);
+	color: #17181b;
+	text-shadow: none;
+}
+
+// the words of the button change, its place among the others does not
+.row .plain {
+	width: 96px;
+	padding: 8px 4px;
+}
+
+// as wide as the button on the other side, so that the shutter is in the middle
+.row::after {
+	content: '';
+	width: 96px;
+}
+
+// at the top: the face is lower down, and has to be seen while it is made lighter
+.tools {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
+	display: flex;
+	gap: 8px;
+
+	.plain {
+		padding: 8px 12px;
+	}
+}
+
+.sliders {
+	position: absolute;
+	top: calc(70px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
+	display: flex;
+	flex-direction: column;
+	width: min(100% - 24px, 340px);
+	padding: 4px 14px 8px;
+	box-sizing: border-box;
+	border-radius: 14px;
+	background: rgba(12, 12, 14, 0.6);
+	pointer-events: auto;
+
+	label {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+	}
+
+	input {
+		flex: 1;
+		min-width: 0;
+		height: 44px;
+		margin: 0;
+		accent-color: #fff;
+	}
+}
+
+.note {
+	font-size: 13px;
+	text-align: center;
+}
+
+.notice {
+	position: fixed;
+	inset: 0;
+	z-index: 62;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	box-sizing: border-box;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+	font: 600 16px/1.7 system-ui, sans-serif;
+
+	> div {
+		max-width: 360px;
+		padding: 20px;
+		border: 1px solid rgba(255, 255, 255, 0.25);
+		border-radius: 14px;
+		background: rgba(30, 32, 36, 0.96);
+		text-align: center;
+	}
+
+	p {
+		margin: 0 0 16px;
+	}
+}
+
+.zoom {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	width: min(70%, 320px);
+
+	input {
+		flex: 1;
+		min-width: 0;
+		height: 44px;
+		margin: 0;
+		accent-color: #fff;
+	}
+}
+
+.said {
+	max-width: 420px;
+	padding: 6px 14px;
+	border-radius: 10px;
+	background: rgba(12, 12, 14, 0.6);
+	text-align: center;
+}
+
+.picture {
+	position: fixed;
+	inset: 0;
+	z-index: 61;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 14px;
+	padding: 16px;
+	box-sizing: border-box;
+	background: rgba(0, 0, 0, 0.86);
+	color: #fff;
+	font: 600 16px/1.4 system-ui, sans-serif;
+
+	img {
+		max-width: 100%;
+		min-height: 0;
+		flex: 0 1 auto;
+		object-fit: contain;
+		border: 2px solid #f6efe0;
+		// an iPhone keeps a picture that is pressed for a while
+		-webkit-touch-callout: default;
+	}
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+	flex: none;
+}
+
+// a phone on its side: the thumb is at the right edge, and the picture keeps its height
+@media (orientation: landscape) and (max-height: 520px) {
+	.photo {
+		align-items: flex-end;
+		justify-content: center;
+	}
+
+	.row {
+		flex-direction: column-reverse;
+	}
+
+	.row::after {
+		display: none;
+	}
+
+	.sliders {
+		width: 300px;
+	}
+
+	.zoom {
+		// the person stands right of the middle
+		position: absolute;
+		left: calc(16px + env(safe-area-inset-left));
+		bottom: calc(8px + env(safe-area-inset-bottom));
+		width: 250px;
+	}
+
+	.said {
+		position: absolute;
+		left: 50%;
+		bottom: calc(60px + env(safe-area-inset-bottom));
+		transform: translateX(-50%);
+	}
+
+	.picture {
+		flex-direction: row;
+
+		img {
+			max-width: calc(100% - 150px);
+			max-height: 100%;
+		}
+	}
+
+	.answers {
+		flex-direction: column;
+	}
+}

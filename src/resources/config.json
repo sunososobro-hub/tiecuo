@@ -13,20 +13,20 @@
 		},
 		"selected": "infect",
 		"modes": [
-			{"id": "resume", "label": "繼續", "stat": "home-resume"},
+			{"id": "resume", "label": "繼續", "stat": "home-resume", "background": "keep"},
 			{"id": "zombie", "label": "殭屍模式", "items": [
 				{"id": "infect", "label": "當殭屍", "sub": "▶\ufe0e 點這裡開始", "stat": "home-infect"},
 				{"id": "survival", "label": "打殭屍", "sub": "測試中", "stat": "home-survival"},
 				{"id": "duel", "label": "雙人連線", "sub": "測試中", "hidden": true},
 				{"id": "board", "label": "排行榜", "stat": "home-board"}
 			]},
-			{"id": "calm", "label": "放鬆模式", "items": [
+			{"id": "calm", "label": "放鬆模式", "background": {"image": "home-dive.jpg", "at": "70% 50%", "upright": "91% 50%"}, "items": [
 				{"id": "relax", "label": "浮潛", "stat": "home-relax"},
-				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess"},
+				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess", "background": {"image": "home-guess.jpg", "at": "70% 50%", "upright": "80% 50%"}},
 				{"id": "guess-board", "label": "排行榜", "stat": "guess-board"}
 			]},
 			{"id": "race", "label": "飆車", "stat": "home-race", "hidden": true},
-			{"id": "settings", "label": "設定", "stat": "home-settings"}
+			{"id": "settings", "label": "設定", "stat": "home-settings", "background": "keep"}
 		],
 		"foot": [{"node": "progress"}, {"node": "credit"}],
 		"corners": {
@@ -36,6 +36,7 @@
 	},
 	"survival": "trial",
 	"guess": {"entry": false, "rounds": 5, "lookSeconds": 10, "canWalk": false, "walkSeconds": 60, "fullKm": 0.5, "halfKm": 10, "spreadKm": 3, "apartKm": 2},
+	"ownRide": {"callIn": ["relax", "race", "debug"], "kinds": ["moto", "scooter", "car"], "rest": 3, "reach": 150, "findFrom": 3, "findTo": 3000, "slideOff": 2, "slideSteep": 0.6},
 	"places": [
 		{"name": "台北 101", "lat": 25.0338, "lon": 121.5645},
 		{"name": "淡水老街", "lat": 25.1697, "lon": 121.4395},
@@ -100,6 +101,9 @@
 			}
 		}
 	},
+	"photo": {"fov": [28, 82], "mark": "tin.jovenven.com", "file": "taiwan-photo.png",
+		"selfie": {"fov": 55, "distance": [1.2, 4.5, 2.4], "height": 1.35, "look": 1.0, "clear": 0.4, "figure": 0.24, "bright": [0.7, 1.4], "size": [0.4, 2.2]}
+	},
 	"train": {
 		"on": false,
 		"drive": false,
@@ -151,7 +155,23 @@
 			"sand": {"packed": [0.9, 0.88, 0.86], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
 		}
 	},
-	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
+	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
+		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
+		"conifer": {"toHouse": 12, "height": [6, 10], "crown": 0.23, "lowest": 5},
+		"shrub": {"largest": 1500, "toHouse": 20}},
+	"yards": {"mountain": 400,
+		"trees": {"apart": 9, "share": 0.3, "fromHouse": 9, "fromRoad": 4.5, "steepest": 0.35, "kinds": {
+			"garden/tree_round": {"share": 0.4, "mountain": 0.15, "height": [3.4, 5], "crown": 0.5},
+			"garden/cherry_tree": {"share": 0.18, "mountain": 0.5, "height": [4.2, 6], "crown": 0.5},
+			"garden/pine": {"share": 0.22, "mountain": 0.25, "height": [3, 4.6], "crown": 0.43},
+			"garden/court_tree": {"share": 0.2, "mountain": 0.1, "height": [5.5, 9], "crown": 0.23}}},
+		"bushes": {"apart": 3.2, "share": 0.3, "fromHouse": [0.9, 4], "fromRoad": [1.3, 4.5], "steepest": 0.3, "kinds": {
+			"garden/hibiscus": {"share": 0.5, "height": [1.2, 2], "crown": 0.57},
+			"garden/shell_ginger": {"share": 0.28, "height": [1.3, 2.1], "crown": 0.6},
+			"garden/shrub_round": {"share": 0.22, "height": [0.42, 0.62], "crown": 2.6}}},
+		"slopes": {"apart": 2.4, "share": 0.9, "fromRoad": 1.4, "highest": 1500, "kinds": {
+			"garden/shell_ginger": {"share": 0.7, "height": [1.5, 2.4], "crown": 0.6},
+			"garden/hibiscus": {"share": 0.3, "height": [1.3, 2.2], "crown": 0.57}}}},
 	"woods": {"filled": true, "types": true,
 		"stands": {
 			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
@@ -167,6 +187,7 @@
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "shutters": true, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},
+	"landmarks": {"on": true},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,
 			"hung": {"inset": 0.03, "sag": 0.09, "leastSag": 3, "low": 1.2, "fall": 0.8, "every": 2.5, "main": 0.12, "hanger": 0.03}}},
@@ -470,6 +491,14 @@
 		"farm_rice_patch": "styles/modern/realistic/nature/farm/rice_patch.glb",
 		"farm_acacia": "styles/modern/realistic/nature/farm/acacia.glb",
 		"farm_banana": "styles/modern/realistic/nature/farm/banana.glb",
+		"garden_shrub_round": "styles/modern/realistic/nature/garden/shrub_round.glb",
+		"garden_cherry_tree": "styles/modern/realistic/nature/garden/cherry_tree.glb",
+		"garden_pine": "styles/modern/realistic/nature/garden/pine.glb",
+		"garden_court_tree": "styles/modern/realistic/nature/garden/court_tree.glb",
+		"garden_tree_round": "styles/modern/realistic/nature/garden/tree_round.glb",
+		"garden_tree_round_tall": "styles/modern/realistic/nature/garden/tree_round_tall.glb",
+		"garden_shell_ginger": "styles/modern/realistic/nature/garden/shell_ginger.glb",
+		"garden_hibiscus": "styles/modern/realistic/nature/garden/hibiscus.glb",
 		"bank_grass_a": "styles/modern/realistic/nature/bank/bank_grass_a.glb",
 		"bank_grass_b": "styles/modern/realistic/nature/bank/bank_grass_b.glb",
 		"bank_grass_c": "styles/modern/realistic/nature/bank/bank_grass_c.glb",
@@ -706,10 +735,10 @@
 		"hands": {"roughness": 1},
 		"wallGrime": {"red": 0.68, "green": 0.64, "blue": 0.57, "size": 1, "footHeight": 0.32, "footRagged": 0.9375, "foot": 0.9, "streak": 0.5, "stain": 0.3, "footPatchy": 0.7},
 		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45},
-		"quay": {"red": 0.825, "green": 0.848, "blue": 0.908, "normal": 1, "tone": 0.5, "stain": 0.68, "stainSize": 3.4, "stainShare": 0.4, "ring": 0.5, "salt": 0.3, "worn": 0.55, "patch": 0.3, "seam": 0.7, "seamX": 6, "seamZ": 7.5, "turn": 0, "standing": 0.08, "grassEdge": 0.5, "grassSeam": 0.08},
-		"breakwater": {"shade": 0.94, "stain": 1.1, "worn": 0.5},
-		"quayWall": {"red": 0.79, "green": 0.813, "blue": 0.862, "tone": 0.6, "streak": 0.7, "streakShare": 0.5, "streakLength": 1.8, "moss": 0.9, "mossHeight": 1, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.35, "formHeight": 1.2},
-		"seaWall": {"red": 0.66, "green": 0.68, "blue": 0.72, "tone": 0.7, "streak": 0.9, "streakShare": 0.74, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2}
+		"quay": {"red": 0.825, "green": 0.848, "blue": 0.908, "normal": 1, "tone": 0.5, "stain": 0.42, "stainSize": 3, "stainShare": 0.4, "ring": 0.15, "salt": 0.1, "worn": 0.35, "patch": 0.3, "seam": 0.7, "seamX": 6, "seamZ": 7.5, "turn": 0, "standing": 0.08, "stainEdge": 0.22, "stainStretch": 2.2, "seamShade": 0.62, "openShade": 0.42, "gap": 0.012, "grain": 1.2, "bare": 0.45, "chip": 1, "crack": 1, "corner": 0.25, "gapDepth": 0.018, "step": 0.006, "cornerDrop": 0.008, "grassEdge": 0.5, "grassSeam": 0.08},
+		"breakwater": {"shade": 0.94, "stain": 1.1, "worn": 0.5, "bare": 1.2},
+		"quayWall": {"red": 0.72, "green": 0.725, "blue": 0.735, "tone": 0.6, "streak": 0.7, "streakShare": 0.5, "streakLength": 1.8, "moss": 0.9, "mossHeight": 1, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.35, "formHeight": 1.2},
+		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2}
 	},
 	"sounds": {
 		"rail_roll_loop": {"file": "base/sfx/vehicle/rail_roll_loop.wav", "zh": "電車・滾動", "group": "音效", "sub": "電車"},
@@ -1120,6 +1149,8 @@
 		"forestLeavesFar": {"file": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp", "zh": "森林植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"farmLeaves": {"file": "styles/modern/realistic/nature/farm/tex/farm_c.webp", "zh": "農地植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"farmLeavesFar": {"file": "styles/modern/realistic/nature/farm/tex/farm_far_c.webp", "zh": "農地植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"gardenLeaves": {"file": "styles/modern/realistic/nature/garden/tex/garden_c.webp", "zh": "庭院植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"gardenLeavesFar": {"file": "styles/modern/realistic/nature/garden/tex/garden_far_c.webp", "zh": "庭院植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"potsPicture": {"file": "styles/modern/realistic/nature/pots/tex/pots_c.webp", "zh": "盆栽・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peopleMasked": {"file": "styles/taiwan/realistic/characters/people/people_masked.webp", "zh": "路人戴口罩版", "group": "貼圖", "sub": "人物"},
 		"peopleDead": {"file": "styles/taiwan/realistic/characters/people/people_dead.webp", "zh": "路人死亡膚色版", "group": "貼圖", "sub": "人物"},
@@ -1164,6 +1195,8 @@
 		"grandpaDeadNormal": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp", "zh": "阿公的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
 		"grandpaDeadSurface": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp", "zh": "阿公的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeDive": {"file": "home-dive.jpg", "zh": "首頁・放鬆模式背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeGuess": {"file": "home-guess.jpg", "zh": "首頁・看點猜點背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

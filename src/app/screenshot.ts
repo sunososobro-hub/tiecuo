@@ -7,6 +7,16 @@ export const MostLength = 150000;
 
 let waiting: ((picture: string) => void)[] = [];
 
+/** Photo mode (#1405) has its few frames drawn as sharp as the game ever is, whatever the phone plays at; `ThreeRenderSystem` looks here */
+export const photoFrame: {isSharp: boolean} = {isSharp: false};
+
+let readers: ((canvas: HTMLCanvasElement) => void)[] = [];
+
+/** The next frame that is drawn, as it lies on the canvas: gone again once `use` has returned (photo mode, #1405) */
+export function onNextFrame(use: (canvas: HTMLCanvasElement) => void): void {
+	readers.push(use);
+}
+
 /** The next frame that is drawn, as a JPEG data URL; empty where none comes */
 export function askShot(wait: number = 8000): Promise<string> {
 	return new Promise(resolve => {
@@ -42,6 +52,15 @@ function read(source: HTMLCanvasElement): string {
 
 /** Right after a frame was drawn */
 export function takeShot(): void {
+	if (readers.length > 0) {
+		const now = readers;
+		readers = [];
+
+		for (const use of now) {
+			use(<HTMLCanvasElement>document.getElementById('canvas'));
+		}
+	}
+
 	if (waiting.length === 0) {
 		return;
 	}

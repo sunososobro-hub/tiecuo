@@ -205,7 +205,7 @@
 			},
 			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
-		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {"fade": [0.005, 0.024]}},
+		"gravel": {"on": true, "all": {}, "looks": {"gravel": {"size": 0.045, "depth": 0.021}}, "phone": {"fade": [0.007, 0.03]}},
 		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},

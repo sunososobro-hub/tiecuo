@@ -1,4 +1,4 @@
 partmoor 0.33.0
 1736abd6f5d6945f1783d0d05218df974fd718d5
-underwater (the sources with export, from src/av/ and src/base/: bundled with the game, not read online)
+underwater (the sources with export, from src/av/ and src/base/: bundled with the game, not read online; its comments taken out as scripts/strip.mjs does, #1400)
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)

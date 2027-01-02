@@ -843,6 +843,8 @@ declare const Partmoor: {
 	sendChangedAttributes(backend: any): boolean;
 	sendChangedNumbers(backend: any): boolean;
 	keepShaders(renderer: any): (() => number) | null;
+	/** New kinds of things seen in the same frame come one after the other in the next ones. Null when three.js has changed inside */
+	spreadShaders(renderer: any, options?: {ms?: number; frame?: () => number}): (() => number) | null;
 	buildShadersBeside(renderer: any): boolean;
 	createQuality(options: {
 		maxLevel: number;

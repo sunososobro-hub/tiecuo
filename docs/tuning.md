@@ -197,6 +197,8 @@
 | `townSpacing` | 市區（平地）每條車道幾公尺一輛 | 32 | 15～5000 |
 | `mountainSpacing` | 山路每條車道幾公尺一輛 | 300 | 15～5000 |
 | `scooterShare` | 車子裡機車佔幾成 | 0.55 | 0～1 |
+| `motoShare` | 機車裡大型重機佔幾成，市區（#1335） | 0.05 | 0～1 |
+| `motoMountainShare` | 同上，山路 | 0.3 | 0～1 |
 | `parkedShare` | 停車場的格子幾成有車（#1324） | 0.45 | 0～1 |
 
 ## 光影 `tuning.light`

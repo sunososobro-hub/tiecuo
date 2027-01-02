@@ -5,6 +5,7 @@ import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 
@@ -43,6 +44,7 @@ export namespace WorkerMessage {
 		filledWoods?: boolean;
 		forestTypes?: boolean;
 		kerbPaint?: boolean;
+		mappedPlaces?: MappedPlaces;
 		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}

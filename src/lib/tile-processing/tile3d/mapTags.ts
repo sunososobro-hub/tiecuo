@@ -1,3 +1,5 @@
+import type {VectorExtraName} from "../../../../mapmoor/vector";
+
 /** What of the tags the map tiles got in 2027-01 is used (mapmoor#162): `mapTags` of config.json */
 export interface MapTagRules {
 	/** No paving stones on the side of a road where the map says there is no sidewalk */
@@ -8,4 +10,9 @@ export interface MapTagRules {
 	retainingWalls: boolean;
 	/** No shop sign on a hotel or guest house */
 	lodgings: boolean;
+}
+
+/** The layers of the tiles those need, besides the ones other rules ask for */
+export function getMapTagLayers(tags?: MapTagRules | null): VectorExtraName[] {
+	return (['landUses', 'retainingWalls'] as const).filter(name => tags?.[name]);
 }

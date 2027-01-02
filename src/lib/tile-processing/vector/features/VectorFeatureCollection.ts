@@ -1,7 +1,9 @@
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
-import type {MappedPaint, VectorFeatureCollection as MapmoorCollection} from "../../../../../mapmoor/vector";
+import type {
+	CrossingDescriptor, MappedPaint, ParkDescriptor, VectorExtra, VectorFeatureCollection as MapmoorCollection, WorshipDescriptor
+} from "../../../../../mapmoor/vector";
 
 export default interface VectorFeatureCollection {
 	nodes: VectorNode[];
@@ -23,4 +25,8 @@ export default interface VectorFeatureCollection {
 	retainingWalls?: MapmoorCollection['retainingWalls'];
 	/** Hotels and guest houses: a layer of zoom 14 */
 	lodgings?: MapmoorCollection['lodgings'];
+	/** Zebra crossings, parks and places of worship, only where asked for (`setExtraLayers`). Absent where there are none */
+	crossings?: VectorExtra<VectorNode, CrossingDescriptor>[];
+	parks?: VectorExtra<VectorArea, ParkDescriptor>[];
+	worship?: VectorExtra<VectorNode | VectorArea, WorshipDescriptor>[];
 }

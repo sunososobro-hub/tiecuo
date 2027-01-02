@@ -214,7 +214,35 @@
 			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
 		"gravel": {"on": true, "all": {}, "looks": {"gravel": {"size": 0.045, "depth": 0.021}}, "phone": {"fade": [0.007, 0.03]}},
-		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}}
+		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}},
+		"field": {
+			"on": true,
+			"all": {
+				"picture": 50, "soak": 0.55, "green": 0.6, "bumps": 0.6, "clodSize": 0.1, "fade": [0.006, 0.08],
+				"clodColor": [0.75, 0.72, 0.68], "clodTop": [1.27, 1.26, 1.24]
+			},
+			"looks": {
+				"farmland0": {"rows": 28, "top": 0.223, "depth": 0.1, "bed": 0.3, "drills": 4, "drillDepth": 0.04},
+				"farmland1": {"rows": 20, "top": 0.23, "depth": 0.04, "bed": 0.3, "drills": 6, "drillDepth": 0.06},
+				"farmland2": {"rows": 10, "top": 0.241, "depth": 0.13, "bed": 0.5, "drills": 8, "drillDepth": 0.035}
+			},
+			"phone": {"fade": [0.008, 0.14]}
+		},
+		"track": {"on": true, "all": {"bumps": 0.4, "soak": 0.6, "gauge": 1.5, "clods": 0.45, "clodSize": 0.08, "clodDepth": 0.016, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
+		"sand": {
+			"on": true, "all": {"bumps": 0.5, "soak": 0.5, "shore": [0.3, 1]},
+			"looks": {"sand": {"turn": 0.8, "rippleSize": 0.12, "rippleDepth": 0.013}},
+			"phone": {"fade": [0.012, 0.06], "crestColor": [1.24, 1.22, 1.19], "troughColor": [0.84, 0.82, 0.79]}
+		},
+		"woodland": {
+			"on": true,
+			"all": {"plain": [0.067, 0.07, 0.022], "soak": 0.5},
+			"looks": {
+				"forest": {"roots": 0.75},
+				"scrub": {"roots": 0}
+			},
+			"phone": {"fade": [0.01, 0.06], "leafSize": 0.13, "leaves": 0.9}
+		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,

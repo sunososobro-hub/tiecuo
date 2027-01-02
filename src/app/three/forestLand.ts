@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {cameraPosition, float, If, mix, smoothstep, vec3} from 'three/tsl';
+import type {CloseGround} from "~/app/three/closeGround";
 import ForestParts from "~/app/three/forestParts";
 import {groundNoise, groundTexture, GroundPlace, toLinear} from "~/app/three/groundNodes";
 import {RoomLowest, RoomReach} from "~/lib/tile-processing/tile3d/forestRoom";
@@ -26,6 +27,9 @@ const [CliffFrom, CliffTo] = [1.2, 1.8];
 const [WallFrom, WallTo] = [0.55, 0.85];
 /** Meters from the road that such a wall takes */
 const WallWidth = 5;
+
+/** Where its floor begins, by the meters to the nearest open place */
+export const getWoodAmount = (room: any): any => smoothstep(-0.2, 2.5, room);
 
 export const getHold = (slope: any): any => smoothstep(CliffFrom, CliffTo, slope).oneMinus();
 
@@ -60,6 +64,8 @@ export interface ForestLand {
 	color: any;
 	amount: any;
 	normal: any;
+	/** From what it is to what it is there, if near the camera some of it is under water or has a height */
+	roughen?(dry: any): any;
 }
 
 /**
@@ -68,14 +74,16 @@ export interface ForestLand {
  * @param ground the place with the origin of the patterns
  * @param position from the pivot, with the height
  * @param up normal of the land, in the world
+ * @param close what closeGround.ts has for this place, asked with the land `forest`
  * @param needles how many of the trees far away have needles, 0 to 1, out of what the height alone says
  */
 export function getForestLand(
-	{land, room, ground, position, up, sun, cover = float(1), needles = (byHeight: any): any => byHeight}:
-	{land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any; cover?: any; needles?: (byHeight: any) => any}
+	{land, room, ground, position, up, sun, cover = float(1), close = null, needles = (byHeight: any): any => byHeight}: {
+		land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any; cover?: any; close?: CloseGround; needles?: (byHeight: any) => any;
+	}
 ): ForestLand {
 	const {at, pixel} = ground;
-	const amount = smoothstep(-0.2, 2.5, room).mul(cover).toVar();
+	const amount = getWoodAmount(room).mul(cover).toVar();
 	const color = vec3(0).toVar();
 	const normal = up.toVar();
 	const canopy = ForestParts.forestCanopy(THREE, TSL, {sun, ...Crowns});
@@ -86,7 +94,12 @@ export function getForestLand(
 		const under = smoothstep(2, 7, room).toVar();
 
 		If(crowned.lessThan(1), () => {
-			const leaves = toLinear(groundTexture(land, 5, ground, 2.6).rgb).toVar();
+			const leaves = toLinear(groundTexture(land, 5, close ? {...ground, at: at.add(close.shift)} : ground, 2.6).rgb).toVar();
+
+			if (close) {
+				leaves.assign(mix(leaves, close.plain.color, close.plain.share));
+			}
+
 			const patches = groundNoise(at.div(7)).mul(0.6).add(groundNoise(at.div(1.7).add(19)).mul(0.4));
 			const mossy = smoothstep(0.5, 0.75, patches);
 			const humus = mix(leaves.mul(vec3(1.1, 0.88, 0.64)), leaves.g.mul(vec3(0.6, 0.78, 0.3)), mossy)
@@ -96,7 +109,11 @@ export function getForestLand(
 			const green = vec3(0.052, 0.078, 0.022).mul(groundNoise(at.div(1.1)).mul(0.7).add(groundNoise(at.div(4.3)).mul(0.6)).add(0.25))
 				.mul(mix(float(1), float(0.55), under));
 
-			color.assign(mix(humus, green, away));
+			color.assign(mix(close ? humus.mul(close.color) : humus, green, away));
+
+			if (close) {
+				normal.assign(vec3(up.x.sub(close.slope.x), up.y, up.z.sub(close.slope.y)).normalize());
+			}
 		});
 
 		If(crowned.greaterThan(0), () => {
@@ -109,9 +126,9 @@ export function getForestLand(
 			const tint = mix(leafy, leafy.mul(vec3(0.56, 0.72, 0.85)), needles(smoothstep(500, 1200, position.y)).mul(0.85));
 
 			color.assign(mix(color, crowns.colour.mul(tint).mul(mix(float(0.4), float(1), crowns.lit)), crowned));
-			normal.assign(mix(up, crowns.normal, crowned).normalize());
+			normal.assign(mix(close ? normal : up, crowns.normal, crowned).normalize());
 		});
 	});
 
-	return {color, amount, normal};
+	return {color, amount, normal, ...(close && {roughen: (dry: any): any => close.wetRoughness(dry)})};
 }

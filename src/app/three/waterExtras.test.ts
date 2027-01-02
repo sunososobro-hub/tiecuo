@@ -1,5 +1,5 @@
-jest.mock('three/webgpu', () => ({}));
-jest.mock('three/tsl', () => ({uniform: (value: number): object => ({value})}));
+jest.mock('three/webgpu', () => ({}), {virtual: true});
+jest.mock('three/tsl', () => ({uniform: (value: number): object => ({value})}), {virtual: true});
 jest.mock('./engineChoice', () => ({isPhone: (): boolean => false}));
 
 import {chooseExtras, getMirrorSteps, getWaterExtras, MirrorSteps, setWaterRenderer} from "./waterExtras";

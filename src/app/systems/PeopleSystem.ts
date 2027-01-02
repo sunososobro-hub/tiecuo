@@ -827,8 +827,8 @@ export default class PeopleSystem extends System {
 		}
 
 		const theirs = this.getFeet(one);
-		const isOnBridge = collision.getDeckHeight(x, z, height) !== null ||
-			theirs !== null && collision.getDeckHeight(one.x, one.z, theirs) !== null;
+		const isOnBridge = collision.getBridgeHeight(x, z, height) !== null ||
+			theirs !== null && collision.getBridgeHeight(one.x, one.z, theirs) !== null;
 
 		return isOnBridge && theirs !== null && Math.abs(theirs - height) > 2 * scale;
 	}

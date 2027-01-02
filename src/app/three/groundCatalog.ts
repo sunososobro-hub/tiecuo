@@ -11,6 +11,9 @@ import {ProjectedLayers} from "../surfaces/pictureLayers";
 export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as const;
 export type TerrainKind = typeof TerrainKinds[number];
 
+/** What it is like near the camera (#1420): which recipe of closeGround.ts, and which of its `looks` in "closeGround" of config.json */
+export type CloseRecipe = 'soil';
+
 export interface GroundMaterial {
 	name: string;
 	/** Ids of `ProjectedTextures` drawn with it */
@@ -20,13 +23,14 @@ export interface GroundMaterial {
 	textures: string[];
 	/** Where it is laid */
 	places: string[];
+	close?: {recipe: CloseRecipe; look: string};
 }
 
 /** The three pictures of a texture id in the list of the engine */
 const pictures = (id: number): string[] => ProjectedLayers.slice((id - 1) * 3, id * 3);
 
-const own = (name: string, id: number, places: string[]): GroundMaterial =>
-	({name, ids: [id], terrain: [], textures: pictures(id), places});
+const own = (name: string, id: number, places: string[], close?: GroundMaterial['close']): GroundMaterial =>
+	({name, ids: [id], terrain: [], textures: pictures(id), places, ...(close && {close})});
 
 /** Asphalt has no picture of its own colour: `getRoad` mixes it, with the stones of the gravel */
 const Stones = ['gravelDiffuse', 'gravelNormal'];
@@ -55,7 +59,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	{name: '路面紅漆', ids: [T.RedPaint], terrain: [], textures: [], places: ['路緣紅線；沒有貼圖，程式畫']},
 	own('修剪草皮', T.ManicuredGrass, ['公園、草坪類用地', '分隔島的草']),
 	own('花園', T.Garden, ['leisure=garden']),
-	own('工地土', T.Soil, ['construction、brownfield、蓋到一半的房子']),
+	own('工地土', T.Soil, ['construction、brownfield、蓋到一半的房子'], {recipe: 'soil', look: 'site'}),
 	own('草地', T.Grass, ['landuse=grass 等草地']),
 	own('岩石地', T.Rock, ['natural=bare_rock 等']),
 	own('沙地', T.Sand, ['沙灘、沙地']),
@@ -73,7 +77,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('鐵軌枕木', T.RailwayTop, ['鐵路上層']),
 	own('鋼軌', T.Rail, ['鐵路、輕軌的軌']),
 	own('木棧道', T.WoodRoad, ['木頭材質的步道和路']),
-	own('泥土路', T.DirtRoad, ['dirt 材質的路']),
+	own('泥土路', T.DirtRoad, ['dirt 材質的路'], {recipe: 'soil', look: 'dirtRoad'}),
 	own('沙土路', T.SandRoad, ['sand 材質的路']),
 	own('碎石', T.Gravel, ['鋪碎石的地方']),
 	own('碼頭水泥', T.QuayConcrete, ['港口的碼頭和港區地面（圖磚的 harbour 層，quays.ts）', '碼頭邊的直牆和緣石', '水漬、磨白、縫是 partmoor concrete 畫的（harbourConcrete.ts）']),
@@ -91,7 +95,8 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '底層地面（土和草）', ids: [], terrain: ['natural'],
 		textures: ['weedySoilDiffuse', 'weedySoilNormal', 'weedsDiffuse', 'genericTerrainNormal'],
-		places: ['沒有別的東西蓋住的地面：乾濕泥土和草的自然混色（底層地面）', '富士山遠景高海拔的火山岩屑和裸岩（沿用土的貼圖）']
+		places: ['沒有別的東西蓋住的地面：乾濕泥土和草的自然混色（底層地面）', '富士山遠景高海拔的火山岩屑和裸岩（沿用土的貼圖）'],
+		close: {recipe: 'soil', look: 'natural'}
 	},
 	{
 		name: '底層地面（土和碎石帶）', ids: [], terrain: ['band'], textures: ['weedySoilDiffuse', 'weedySoilNormal', 'gravelDiffuse'],

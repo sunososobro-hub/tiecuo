@@ -8,14 +8,14 @@ const {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, ago, lay
 	'return {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, ago, layout, pace, limitOf, noteOf};')();
 
 const Minute = 60e3, Now = Date.parse('2027-01-02T02:00:00Z');
-const raw = (number: number, more: any = {}) => ({
+const raw = (number: number, more: any = {}): any => ({
 	number, title: `單 ${number}`, state: 'open', labels: [], updated_at: new Date(Now - Minute).toISOString(),
 	html_url: `https://github.com/sunososobro-hub/partmoor/issues/${number}`, repository_url: 'https://api.github.com/repos/sunososobro-hub/partmoor', ...more
 });
-const issue = (number: number, more: any = {}) => toIssue(raw(number, more), Now);
-const label = (...names: string[]) => ({labels: names.map(name => ({name}))});
-const quiet = (ms: number) => ({updated_at: new Date(Now - ms).toISOString()});
-const waiting = (open: number, all = open) => ({issue_dependencies_summary: {blocked_by: open, total_blocked_by: all}});
+const issue = (number: number, more: any = {}): any => toIssue(raw(number, more), Now);
+const label = (...names: string[]): any => ({labels: names.map(name => ({name}))});
+const quiet = (ms: number): any => ({updated_at: new Date(Now - ms).toISOString()});
+const waiting = (open: number, all = open): any => ({issue_dependencies_summary: {blocked_by: open, total_blocked_by: all}});
 
 describe('the colour of a cell', () => {
 	test.each([
@@ -70,11 +70,11 @@ test('how long ago', () => {
 });
 
 describe('where the cells go', () => {
-	const at = (issues: any[], waitsFor: any, isSteps = false) => {
+	const at = (issues: any[], waitsFor: any, isSteps = false): any => {
 		const {cells, arrows, ...rest} = layout(issues, waitsFor, isSteps);
 		return {...rest, cells: Object.fromEntries(cells.map((c: any) => [c.issue.number, [c.column, c.row]])), arrows: arrows.map((a: any) => [a.from, a.to].map(key => +key.split('#')[1]))};
 	};
-	const key = (number: number) => issue(number).key;
+	const key = (number: number): string => issue(number).key;
 
 	test('one row for each that can go on at the same time; one that waits is right of the other', () => {
 		const list = [1, 2, 3].map(number => issue(number));
@@ -86,11 +86,15 @@ describe('where the cells go', () => {
 	test('two after one, one after two, and no arrow for what the others say', () => {
 		const list = [1, 2, 3, 4].map(number => issue(number));
 		const waitsFor = {[key(2)]: [issue(1)], [key(3)]: [issue(1)], [key(4)]: [issue(2), issue(3), issue(1)]};
-		expect(at(list, waitsFor)).toEqual({columns: 3, rows: 2, cells: {1: [0, 0], 2: [1, 0], 3: [1, 1], 4: [2, 0]}, arrows: [[1, 2], [1, 3], [2, 4], [3, 4]]});
+		expect(at(list, waitsFor)).toEqual({columns: 3, rows: 2, cells: {1: [0, 0], 2: [1, 0], 3: [1, 1], 4: [2, 1]}, arrows: [[1, 2], [1, 3], [2, 4], [3, 4]]});
 	});
 	test('on a narrow screen every cell has a row of its own', () => {
 		const list = [1, 2, 3].map(number => issue(number));
 		expect(at(list, {[key(2)]: [issue(1)], [key(3)]: [issue(2)]}, true)).toEqual({columns: 3, rows: 3, cells: {1: [0, 0], 2: [1, 1], 3: [2, 2]}, arrows: [[1, 2], [2, 3]]});
+	});
+	test('one that waits for two comes after both, also when the first of them is done with', () => {
+		const list = [1, 2, 3].map(number => issue(number));
+		expect(at([list[2], list[0], list[1]], {[key(3)]: [issue(1), issue(2)]}, true).cells).toEqual({1: [0, 0], 2: [0, 1], 3: [1, 2]});
 	});
 	test('what it waits for could not be read: no arrow, and still not free', () => {
 		const one = issue(1, waiting(1));
@@ -112,8 +116,8 @@ describe('where the cells go', () => {
 });
 
 describe('the 60 requests of an hour', () => {
-	const fresh = {left: null, reset: 0};
-	const perHour = (boards: number, waits: number, every: any) => boards * 60 * Minute / every.list + waits * 60 * Minute / every.waits;
+	const fresh: any = {left: null, reset: 0};
+	const perHour = (boards: number, waits: number, every: any): number => boards * 60 * Minute / every.list + waits * 60 * Minute / every.waits;
 
 	test('two and ten minutes while that is few enough, slower with more', () => {
 		expect(pace(1, 3, fresh, Now)).toEqual({list: 2 * Minute, waits: 10 * Minute, until: 0});
@@ -133,7 +137,7 @@ describe('the 60 requests of an hour', () => {
 	});
 	test('a short ban, and an answer that says nothing about it', () => {
 		expect(limitOf(429, (name: string) => (name === 'retry-after' ? '60' : null), Now, fresh)).toEqual({left: 0, reset: Now + Minute});
-		expect(limitOf(200, () => null, Now, fresh)).toBe(fresh);
+		expect(limitOf(200, (): any => null, Now, fresh)).toBe(fresh);
 	});
 	test('the line over a board', () => {
 		expect(noteOf({readAt: Now, error: 0}, 0, Now + 2 * Minute)).toBe('');

@@ -2,6 +2,7 @@ export * from './materials';
 export * from './neighbours';
 export * from './placement';
 export * from './snow';
+export * from './forestTypes';
 export * from './forestRoom.js';
 export * from './vector.js';
 export * from './earthworks.js';

@@ -5,6 +5,7 @@ import '../../../partmoor/engine/engine.js';
 interface PartmoorEngine {
 	stepCvtEngine(rpm: number, frame: EngineFrame, maxSpeed: number, seconds: number, spec: object): ScooterMix;
 	stepGearedEngine(state: GearedState, frame: EngineFrame, maxSpeed: number, seconds: number, spec: object): GearedMix;
+	mixEngineLoops(rpm: number, loops: readonly number[], range: readonly [number, number]): {revs: number; loops: {gain: number; rate: number}[]};
 }
 
 const partmoor = (): PartmoorEngine => (globalThis as unknown as {Partmoor: PartmoorEngine}).Partmoor;
@@ -94,7 +95,7 @@ export function stepScooterMix(rpm: number, frame: EngineFrame, maxSpeed: number
 
 /** How dull the world outside is heard from the seat, 0..1. A rider sits in the open */
 export function cabinMuffle(kind: EngineKind): number {
-	return kind === 'scooter' ? 0 : 0.4;
+	return kind === 'scooter' || kind === 'moto' ? 0 : 0.4;
 }
 
 /**
@@ -102,7 +103,7 @@ export function cabinMuffle(kind: EngineKind): number {
  * Cars and trucks do not shake, and the mute button turns it off with the sound.
  */
 export function rideBuzz(kind: EngineKind, event: 'start' | 'crash', quiet: boolean): number[] | null {
-	if (kind !== 'scooter' || quiet) {
+	if (kind !== 'scooter' && kind !== 'moto' || quiet) {
 		return null;
 	}
 
@@ -110,7 +111,7 @@ export function rideBuzz(kind: EngineKind, event: 'start' | 'crash', quiet: bool
 }
 
 /** Aural gearbox only: it follows vehicle motion and never changes the physics. */
-export type EngineKind = 'scooter' | 'car' | 'truck';
+export type EngineKind = 'scooter' | 'car' | 'truck' | 'moto';
 export interface GearedState {
 	rpm: number;
 	gear: number;
@@ -127,8 +128,43 @@ export interface GearedMix extends ScooterMix {
 const ScooterSpec = {rise: 0.16, fall: 0.42, idleRate: [0.9, 0.55], driveRate: [0.72, 0.53]};
 const GearedSpecs = {
 	car: {edges: [0.21, 0.4, 0.6, 0.8, 1], shift: 0.15, drop: 0.7, rise: 0.15, fall: 0.34, idleRate: [0.9, 0.7], driveRate: [0.58, 0.76]},
-	truck: {edges: [0.16, 0.34, 0.53, 0.75, 1], shift: 0.15, drop: 0.7, rise: 0.26, fall: 0.48, idleRate: [0.85, 0.45], driveRate: [0.72, 0.44]}
+	truck: {edges: [0.16, 0.34, 0.53, 0.75, 1], shift: 0.15, drop: 0.7, rise: 0.26, fall: 0.48, idleRate: [0.85, 0.45], driveRate: [0.72, 0.44]},
+	// 估：six gears close together, and revs that follow the hand at once (#1335)
+	moto: {edges: [0.27, 0.42, 0.56, 0.7, 0.84, 1], shift: 0.13, drop: 0.72, rise: 0.09, fall: 0.22}
 };
+
+/** Revs per minute of the motorcycle standing and at the red line, and at which its four loops were made (meshmoor `tools/sounds/sportbike_engine.py`) */
+const MotoRevs = [1250, 12500] as const;
+const MotoLoops = [1250, 3500, 6500, 10500] as const;
+/** 估：letting go of the throttle above these revs bangs in the exhaust, 0 to 1 */
+const BangAbove = 0.55;
+const Open = 0.35;
+const Shut = 0.1;
+
+export interface MotoMix extends GearedState {
+	/** One for each of `MotoLoops`, the slowest first */
+	loops: {gain: number; rate: number}[];
+	/** What is heard once in this frame: into a lower gear, the throttle let go at high revs */
+	shot: 'blip' | 'overrun' | null;
+	/** Was the throttle open when it last was anything definite */
+	isOpen: boolean;
+}
+
+/** The motorcycle (#1335): four recordings instead of two, and the throttle is heard when it opens and shuts */
+export function stepMotoMix(state: GearedState & {isOpen?: boolean}, frame: EngineFrame, maxSpeed: number, seconds: number): MotoMix {
+	const {rpm, gear, shift, idleGain, driveGain} = partmoor().stepGearedEngine(state, frame, maxSpeed, seconds, GearedSpecs.moto);
+	const isBraking = frame.handbrake || frame.throttle * frame.speed < 0;
+	const gas = isBraking ? 0 : Math.abs(frame.throttle);
+	const isOpen = gas > Open || gas > Shut && Boolean(state.isOpen);
+	// how loud the whole is, whatever it is made of
+	const level = Math.hypot(idleGain, driveGain);
+	const loops = partmoor().mixEngineLoops(rpm, MotoLoops, MotoRevs).loops.map(({gain, rate}) => ({gain: gain * level, rate}));
+
+	return {
+		rpm, gear, shift, isOpen, loops,
+		shot: state.isOpen && !isOpen && state.rpm > BangAbove ? 'overrun' : gear < state.gear && gear > 0 ? 'blip' : null
+	};
+}
 
 /** Drive and idle layers stay alive, with a brief drop in RPM and level on a gear change. */
 export function stepGearedMix(state: GearedState, frame: EngineFrame, maxSpeed: number, seconds: number,

@@ -13,4 +13,6 @@ export default interface VectorFeatureCollection {
 	seaBarriers?: (VectorPolyline | VectorArea)[];
 	/** The stretches that are bridges (#686), see mapmoor's `getRoadBridges`. Absent where there are none */
 	bridges?: VectorPolyline[];
+	/** What kind of wood grows where, for mapmoor's `readForestType`. Absent in older tiles */
+	forestTypes?: Uint8Array | null;
 }

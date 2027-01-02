@@ -1,11 +1,12 @@
 import {DoorHeight, DoorWidth, FrameWidth, OpenedBuilding} from "~/app/world/interiors/openBuilding";
 import {FittingKind, WindowSizes} from "~/lib/tile-processing/tile3d/fittings";
 import {BalconySize, PipeRoom} from "~/lib/tile-processing/tile3d/wallAddons";
+import {ShutterSize} from "~/lib/tile-processing/tile3d/wallShutters";
 
 /** How wide, meters */
-const Widths: Partial<Record<FittingKind, number>> = {balcony: BalconySize.half * 2, pipe: PipeRoom.right * 2};
+const Widths: Partial<Record<FittingKind, number>> = {balcony: BalconySize.half * 2, pipe: PipeRoom.right * 2, shutter: ShutterSize.half * 2};
 
-/** Is the window, balcony or pipe where this door was cut into the wall (openBuilding.ts paints the painted one over, #943) */
+/** Is the window, balcony, shutter or pipe where this door was cut into the wall (openBuilding.ts paints the painted one over, #943) */
 export default function isInDoorway(
 	window: {kind: FittingKind; x: number; y: number; z: number; wider: number}, {door, floorHeight}: Pick<OpenedBuilding, 'door' | 'floorHeight'>, scale: number
 ): boolean {

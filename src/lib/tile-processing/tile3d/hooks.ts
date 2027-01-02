@@ -50,6 +50,11 @@ export interface TileHooks {
 	isBare?: (x: number, z: number) => boolean;
 	/** True where a wire from a to b (map meters) hangs across something of the game's: it is not strung, the poles stay (#1163) */
 	isStrungAcross?: (ax: number, az: number, bx: number, bz: number) => boolean;
+	/**
+	 * Ways of the map whose decks the game brings itself (`own` of the rules of bridges), and where a place of such a road is on them, in
+	 * Mercator meters: cars go there. Only by the place, so that tiles agree
+	 */
+	ownDecks?: {ways: readonly number[]; moveTo: (x: number, z: number) => [number, number]};
 	/** Does the game lay a track of its own over this piece of railway (#1163), from and to in map meters: then the map's is not painted */
 	isReplacedRail?: (ax: number, az: number, bx: number, bz: number) => boolean;
 }

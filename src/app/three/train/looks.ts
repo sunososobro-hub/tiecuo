@@ -40,7 +40,7 @@ function createMaterial({texture, color, opacity}: Material): any {
 }
 
 /** Pictures laid on by the side a triangle faces most, `tile` meters to one */
-function layPictures(shape: Float32Array, tile: number): Float32Array {
+export function layPictures(shape: Float32Array, tile: number): Float32Array {
 	const uv = new Float32Array(shape.length / 3 * 2);
 	const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 

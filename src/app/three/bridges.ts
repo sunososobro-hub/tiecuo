@@ -14,6 +14,8 @@ import type Tile from "~/app/objects/Tile";
 import {unpackRoads} from "~/lib/game/traffic";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
+import {Dressed, getOwnDecks, getPlace, LineLandmark, LineLandmarks} from "~/lib/scenery/landmarks";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import {DeckLift, FootSlab as FootSlabSize, RoadSlab} from "~/app/three/deckSizes";
 
 // Decks, railings and piers of the bridges (#686). Built here and not with the tiles: a bridge runs over many of them.
@@ -162,9 +164,20 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		});
 	};
 
-	/** @param camera beyond `Within` from there only the decks are made */
+	/** The landmarks with decks of their own (#1356), as far off as they are seen */
+	const ownLandmarks = roadRules?.own.length ? LineLandmarks.filter(({decks}) => decks) : [];
+	const getOwn = (camera: {x: number; z: number}): LineLandmark[] => ownLandmarks.filter(landmark => {
+		const {x, z, scale} = getPlace(landmark);
+
+		return Math.hypot(camera.x - x, camera.z - z) < landmark.within * scale;
+	});
+
+	/**
+	 * @param dressed decks that have their shapes from elsewhere: only the road on them is drawn here, and nobody gets over their edges
+	 * @param camera beyond `Within` from there only the decks are made
+	 */
 	const build = function *(
-		segments: BridgeSegment[], scale: number, camera: {x: number; z: number}, streets: DeckIndex, getGround: (x: number, z: number) => number | null
+		segments: BridgeSegment[], dressed: Set<BridgeSegment>, scale: number, camera: {x: number; z: number}, streets: DeckIndex, getGround: (x: number, z: number) => number | null
 	): Generator<void> {
 		const collision = systemManager.getSystem(ControlsSystem).collision;
 		const {createDeckIndex, getBridgeMarks, getDeckEdge, getDeckWalk, getHungDecks, getParapetSpans, getRailSpan} = getMapmoor();
@@ -220,7 +233,9 @@ export default function createBridges(context: ThreeContext): ThreePart {
 		};
 
 		/** Bars that are seen through and a handrail, along one edge of a deck from a to b where somebody would fall. `foot`: meters of concrete below */
-		const addRailing = (segment: BridgeSegment, side: number, [a, b]: number[][], isWet: boolean, solid: Shape, foot: number): void => {
+		const addRailing = (
+			segment: BridgeSegment, side: number, [a, b]: number[][], isWet: boolean, solid: Shape, foot: number, isSeen: boolean = true
+		): void => {
 			const {ax, ay, az, bx, by, bz, groundA, groundB} = segment;
 			const rail = isWet ? [0, 1] : getRailSpan(ay - groundA, by - groundB, RailFrom * scale);
 			const length = Math.hypot(bx - ax, bz - az);
@@ -251,6 +266,12 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				const [v0, v1] = [from, to].map(t => run / scale + along * t);
 				const raise = ([x, y, z]: number[], by: number): number[] => [x, y + by * scale, z];
 
+				addWall([low[0] + origin.x, low[1], low[2] + origin.z], [high[0] + origin.x, high[1], high[2] + origin.z], RailHeight * scale);
+
+				if (!isSeen) {
+					continue;
+				}
+
 				if (foot) {
 					addBeam(raise(low, foot), raise(high, foot), v0, v1, ParapetHalf, foot);
 				}
@@ -259,7 +280,6 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					[[v0, 0], [v1, 0], [v1, Looks.rail.size], [v0, Looks.rail.size]]);
 				// The bars are too thin to be seen from afar, the handrail on them is not
 				addBeam(raise(low, RailHeight), raise(high, RailHeight), v0, v1, HandrailHalf, HandrailHalf);
-				addWall([low[0] + origin.x, low[1], low[2] + origin.z], [high[0] + origin.x, high[1], high[2] + origin.z], RailHeight * scale);
 			}
 		};
 
@@ -329,6 +349,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			};
 			const [right, left] = [getEnds(1, 0, 0), getEnds(-1, 0, 0)];
 			const outer: number[][][] = [];
+			const isPlain = !dressed.has(segment);
 
 			addQuad(road, [left[0], right[0], right[1], left[1]],
 				[[paint.maxU, u0 / 12], [paint.minU, u0 / 12], [paint.minU, u1 / 12], [paint.maxU, u1 / 12]]);
@@ -353,14 +374,17 @@ export default function createBridges(context: ThreeContext): ThreePart {
 				const [deepA, deepB] = [0, 1].map(i => (edge[i][1] - low[i][1]) / scale);
 
 				outer.push(low);
-				addQuad(stone, [low[0], low[1], edge[1], edge[0]], [[u0, 0], [u1, 0], [u1, deepB], [u0, deepA]]);
+
+				if (isPlain) {
+					addQuad(stone, [low[0], low[1], edge[1], edge[0]], [[u0, 0], [u1, 0], [u1, deepB], [u0, deepA]]);
+				}
 
 				if (isNear(middleX, middleZ, RailsWithin)) {
-					addRailing(segment, side, edge, isWet, stone, Parapet);
+					addRailing(segment, side, edge, isWet, stone, Parapet, isPlain);
 				}
 			}
 
-			if (isDetailed && !isSolid) {
+			if (isPlain && isDetailed && !isSolid) {
 				const wide = half * 2 / scale;
 
 				addQuad(stone, [outer[1][0], outer[1][1], outer[0][1], outer[0][0]], [[u0, 0], [u1, 0], [u1, wide], [u0, wide]]);
@@ -372,7 +396,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			const ground = (groundA + groundB) / 2;
 
 			// At every so many meters, or the next place that is not in the middle of a street or of a deck below
-			if (isDetailed && run - carried > config.bridges.pierEvery * scale && top - ground > 1.5 * scale &&
+			if (isPlain && isDetailed && run - carried > config.bridges.pierEvery * scale && top - ground > 1.5 * scale &&
 				!streets.getHeights(middleX, middleZ).length && !decks.getHeights(middleX, middleZ, segment).some(h => h < top - scale)) {
 				carried = run;
 				addPier(middleX, middleZ, ground, top, PierHalf);
@@ -520,10 +544,11 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			// a bridge that ends at the edge of its tile waits for the tile next to it
 			const missing = pieces.flatMap(tile => getMapmoor().getBridgePlacesBeyond(tile, scale)).filter(place => !isLoaded(...place)).length;
 			const cell = [camera.x, camera.z].map(v => Math.round(v / scale / Stride)).join();
+			const own = getOwn(camera);
 			const now = over.map(tile => tile.localId).join() + ` ${missing} ${cell}` +
-				` ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount} ${context.underpass?.version() ?? 0}`;
+				` ${own.map(({name}) => `${name}${Dressed.has(name)}`).join()} ${terrain.areaLoaders.height0.loadedCount} ${terrain.areaLoaders.height1.loadedCount} ${context.underpass?.version() ?? 0}`;
 
-			if (now === signature || !over.length && !index.segments.length) {
+			if (now === signature || !over.length && !own.length && !index.segments.length) {
 				return;
 			}
 
@@ -539,10 +564,23 @@ export default function createBridges(context: ThreeContext): ThreePart {
 			isBusy = true;
 			context.work.add(function *(): Generator<void> {
 				try {
-					const {buildBridgeDecksInSteps, getBridgeMarks} = getMapmoor();
-					const options = {tiles: pieces, getGround, scale, isLoaded};
-					const clear = (decks: BridgeSegment[], under: Underpass, {slope}: BridgeRules): BridgeSegment[] =>
-						under ? clearDecks(decks, under, slope, scale, getBridgeMarks()) : decks;
+					const {buildBridgeDecksInSteps, getBridgeMarks, getLanePaint} = getMapmoor();
+					const dressed: Set<BridgeSegment> = new Set();
+					const ownDecks = own.flatMap(landmark => {
+						const decks = getOwnDecks(landmark, getGround, (lanesForward, lanesBackward, walk) => getLanePaint({
+							lanesForward, lanesBackward, walkLeft: walk, walkRight: walk, material: MaterialNumbers.asphalt_road
+						}));
+
+						decks.filter(() => Dressed.has(landmark.name)).forEach(deck => dressed.add(deck));
+
+						return decks;
+					});
+					const isOwn = new Set(ownDecks);
+					const options = {tiles: pieces, getGround, scale, isLoaded, own: ownDecks};
+					// what the game brings itself goes over the line already
+					const clear = (decks: BridgeSegment[], under: Underpass, {slope}: BridgeRules): BridgeSegment[] => under ?
+						[...clearDecks(decks.filter(deck => !isOwn.has(deck)), under, slope, scale, getBridgeMarks()), ...decks.filter(deck => isOwn.has(deck))] :
+						decks;
 					const segments = roadRules ?
 						clear(yield* buildBridgeDecksInSteps({...options, rules: roadRules}), overRoad, roadRules) : [];
 
@@ -551,13 +589,13 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					}
 
 					// Heights come in for all the map around, and mostly nothing changes here
-					const sum = `${cell} ` + segments.reduce(
+					const sum = `${cell} ${dressed.size} ` + segments.reduce(
 						(all, s) => (all * 31 + s.ax + s.az + s.ay * 7 + s.by * 11 + s.groundA * 13 + s.groundB * 17) % 1e9, segments.length
 					);
 
 					if (sum !== shape) {
 						shape = sum;
-						yield* build(segments, scale, camera, getStreets(streets), getGround);
+						yield* build(segments, dressed, scale, camera, getStreets(streets), getGround);
 					}
 				} finally {
 					isBusy = false;

@@ -27,6 +27,7 @@
 - 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄、車站在 `base/textures/railway/`，地磚在 `base/textures/paving/`，CC0）。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
+- `src/resources/landmarks/`（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬。同一個 commit，`tools/train/landmarks.py` 呼叫對方自己的 `scene_parser.py`、`renderer.py` 轉出來；形狀 MIT，平面位置 © OpenStreetMap contributors（ODbL）。一樣沒有收對方的圖：水泥用 meshmoor 的（CC0），其他是純色，木馬、星芒的輪廓是自己寫的。
 
 起站代號（網址 `?train=<代號>` 直接站在那站月台；只寫 `?train` 從關渡開始；清單在 `src/resources/config.json` 的 `train.starts`）：
 
@@ -98,6 +99,7 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
 | ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
+| 農業部 第四次森林資源調查全島森林林型分布圖（樹林種哪種樹，mapmoor#141） | 政府資料開放授權條款第 1 版，要用條款附件的標示文字 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 | Open-Meteo 風浪（海，#1293） | 資料 CC BY 4.0；免費版只限非商用 | **不可**：有廣告或收費前要換付費版，或把 `config.json` 的 `sea.live` 關掉。已標出處 |
 

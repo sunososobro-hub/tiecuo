@@ -218,6 +218,14 @@
 
 列車的水泥（#1392）：`three/train/castConcrete.ts`，高架橋、橋墩、柱子、月台側面、隧道同一個材質（meshmoor `surface/concrete_formed*`，一張 2.4 公尺），數值在 `materials.trainConcrete`。貼圖怎麼鋪在 `lib/scenery/trainConcrete.ts` 的 `layCast`：牆從上緣往下量、橋沿著線往前接，圓柱一圈剛好整數張，方柱的中線落在接縫中間。`tools/train/concrete.py` 在 `stations.py` 之後跑：參考專案的橋墩有的用素面、有的用金屬，照 `train.json` 的 `concrete.piers` 依尺寸認出來改成水泥；它也把 `line.json` 的 `materials` 更新成 `train.json` 的，只改材質時單獨跑這支就好，重跑結果不變。
 
+列車沿線地標（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
+- **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。
+- **下載**：走到 `within` 公尺內才抓程式和形狀（橋 6 公里 135 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB）；`near` 之外不畫細零件；每座最多兩次繪製（水泥、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
+- **橋讓位**：`landmarks.json` 的 `ways` 寫哪些 OSM 路（橋、引道、人行道）交給地標，`bridgeRules.ts` 傳給 mapmoor 的 `own`，地圖就不畫。橋面分段由 `lib/scenery/landmarks.ts` 的 `getOwnDecks` 算，交給 `three/bridges.ts` 跟其他橋一起用：路面、車道線、擋人的牆、人和車的高度都走原本那套；形狀還沒載到時照一般的橋畫。
+- **高度**：橋照落地的幾個點抬；真實地形比橋面高的地方（東岸兩個迴圈在山坡上）順著山坡爬過去。樂園放在腳下最高的地上，底座往下伸到地面。
+- **車**：引道上的路圖和形狀差到 1～3 公尺，車道搬到橋面上（`tile3d/moveOntoDecks.ts`），跟別條路共用的點不動。
+- 關掉比較：網址 `?landmarks=0`，或 `config.json` 的 `landmarks.on`。
+
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。
 - 起不來：試一次省電模式（電腦和手機一樣，#1065），之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。

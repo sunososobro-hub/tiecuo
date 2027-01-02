@@ -7,32 +7,44 @@ import {CarKinds} from "~/lib/game/cars";
 import {Vehicle} from "~/lib/game/traffic";
 import loadCarModel, {CarLevel, getWheels} from "~/app/world/street/carModels";
 import {
-	CarPictures, CarStride, createCarGeometries, createCarPictures, createGlassMaterial, createSolidMaterial, createUnderside
+	CarPictures, CarStride, createCarGeometries, createCarPictures, createUnderside, getCarMaterials
 } from "~/app/three/carMaterials";
 import {isPhone} from "~/app/three/engineChoice";
 
 /** 估：離車身這麼近才用近景、中景，公尺。近景一台六萬面 */
-const NearMeters = 14;
-const MidMeters = 55;
+export const NearMeters = 14;
+export const MidMeters = 55;
 const PhoneNearMeters = 6;
-const PhoneMidMeters = 25;
+export const PhoneMidMeters = 25;
 /** 估：停車場一次幾十台，中景只用到這麼近（幾成）；近景照舊，中景的車裙近看是鋸齒 (#1324) */
 const LotMidShare = 0.5;
 /** A car on the edge between two levels does not go to and fro */
-const Stickiness = 1.15;
+export const Stickiness = 1.15;
 /** Cars this far outside the view are still there: their shadows reach into it */
 const ViewMargin = 15;
 /** The near version of a car takes 50 MB on the graphics card: it goes when nobody has stood beside one for this long */
-const KeepSeconds = 20;
+export const KeepSeconds = 20;
 const LoadsAtOnce = 2;
 /** Milliseconds */
-const RetryAfter = 30000;
+export const RetryAfter = 30000;
 
 const Up = new THREE.Vector3(0, 1, 0);
 const LargestCount = 256;
 
+/** Metres from the eyes to what reaches so far around its middle, null where neither it nor its shadow is in the picture. More on a slow graphics card, which gets the simple versions nearer by */
+export function getViewDistance({camera, world, quality}: ThreeContext, x: number, y: number, z: number, reach: number, scale: number): number | null {
+	const inView = new THREE.Vector3(x + world.position.x, y, z + world.position.z).applyMatrix4(camera.matrixWorldInverse);
+	const [across, along] = [1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]];
+	const outside = reach + ViewMargin * scale;
+
+	return inView.z > outside ||
+		Math.abs(inView.x) > -inView.z * across + outside * Math.hypot(1, across) ||
+		Math.abs(inView.y) > -inView.z * along + outside * Math.hypot(1, along) ?
+		null : Math.max(0, inView.length() - reach) / scale / quality.level.houseReach;
+}
+
 /** The same thing in many places */
-class Copies {
+export class Copies {
 	private readonly numbers = new Float32Array(LargestCount * CarStride);
 	protected readonly buffer: any = new THREE.InstancedInterleavedBuffer(this.numbers, CarStride, 1);
 	protected meshes: any[] = [];
@@ -53,14 +65,14 @@ class Copies {
 		}
 	}
 
-	public add(place: any, size: number, turned: any, paint: any, isDriven: boolean, accent: any): void {
+	public add(place: any, size: number, turned: any, paint: any, isDriven: boolean | number, accent: any): void {
 		if (this.count === LargestCount) {
 			return;
 		}
 
 		this.numbers.set([
 			place.x, place.y, place.z, size, turned.x, turned.y, turned.z, turned.w,
-			paint.r, paint.g, paint.b, isDriven ? 1 : 0, accent.r, accent.g, accent.b
+			paint.r, paint.g, paint.b, Number(isDriven), accent.r, accent.g, accent.b
 		], this.count++ * CarStride);
 	}
 
@@ -156,8 +168,7 @@ class Cars implements ThreePart {
 	private readonly limits: number[] = isPhone() ? [PhoneNearMeters, PhoneMidMeters] : [NearMeters, MidMeters];
 
 	public constructor(private readonly context: ThreeContext) {
-		this.paint = createSolidMaterial(context);
-		this.glass = createGlassMaterial(context);
+		({solid: this.paint, glass: this.glass} = getCarMaterials(context));
 		this.undersides = new Undersides(this.group);
 		context.world.add(this.group);
 	}
@@ -197,23 +208,14 @@ class Cars implements ThreePart {
 	}
 
 	private addCar({car, x, y, z, heading, pitch, roll, scale, dive, sway, isInLot}: CarView, isDriven: boolean): void {
-		const {camera, world} = this.context;
 		const {body, axles, length} = CarKinds[car.kind];
-		const reach = length / 2 * scale;
-		const inView = new THREE.Vector3(x + world.position.x, y, z + world.position.z).applyMatrix4(camera.matrixWorldInverse);
-		const [across, along] = [1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]];
-		const outside = reach + ViewMargin * scale;
+		const distance = getViewDistance(this.context, x, y, z, length / 2 * scale, scale);
 
-		if (
-			inView.z > outside ||
-			Math.abs(inView.x) > -inView.z * across + outside * Math.hypot(1, across) ||
-			Math.abs(inView.y) > -inView.z * along + outside * Math.hypot(1, along)
-		) {
+		if (distance === null) {
 			return;
 		}
 
-		// A slow graphics card gets the simple versions nearer by
-		const level = this.getLevel(car, Math.max(0, inView.length() - reach) / scale / this.context.quality.level.houseReach, isInLot);
+		const level = this.getLevel(car, distance, isInLot);
 		const place = new THREE.Vector3(x - this.group.position.x, y, z - this.group.position.z);
 		const turned = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch, heading, roll, 'YXZ'));
 		const [paint, accent] = this.paints[car.kind][car.paint];

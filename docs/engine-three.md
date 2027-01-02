@@ -155,6 +155,7 @@
 | `grass.ts`、`grassLand.ts` | 鏡頭附近的草葉，和哪裡長（#223） |
 | `shutters.ts` | 鐵捲門的門片：升多高是每片自己的一個數字（#223） |
 | `waterSurface.ts` | 水面：把流向、離岸距離、天空交給 partmoor 的 `clearWaterNodes` 畫，這裡只留顏色（流向由 mapmoor 的 `createWaterFlow` 算） |
+| `closeGround.ts`、`closeGrit.ts` | 地面近景（#1420），看下面「地面近景」 |
 | `groundMarks.ts`、`marks/` | 踩雪、踩沙的腳印和輪胎痕（#1337），看下面「踩痕」 |
 | `seaWaves.ts` | 會起伏的海（#1293）：跟著鏡頭走的水面網格，浪用 partmoor `seawaves` |
 | `seaDepth.ts` | 浪底下有多少水：水面網格、圖磚的海、海底網格、游泳的人都問這裡 |
@@ -245,6 +246,18 @@
 - 沒做：港池裡只照離岸距離收，沒有防波堤擋浪的效果；浪湧上沙灘。
 
 圖：`shots/1293/ludao.jpg`（真的綠島：沙灘、消波塊、碼頭、外海；左到右 `off`、`calm`、`big`）、`shots/1293/before-after.jpg`（左改前，中平靜，右大浪）、`shots/1293/phone.jpg`（中等）。
+
+## 地面近景（#1420）
+
+鏡頭附近幾公尺的地面有高低，走遠淡回平的。**一個接頭** `closeGround.ts`，不是每種地面各接一次：
+
+- 哪種地面用哪個配方、哪一份數字，寫在 `groundCatalog.ts` 那一行的 `close`；數字在 `config.json` 的 `closeGround`（[tuning.md](tuning.md)）。
+- 每個配方拿到同一組狀態：濕度、被什麼蓋住（鋪面、樹林、陡坡、雪）、草、踩實、踩痕、太陽和鏡頭。材質只問一次 `getCloseGround`（底層地面是 `getCloseLand`），拿回顏色倍率、坡度、粗糙度、積水和視線推過的位置。
+- **加一種地面**：partmoor 先有配方 → `Recipes`、`WaterRoughness` 各加一行 → `groundCatalog.ts` 加 `close` → `config.json` 加一塊，`on` 是它的開關。關掉時著色器逐字不變。
+- 顆粒圖整個遊戲一張（`closeGrit.ts`），跟碼頭水泥共用：電腦 512、手機 256。
+- 花紋座標跟碼頭同一套（`harbourPattern.ts`，7,920 公尺重來一次），公釐大的石子才放得下；接頭那條線左右 3 公尺沒有近景，看不到線。
+- 地是斜的時候，視線和太陽先換成相對那塊坡，不然坡上的土塊會拉長。
+- 手機、記憶體少的裝置、省電模式用便宜版（不找視線、沒有土塊的影子）。
 
 ## 踩痕（#1337）
 

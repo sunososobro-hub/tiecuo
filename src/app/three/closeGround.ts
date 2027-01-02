@@ -9,7 +9,7 @@ import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
 import {CloseRecipe, GroundMaterial, GroundMaterials} from "~/app/three/groundCatalog";
-import {GroundPlace, groundHash} from "~/app/three/groundNodes";
+import type {GroundPlace} from "~/app/three/groundNodes";
 import {getHarbourPlace} from "~/app/three/harbourConcrete";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
 import config from "~/resources/config.json";
@@ -51,7 +51,7 @@ const SeamHalf = 1.5;
 const SeamSoft = 2;
 
 const Recipes: Record<CloseRecipe, (place: any, look: object) => any> = {
-	soil: (place, look) => Partmoor.soilNodes(TSL, {groundHash}).soilClose(place, look)
+	soil: (place, look) => Partmoor.soilNodes(TSL, Partmoor.groundNodes(TSL)).soilClose(place, look)
 };
 /** Of a recipe that stands under water */
 const WaterRoughness: Record<CloseRecipe, () => number> = {soil: () => Partmoor.SOIL.waterRoughness};

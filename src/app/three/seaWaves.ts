@@ -123,7 +123,9 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 		isLoading = true;
 
 		try {
-			surf = (await import('./surf')).default(context, tiles, isBySea);
+			const [{default: createShoreSurf}] = await Promise.all([import('./surf'), import('../../../partmoor/surf/surf.js')]);
+
+			surf = createShoreSurf(context, tiles, isBySea);
 		} catch (e) {
 			// the sea stays as it is, and is not asked again
 			console.warn('No waves come ashore', e);

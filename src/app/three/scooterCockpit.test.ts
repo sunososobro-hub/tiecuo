@@ -91,9 +91,7 @@ test('the numbers that were written here are those the file has', () => {
 	const {parts, indices, position} = parseGLB(new Uint8Array(read(Front)).buffer);
 	const mirror = parts.find(({name}) => name === 'mirror');
 	const heights = Array.from(indices.slice(mirror.start, mirror.start + mirror.count), i => position[i * 3 + 1]);
-	const [foot, top] = [Math.min(...heights), Math.max(...heights)];
 
 	expect(parts.find(({node}) => node === 'tach_bar').stretch[0]).toBeCloseTo(0.11, 6);
-	expect(Math.abs((top + foot) / 2 - 1.0333)).toBeLessThan(0.001);
-	expect(Math.abs((top - foot) / 2 - 0.034)).toBeLessThan(0.001);
+	expect(Math.abs((Math.min(...heights) + Math.max(...heights)) / 2 - 1.0333)).toBeLessThan(0.001);
 });

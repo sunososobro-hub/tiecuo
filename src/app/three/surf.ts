@@ -1,6 +1,5 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import '../../../partmoor/surf/surf.js';
 import Config from "~/app/Config";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";

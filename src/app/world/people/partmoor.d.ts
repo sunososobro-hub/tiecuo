@@ -681,8 +681,16 @@ declare const Partmoor: {
 		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
 	};
 	/** The picture concreteClose reads, worked out while it is called (0.15 s): one for the whole game */
-	createConcreteGrit(three: any, options?: {size?: number}): any;
-	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
+	createConcreteGrit(three: any, options?: {size?: number; quick?: boolean}): any;
+	/** Bare earth near the camera, with the same picture. Forwarded by three/closeGround.ts */
+	soilNodes(tsl: any, noises: {groundHash: any}): {
+		soilClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any; cover?: any; grass?: any; pressed?: any; wetness?: any}, look?: object):
+			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; [name: string]: any};
+	};
+	SOIL: Record<string, any>;
+	/** Where groundSoil has grass, and where its earth is trodden: hand it over as `grown` */
+	groundSoilCover(tsl: any, input: {ground: any}, profile: {cover: number}, kit: {groundNoise: any}): {trodden: any; cover: any};
+	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; grown?: any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};

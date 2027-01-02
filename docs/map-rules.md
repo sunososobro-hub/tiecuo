@@ -458,6 +458,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **大樓的高樓層**（#1189）：室內超過四層的大樓開門時只規劃一樓，其他樓層只留骨架（外圍、樓板高度、樓梯和樓梯口）。人走近（上一層、下一層、再上一層）才切房、算碰撞、擺家具，走遠 1.5 公尺以上再放掉；每層用自己的亂數，回來一模一樣。腳下的樓層如果還沒算好，當下先算完，不會穿牆。**留在沒載入樓層的 NPC、殭屍**：樓板和樓梯永遠都在，不會掉下去、不穿樓板；只是隔間和家具的碰撞不在。上限 80 層只防圖資寫錯，成本不隨樓層變。外形在高處變窄、樓梯放不下的，走到變窄前那一層為止。兩種走廊都排不出來的照舊隨機隔房、最多四層。做法：`House.planFloor`（`blockPlan.ts` 的 `planTowerInSteps`）、`WalkCollision.keepFloors`；檢查 `towers.test.ts`（真圖磚，走到頂樓每戶每房再走回街上）。圖 `shots/1189-s2.jpg`。
 
+**圖磚邊界上的房子**（#1447）：每塊圖磚都帶著邊界外約 60 公尺的房子，同一棟在兩塊裡的牆面、頂點順序、看得到的鄰居可能不同，排出來的格局就不同。所以房子的中心落在哪塊，就固定由那塊畫、那塊開門，不管哪塊先載到；那塊還沒載到就先等（外觀照畫，門晚一點才有）。那塊圖磚沒有這棟（或同一個編號是別棟）才由手上這塊開。做法 `src/app/world/isMiddleIn.ts`（`TileBuilding` 決定誰畫，`WalkCollision.isOpenedIn` 決定誰開），檢查 `interiors/twoTiles/`（兩塊真圖磚，兩種先後）。圖 `shots/1447-two-tiles.jpg`。
+
 家具和樓上畫面只做人所在的上下各一層；一樓住戶的家具等附近的房子都開好才補。規劃 `interiors/blockPlan.ts`，檢查 `blockPlan.test.ts`（大小、缺角、藏身點）、`blocks.test.ts`（從大門走到每戶每房再走回街上）。圖 `shots/1189-s1-plans.png`、`shots/1189-s1.jpg`。
 
 ## 廟
@@ -487,7 +489,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 **圖上沒標的樹林**（mapmoor#121）：有些山 OpenStreetMap 沒標樹林，整片變草坡。圖磚的 `woodFill` 層用 ESA WorldCover 的「樹木覆蓋」補，讀進來就是一般的樹林，種法、退讓路和房子都一樣。規則在 mapmoor `docs/woods.md`。開關是 `config.json` 的 `woods.filled`；網址加 `?filledwoods=0` 看沒補的樣子。前後對照：[圖](shots/mapmoor-121.jpg)。用這份資料一定要標出處（授權頁、畫面角落）。
 
-**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林還沒有模型（sunososobro-hub/meshmoor#552），先用柳杉和闊葉樹暫代，模型好了改那幾行就換。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
+**林型**（mapmoor#141）：圖磚的 `woodType` 層說每塊林是闊葉、針葉、竹林還是混的，來自農業部的林型分布圖；針葉再照海拔分松、柳杉、檜木、鐵杉、冷杉。規則和界線在 mapmoor `docs/forest-types.md`，哪種樹用哪個模型在 `config.json` 的 `woods.stands`（權重，加 `scale` 可以縮小）。松、檜木、鐵杉、冷杉、木麻黃、紅樹林是另一套貼圖（meshmoor `nature/forest_trees/`），附近（電腦 1,600、手機 1,000 公尺內）有這些林才下載；載到以前、抓不到的時候種 `standIn` 那一行的樹（所以這套沒有隨遊戲附備份，省 3.5 MB）。每種樹的間距在 `woods.spacings`（公尺，沒寫的是 4.5），樹幹多粗、走路會撞到在 `woods.trunks`（半徑，沒寫的是 0.28）。改前改後：[圖](shots/1426.jpg)（#1426）。340 公尺外的樹冠顏色看那塊圖磚有幾成針葉。開關是 `woods.types`，網址加 `?foresttypes=0` 看照海拔種的樣子；舊圖磚沒有這一層，照原本的種。前後對照（上到下：台 7 乙、竹山、淡水紅樹林；左照海拔、右照林型）：[圖](shots/mapmoor-141.jpg)。
 
 ## 路旁的坡
 

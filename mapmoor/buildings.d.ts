@@ -68,6 +68,12 @@ export interface ShopSignShape {
 	/** Above the foot of the model */
 	boardBottom: number;
 	boardTop: number;
+	/**
+	 * The highest point of each model, above its foot, with all that stands over the board (a blade sign): one for each of `count`.
+	 * When given, no sign ends higher than its wall or hangs over a shutter: a shop takes the next one in the list that fits there, or none.
+	 * Left out: as before, only the board is kept under the top of the wall (#143)
+	 */
+	tops?: readonly number[];
 }
 export interface BuildingSettings {
 	materialNumbers: BuildingMaterialNumbers;

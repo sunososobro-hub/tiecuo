@@ -113,8 +113,8 @@ export default function createYardLayers({land, growth, faces, height, isWood, i
 		};
 	};
 
-	/** One place in every square so many meters wide */
-	const scatter = (apart: number, salt: number, grow: (x: number, z: number, random: Random) => YardPlant) =>
+	/** One place in every square so many meters wide, and something in `share` of them, if it may: what the land is like is asked last, it takes longest */
+	const scatter = ({apart, share}: {apart: number; share: number}, salt: number, grow: (x: number, z: number, random: Random) => YardPlant) =>
 		(x0: number, z0: number, x1: number, z1: number): YardPlant[] => {
 			const found: YardPlant[] = [];
 
@@ -122,7 +122,7 @@ export default function createYardLayers({land, growth, faces, height, isWood, i
 				for (let j = Math.floor(z0 / apart); j <= Math.floor(z1 / apart); j++) {
 					const random: Random = n => groundHash(i + (n + salt) * 7919, j - (n + salt) * 6101);
 					const [x, z] = [(i + 0.1 + random(1) * 0.8) * apart, (j + 0.1 + random(2) * 0.8) * apart];
-					const one = x >= x0 && x < x1 && z >= z0 && z < z1 && land.getLand(x, z) === Land.Open && !isBare(x, z) && grow(x, z, random);
+					const one = random(0) < share && x >= x0 && x < x1 && z >= z0 && z < z1 && land.getLand(x, z) === Land.Open && grow(x, z, random);
 
 					if (one) {
 						found.push(one);
@@ -133,35 +133,37 @@ export default function createYardLayers({land, growth, faces, height, isWood, i
 			return found;
 		};
 
-	const growTrees = scatter(trees.apart, 100, (x, z, random) => {
+	const growTrees = scatter(trees, 100, (x, z, random) => {
 		const [road, built] = [land.getRoadDistance(x, z), land.getBuiltDistance(x, z)];
 
 		// `built` is a house only where no road is as near
-		return random(0) < trees.share && !isWood(x, z) && road >= trees.fromRoad && built < road && built <= trees.fromHouse &&
-			land.getSteepness(x, z) <= trees.steepest ? plant(trees.kinds, x, z, random, built, 0) : null;
+		return road >= trees.fromRoad && built < road && built <= trees.fromHouse &&
+			land.getSteepness(x, z) <= trees.steepest && !isWood(x, z) && !isBare(x, z) ? plant(trees.kinds, x, z, random, built, 0) : null;
 	});
 
-	const growBushes = scatter(bushes.apart, 200, (x, z, random) => {
+	const growBushes = scatter(bushes, 200, (x, z, random) => {
 		const [road, built] = [land.getRoadDistance(x, z), land.getBuiltDistance(x, z)];
 		const isIn = (distance: number, [from, to]: [number, number]): boolean => distance >= from && distance <= to;
 		const clump = smooth(0.45, 0.75, groundNoise(x / 15 + 61, z / 15 + 61));
 
-		return random(0) < bushes.share * clump && !isWood(x, z) && road >= bushes.fromRoad[0] && (
+		return random(10) < clump && road >= bushes.fromRoad[0] && (
 			built < road ? isIn(built, bushes.fromHouse) : isIn(road, bushes.fromRoad)
-		) && land.getSteepness(x, z) <= bushes.steepest ? plant(bushes.kinds, x, z, random, built, 1) : null;
+		) && land.getSteepness(x, z) <= bushes.steepest && !isWood(x, z) && !isBare(x, z) ? plant(bushes.kinds, x, z, random, built, 1) : null;
 	});
 
-	const growSlopes = scatter(slopes.apart, 300, (x, z, random) => {
+	const growSlopes = scatter(slopes, 300, (x, z, random) => {
 		const road = land.getRoadDistance(x, z);
 
-		if (random(0) >= slopes.share || road < slopes.fromRoad || height(x, z) > slopes.highest) {
+		const cover = road < slopes.fromRoad ? 0 : growth.getCover(x, z);
+
+		if (cover <= 0 || height(x, z) > slopes.highest || isBare(x, z)) {
 			return null;
 		}
 
 		// together, and most of them in front, where there is light
 		const clump = (0.3 + 0.7 * smooth(0.35, 0.6, groundNoise(x / 12 + 33, z / 12 + 33))) * (1 - 0.5 * smooth(4, 9, road));
 
-		return random(9) < growth.getCover(x, z) * clump * (1 - faces.getRock(x, z)) ? plant(slopes.kinds, x, z, random, land.getBuiltDistance(x, z), 1) : null;
+		return random(9) < cover * clump * (1 - faces.getRock(x, z)) ? plant(slopes.kinds, x, z, random, land.getBuiltDistance(x, z), 1) : null;
 	});
 
 	return {big: growTrees, young: (...square) => [...growBushes(...square), ...growSlopes(...square)], under: () => []};

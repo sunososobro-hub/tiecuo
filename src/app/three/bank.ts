@@ -166,7 +166,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 		rules: config.yards as unknown as YardRules
 	}), {
 		// the last before the middle one: nothing is ever drawn in the far material
-		sway: 0.8, levels: reach(28, 220, 170), underLevels: [1, 2, 3], most: [16000, 1]
+		sway: 0.8, levels: reach(22, 180, 140), underLevels: [1, 2, 3], most: [16000, 1]
 	}, WidestYardShadow);
 
 	const getLandState = (x0: number, z0: number, x1: number, z1: number): string | false =>

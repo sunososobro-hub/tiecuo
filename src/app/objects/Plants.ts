@@ -153,7 +153,15 @@ export default class Plants {
 		const add = (name: string, level: number, values: Float32Array | number[]): void => {
 			const like = plants.farLike[name];
 			const shadeOf = like ?? name;
-			const asHigh = like ? values.map((value, i) => i % 5 === 3 ? value * this.kinds.get(name).height / this.kinds.get(like).height : value) : values;
+			const asHigh = like ? values.slice() : values;
+
+			if (like) {
+				const ratio = this.kinds.get(name).height / this.kinds.get(like).height;
+
+				for (let i = 3; i < asHigh.length; i += 5) {
+					asHigh[i] *= ratio;
+				}
+			}
 
 			if (level === Far) {
 				collect(level + shadeOf, asHigh);

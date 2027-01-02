@@ -1051,6 +1051,34 @@
 				0.36000001430511475
 			]
 		},
+		"plainPole": {
+			"path": "styles/taiwan/lowpoly/street/plain_pole.glb",
+			"local": "/models/plain_pole.glb",
+			"min": [
+				-1.1518299579620361,
+				-0.800000011920929,
+				-0.3394800126552582
+			],
+			"max": [
+				1.148710012435913,
+				9.420000076293945,
+				0.3037799894809723
+			]
+		},
+		"plainPoleTransformer": {
+			"path": "styles/taiwan/lowpoly/street/plain_pole_transformer.glb",
+			"local": "/models/plain_pole_transformer.glb",
+			"min": [
+				-1.1482800245285034,
+				-0.800000011920929,
+				-0.11658000200986862
+			],
+			"max": [
+				1.1524399518966675,
+				9.420000076293945,
+				0.36574000120162964
+			]
+		},
 		"trafficLight": {
 			"path": "styles/taiwan/lowpoly/street/traffic_light.glb",
 			"local": "/models/traffic_light.glb",

@@ -220,7 +220,7 @@
 			},
 			"phone": {"fade": [0.008, 0.14]}
 		},
-		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5, "clodSize": 0.08}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.1]}},
+		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5, "clodSize": 0.08, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
 		"sand": {
 			"on": true, "all": {"bumps": 0.5, "shore": [0.3, 1]},
 			"looks": {"sand": {"turn": 0.8, "rippleSize": 0.12, "rippleDepth": 0.013}},

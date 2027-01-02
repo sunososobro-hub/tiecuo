@@ -36,6 +36,8 @@ export interface CarKind {
 	share: number;
 	/** The same on a mountain road, where it is not `share` */
 	mountain?: number;
+	/** The same on a motorway (#1438): more trucks and coaches, hardly any of those that only go about a town */
+	motorway?: number;
 	/** The smallest road it uses */
 	from: RoadRank;
 	length: number;
@@ -68,7 +70,7 @@ export const CarKinds: CarKind[] = [
 		body: 'hatchback_body', share: 14, from: RoadRank.Lane, length: 4.15, width: 1.8, paints: Everyday,
 		axles: [axle('car_wheel_cap', 0.775, 0.32, 1.28), axle('car_wheel_cap', 0.775, 0.32, -1.3)]
 	}, {
-		body: 'citycar_body', share: 7, from: RoadRank.Lane, length: 3.43, width: 1.55,
+		body: 'citycar_body', share: 7, motorway: 3, from: RoadRank.Lane, length: 3.43, width: 1.55,
 		paints: [...Everyday, [0x7FB0C4], [0xC9A93B], [0x9FB59A]],
 		axles: [axle('car_wheel_cap', 0.655, 0.28, 1.22, 0.875), axle('car_wheel_cap', 0.655, 0.28, -1.2, 0.875)]
 	}, {
@@ -92,7 +94,7 @@ export const CarKinds: CarKind[] = [
 		body: 'van_box', share: 6, from: RoadRank.Lane, length: 4.84, width: 1.7, paints: [White, White, White, Silver],
 		axles: [axle('van_wheel', 0.735, 0.32, 1.42), axle('van_wheel', 0.735, 0.32, -1.2)]
 	}, {
-		body: 'taxi_estate', share: 6, from: RoadRank.Lane, length: 4.69, width: 1.8, paints: [[0xF2B200]],
+		body: 'taxi_estate', share: 6, motorway: 3, from: RoadRank.Lane, length: 4.69, width: 1.8, paints: [[0xF2B200]],
 		axles: [axle('suv_wheel', 0.75, 0.32, 1.36, 0.955), axle('suv_wheel', 0.75, 0.32, -1.36, 0.955)]
 	}, {
 		// 山路一半以上是它（so 哥 2026-12-26，#261）
@@ -100,41 +102,41 @@ export const CarKinds: CarKind[] = [
 		paints: [White, White, Silver, Grey, Grey, Black, [0x2F4A3A], [0x1E3558], [0x7A1518], [0x8A7A5C]],
 		axles: [axle('offroad_wheel', 0.85, 0.44, 1.62), axle('offroad_wheel', 0.85, 0.44, -1.68)]
 	}, {
-		body: 'truck_flatbed', share: 9, from: RoadRank.Lane, length: 4.16, width: 1.6, paints: [[0x2A5FA5], [0x2A5FA5], White],
+		body: 'truck_flatbed', share: 9, motorway: 14, from: RoadRank.Lane, length: 4.16, width: 1.6, paints: [[0x2A5FA5], [0x2A5FA5], White],
 		axles: [axle('truck_wheel_small', 0.635, 0.29, 1.27), axle('truck_wheel_small', 0.64, 0.29, -1.16)]
 	}, {
-		body: 'truck_canvas', share: 4, from: RoadRank.Lane, length: 5.33, width: 1.9,
+		body: 'truck_canvas', share: 4, motorway: 14, from: RoadRank.Lane, length: 5.33, width: 1.9,
 		paints: [[0x2A5FA5, 0x2F4A3A], [0xDCDDDA, 0x2C5A8C], [0xDCDDDA, 0x2F4A3A]],
 		axles: [axle('truck_wheel_small', 0.7, 0.325, 1.86, 1.12), axle('truck_wheel_small', 0.775, 0.325, -1.28, 1.12, 0.565)]
 	}, {
-		body: 'truck_box', share: 3, from: RoadRank.Lane, length: 6.17, width: 2.1,
+		body: 'truck_box', share: 3, motorway: 14, from: RoadRank.Lane, length: 6.17, width: 2.1,
 		paints: [[0xDCDDDA, 0xDCDDDA], [0xDCDDDA, 0xB4B8BB], [0x2A5FA5, 0xDCDDDA]],
 		axles: [axle('truck_wheel', 0.775, 0.38, 2.1, 0.95), axle('truck_wheel', 0.865, 0.38, -1.62, 0.95, 0.605)]
 	}, {
-		body: 'truck_garbage', share: 0.8, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
+		body: 'truck_garbage', share: 0.8, motorway: 0.2, from: RoadRank.Lane, length: 7.2, width: 2.3, paints: [[0xEDC54B, 0xEDC54B]],
 		axles: [axle('truck_wheel', 0.9, 0.46, 2.62, 1.15), axle('truck_wheel', 0.965, 0.46, -1.3, 1.15, 0.65)]
 	}, {
-		body: 'truck_mixer', share: 0.8, from: RoadRank.Street, length: 7.99, width: 2.5,
+		body: 'truck_mixer', share: 0.8, motorway: 2, from: RoadRank.Street, length: 7.99, width: 2.5,
 		paints: [[0x3F8681, 0xDCDDDA], [0xDCDDDA, 0xDCDDDA], [0xC9762B, 0xDCDDDA]],
 		axles: [
 			axle('truck_wheel', 1, 0.52, 3.15, 1.3), axle('truck_wheel', 1.065, 0.52, -1.12, 1.3, 0.715),
 			axle('truck_wheel', 1.065, 0.52, -2.48, 1.3, 0.715)
 		]
 	}, {
-		body: 'ambulance', share: 0.5, from: RoadRank.Lane, length: 5.59, width: 2, paints: [[0xDCDDDA, 0xCB1D1D]],
+		body: 'ambulance', share: 0.5, motorway: 0.3, from: RoadRank.Lane, length: 5.59, width: 2, paints: [[0xDCDDDA, 0xCB1D1D]],
 		axles: [axle('service_wheel_small', 0.865, 0.335, 1.75), axle('service_wheel_small', 0.865, 0.335, -1.55)]
 	}, {
-		body: 'police_car', share: 0.8, from: RoadRank.Lane, length: 4.9, width: 1.86, paints: [[0xDCDDDA, 0x1D45AE]],
+		body: 'police_car', share: 0.8, motorway: 1, from: RoadRank.Lane, length: 4.9, width: 1.86, paints: [[0xDCDDDA, 0x1D45AE]],
 		axles: [axle('service_wheel_small', 0.775, 0.335, 1.4), axle('service_wheel_small', 0.775, 0.335, -1.4)]
 	}, {
-		body: 'fire_engine', share: 0.3, from: RoadRank.Street, length: 8.51, width: 2.5, paints: [[0xBC1916, 0xF5F5EE]],
+		body: 'fire_engine', share: 0.3, motorway: 0.1, from: RoadRank.Street, length: 8.51, width: 2.5, paints: [[0xBC1916, 0xF5F5EE]],
 		axles: [axle('service_wheel_large', 1.075, 0.478, 2.75), axle('service_wheel_dual', 1.075, 0.478, -1.75)]
 	}, {
-		body: 'bus_city', share: 2.5, from: RoadRank.Street, length: 11.92, width: 2.5,
+		body: 'bus_city', share: 2.5, motorway: 0.5, from: RoadRank.Street, length: 11.92, width: 2.5,
 		paints: [[0xDCDDDA, 0x1F8A7D], [0xDCDDDA, 0x2B62A8], [0xDCDDDA, 0xD9742B]],
 		axles: [axle('service_wheel_large', 1.085, 0.478, 3.25), axle('service_wheel_dual', 1.085, 0.478, -2.7)]
 	}, {
-		body: 'coach', share: 1.5, from: RoadRank.Main, length: 12.22, width: 2.5,
+		body: 'coach', share: 1.5, motorway: 6, from: RoadRank.Main, length: 12.22, width: 2.5,
 		paints: [[0xDCDDDA, 0xB3242B], [0xDCDDDA, 0x24508F], [0xD9C38C, 0x7A4A1E]],
 		axles: [axle('service_wheel_large', 1.085, 0.478, 3.3), axle('service_wheel_dual', 1.085, 0.478, -3.05)]
 	}
@@ -203,8 +205,10 @@ export function getAxleReach({axles}: CarKind): [front: number, rear: number] {
 }
 
 /** @param random 0..1 @returns index in `CarKinds` */
-export function pickCarKind(rank: RoadRank, random: number, isMountain: boolean = false): number {
-	const shares = CarKinds.map(({share, mountain, from}) => from <= rank ? (isMountain && mountain || share) : 0);
+export function pickCarKind(rank: RoadRank, random: number, isMountain: boolean = false, isHighway: boolean = false): number {
+	const shares = CarKinds.map(({share, mountain, motorway, from}) => (
+		from > rank ? 0 : isHighway ? motorway ?? share : isMountain && mountain || share
+	));
 	let rest = random * shares.reduce((sum, share) => sum + share, 0);
 
 	return Math.max(0, shares.findIndex(share => (rest -= share) < 0));

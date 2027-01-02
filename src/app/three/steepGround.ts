@@ -22,11 +22,13 @@ const HoleSpacing = 2;
 const NetSize = 0.45;
 
 /** Rise per meter: from about here on no paving stays on a slope, and it is a wall of concrete whatever lies above it (#1207) */
-const PavedUpTo = 0.9;
+export const PavedUpTo = 0.9;
+/** and so much around it, here more and there less */
+export const PavedRagged = 0.3;
 
 /** What lies on the ground is laid from above too. On a slope like a wall it would be pulled into stripes: there the wall below it shows */
 export const isTooSteepToPave = (at: any, slope: any): any =>
-	slope.length().add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(0.3)).greaterThan(PavedUpTo);
+	slope.length().add(groundNoise(at.div(3.1).add(51)).sub(0.5).mul(PavedRagged)).greaterThan(PavedUpTo);
 
 /**
  * Steep land (#283): a picture laid from above is pulled into stripes there, so rock and bare earth are laid from

@@ -356,6 +356,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		this.isThirdPerson = !this.isThirdPerson;
 	}
 
+	/** The view a game begins with (#1403). At once: gliding there after having stood up would turn the level look to the sky */
+	public beginView(isThirdPerson: boolean): void {
+		this.isThirdPerson = isThirdPerson;
+		this.viewBlend = isThirdPerson ? 1 : 0;
+	}
+
 	/** A blow was swung: push the view in a little, stay in the view the player chose */
 	public pushFightFov(): void {
 		if (!this.isMotionReduced) {

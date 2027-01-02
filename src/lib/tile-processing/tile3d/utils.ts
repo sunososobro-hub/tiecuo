@@ -88,6 +88,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
  * model it is the wide broadleaf, 2
  */
 export const StreetTreePicture = 2.25;
+/** The rounder one. An eighth: it has to be 2 when it is rounded too */
+export const RoundStreetTreePicture = 2.125;
+/** A conifer of a garden, far away the cedar, 1 */
+export const ConiferPicture = 1.25;
 
 export function getTreeTextureScaling(textureId: number): number {
 	const lookup: Record<number, number> = {

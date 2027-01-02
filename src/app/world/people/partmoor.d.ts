@@ -775,6 +775,8 @@ declare const Partmoor: {
 		update(): void;
 		destroy(): void;
 	};
+	/** The offer nearest to the way one looks, the first of equals; `yaw` 0 is towards +x */
+	pickInteraction<T extends {x: number; z: number}>(offers: Iterable<T>, me: {x: number; z: number; yaw: number}): T | null;
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
 	press(element: HTMLElement, on: {down?(info: {x: number; y: number}): void; move?(dx: number, dy: number, info: {x: number; y: number}): void; up?(info: {x: number; y: number; ms: number; tap: boolean; cancelled: boolean}): void}): {destroy(): void};
 	createScreen(options?: {onChange?(now: {kind: 'computer' | 'upright' | 'sideways'}): void}): {

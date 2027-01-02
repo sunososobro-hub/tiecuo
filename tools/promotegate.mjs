@@ -2,7 +2,7 @@
 // what was live the day before (.github/workflows/daily.yml); the older one is called `live` here.
 //   LIVE=<checkout of the older one, built> node tools/promotegate.mjs [out folder]     Run in the new version, built too. Playwright and Chrome as for preview.mjs
 // Red when anything is worse than live by more than tools/promotegate-compare.js allows: the time of a frame, what a frame draws, the memory, the
-// size of the code and of partmoor, the cost of every swapped model and texture, and their pictures. The sheets, the two views and result.json lie in the out folder.
+// cost of every swapped model and texture, and their pictures. The sheets, the two views and result.json lie in the out folder.
 // BUILD=<folder> is another build of the new version. MESHMOOR=<checkout> answers for the online library where it cannot be reached.
 // CI runs the three parts side by side (#1104): ONLY=files measures the swapped files alone, ONLY=game the game in frames, ONLY=enter the wait from the press to the street (#1053).
 import {execFile, spawn} from 'node:child_process';
@@ -14,7 +14,6 @@ import {createRequire} from 'node:module';
 import openPictures from './promotegate-pictures.mjs';
 
 const {add, AllowedEnter, AllowedTime, createVerdict, findSwaps, judgePictures, judgeShots, meanOf, median, pairEnters, pairTimes, weigh, withBeside} = createRequire(import.meta.url)('./promotegate-compare.js');
-const {measureDownload} = createRequire(import.meta.url)('./download-size.js');
 const root = fileURLToPath(new URL('..', import.meta.url)), {LIVE, MESHMOOR, ONLY} = process.env;
 if (!LIVE) throw new Error('LIVE=<checkout of the older one, built>');
 // Another word would measure nothing and pass
@@ -107,10 +106,6 @@ function play(me, turns) {
 }
 
 if (!ONLY || ONLY === 'game') {
-	// What is downloaded before anything of the library: the swapped files are weighed above
-	const [old, now] = [[path.resolve(LIVE), builds.live], [root, builds.next]].map(([checkout, build]) => measureDownload(checkout, build));
-	for (const what of ['codeKB', 'partmoorKB']) verdict.check(`download ${what}`, old[what], now[what]);
-
 	const turns = fs.mkdtempSync(path.join(os.tmpdir(), 'promotegate-'));
 	const live = play('live', turns);
 	live.catch(() => {});

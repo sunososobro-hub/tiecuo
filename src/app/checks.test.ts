@@ -34,12 +34,12 @@ test('models, textures and the code that draws are also held to the most memory 
 test('the rest of the game, and what is not known, is tested, built and started', () => {
 	for (const file of [
 		'src/lib/game/leap.ts', 'src/app/ui/components/screens/Menu/Menu.tsx', 'src/app/world/infection/Leap.ts', 'package-lock.json', 'webpack.config.js', 'something/new.xyz',
-		'.github/workflows/pr-validate.yml', 'tools/checks-plan.js', 'tools/smoke.play.js'
+		'.github/workflows/pr-validate.yml', 'tools/checks-plan.js', 'tools/smoke.play.js', 'tools/sizegate.mjs'
 	]) {
 		expect([file, namesOf([file, 'README.md'])]).toEqual([file, Start]);
 	}
 
-	expect(planChecks(['src/lib/a.ts']).find(({name}) => name === 'build, smoke').run).toMatch(/ node tools\/smoke\.mjs$/);
+	expect(planChecks(['src/lib/a.ts']).find(({name}) => name === 'build, smoke').run).toMatch(/ node tools\/smoke\.mjs && node tools\/sizegate\.mjs$/);
 });
 
 test('what surely does not reach the game runs only what it can break', () => {

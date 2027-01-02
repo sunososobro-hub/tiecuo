@@ -15,6 +15,27 @@ function compare(base, now) {
 	return worse;
 }
 
+/**
+ * Whether a pull request itself adds too much to the download (#1512). The base is only the cheap first look: main is measured when something is
+ * over it, and then only what the pull request adds to main counts, however big main already is
+ * @param limits `download` of tools/perfgate-base.json
+ * @param next sizes with the pull request
+ * @param before sizes of main without it
+ * @returns `worse` holds the pull request; `known` is over the base, but not by its doing
+ */
+function judgeDownload(limits, next, before) {
+	const worse = [], known = [];
+	for (const name of Object.keys(limits)) {
+		const over = compare({download: {[name]: limits[name]}}, {download: next});
+		if (!over.length) continue;
+		// without the size of main the base is all there is to hold it to
+		const added = Number.isFinite(before[name]) ? compare({download: {[name]: before[name]}}, {download: next}) : over;
+		if (added.length) worse.push(Number.isFinite(before[name]) ? `${added[0]}, against main` : `${added[0]}, against the base: main not measured`);
+		else known.push(`${over[0]}, ${before[name]} without this pull request`);
+	}
+	return {worse, known};
+}
+
 // Megabytes after each lap over the same ground (issue #786). What comes into view late is one or two steps; what nobody lets go of grows
 // with nearly every lap
 const LapNoise = 0.3, MostGrowth = 0.02;
@@ -57,4 +78,4 @@ const pickParts = only => {
 	return parts;
 };
 
-module.exports = {compare, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};
+module.exports = {compare, judgeDownload, findGrowth, findOverCap, Allowed, MostMemory, Parts, pickParts};

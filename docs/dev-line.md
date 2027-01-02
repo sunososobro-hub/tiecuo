@@ -12,7 +12,7 @@
 |---|---|
 | 文件、圖 | 不跑 |
 | 測試、`functions/`、地圖工具、其他流程檔 | lint、型別、全套測試 |
-| 其他全部 | 再加打包、進得了街上（`tools/smoke.mjs`） |
+| 其他全部 | 再加打包、進得了街上（`tools/smoke.mjs`）、下載大小（`tools/sizegate.mjs`，這張自己比 `main` 多超過一成才紅） |
 | 模型、貼圖、3D 程式 | 再加手機記憶體上限 400 MB（`docs/perf-gate.md`） |
 
 - 哪個檔要跑什麼寫在 `tools/checks-plan.js`；沒列到的照「其他全部」。摘要在 `plan` 那個工作。

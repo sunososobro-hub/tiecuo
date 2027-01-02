@@ -400,13 +400,27 @@ export default class HighwayTraffic {
 				vehicle.aside = stretch.aside;
 				vehicle.route = stretch.route;
 				stretch.vehicles.push(vehicle);
+				this.speeds.set(vehicle, getCruise(stretch.road.highway, vehicle));
 			}
 		}
 	}
 
+	/** It ends before one's eyes: whoever drove in would only join those who wait there */
+	private isBlind(stretch: Stretch): boolean {
+		let last = stretch;
+
+		while (last.next?.isActive && last.next !== stretch) {
+			last = last.next;
+		}
+
+		const [x, z] = last.road.points[last.road.points.length - 1];
+
+		return last.next !== stretch && !this.isHidden({x, z});
+	}
+
 	/** Where a road comes out of what is not seen, somebody drives in as soon as there is room */
 	private letIn(stretch: Stretch, scale: number): void {
-		if (stretch.before?.isActive || !stretch.isOpen) {
+		if (stretch.before?.isActive || !stretch.isOpen || this.isBlind(stretch)) {
 			return;
 		}
 
@@ -422,7 +436,10 @@ export default class HighwayTraffic {
 		const s = [...first.s < Infinity ? [room] : [], start].find(where => where >= start && where <= room && this.isHidden(at(stretch, where, scale)));
 
 		if (s !== undefined) {
-			stretch.vehicles.push({...one, s, aside: stretch.aside, route: stretch.route});
+			const vehicle = {...one, s, aside: stretch.aside, route: stretch.route};
+
+			stretch.vehicles.push(vehicle);
+			this.speeds.set(vehicle, getCruise(stretch.road.highway, vehicle));
 			stretch.gap = 0;
 		}
 	}

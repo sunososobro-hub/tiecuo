@@ -240,6 +240,29 @@ test('they stop before a bridge whose deck is not here yet', () => {
 	expect(traffic.near.find(({vehicles}) => vehicles.includes(vehicle)).road.isBridge).toBe(true);
 });
 
+test('a ramp that ends before one\'s eyes does not fill up', () => {
+	const count = (end: number): number => {
+		const road = tile([main([[-1000, 0], [end, 0]], {highway: 'ramp', half: 2})]);
+		const traffic = start([road], 0);
+		const [stretch] = traffic.near;
+
+		stretch.vehicles = [];
+
+		for (let i = 0; i < 100 / Step; i++) {
+			if (i % 20 === 0) {
+				traffic.look([road], 0, 0, 180, 1, false, () => true);
+			}
+
+			traffic.drive(Step, 1, true, nobody);
+		}
+
+		return stretch.vehicles.length;
+	};
+
+	expect(count(50)).toBe(0);
+	expect(count(1000)).toBeGreaterThan(15);
+});
+
 test('after the outbreak they stand in their lane, not at the side of the road', () => {
 	const lane = createLane(main([[0, 0], [5000, 0]]), 1);
 

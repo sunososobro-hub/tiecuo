@@ -1563,8 +1563,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			const isBelow = this.collision.isBed(x, z, floor) || floor !== null && !!this.mover?.isSunk?.(x, z);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, isBelow);
+			const isBed = this.collision.isBed(x, z, floor);
+			const isBelow = isBed || floor !== null && !!this.mover?.isSunk?.(x, z);
+			// in a cave (#1194) the slope of the mountain above is nothing to the feet
+			this.floorLift = stepFloorLift(isBed ? feet - height : this.floorLift, height, floor, deltaTime, isBelow);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?

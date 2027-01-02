@@ -331,6 +331,8 @@
 		"grandpaDead": "styles/taiwan/realistic/characters/people/grandpa_v3_dead.webp",
 		"grandpaDeadNormal": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp",
 		"grandpaDeadSurface": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp",
-		"templeBell": "base/sfx/battle/gong.mp3"
+		"templeBell": "base/sfx/battle/gong.mp3",
+		"templeCoins": "base/sfx/fight/bowl_clatter.wav",
+		"templeWater": "base/voice/wallman_young/pour_water.mp3"
 	}
 }

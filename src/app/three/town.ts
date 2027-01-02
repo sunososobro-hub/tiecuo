@@ -186,7 +186,7 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => Promise.all([
-			buildModel(parseGLB(await fetchReserved('town', area.files.far)), true), buildBig(area),
+			...area.files.far ? [buildModel(parseGLB(await fetchReserved('town', area.files.far)), true)] : [], buildBig(area),
 			...area.wood ? [buildWood(area, false)] : [],
 			...area.clouds ? [buildClouds(context, area.clouds, IslandScale)] : [],
 			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []

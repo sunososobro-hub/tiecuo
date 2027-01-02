@@ -114,7 +114,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 混法在 `three/materials.ts` 和 `groundNodes.ts`，邊緣另看 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `three/BuiltUpLand.ts`。
 
-碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
+碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`；國道是負的），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
 
 ### 柏油的舊化
 

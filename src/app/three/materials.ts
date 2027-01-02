@@ -31,7 +31,7 @@ import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getFlow, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
-import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWater} from "~/app/three/surfPlace";
+import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWet, hasOffshore} from "~/app/three/surfPlace";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -285,22 +285,28 @@ export class GroundShape {
 	}
 
 	/** The ground itself: beside the wall of a quay its corners are drawn up to it, see `fillWalls` */
-	public getGroundCorner(corner: any, ring: any): {xz: any; shape: any} {
+	public getGroundCorner(corner: any, ring: any): {xz: any; shape: any; from: any; sinks: any} {
 		const {xz, shape, morph} = this.getCorner(corner, ring);
+		const from = vec2(xz).toVar();
+		const sinks = float(1).toVar();
 
 		If(ring.lessThan(FineRings), () => {
 			const wall = textureLoad(this.heights.texture, corner).depth(ring.add(this.heights.origins.length)).toVar();
 
 			xz.addAssign(wall.xy);
 			shape.x.addAssign(mix(wall.z, wall.w, morph));
+			// the edge of a quay and the foot of its wall are in one place, and only the foot goes down
+			sinks.assign(select(wall.xy.abs().dot(vec2(1)).greaterThan(0.001).and(wall.z.greaterThan(-0.001)), 0, 1));
 		});
 
-		return {xz, shape};
+		return {xz, shape, from, sinks};
 	}
 
-	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293) */
-	public getSeaRoom(xz: any, ring: any): any {
-		return getSeaRoom(xz, this.view.camera, this.cells.element(ring));
+	/** How much lower the ground below the sea has to be, or it shows in the troughs of the waves (#1293). For a corner of `getGroundCorner` */
+	public getSeaRoom({from, sinks}: {from: any; sinks: any}, ring: any): any {
+		const room = getSeaRoom(from, this.view.camera, this.cells.element(ring));
+
+		return canSurf() ? room.mul(sinks) : room;
 	}
 
 	/** The sea has a height of its own near the camera; far away, where the ground is not made for it, it lies on that */
@@ -462,7 +468,8 @@ export default class MapMaterials {
 			Discard(depth(vAt).lessThanEqual(0));
 
 			return getSeaSurface(
-				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore(vAt), waves,
+				this.view.sun, hasOffshore()
 			);
 		}, MaterialScale.water, true);
 
@@ -482,7 +489,8 @@ export default class MapMaterials {
 			Discard(isSeen.not());
 
 			const water = getSeaSurface(
-				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore, waves
+				this.pictures.water, vAt.add(this.view.patternOffset), this.view.time, MaterialScale.water.normal, this.getSky(), shore, waves,
+				this.view.sun, hasOffshore()
 			);
 
 			return {...water, opacity: edge.mul(mix(1, water.opacity, share))};
@@ -495,9 +503,10 @@ export default class MapMaterials {
 	public get landPosition(): any {
 		return Fn(() => {
 			const corner = positionGeometry.toVar();
-			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const place = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const {xz, shape} = place;
 
-			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(place, int(corner.y))), xz.y);
 		})();
 	}
 
@@ -517,17 +526,18 @@ export default class MapMaterials {
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
-			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const place = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+			const {xz, shape} = place;
 
 			if (marks?.soak) {
-				vSurf.assign(getSurfWater(xz).xy);
+				vSurf.assign(getSurfWet(xz));
 			}
 
 			vSlope.assign(shape.yz);
 			vPlace.assign(xz);
 			vHeight.assign(shape.x);
 
-			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(xz, int(corner.y))), xz.y);
+			return vec3(xz.x, shape.x.sub(this.shape.getSeaRoom(place, int(corner.y))), xz.y);
 		})();
 
 
@@ -864,7 +874,7 @@ export default class MapMaterials {
 				}
 
 				if (marks?.soak) {
-					vSurf.assign(getSurfWater(xz).xy);
+					vSurf.assign(getSurfWet(xz));
 				}
 
 				const onGround = positionGeometry.y.add(kind === 'surface' && canSurf() ? shape.x.sub(getSurfRoomBelow(xz)) : shape.x);

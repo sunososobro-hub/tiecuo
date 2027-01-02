@@ -62,6 +62,11 @@ const toMound = ({kind, width, line, outline}: BarrierOnTile, scale: number): Ar
 export const getArmourFootprint = ({instanceType, x, z, scale}: Tile3DInstance): ArmourFootprint =>
 	({x, z, radius: (instanceType === 'seaRock' ? RockReach : TetrapodReach) * scale});
 
+/** How much of the water such an instance takes, from above, and how high it stands. `y`, `scale`: of the instance */
+export const getArmourBlock = (type: 'tetrapod' | 'seaRock', y: number, scale: number): {radius: number; top: number} => ({
+	radius: (type === 'seaRock' ? RockReach : TetrapodReach) * scale, top: y + (type === 'seaRock' ? RockHeight : TetrapodHeight) * scale
+});
+
 /** `own` and `around` as for the coast: the eight tiles around moved to where they lie. Tile units. `heights` as for
  * the other instances: x, z pairs in map units, answers in meters */
 export default async function getArmourOnTile(

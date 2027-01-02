@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import {float, floor, Fn, If, mix, mod, renderGroup, select, smoothstep, texture, uniform, vec2, vec3} from 'three/tsl';
 import {ShoreCell, ShoreLand, ShoreSquares} from "~/lib/scenery/shoreLand";
 import {isPhone, isWebGLForced} from "~/app/three/engineChoice";
-import {isSurfWanted, SeaConfig} from "~/lib/scenery/seaState";
+import {isOffshoreWanted, isSurfWanted, SeaConfig} from "~/lib/scenery/seaState";
 
 // Where the waves come ashore (#1400), for all that has to agree about it: the sheet of water (surf.ts), the sea of the tiles, which ends
 // there, and the ground with the sand on it, which goes down below it. Meters, x and z from the pivot. The land itself: shoreLand.ts
@@ -17,7 +17,10 @@ empty.magFilter = empty.minFilter = THREE.LinearFilter;
 empty.needsUpdate = true;
 
 export const SurfPlace = {
-	/** Of `ShoreLand`: how far the ground goes down, how deep the still water is (below 0 on land), how much surf there may be, how much lower than it runs the water is drawn. x in rows */
+	/**
+	 * Of `ShoreLand`: how far the ground goes down (below 0: it does by a wall, and what lies on it stays), how deep the still water is (below 0 on land), how
+	 * much surf there may be, how much lower than it runs the water is drawn (below 0: it ends below a quay). x in rows
+	 */
 	picture: empty,
 	/** Its first corner, x and z from the pivot */
 	corner: uniform(new THREE.Vector2()).setGroup(renderGroup),
@@ -32,12 +35,15 @@ let isPossible: boolean = null;
 export const canSurf = (): boolean => isPossible ??= 'gpu' in navigator && !isWebGLForced(location.search) &&
 	isSurfWanted(location.search, SeaConfig, isPhone(), navigator.webdriver);
 
-export function fillSurfPicture({ground, beach, room, share}: ShoreLand): void {
+/** Whether the open sea is drawn with its foam and crests (#1400) */
+export const hasOffshore = (): boolean => isOffshoreWanted(location.search, SeaConfig, isPhone());
+
+export function fillSurfPicture({ground, beach, room, share, quay}: ShoreLand): void {
 	const {data} = SurfPlace.picture.image;
 	const half = THREE.DataUtils.toHalfFloat;
 
 	for (let i = 0; i < ground.length; i++) {
-		data[i * 4] = half(room[i]);
+		data[i * 4] = half(quay[i] ? -room[i] : room[i]);
 		data[i * 4 + 1] = half(-beach[i]);
 		data[i * 4 + 2] = half(share[i]);
 		data[i * 4 + 3] = half(beach[i] - ground[i]);
@@ -75,7 +81,14 @@ export const getSurfShare = (xz: any): any => Fn(() => {
 export const getSurfWater = (xz: any): any => Fn(() => {
 	const corner = readCorner(xz).toVar();
 
-	return vec3(corner.yz, corner.w).mul(vec3(1, getAround(xz), 1));
+	return vec3(corner.yz, corner.w.max(0)).mul(vec3(1, getAround(xz), 1));
+})();
+
+/** For what gets wet: depth and share as of `getSurfWater`, and nothing of it on top of a quay */
+export const getSurfWet = (xz: any): any => Fn(() => {
+	const corner = readCorner(xz).toVar();
+
+	return vec2(corner.y, corner.z.mul(getAround(xz)).mul(smoothstep(-0.3, 0, corner.w)));
 })();
 
 /** How far a corner of the ground goes down there. `room`: what it does without surf */
@@ -88,7 +101,7 @@ export const getSurfRoom = (xz: any, room: any): any => Fn(() => {
 		If(around.greaterThan(0), () => {
 			const corner = readCorner(xz).toVar();
 
-			down.assign(mix(down, corner.x, around.mul(corner.z)));
+			down.assign(mix(down, corner.x.abs(), around.mul(corner.z)));
 		});
 	});
 
@@ -109,7 +122,7 @@ export const getSurfRoomBelow = (xz: any): any => Fn(() => {
 				const place = cell.add(vec2(x, z)).mul(ShoreCell).add(SurfPlace.corner).toVar();
 				const corner = readCorner(place).toVar();
 
-				return corner.x.mul(corner.z).mul(getAround(place));
+				return corner.x.max(0).mul(corner.z).mul(getAround(place));
 			};
 			const [a, b, c, d] = [read(0, 0), read(1, 0), read(0, 1), read(1, 1)].map(value => value.toVar());
 			const {x, y} = local;

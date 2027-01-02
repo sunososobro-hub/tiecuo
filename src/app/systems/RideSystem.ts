@@ -18,7 +18,7 @@ import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/dri
 import {Ride} from "../controls/FreeControlsNavigator";
 import type {TrainHandle} from "../world/train/TrainHandle";
 import MathUtils from "~/lib/math/MathUtils";
-import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
+import {createMoto, createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
@@ -110,6 +110,8 @@ export default class RideSystem extends System {
 	public readonly pace: CrashPace = new CrashPace();
 	private hitWait: number = 0;
 	private isMarking: boolean = false;
+	/** The one being driven is slowed down: its light says so */
+	public isBraking: boolean = false;
 	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 	private readonly radio: CarRadio = new CarRadio(() => {
@@ -124,6 +126,11 @@ export default class RideSystem extends System {
 	/** The one being driven, or null */
 	public get driven(): Owned | null {
 		return this.current;
+	}
+
+	/** How fast the engine of the one being driven turns, 0 to 1 */
+	public get revs(): number {
+		return this.sounds.revs;
 	}
 
 	/** Map units in a metre, where the last vehicle was got into */
@@ -145,7 +152,7 @@ export default class RideSystem extends System {
 
 	/** A vehicle put there to be got into (#768) */
 	public leave(type: Vehicle['type'], pose: Pose, car: number = 1): Owned {
-		const vehicle: Vehicle = type === 'car' ? createOwnCar(car) :
+		const vehicle: Vehicle = type === 'car' ? createOwnCar(car) : type === 'moto' ? createMoto() :
 			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec(type, 0).length, s: 0, forward: true, left: true, askew: 0};
 
 		return this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
@@ -174,7 +181,7 @@ export default class RideSystem extends System {
 			return;
 		}
 
-		const vehicle: Vehicle = parked.kind === 'car' ? createOwnCar(parked.color) : {
+		const vehicle: Vehicle = parked.kind === 'car' ? createOwnCar(parked.color) : parked.kind === 'moto' ? createMoto(parked.color) : {
 			type: 'scooter', kind: parked.color % ScooterKinds, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length,
 			s: 0, forward: true, left: true, askew: 0
 		};
@@ -326,6 +333,8 @@ export default class RideSystem extends System {
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
 			onDrive: (input, hit, seconds): void => {
+				this.isBraking = input.handbrake || input.throttle * owned.pose.speed < 0;
+
 				if (this.ride.isStalled) {
 					return;
 				}
@@ -717,7 +726,7 @@ export default class RideSystem extends System {
 			this.knockLightThings(deltaTime || 0);
 			const {x, z} = this.current.pose;
 			// there is nothing else to do from a seat
-			offerInteraction('ride', {label: '下車', x, z, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
+			offerInteraction('ride', {label: '下車', x, z, isAside: true, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
 
 			return;
 		}

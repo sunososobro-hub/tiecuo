@@ -60,7 +60,7 @@ await p.evaluate(({route, stops, keys, every, hold, race, carry}) => {
 			return;
 		}
 		// what was left behind on the road is taken away: this is about the road
-		for (const lane of street.nearLanes) lane.vehicles = [];
+		for (const lane of street.nearTraffic) lane.vehicles = [];
 		for (let left = Math.min(seconds, 0.1); left > 1e-6 && this.ride; left -= 1 / 60) {
 			const step = Math.min(left, 1 / 60), x = (state.x - zero.x) / scale, z = (state.z - zero.z) / scale, v = Math.max(0, state.speed);
 			while (at < line.length - 1 && Math.hypot(line[at + 1][0] - x, line[at + 1][1] - z) <= Math.hypot(line[at][0] - x, line[at][1] - z)) at++;

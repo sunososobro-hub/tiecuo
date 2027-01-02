@@ -68,6 +68,7 @@ import toBox from "~/lib/tile-processing/tile3d/toBox";
 import hangWalls from "~/lib/tile-processing/tile3d/hangWalls";
 import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, Rooms, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
+import {isShutter} from "~/lib/tile-processing/tile3d/wallShutters";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
@@ -451,7 +452,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const buildings = extruded.map(({idBuffer, isFlagged}) => ({id: [idBuffer[0], idBuffer[1]] as const, isHome: !isFlagged}));
 		const places = await getMapmoor().findWallPlaces({
 			pieces: extruded, scale, isWindow: isWindowPicture, getHeights, highest: rules.highest, rooms: Rooms,
-			...getAddonRoom(buildings, rules, origin),
+			...getAddonRoom(buildings, rules, origin), ...(rules.shutters && {isShutter}),
 			outlines: others.filter(({descriptor}) => descriptor.type === 'building')
 				.map(({rings}) => rings[0].nodes.map((node): [number, number] => [node.x, node.y])),
 			signs: instances.filter(({instanceType}) => instanceType.startsWith('shopSign')).map(sign => ({

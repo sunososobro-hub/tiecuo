@@ -7,6 +7,8 @@ export interface Interaction {
 	x: number;
 	z: number;
 	run: () => void;
+	/** Said in the corner: in the middle it would lie over what one is riding (#1335) */
+	isAside?: boolean;
 }
 
 /** How far the look is from the way to the thing, radians. `yaw` as the walking person's: 0 is towards +x */

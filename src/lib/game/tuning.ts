@@ -137,6 +137,9 @@ const Ranges = {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
 		scooterShare: [0.55, 0, 1],
+		// of those, how many are motorcycles (#1335): in town, and on a road through mountains
+		motoShare: [0.05, 0, 1],
+		motoMountainShare: [0.3, 0, 1],
 		// of the bays of parking lots (#1324), how many have a car in them
 		parkedShare: [0.45, 0, 1]
 	},

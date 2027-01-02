@@ -43,7 +43,23 @@ export async function createPicture(image: GLBImage, isColor: boolean): Promise<
 	return picture;
 }
 
-export async function createMesh(model: GLBGeometry, {start, count, image, material, node}: GLBPart): Promise<any> {
+/** The pictures of one file, by where they are in it: several parts have the same ones, and the graphics card needs each once */
+export type KnownPictures = Map<string, Promise<any>>;
+
+/** @param known left out: every part gets its own pictures */
+export async function createMesh(
+	model: GLBGeometry, {start, count, image, material, node}: GLBPart, known: KnownPictures = new Map()
+): Promise<any> {
+	const open = (picture: GLBImage, isColor: boolean): Promise<any> => {
+		const key = `${picture.bytes.byteOffset} ${isColor}`;
+
+		if (!known.has(key)) {
+			known.set(key, createPicture(picture, isColor));
+		}
+
+		return known.get(key);
+	};
+
 	const geometry = new THREE.BufferGeometry();
 	const indices = model.indices.slice(start, start + count);
 
@@ -59,15 +75,15 @@ export async function createMesh(model: GLBGeometry, {start, count, image, mater
 	});
 
 	if (image) {
-		look.map = await createPicture(image, true);
+		look.map = await open(image, true);
 	}
 
 	if (material.surface) {
-		look.roughnessMap = look.metalnessMap = await createPicture(material.surface, false);
+		look.roughnessMap = look.metalnessMap = await open(material.surface, false);
 	}
 
 	if (material.normal) {
-		look.normalMap = await createPicture(material.normal, false);
+		look.normalMap = await open(material.normal, false);
 		// glTF counts up the picture the other way
 		look.normalScale.set(1, -1);
 	}

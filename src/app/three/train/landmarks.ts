@@ -6,7 +6,7 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import {fetchPacked} from "~/app/three/train/fetchPacked";
 import {createLook, layPictures} from "~/app/three/train/looks";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
-import {createLand, Dressed, GetGround, getPlace, LandmarkMaterials, LandmarkShapes, LineLandmark, LineLandmarks, readShapes} from "~/lib/scenery/landmarks";
+import {createLand, Dressed, GetGround, getPlace, LandmarkMaterials, type Land, LandmarkShapes, LineLandmark, LineLandmarks, readShapes} from "~/lib/scenery/landmarks";
 
 // Draws the landmarks beside the line of the scenery train (#1356): shapes of src/resources/landmarks/ on this game's land and in its
 // light, pictures from meshmoor. One mesh for each picture and one for all plain colors. The road on a bridge is three/bridges.ts's
@@ -22,7 +22,7 @@ const Deep = 1;
 /** Meters over the floor: what is between these one walks into */
 const WalkedInto = [0.4, 2];
 /** Corners worked on between two looks at the time */
-const Many = 1500;
+const Many = 6000;
 
 interface Standing {
 	group: any;
@@ -30,6 +30,7 @@ interface Standing {
 	meshes: {mesh: any; far: number; count: number}[];
 	/** What of the map's heights was there when it was last set on them, null before: they come finer as one comes nearer */
 	land: string | null;
+	key: number | null;
 	walls: any[];
 }
 
@@ -90,7 +91,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 		group.scale.setScalar(scale);
 		group.visible = false;
 
-		return {group, shapes, meshes, land: null, walls: []};
+		return {group, shapes, meshes, land: null, key: null, walls: []};
 	};
 
 	const removeWalls = ({walls}: Standing): void => {
@@ -100,14 +101,14 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 	};
 
 	/** Sets every corner on the land as it is now */
-	const settle = function *(landmark: LineLandmark, one: Standing, land: (x: number, z: number) => number): Generator<void> {
+	const settle = function *(landmark: LineLandmark, one: Standing, land: Land): Generator<void> {
 		const {x: atX, z: atZ, scale} = getPlace(landmark);
 		const {position: shape, groups} = one.shapes;
 		const heights = new Float32Array(shape.length / 3);
 
 		for (let i = 0; i < heights.length; i++) {
 			const [x, y, z] = [shape[i * 3], shape[i * 3 + 1], shape[i * 3 + 2]];
-			const height = y + land(x, z);
+			const height = y + land.at(x, z);
 			const ground = y < Foot ? getGround(atX + x * scale, atZ + z * scale) : null;
 
 			heights[i] = ground === null ? height : Math.min(height, ground / scale - Deep);
@@ -146,7 +147,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 
 		for (let i = 0; i < heights.length; i += 3) {
 			const corners = [0, 1, 2].map(k => [shape[(i + k) * 3], heights[i + k], shape[(i + k) * 3 + 2]]);
-			const floor = land(corners[0][0], corners[0][2]);
+			const floor = land.at(corners[0][0], corners[0][2]);
 			const [low, high] = [Math.min(...corners.map(c => c[1])), Math.max(...corners.map(c => c[1]))];
 
 			if (low > floor + WalkedInto[1] || high < floor + WalkedInto[0]) {
@@ -236,14 +237,18 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 				const {height0, height1} = systemManager.getSystem(TerrainSystem).areaLoaders;
 				const now = `${height0.loadedCount} ${height1.loadedCount}`;
 				const isReady = now !== one.land && !!systemManager.getSystem(ControlsSystem).collision;
-				const land = isReady && createLand(landmark, getGround);
+				const land = isReady ? createLand(landmark, getGround) : null;
 
-				if (land) {
+				if (land && land.key === one.key) {
+					// more of the map's heights, but none below this
+					one.land = now;
+				} else if (land) {
 					isBusy = true;
 					context.work.add(function *(): Generator<void> {
 						try {
 							yield* settle(landmark, one, land);
 							one.land = now;
+							one.key = land.key;
 							Dressed.add(landmark.name);
 						} finally {
 							isBusy = false;

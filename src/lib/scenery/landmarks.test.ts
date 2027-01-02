@@ -71,8 +71,11 @@ test('the bridge stands on the land below its feet, and waits for it', () => {
 	const ground = (x: number): number => (5 + (x - atX) / scale / 100) * scale;
 	const land = createLand(bridge, ground);
 
+	expect(createLand(bridge, ground).key).toBe(land.key);
+	expect(createLand(bridge, x => ground(x) + 0.5).key).not.toBe(land.key);
+
 	for (const [x, z] of bridge.anchors) {
-		expect(land(x, z)).toBeCloseTo(5 + x / 100, 1);
+		expect(land.at(x, z)).toBeCloseTo(5 + x / 100, 1);
 	}
 });
 

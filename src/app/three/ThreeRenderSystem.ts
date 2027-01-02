@@ -5,7 +5,13 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
 import '../../../partmoor/smooth/sendless.js';
 import '../../../partmoor/smooth/keepshaders.js';
+<<<<<<< Updated upstream
+=======
+import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
+import {skipDarkLights} from '../../../partmoor/darklights/darklights.js';
+>>>>>>> Stashed changes
 import * as THREE from 'three/webgpu';
+import * as TSL from 'three/tsl';
 import letGo from "~/app/three/letGo";
 import restBehind from "~/app/three/restBehind";
 import weather from "~/app/world/weather/Weather";
@@ -356,6 +362,10 @@ export default class ThreeRenderSystem extends System {
 		setDrawsWith((<any>this.renderer.backend).isWebGPUBackend ? 'webgpu' : 'webgl');
 		this.watchForFailure();
 		this.hasParts = installDrawParts(this.renderer);
+		// street lamps, burning cars and the flashlight are in every shader by day too: eight lights worked out for each pixel, to add nothing (#1493)
+		if (skipDarkLights(TSL, [THREE.PointLight, THREE.SpotLight]) === 0) {
+			console.warn('three.js has changed: lamps that are off are worked out for every pixel again');
+		}
 		// before `installDrawAlike`, which keeps the function that draws one mesh: what is left for the next frame leads nobody
 		Partmoor.spreadShaders(this.renderer);
 		installDrawAlike(this.renderer);

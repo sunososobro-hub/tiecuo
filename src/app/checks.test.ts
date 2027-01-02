@@ -6,10 +6,8 @@ const {needsOf, planChecks}: {
 	needsOf(file: string): string[];
 	planChecks(files: string[] | null): {name: string; run: string}[];
 } = require('../../tools/checks-plan.js');
-const {deal, Slow}: {
-	deal(files: string[], shardCount: number): string[][];
-	Slow: Record<string, number>;
-} = require('../../tools/jest-sequencer.js');
+const {deal}: {deal(files: string[], shardCount: number): string[][]} = require('../../tools/jest-sequencer.js');
+const {Slow: SlowFiles}: {Slow: Record<string, number>} = require('../../tools/slow-tests.js');
 
 const findTests = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => {
 	const file = `${folder}/${entry.name}`;
@@ -18,28 +16,40 @@ const findTests = (folder: string): string[] => fs.readdirSync(folder, {withFile
 });
 const tests = findTests('src');
 const namesOf = (files: string[] | null): string[] => planChecks(files).map(({name}) => name);
-const Tests = ['lint, typecheck', ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `test ${i}/8`)];
-const Start = [...Tests, 'build, smoke'];
-const Memory = [...Start, 'phone memory'];
+const Tests = ['lint, typecheck', 'tests'];
+const Start = ['lint, typecheck, build, smoke', 'tests'];
+const Slow = [1, 2, 3, 4].map(i => `slow tests ${i}/4`);
+const Memory = 'phone memory';
 
 test('models, textures and the code that draws are also held to the most memory of a phone', () => {
 	for (const files of [
-		null, [], ['src/app/three/sky.ts'], ['src/app/world/people/cast.ts'], ['src/resources/config.json'], ['src/resources/models/bench.glb'], ['src/app/partmoorRelease.ts'],
-		['partmoor/people.js'], ['mapmoor/VERSION'], ['tools/perfgate-compare.js'], ['README.md', 'functions/api/ev.js', 'src/app/three/sky.ts']
+		['src/app/three/sky.ts'], ['src/app/world/people/cast.ts'], ['src/resources/config.json'], ['src/resources/models/bench.glb'], ['src/app/partmoorRelease.ts'],
+		['partmoor/people.js'], ['tools/perfgate-compare.js'], ['README.md', 'functions/api/ev.js', 'src/app/three/sky.ts']
 	]) {
-		expect([files, namesOf(files)]).toEqual([files, Memory]);
+		expect([files, namesOf(files)]).toEqual([files, [...Start, Memory]]);
 	}
+});
+
+test('the slow tests run where they look, when one of them changes, and when nothing is known', () => {
+	for (const files of [null, [], ['mapmoor/VERSION'], ['src/app/world/interiors/stairs.ts'], ['src/lib/tile-processing/a.ts']]) {
+		expect([files, namesOf(files)]).toEqual([files, [...Start, ...Slow, Memory]]);
+	}
+
+	expect(namesOf(['src/app/controls/walk.ts'])).toEqual([...Start, ...Slow]);
+	expect(namesOf(['src/app/world/interiors/towers.test.ts'])).toEqual([...Tests, ...Slow]);
+	expect(namesOf(['src/app/world/interiors/other.test.ts'])).toEqual(Tests);
+	expect(namesOf(['package-lock.json'])).toEqual([...Start, ...Slow]);
 });
 
 test('the rest of the game, and what is not known, is tested, built and started', () => {
 	for (const file of [
-		'src/lib/game/leap.ts', 'src/app/ui/components/screens/Menu/Menu.tsx', 'src/app/world/infection/Leap.ts', 'package-lock.json', 'webpack.config.js', 'something/new.xyz',
+		'src/lib/game/leap.ts', 'src/app/ui/components/screens/Menu/Menu.tsx', 'src/app/world/infection/Leap.ts', 'webpack.config.js', 'something/new.xyz',
 		'.github/workflows/pr-validate.yml', 'tools/checks-plan.js', 'tools/smoke.play.js', 'tools/sizegate.mjs'
 	]) {
 		expect([file, namesOf([file, 'README.md'])]).toEqual([file, Start]);
 	}
 
-	expect(planChecks(['src/lib/a.ts']).find(({name}) => name === 'build, smoke').run).toMatch(/ node tools\/smoke\.mjs && node tools\/sizegate\.mjs$/);
+	expect(planChecks(['src/lib/a.ts'])[0].run).toMatch(/wait \$lint\n.* node tools\/smoke\.mjs\nnode tools\/sizegate\.mjs$/);
 });
 
 test('what surely does not reach the game runs only what it can break', () => {
@@ -51,6 +61,16 @@ test('what surely does not reach the game runs only what it can break', () => {
 	]) {
 		expect([file, namesOf([file])]).toEqual([file, Tests]);
 	}
+});
+
+test('every test runs at least once a day', () => {
+	expect(fs.readFileSync('.github/workflows/daily.yml', 'utf8')).toMatch(/- run: npm test\b(?!.*(TESTS|shard))/);
+});
+
+test('the rollback goes before a deploy, running or waiting', () => {
+	// the same queue as deploy.yml has on main
+	expect(fs.readFileSync('.github/workflows/deploy.yml', 'utf8')).toContain('group: deploy-${{ github.ref }}');
+	expect(fs.readFileSync('.github/workflows/rollback.yml', 'utf8')).toMatch(/group: deploy-refs\/heads\/main\n\s+cancel-in-progress: true/);
 });
 
 const findFiles = (folder: string): string[] => fs.readdirSync(folder, {withFileTypes: true}).flatMap(entry => (
@@ -115,10 +135,10 @@ test('the shards hold every test once, and the slow ones lie apart', () => {
 		expect(deal([...files].reverse(), count)).toEqual(shards);
 	}
 
-	const secondsOf = (file: string): number => Slow[Object.keys(Slow).find(name => file.endsWith(`/${name}.test.ts`))] ?? 0;
+	const secondsOf = (file: string): number => SlowFiles[Object.keys(SlowFiles).find(name => file.endsWith(`/${name}.test.ts`))] ?? 0;
 	const seconds = deal(files, 4).map(shard => shard.reduce((sum, file) => sum + secondsOf(file), 0));
 
 	expect(Math.max(...seconds)).toBeLessThan(Math.min(...seconds) * 1.3);
 
-	expect(Object.keys(Slow).filter(name => !files.some(file => file.endsWith(`/${name}.test.ts`)))).toEqual([]);
+	expect(Object.keys(SlowFiles).filter(name => !files.some(file => file.endsWith(`/${name}.test.ts`)))).toEqual([]);
 });

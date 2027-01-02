@@ -32,6 +32,8 @@ export interface MapGuide {
 	/** The one asked for by hand, instead of what the game would lead to */
 	picked: Facility | null;
 	pick(facility: Facility | null): void;
+	/** Another text when anything on the small map is other than it was, besides where one stands */
+	stamp?: string;
 	/** Metres from the middle of the small map to its edge */
 	range: number;
 	words: {

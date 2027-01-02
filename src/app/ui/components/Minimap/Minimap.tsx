@@ -11,6 +11,7 @@ import gameHud from "~/app/gameHud";
 import MapTiles, {drawMark, drawMe, drawTrack, OwnMark, toTile} from "./mapTiles";
 import {drawGuideNear, drawWay} from "./guideMarks";
 import getTownName from "./townName";
+import KeptGround from "./keptGround";
 import BigMap from "./BigMap";
 import MathUtils from "~/lib/math/MathUtils";
 import {IoMapOutline} from "react-icons/io5";
@@ -140,6 +141,9 @@ const Minimap: React.FC = () => {
 		}
 
 		const context = canvas.current.getContext('2d');
+		// for a game that leads somewhere (#1148): what was drawn last, and the ground
+		const kept = new KeptGround(GroundRadius);
+		let drawn = '';
 
 		const draw = (): void => {
 			const view = actions.getViewpoint();
@@ -157,6 +161,21 @@ const Minimap: React.FC = () => {
 			const scale = GroundRadius / (guide?.range ?? Range) * metres;
 			const heading = view.heading * Math.PI / 180;
 
+			// there it is on the screen on foot as well: standing still, nothing is drawn again. The time is for tiles that did not come
+			if (guide) {
+				const track = getTrack();
+				const now = [
+					Math.round(centre.x * scale), Math.round(centre.y * scale), Math.round(view.heading), scale.toFixed(0),
+					guide.stamp, ground.current.version, track.length, Math.floor(performance.now() / 5000)
+				].join();
+
+				if (now === drawn) {
+					return;
+				}
+
+				drawn = now;
+			}
+
 			context.setTransform(1, 0, 0, 1, 0, 0);
 			context.clearRect(0, 0, Size, Size);
 			context.save();
@@ -165,10 +184,18 @@ const Minimap: React.FC = () => {
 			context.clip();
 			context.translate(Size / 2, Size / 2);
 			context.rotate(-heading);
+
+			if (guide) {
+				kept.draw(context, ground.current, centre, scale, metres, ground.current.version);
+			}
+
 			context.scale(scale, scale);
 			context.translate(-centre.x, -centre.y);
 
-			ground.current.draw(context, centre, 1, 1, metres);
+			if (!guide) {
+				ground.current.draw(context, centre, 1, 1, metres);
+			}
+
 			drawTrack(context, getTrack(), 4 / metres);
 
 			if (guide) {

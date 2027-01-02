@@ -73,6 +73,8 @@ function toShapes(tile: VectorTile.Tile): Shapes {
 
 /** The tiles that were asked for. The game's own reading of the map keeps them in the browser, so most come from there */
 export default class MapTiles {
+	/** Another number when a tile has come */
+	public version: number = 0;
 	/** Null while it is on its way */
 	private readonly tiles: Map<string, Shapes | null> = new Map();
 	private readonly queue: [number, number][] = [];
@@ -98,6 +100,7 @@ export default class MapTiles {
 				// coordinates in parts of a tile, so the tile size is 1. The number of a road and its name are in the tiles once
 				// mapmoor cuts them in (sunososobro-hub/mapmoor#155); until then there is none
 				this.tiles.set(key, toShapes(mapmoor.decodeVectorTile(data, 1, types && {...types, ref: types.pathType, name: types.pathType})));
+				this.version++;
 				this.onLoad();
 			}
 		} catch (e) {

@@ -41,6 +41,9 @@ const FollowEvery = 0.2;
 /** Seconds until the way is looked for again, when something has changed; and when nothing has */
 const FindEvery = 1;
 const AgainAfter = 12;
+/** Who has not gone this far, metres, waits so many seconds: water may still come to be known */
+const Moved = 5;
+const AgainStanding = 60;
 /** Seconds until a tile, or the places, that did not come are asked for again */
 const RetryAfter = 20;
 /** Tiles farther than this from both ends are let go: they are quickly read again. Metres */
@@ -305,8 +308,10 @@ export default class Guide {
 		const isMore = asked !== null && asked.version !== net.version && (this.route === null || isAll && !asked.isAll);
 
 		this.sinceFound += FindEvery;
+		// now and then in case there is more to know; who has not moved would only find the same again
+		const isDue = this.sinceFound >= AgainAfter && (this.sinceFound >= AgainStanding || Math.hypot(x - this.from.x, z - this.from.z) > Moved * scale);
 
-		if (isSame && !isLost && !isMore && !(this.sinceFound >= AgainAfter)) {
+		if (isSame && !isLost && !isMore && !isDue) {
 			return;
 		}
 
@@ -373,7 +378,13 @@ export default class Guide {
 	/** What is on the maps now */
 	private tell({home, cars, isDriving, hasSignal}: GuideNow, goal: MapSpot | null): void {
 		const {words, lead} = this;
+		const spot = (one: MapSpot | null): string => one ? getKey(one) : '';
+		const stamp = [
+			Object.keys(this.known).length, hasSignal, this.facilities.length, this.picked?.id, spot(goal), spot(home), ...cars.map(spot),
+			this.rest?.length, this.rest ? this.rest[0].map(Math.round).join(' ') : ''
+		].join();
 		const guide: MapGuide = {
+			stamp,
 			facilities: this.facilities, noteOf: facility => this.getNote(facility), home, cars, target: goal, way: this.rest,
 			goal: this.picked ? fillAll(words.to, {kind: words.kinds[this.picked.kind]}) : this.goalText,
 			distance: goal && lead ? fillAll(lead.isAlong ? words.along : words.straight, {distance: this.say(lead.metres)}) : '',

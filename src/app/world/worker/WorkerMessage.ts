@@ -1,6 +1,7 @@
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {StairRules} from "../../../../mapmoor/roads";
@@ -30,6 +31,7 @@ export namespace WorkerMessage {
 		footbridges?: FootbridgeRules;
 		streetTrees?: StreetTreeRules;
 		villageRoads?: VillageRoadRules | null;
+		streamBeds?: Partial<StreamBedRules> | null;
 		stairs?: Partial<StairRules> | null;
 		filledWoods?: boolean;
 		forestTypes?: boolean;

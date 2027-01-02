@@ -29,7 +29,7 @@ import {getRock} from './rock';
 import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
-import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
+import {getSeaSurface, getStream, getFlow, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
@@ -1232,9 +1232,10 @@ export default class MapMaterials {
 		const shore = select(id.equal(ProjectedTextures.Shore), uv().x, 1000).toVar();
 
 		// V: how much of a town it is there. Plain water has other things in its UV
-		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0));
+		const flow = getFlow();
+		const bank = getWaterBank(this.pictures.land.texture, at, shore, select(id.equal(ProjectedTextures.Shore), uv().y, 0), flow.w);
 
-		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, isSea, up, this.getSky());
+		return getWaterSurface(this.pictures.water, at, shore, this.view.time, MaterialScale.water.normal, bank, flow, isSea, up, this.getSky());
 	}
 
 	/**

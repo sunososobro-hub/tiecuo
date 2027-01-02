@@ -153,6 +153,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 速度 | 平地每秒約 0.55 公尺，坡度 5% 約 1.6，60% 約 4；靠岸剩四成 |
 | 白水 | 坡度越大越多，平地幾乎沒有 |
 
+**山溪的河床**（#1508）：有坡的溪和河（`stream`、`river`，坡 4% 起、10% 以上整個做）放在自己的河床裡：水面兩岸同高，靠山側切、靠谷側填，往下游只降不升；路優先，路面不動。平地、`canal`、水溝、埤塘、海不變。規則和量到的數字在 mapmoor `docs/ground.md`「山溪的河床」；要調的數字寫在 `config.json` 的 `streamBeds`（空的就是用那邊的預設），接線在 `Tile3DFromVectorProvider` 的 `getEarthworks`。白水照河床的一階一階算有多陡：順著河岸彎的白線，陡處多、平緩處清，岸邊另有碎沫（partmoor `clearWaterNodes` 的 `rapids`，手機預設關，`?rapids=1` 開）。窄溪的岸線起伏小一點、水色深一點，照 `flowBuffer` 第四個 byte（多窄）。比較用 `?beds=0`。
+
 程式：mapmoor `src/tile3d/shore/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
 
 走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、碼頭畫在水上的不算水（mapmoor `src/tile3d/shore/waterMap.ts`）；步道橋有自己的橋面，橋下照樣是水（#1160）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。

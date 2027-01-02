@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/water.js';
-import {getWaterExtras} from "~/app/three/waterExtras";
+import {getRapids, getWaterExtras} from "~/app/three/waterExtras";
 import type {WaterBank} from "~/app/three/waterBank";
 import type {SkyUniforms} from "~/app/three/parts";
 
@@ -12,6 +12,9 @@ const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, va
 const BankHeight = 0.1;
 /** Rivers of Taiwan carry silt: greyer and greener than the clear water of partmoor. In sRGB */
 const Look = {shallow: '#59695a', middle: '#26474a', deep: '#152f3a', foam: '#c9d2cf', strands: 0.7};
+
+/** The narrowest brook looks so many times deeper than it is wide, and a bit */
+const BrookDepth = 3;
 
 /** Side of the picture of ripples, pixels */
 const PictureSize = 256;
@@ -64,19 +67,22 @@ export function getStream(picture: any, at: any, time: any, strength: any, sky: 
 	return draw({picture, at, time, strength, sky, shore, flow}, {bank: BankHeight}, true);
 }
 
+/** Of the map's water: xy the way it runs, z how steeply, w how narrow it is (#1508). Bytes, 128 for 0: see packGround */
+export const getFlow = (): any => varying(attribute('flow', 'vec4').mul(255).sub(128).div(127)).toVar();
+
 /**
  * All water of the map: rivers with their current and their bank (#1085), ponds and the sea.
- * `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there
+ * `flow`: see `getFlow`. `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there
  */
 export function getWaterSurface(
-	picture: any, at: any, distance: any, time: any, strength: any, bank: WaterBank, isSea: any, up: any, sky: SkyUniforms
+	picture: any, at: any, distance: any, time: any, strength: any, bank: WaterBank, flow: any, isSea: any, up: any, sky: SkyUniforms
 ): Water {
-	// Bytes, 128 for 0: see packGround. xy the way it runs, z how steeply
-	const flow = varying(attribute('flow', 'vec4').mul(255).sub(128).div(127)).toVar();
 	const shore = mix(bank.line, distance, isSea).toVar();
+	// The middle of a brook is as dark as that of a wider one, or it is as pale as a dirt road
+	const deeper = flow.w.max(0).mul(BrookDepth).add(1).toVar();
 	const water = draw(
-		{picture, at, time, strength, sky, shore, flow: vec2(flow.x, flow.y), slope: flow.z},
-		{bank: mix(float(BankHeight), 0, isSea)},
+		{picture, at, time, strength, sky, shore: shore.mul(select(shore.greaterThan(0), deeper, 1)), flow: vec2(flow.x, flow.y), slope: flow.z},
+		{bank: mix(float(BankHeight), 0, isSea), ...getRapids(deeper)},
 		true
 	);
 	const isLand = shore.lessThan(0).toVar();

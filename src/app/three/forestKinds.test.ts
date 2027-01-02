@@ -3,7 +3,7 @@ import * as path from "path";
 import getMapmoor from "~/lib/mapmoor";
 jest.mock("~/resources/config.json", () => ({__esModule: true, default: jest.requireActual("~/resources/config.json")}));
 
-import {createForestMix, getForestMix, getNeedles, UnknownNeedles} from "~/app/three/forestKinds";
+import {createForestMix, getForestMix, getLateKinds, getNeedles, UnknownNeedles} from "~/app/three/forestKinds";
 
 const config = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/config.json'), 'utf8'));
 const Size = 611.4962158203125;
@@ -34,6 +34,61 @@ describe('Which plants stand for the trees of a wood (mapmoor#141)', () => {
 				expect(forest).toContain(kind);
 			}
 		}
+	});
+	it('should fetch the trees of the high mountains and the coast only where they grow, and plant others until they are here (#1426)', () => {
+		const late = {isHere: false, want: jest.fn()};
+		const names = (type: number, height: number): string[] => Object.keys(getForestMix(type, height, late).kinds);
+		const isLate = (kind: string): boolean => getLateKinds().includes(kind);
+
+		for (const height of [50, 800, 2200]) {
+			names(types().broadleaved, height);
+			names(types().bamboo, height);
+			names(types().mixedBamboo, height);
+		}
+
+		names(types().plantedConifer, 1000);
+		expect(late.want).not.toHaveBeenCalled();
+
+		for (const [type, height] of [[types().conifer, 1000], [types().conifer, 2200], [types().conifer, 2800], [types().conifer, 3500], [types().windbreak, 5], [types().mangrove, 0]]) {
+			late.want.mockClear();
+			late.isHere = false;
+			expect(names(type, height).filter(isLate)).toEqual([]);
+			expect(late.want).toHaveBeenCalled();
+			late.isHere = true;
+			expect(names(type, height).every(isLate)).toBe(true);
+		}
+	});
+	it('should have a file, a code name and a distance to the next tree for each of them', () => {
+		const files = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../tools/library-list.json'), 'utf8')).files;
+
+		expect(getLateKinds().length).toBe(13);
+
+		for (const kind of getLateKinds()) {
+			for (const level of ['', '_mid', '_far']) {
+				expect(files).toHaveProperty([`styles/modern/realistic/nature/forest_trees/${kind}${level}.glb`]);
+			}
+
+			expect(config.models[kind]).toContain(`/forest_trees/${kind}.glb`);
+			expect(config.woods.spacings[kind]).toBeGreaterThan(2);
+		}
+
+		expect(Object.keys(config.woods.spacings).sort()).toEqual(getLateKinds().sort());
+	});
+	it('should plant three young cypresses for an old one, a dead fir in ten, and mangroves as large as they are', () => {
+		const {kinds: cypress} = getForestMix(types().plantedConifer, 2250);
+		const {kinds: fir} = getForestMix(types().conifer, 3600);
+
+		expect(cypress.taiwan_cypress_a / cypress.taiwan_cypress_b).toBeCloseTo(3);
+		expect(fir.taiwan_fir_dead).toBeCloseTo(0.1);
+		expect(getForestMix(types().mangrove, 0).scale).toBe(1);
+	});
+	it('should ask again once the trees are here', () => {
+		const late = {isHere: false, want: (): void => undefined};
+		const mix = createForestMix(() => ({position: {x: 0, z: 0}, forestTypes: filled(types().mangrove)}), Size, late);
+
+		expect(mix(300, 300, 0).kinds).toHaveProperty('tree_round_a');
+		late.isHere = true;
+		expect(mix(300, 300, 0).kinds).toHaveProperty('mangrove_a');
 	});
 	it('should plant bamboo in a bamboo grove high and low, and keep to the height where nobody says what it is', () => {
 		for (const height of [50, 1500]) {

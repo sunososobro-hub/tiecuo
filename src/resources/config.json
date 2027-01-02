@@ -203,10 +203,10 @@
 					"cornerSize": 0.07, "chipSize": 0.035, "chipDepth": 0.009, "tone": 0.1, "fade": [0.006, 0.034], "gapColor": [1.25, 1.1, 0.9]
 				}
 			},
-			"phone": {}
+			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
-		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {}},
-		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {}}
+		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {"fade": [0.005, 0.024]}},
+		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,

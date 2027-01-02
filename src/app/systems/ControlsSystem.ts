@@ -39,6 +39,7 @@ import GardenWalls from "~/app/controls/gardenWalls";
 import {getSites} from "~/app/world/landmarks/outlines";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
+import createLedges from "~/app/controls/ledges";
 import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
 import {Strain} from "~/lib/game/breathing";
@@ -149,7 +150,8 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true);
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true, true);
+		this.collision.decks.push(createLedges(() => tileSystem.tiles.values(), tileSize));
 		this.collision.sites.push(...getSites(location.search));
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));

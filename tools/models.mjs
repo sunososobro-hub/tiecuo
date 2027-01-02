@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import {execFileSync} from 'node:child_process';
 const from = process.argv[2], root = path.join(import.meta.dirname, '../src/resources'), S = 'styles/taiwan/lowpoly/', B = 'styles/modern/realistic/billboards/';
 const models = {
-	adColumn: 'street/ad_pillar', transmissionTower: 'street/transmission_tower', utilityPole: 'street/utility_pole', trafficLight: 'street/traffic_light', wire: 'street/wire', hydrant: 'street/hydrant', bench: 'street/bench_park',
+	adColumn: 'street/ad_pillar', transmissionTower: 'street/transmission_tower', utilityPole: 'street/utility_pole', plainPole: 'street/plain_pole', plainPoleTransformer: 'street/plain_pole_transformer', trafficLight: 'street/traffic_light', wire: 'street/wire', hydrant: 'street/hydrant', bench: 'street/bench_park',
 	picnicTable: 'outdoor/picnic_table', busStop: 'street/bus_stop', memorial: 'street/stone_stele', sculpture: 'street/ring_sculpture', shrubbery: 'street/shrub_cluster',
 	statueSmall: 'temple/stone_lion_small_mid', statueBig: 'temple/stone_lion_large_mid', trackedCrane: 'machines/crawler_crane', towerCrane: 'machines/tower_crane', flowerPot: 'nature/flower_pot_large_mid', windTurbine: 'machines/wind_turbine',
 	steelFloorNet: 'construction/site_floor_net', steelFloorSlab: 'construction/site_floor_slab', steelFloorFrame: 'construction/site_floor_frame', steelTop: 'construction/site_top', siteFence: 'construction/site_fence',

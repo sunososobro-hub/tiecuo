@@ -20,12 +20,19 @@ describe('the ground near the camera (#1420)', () => {
 			expect(used.filter(({close}) => close.recipe === recipe).map(({close}) => close.look).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['工地土', '泥土路', '底層地面（土和草）']);
+		expect(used.map(({name}) => name)).toEqual(['路磚', '石塊路', '工地土', '鐵道道碴', '泥土路', '碎石', '底層地面（土和草）']);
 	});
 
 	it('only says numbers that partmoor knows', () => {
-		for (const look of looksOf('soil')) {
-			expect(Object.keys(Partmoor.SOIL)).toEqual(expect.arrayContaining(Object.keys(getLook('soil', look, false))));
+		const known: Record<CloseRecipe, string[]> = {
+			soil: Object.keys(Partmoor.SOIL), paving: ['stones', ...Object.keys(Partmoor.PAVING)],
+			gravel: Object.keys(Partmoor.GRAVEL), ballast: Object.keys(Partmoor.GRAVEL)
+		};
+
+		for (const recipe of recipes) {
+			for (const look of looksOf(recipe)) {
+				expect(known[recipe]).toEqual(expect.arrayContaining(Object.keys(getLook(recipe, look, true))));
+			}
 		}
 	});
 
@@ -35,6 +42,22 @@ describe('the ground near the camera (#1420)', () => {
 
 			expect([packed, clods, cracked].filter(share => [share].flat().some(Boolean)).length).toBeLessThanOrEqual(2);
 		}
+	});
+
+	it('has as many stones to a picture as it is wide, or the joints would lie beside those of the picture', () => {
+		// meters one repeat is laid in: mapmoor's PavementSize at our latitude, and the units of cobblestones
+		const pictures: Record<string, number> = {pavement: 1.6 / Math.cos(24 * Math.PI / 180), cobblestone: 6};
+
+		for (const look of looksOf('paving')) {
+			const {stones, size} = getLook('paving', look, false) as {stones: number; size: number[]};
+
+			expect(size[0]).toBe(size[1]);
+			expect(Math.abs(stones * size[0] / pictures[look] - 1)).toBeLessThan(0.02);
+		}
+	});
+
+	it('leaves no earth between stones on a phone: that is more than a tenth slower', () => {
+		expect([getLook('gravel', 'gravel', true).share ?? 1, getLook('ballast', 'railway', true).share ?? 1]).toEqual([1, 1]);
 	});
 
 	it('can be switched one by one, by the config and in the address', () => {

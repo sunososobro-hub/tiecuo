@@ -35,7 +35,7 @@ import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
 import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
-import {getCloseGround, getCloseLand} from './closeGround';
+import {ClosePicture, getCloseGround, getCloseLand} from './closeGround';
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
@@ -762,11 +762,13 @@ export default class MapMaterials {
 			const isFringe = id.greaterThan(FringeFlag - 0.5).toVar();
 			// The concrete of a ditch says in V how deep it is
 			const isTrench = isFence ? uv().y.lessThan(TrenchMark / 2) : null;
-			const picture = this.getGroundPicture(
-				select(isFringe, id.sub(FringeFlag), id),
-				isFence ? select(isTrench.and(vNormal.y.greaterThan(0.99)), at.div(TrenchPicture), uv()) :
-					select(isFringe, at.div(FringeMeters), uv())
-			);
+			const pictureId = select(isFringe, id.sub(FringeFlag), id);
+			const pictureAt = isFence ? select(isTrench.and(vNormal.y.greaterThan(0.99)), at.div(TrenchPicture), uv()) :
+				select(isFringe, at.div(FringeMeters), uv());
+			const close = isFence ? null : getCloseGround(pictureId, place, {
+				place: vPlace, slope: vSlope, view, uv: pictureAt, getCover: () => this.snow.getAmountNode(vPlace, vHeight)
+			});
+			const picture = this.getGroundPicture(pictureId, pictureAt, close?.picture);
 
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
@@ -834,9 +836,6 @@ export default class MapMaterials {
 
 			const color = picture.color.rgb.toVar();
 			const roughness = picture.mask.x.toVar();
-			const close = getCloseGround(select(isFringe, id.sub(FringeFlag), id), place, {
-				place: vPlace, slope: vSlope, view, getCover: () => this.snow.getAmountNode(vPlace, vHeight)
-			});
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
 			if (close) {
@@ -897,9 +896,22 @@ export default class MapMaterials {
 		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
 	}
 
-	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {
+	/** close: where closeGround.ts draws stones of its own, those of the picture are not read */
+	private getGroundPicture(id: any, place: any = uv(), close: ClosePicture = null): {color: any; normal: any; mask: any; layers: any} {
 		const {ground} = this.pictures;
 		const layers = this.groundTable.element(int(id).sub(1).clamp(0, ground.table.length - 1)).toVar();
+
+		if (close) {
+			const readClose = (layer: any): any => texture(ground.texture, close.uv).depth(int(layer.round())).grad(close.dx, close.dy);
+			const normal = vec3(0, 0, 1).toVar();
+
+			If(close.flat.lessThan(0.97), () => {
+				normal.assign(mix(readClose(layers.y).xyz.mul(2).sub(1), vec3(0, 0, 1), close.flat));
+			});
+
+			return {color: readClose(layers.x).toVar(), normal, mask: readClose(layers.z).toVar(), layers};
+		}
+
 		const read = (layer: any): any => texture(ground.texture, place).depth(int(layer.round())).toVar();
 
 		return {color: read(layers.x), normal: read(layers.y).xyz.mul(2).sub(1), mask: read(layers.z), layers};

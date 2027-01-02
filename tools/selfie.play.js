@@ -3,8 +3,10 @@ const fs = process.getBuiltinModule('node:fs');
 const name = process.env.PHOTO_NAME || 'selfie';
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', what); if (!ok) process.exitCode = 1; };
 const press = label => p.evaluate(l => document.querySelector(`button[aria-label="${l}"]`).click(), label);
+// one version each: the quick cut, and for the photo what runs the careful one and the model of it
+const Files = ['@mediapipe/selfie_segmentation@0.1.1675465747/', 'onnxruntime-web@1.22.0/dist/', '@newbiecheng/no996-models-vision@0.2.0/models/'].map(f => `https://cdn.jsdelivr.net/npm/${f}`);
 const sent = [];
-p.on('request', r => { if (r.method() !== 'GET' || /mediapipe/.test(r.url())) sent.push([r.method(), r.url(), (r.postData() ?? '').length]); });
+p.on('request', r => { if (r.method() !== 'GET' || Files.some(f => r.url().startsWith(f))) sent.push([r.method(), r.url(), (r.postData() ?? '').length]); });
 await p.evaluate(() => {
 	window.cameras = [];
 	const {mediaDevices} = navigator, get = mediaDevices.getUserMedia.bind(mediaDevices);
@@ -23,8 +25,11 @@ const checkButtons = async what => {
 	check(over.length === 0, `${what}: no button over another ${over}`);
 };
 const take = async file => {
+	const from = Date.now();
 	await press('按快門');
+	console.log('while the photo is made one reads:', await p.evaluate(() => document.querySelector('[data-photo] [role=status]')?.textContent));
 	await p.waitForFunction(() => document.querySelector('[data-photo] img')?.naturalWidth > 0, null, {timeout: 300000});
+	console.log(`${file}: seconds from the shutter to the photo, software drawing: ${(Date.now() - from) / 1000}`);
 	const url = await p.evaluate(async () => { const b = await (await fetch(document.querySelector('[data-photo] img').src)).blob(); return new Promise(y => { const r = new FileReader(); r.onload = () => y(r.result); r.readAsDataURL(b); }); });
 	fs.writeFileSync(`${out}/${file}.png`, Buffer.from(url.split(',')[1], 'base64'));
 };
@@ -72,6 +77,7 @@ await p.waitForTimeout(2000);
 const [all, live] = await cameras();
 check(all === 1 && live === 0, `the camera is off after leaving (${live} of ${all})`);
 console.log('sent', JSON.stringify(sent.map(([m, u, n]) => [m, u.split('?')[0].slice(0, 110), n])));
-check(sent.filter(([m]) => m === 'GET').every(([, u]) => u.startsWith('https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/')), 'only the files of the one version came');
+const strange = sent.filter(([m, u]) => m === 'GET' && !Files.some(f => u.startsWith(f)));
+check(strange.length === 0 && Files.every(f => sent.some(([, u]) => u.startsWith(f))), 'only the files of the one version came, those of the careful cut too');
 check(!sent.some(([m, , n]) => m !== 'GET' && n > 20000), 'nothing as big as a picture went out');
 await shot(`${name}-7-after`);

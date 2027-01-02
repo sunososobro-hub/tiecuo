@@ -21,7 +21,7 @@ export default class PictureArray {
 	public constructor(
 		names: string[],
 		perTexture: number,
-		private readonly size: number,
+		public readonly size: number,
 		anisotropy: number,
 		private readonly isFlipped: boolean,
 		/** Reading a picture back takes milliseconds, so they are spread out */

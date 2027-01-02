@@ -3,7 +3,7 @@ import {createRandom} from "../../../street/interior";
 import {getHomeType} from "~/lib/game/households";
 import {countFlatRooms} from "./roomPlan";
 import {
-	divideFloor, DoorClearance, Flat, FlatAttempts, Flight, FloorShape, Gap, getCorners, getEntrance, getSignedArea,
+	DoorClearance, Flat, FlatAttempts, Flight, FloorShape, Gap, getCorners, getEntrance, getSignedArea,
 	getStairHole, getStrip, House, HouseRequest, InnerDoorHeight, InnerDoorWidth, isBesideFlight, isFree, isInRing,
 	Landing, lengthOf, overlaps, Partition, PartitionThickness, Point, Side, StairRun, StairWidth, Storey
 } from "./housePlan";
@@ -12,6 +12,7 @@ import {
 	splitNear, straighten, WantedFlat
 } from "./blockParts";
 import findWings from "./blockWings";
+import cutFlat from "./flatBath";
 
 // The floors of a block of flats (#1189): the front door leads into a hall with the stairs, from there a corridor goes
 // along the house with the flats on both sides, or on one side of a house that is not deep enough. The stairs and the
@@ -566,17 +567,13 @@ function *planStorey(
 			{...flight, x, z, upX: inX, upZ: inZ, openX: -inZ, openZ: inX}, 0, DoorClearance * unit,
 			-InnerDoorWidth / 2 * unit, InnerDoorWidth / 2 * unit
 		);
-		const cut = yield* divideFloor(
-			{sides: room, floorHeight, ceilingHeight}, unit, random, [threshold], [threshold], {
-				rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2),
-				reached: [[x + inX * 0.5 * unit, z + inZ * 0.5 * unit]], entrance: {x, z, nx: inX, nz: inZ}, attempts: FlatAttempts
-			}, meter
-		);
-		const first = cut.rooms.findIndex(sides => isInRing(x + inX * 0.3 * unit, z + inZ * 0.3 * unit, getCorners(sides)));
-		const ordered = [cut.rooms[first], ...cut.rooms.filter((_, i) => i !== first)];
+		const cut = yield* cutFlat({
+			floor: {sides: room, floorHeight, ceilingHeight}, unit, meter, threshold, entrance: {x, z, nx: inX, nz: inZ},
+			rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2)
+		}, FlatAttempts, random);
 
-		flats.push({rooms: ordered.map((_, i) => rooms.length + i)});
-		rooms.push(...ordered);
+		flats.push({rooms: cut.rooms.map((_, i) => rooms.length + i)});
+		rooms.push(...cut.rooms);
 		inner.push(...cut.partitions);
 	}
 

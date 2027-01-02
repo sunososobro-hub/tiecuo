@@ -2,6 +2,8 @@
 import '../../../../../../partmoor/homepage/homepage.js';
 import {HomeActions} from '~/lib/game/homeActions';
 import * as config from '~/resources/config.json';
+import * as fs from 'fs';
+import * as path from 'path';
 
 type Given = Partial<Record<string, {hidden?: boolean; sub?: string}>>;
 type Shown = (string | [string, string[]])[];
@@ -49,4 +51,20 @@ test('every row has something to do, its own id, and the name it is counted by',
 		resume: 'home-resume', infect: 'home-infect', survival: 'home-survival', duel: undefined, board: 'home-board',
 		relax: 'home-relax', guess: 'entry-guess', 'guess-board': 'guess-board', race: 'home-race', settings: 'home-settings'
 	});
+});
+
+test('the picture behind goes with the chosen row (#1404), and every one of them is shipped', () => {
+	const at = (id: string): string => {
+		const found = Partmoor.homePicture(layout.modes, layout.background, id);
+
+		return found === 'keep' ? found : found.image as string;
+	};
+
+	expect(['zombie', 'infect', 'survival', 'board'].map(at)).toEqual(Array(4).fill('home-bg.jpg'));
+	expect(['calm', 'relax', 'guess', 'guess-board'].map(at)).toEqual(['home-dive.jpg', 'home-dive.jpg', 'home-guess.jpg', 'home-dive.jpg']);
+	// what was there stays
+	expect(['resume', 'settings'].map(at)).toEqual(['keep', 'keep']);
+
+	const files = ['infect', 'relax', 'guess'].map(at);
+	expect(files.filter(file => !fs.existsSync(path.join(__dirname, '../../../../../resources/reserved', file)))).toEqual([]);
 });

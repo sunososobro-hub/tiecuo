@@ -171,7 +171,8 @@ export default class HandsSystem extends System {
 		const {objects} = this.systemManager.getSystem(SceneSystem);
 		const controls = this.systemManager.getSystem(ControlsSystem);
 		const {x, z} = objects.camera.position;
-		const isShown = controls.isFirstPerson && !this.isAway;
+		// nor in a picture that is taken (#1405)
+		const isShown = controls.isFirstPerson && !this.isAway && !controls.navigator.lens;
 
 		const people = this.systemManager.getSystem(PeopleSystem);
 

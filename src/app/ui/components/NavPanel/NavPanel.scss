@@ -30,6 +30,14 @@
 
 }
 
+// on a phone the three dots and the map stand beside the gear (PhoneHud.scss, Minimap.scss): left of them
+:global(html.phone-hud body.walking) .nav__photo {
+	position: fixed;
+	top: calc(8px + env(safe-area-inset-top, 0px));
+	right: calc(180px + env(safe-area-inset-right, 0px));
+	margin: 0;
+}
+
 .here {
 	display: flex;
 	align-items: center;

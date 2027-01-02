@@ -9,6 +9,7 @@ import MapWorker from "~/app/world/worker/MapWorker";
 import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
+import getStairRules from "~/app/world/stairRules";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
 import getFittingRules from "~/app/world/fittings/fittingRules";
@@ -166,6 +167,7 @@ export default class TileLoadingSystem extends System {
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
 			villageRoads: getVillageRoadRules(location.search),
+			stairs: getStairRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			fittings: getFittingRules(location.search),

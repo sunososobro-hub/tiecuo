@@ -12,6 +12,7 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import type {StairRules} from "../../../../mapmoor/roads";
 import {setFilledWoods, setForestTypes} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
@@ -82,6 +83,7 @@ class WorkerInstance {
 					line,
 					data.townLand,
 					data.streetTrees,
+					data.stairs,
 					data.fittings,
 					data.villageRoads
 				);
@@ -101,6 +103,7 @@ class WorkerInstance {
 		line?: LineData,
 		townLand?: (ArrayBuffer | null)[],
 		streetTrees?: StreetTreeRules,
+		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null
 	): void {
@@ -112,6 +115,7 @@ class WorkerInstance {
 			roadBridges,
 			footbridges,
 			streetTrees,
+			stairs,
 			fittings,
 			villageRoads,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),

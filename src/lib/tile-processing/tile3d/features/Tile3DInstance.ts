@@ -46,7 +46,7 @@ const ScooterFarDistance = 600;
 export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'trafficCone'
 	| 'litter_bricks' | 'litter_glass' | 'litter_paper' | 'trash_bags';
 
-export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
+export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'plainPole' | 'plainPoleTransformer' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
 	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'rice' | 'acacia' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'townShrub' | 'flowerPot' | 'trafficLight' | RoadsideType
 	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | 'tetrapod' | 'seaRock' | 'seaRockFar' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
@@ -177,6 +177,19 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	},
 	// A pole is a fifth of a pixel wide from there, a wire a twentieth
 	utilityPole: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	// The plain ones of villages (mapmoor#162)
+	plainPole: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	plainPoleTransformer: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 1500,
 		LOD1MaxDistance: 0,

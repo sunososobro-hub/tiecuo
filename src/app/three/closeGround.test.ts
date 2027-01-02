@@ -17,21 +17,26 @@ const looksOf = (recipe: CloseRecipe): string[] => Object.keys(config.closeGroun
 describe('the ground near the camera (#1420)', () => {
 	it('has a look for every ground of the catalog that asks for one, and no look for nobody', () => {
 		for (const recipe of recipes) {
-			expect(used.filter(({close}) => close.recipe === recipe).map(({close}) => close.look).sort()).toEqual(looksOf(recipe).sort());
+			expect(used.filter(({close}) => close.recipe === recipe).flatMap(({close: {look}}) => typeof look === 'string' ? [look] : Object.values(look)).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['路磚', '石塊路', '工地土', '鐵道道碴', '泥土路', '碎石', '底層地面（土和草）']);
+		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '鐵道道碴', '泥土路', '碎石', '底層地面（土和草）']);
+	});
+
+	it('has a look for each texture where they differ, and for no other', () => {
+		for (const {ids, close: {look}} of used) {
+			expect(typeof look === 'string' ? ids : Object.keys(look).map(Number).sort()).toEqual(typeof look === 'string' ? ids : [...ids].sort());
+		}
 	});
 
 	it('only says numbers that partmoor knows', () => {
-		const known: Record<CloseRecipe, string[]> = {
-			soil: Object.keys(Partmoor.SOIL), paving: ['stones', ...Object.keys(Partmoor.PAVING)],
-			gravel: Object.keys(Partmoor.GRAVEL), ballast: Object.keys(Partmoor.GRAVEL)
+		const known: Record<CloseRecipe, object> = {
+			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL
 		};
 
 		for (const recipe of recipes) {
 			for (const look of looksOf(recipe)) {
-				expect(known[recipe]).toEqual(expect.arrayContaining(Object.keys(getLook(recipe, look, true))));
+				expect(Object.keys(known[recipe])).toEqual(expect.arrayContaining(Object.keys(getLook(recipe, look, true))));
 			}
 		}
 	});

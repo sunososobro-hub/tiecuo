@@ -12,7 +12,7 @@ export const TerrainKinds = ['natural', 'band', 'apron', 'steep', 'forest'] as c
 export type TerrainKind = typeof TerrainKinds[number];
 
 /** What it is like near the camera (#1420): which recipe of closeGround.ts, and which of its `looks` in "closeGround" of config.json */
-export type CloseRecipe = 'soil' | 'paving' | 'gravel' | 'ballast';
+export type CloseRecipe = 'soil' | 'asphalt' | 'paving' | 'gravel' | 'ballast';
 
 export interface GroundMaterial {
 	name: string;
@@ -23,7 +23,8 @@ export interface GroundMaterial {
 	textures: string[];
 	/** Where it is laid */
 	places: string[];
-	close?: {recipe: CloseRecipe; look: string};
+	/** look: one for all, or one for each of its ids */
+	close?: {recipe: CloseRecipe; look: string | Record<number, string>};
 }
 
 /** The three pictures of a texture id in the list of the engine */
@@ -38,7 +39,8 @@ const Stones = ['gravelDiffuse', 'gravelNormal'];
 export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '柏油', ids: [T.Asphalt, T.AsphaltRoad, T.AsphaltUnmarkedRoad], terrain: [], textures: Stones,
-		places: ['highway=* 的柏油馬路和路口', 'parking 停車場', '柏油步道、跑道', '顏色寫在程式裡，顆粒和凹凸用碎石貼圖']
+		places: ['highway=* 的柏油馬路和路口', 'parking 停車場', '柏油步道、跑道', '顏色寫在程式裡，顆粒和凹凸用碎石貼圖'],
+		close: {recipe: 'asphalt', look: {[T.Asphalt]: 'yard', [T.AsphaltRoad]: 'street', [T.AsphaltUnmarkedRoad]: 'alley'}}
 	},
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],

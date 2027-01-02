@@ -43,7 +43,8 @@ function walk(...way: [number, number][]): Stand {
 			const floor = collision.getFloorHeight(at.x, at.z, feet);
 
 			// nobody gets through the ground, nor up a step that is too high
-			feet = floor === null ? ground : Math.max(floor, ground);
+			// but in the cave it is the ground that is above
+			feet = floor === null ? ground : collision.isBed(at.x, at.z, floor) ? floor : Math.max(floor, ground);
 		}
 	}
 
@@ -133,6 +134,21 @@ describe('walking in the town', () => {
 
 		expect(slope.z).toBeCloseTo(0, 0);
 		expect(slope.height).toBeCloseTo(19.8, 0);
+	});
+
+	it('goes through the cave behind the great figure, all the way round, and is not drawn into it from the mountain above', () => {
+		const cave = Areas[AreaNames.indexOf('cave')].ways[0].line;
+		const round = walk([170, -889], ...cave.map(([x, z]): [number, number] => [x, z]), [170, -1046]);
+
+		expect(round.x).toBeCloseTo(170, 0);
+		expect(round.z).toBeCloseTo(-1046, 0);
+
+		const middle = walk([170, -889], ...cave.slice(0, 8).map(([x, z]): [number, number] => [x, z]));
+
+		expect(middle.height).toBeCloseTo(506.46, 1);
+		// the rock holds
+		expect(walk([170, -889], ...cave.slice(0, 8).map(([x, z]): [number, number] => [x, z]), [90, -970]).x).toBeGreaterThan(103);
+		expect(walk([100, -960], [112, -975]).height).toBeGreaterThan(600);
 	});
 
 	it('goes through the bamboo, and crosses the mouth of the river', () => {

@@ -365,6 +365,7 @@
 | `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 
@@ -403,6 +404,10 @@
 | `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
 | `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
 | `form` `formHeight` | 模板留下的水平線：多明顯（手機不畫）、每幾公尺一條 | 0～1、0.2～10 |
+
+### 列車場景的水泥 `materials.trainConcrete`（partmoor `concrete`，#1392）
+
+也是數字本身，意思跟上面同名的一樣；港口的數值改了不影響它。模板接縫和螺桿孔在貼圖裡，所以沒有 `form`；橋墩在陸上，沒有青苔。黑水痕只在直立的面，從每個面的上緣往下。手機只有顏色圖和 `red` `green` `blue`：加上深淺和水痕，柱子佔滿畫面時一格多三成。
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 

@@ -1,5 +1,6 @@
 import config from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
+import type {LineData} from "~/lib/scenery/train";
 import type {BridgeSegment} from "../../../mapmoor/bridges";
 
 // The landmarks beside the line of the scenery train (#1356): where they are, what of the map gives way to them, and the decks of those
@@ -26,7 +27,7 @@ export interface LineLandmark {
 }
 
 const index: {
-	landmarks: LineLandmark[]; materials: Record<string, {texture: string; color: string; tile: number}>;
+	landmarks: LineLandmark[]; materials: Record<string, Omit<LineData['materials'][number], 'key'>>;
 } = require('../../resources/landmarks/index.json');
 
 export const LineLandmarks = index.landmarks;

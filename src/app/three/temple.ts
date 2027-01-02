@@ -105,7 +105,7 @@ export default function createTemple(context: ThreeContext): ThreePart {
 		context.world.add(group);
 		group.visible = false;
 		loaded = true;
-		worship = createWorship(context, group, getModel);
+		worship = createWorship(context, group);
 	};
 	return {
 		update(deltaTime: number): void {

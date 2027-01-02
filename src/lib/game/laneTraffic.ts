@@ -6,7 +6,7 @@ import type {LaneGraph} from "../../../mapmoor/roads";
 import {unpackCarLanes} from "./carLanes";
 import {CarKinds, isForHighway, RoadRank} from "./cars";
 import {isInTheWay} from "./footprint";
-import FreeFlow, {FreeWay, isFlowing} from "./freeFlow";
+import FreeFlow, {FreeWay, getMeetings, isFlowing} from "./freeFlow";
 import {getCruise, HighwayMargin} from "./highway";
 import RoadObstacles, {Box} from "./roadObstacles";
 import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Placed, Shown, Speed, StopGap, Vehicle} from "./traffic";
@@ -132,8 +132,8 @@ export interface DriverState {
 	crowded: Track | null;
 	/** What `waited` was when it last thought of another way */
 	rethought: number;
-	/** Where it has found room between the others, and has not come to yet */
-	admitted: Set<FreeWay>;
+	/** Where it has found room between the others, and behind whom */
+	admitted: Map<FreeWay, Set<Vehicle>>;
 }
 
 interface Net {
@@ -179,6 +179,8 @@ const TileSize = 611.4962158203125;
 const MountainGrid = 100;
 /** Meters over the border that it is asked what is there */
 const OverBorder = 5;
+/** Who drives onto a motorway out of sight keeps behind others this far ahead, meters */
+const MostGap = 150;
 /** As it is without a page: whatever is not there yet will come, and all of it is in sight */
 const Usual: Surroundings = {getBeyond: () => 'coming', isSeen: () => true};
 
@@ -658,9 +660,7 @@ export default class LaneTraffic {
 	private fill(track: Track, scale: number, isStopped: boolean, isMountain: (x: number, z: number) => boolean | null): void {
 		const isFlow = isFlowing(track);
 
-		// of the ways through a place where roads part only the one straight on
-		if (track.fresh !== null || track.way || track.isSmall && !isFlow ||
-			track.free && (track.free.way.givesWay || track.free.way.leaves || track.free.way.from.next.find(({free}) => !free.way.leaves) !== track)) {
+		if (track.fresh !== null || track.way || track.isSmall && !isFlow || !this.isStraightOn(track)) {
 			return;
 		}
 
@@ -727,6 +727,23 @@ export default class LaneTraffic {
 		return (highway === 'main' ? motorwayLaneSpacing : rampLaneSpacing) / Math.max(0.01, this.around.highwayShare ?? 1);
 	}
 
+	/** A lane, or of the ways through a place where roads part or join one that nobody else has to be asked about */
+	private isStraightOn(track: Track): boolean {
+		if (!track.free) {
+			return true;
+		}
+
+		const {way, at} = track.free;
+
+		if (at > 0 || way.givesWay || way.leaves || way.from.next.find(({free}) => !free.way.leaves) !== track) {
+			return false;
+		}
+
+		way.meetings ??= getMeetings(way, this.scale);
+
+		return way.meetings.every(({kind, other}) => kind === 'part' || other.givesWay);
+	}
+
 	/** Nobody sees who drives off at the end of it */
 	private isWayOff(track: Track): boolean {
 		const {points} = track.road;
@@ -773,12 +790,12 @@ export default class LaneTraffic {
 		const {highway} = track.road;
 		const isOpenStart = track.isWayIn && !this.isSeenAtStart(track);
 
-		if (!highway || track.isBlind || !track.isOpen || track.before.some(({isActive}) => isActive) || track.free?.way.givesWay ||
-			track.free?.at > 0 || !isOpenStart && !this.isHidden(track.road.points[0])) {
+		if (!highway || track.isBlind || !track.isOpen || track.before.some(({isActive}) => isActive) || !this.isStraightOn(track) ||
+			!isOpenStart && !this.isHidden(track.road.points[0])) {
 			return;
 		}
 
-		const first = track.vehicles.reduce((least, vehicle) => vehicle.s < least.s ? vehicle : least, {s: Infinity, length: 0});
+		const first = getFirst(track, MostGap);
 		const one = createVehicle(track.road.rank, false, this.random, Math.floor(this.random() * 1000), true, true);
 
 		track.gap ||= this.getSpacing(track) * (0.7 + 0.6 * this.random());
@@ -789,7 +806,13 @@ export default class LaneTraffic {
 		const s = [...first.s < Infinity ? [room] : [], start].find(where => {
 			const {x, z} = getPlaceOn(track, where, this.scale);
 
-			return where >= start && where <= room && (this.isHidden([x, z]) || isOpenStart && !this.around.isSeen(x, z));
+			return where >= start && where <= room && (this.isHidden([x, z]) || isOpenStart && !this.around.isSeen(x, z)) &&
+				// somebody may be joining there
+				!track.free?.way.meetings?.some(({other: {to, from}}) => [...to.before, ...from.next].some(way => way !== track && way.vehicles.some(vehicle => {
+					const other = placeVehicle(way, vehicle, this.scale);
+
+					return Math.hypot(other.x - x, other.z - z) < OutOfSight * 2 * this.scale;
+				})));
 		});
 
 		if (s !== undefined) {
@@ -803,7 +826,7 @@ export default class LaneTraffic {
 
 	private getState(vehicle: Vehicle, speed: number = Speed): DriverState {
 		if (!this.states.has(vehicle)) {
-			this.states.set(vehicle, {speed, pass: null, wanted: null, waited: 0, stood: 0, crowded: null, rethought: 0, admitted: new Set()});
+			this.states.set(vehicle, {speed, pass: null, wanted: null, waited: 0, stood: 0, crowded: null, rethought: 0, admitted: new Map()});
 		}
 
 		return this.states.get(vehicle);
@@ -1018,7 +1041,8 @@ export default class LaneTraffic {
 			(to): boolean => !to.isDead,
 			(): boolean => true
 		];
-		const ways = next.length < 2 ? next : rules.map(rule => next.filter(rule)).find(some => some.length > 0);
+		const ways = next.length < 2 ? next : [...this.hasHighways ? [(to: Track): boolean => !to.isBlind && rules[0](to)] : [], ...rules]
+			.map(rule => next.filter(rule)).find(some => some.length > 0);
 		const weights = ways.map(({way}): number => way?.turn === 'ahead' ? AheadShare : 1);
 		const exits = ways.filter(({free}) => free?.way.leaves);
 
@@ -1192,14 +1216,15 @@ export default class LaneTraffic {
 			route.ahead.shift();
 			vehicle.s -= on.length;
 			route.behind.unshift(on);
+
+			if (on.free && on.free.way !== next.free?.way) {
+				state.admitted.delete(on.free.way);
+			}
+
 			on = next;
 
 			if (on === state.pass) {
 				state.pass = null;
-			}
-
-			if (on.free) {
-				state.admitted.delete(on.free.way);
 			}
 		}
 
@@ -1228,6 +1253,17 @@ export default class LaneTraffic {
 /** Where a vehicle of this traffic is */
 const placeVehicle = (track: Track, vehicle: Vehicle, scale: number): ReturnType<typeof place> =>
 	(vehicle.type === 'car' ? placeCar : place)(track, vehicle, scale, false);
+
+/** Who is first on a piece of road and those after it, and how far from its start */
+function getFirst({vehicles, length, next}: Track, meters: number): {s: number; length: number} {
+	if (vehicles.length > 0 || meters <= length) {
+		return vehicles.reduce((least, vehicle) => vehicle.s < least.s ? vehicle : least, {s: Infinity, length: 0});
+	}
+
+	return next.map(track => getFirst(track, meters - length)).reduce((least, one) => (
+		one.s + length < least.s ? {s: one.s + length, length: one.length} : least
+	), {s: Infinity, length: 0});
+}
 
 /** Would it go on a motorway (#1438) */
 const isForMotorway = ({type, kind}: Vehicle): boolean => type === 'car' && isForHighway(kind);

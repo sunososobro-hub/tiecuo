@@ -152,8 +152,8 @@ const Ranges = {
 		motorwayGap: [0.9, 0.3, 4],
 		// where the lanes are known (#1439): metres of each lane for a vehicle, on the road itself and on its ramps, and how many
 		// of those on the outer lane take an exit
-		motorwayLaneSpacing: [55, 15, 5000],
-		rampLaneSpacing: [90, 15, 5000],
+		motorwayLaneSpacing: [70, 15, 5000],
+		rampLaneSpacing: [110, 15, 5000],
 		exitShare: [0.25, 0, 1],
 		// whether somebody drives them in the scenery mode, 0 or 1 (#1460). The other ways to play go by `start` and the story
 		relaxDriven: [1, 0, 1]

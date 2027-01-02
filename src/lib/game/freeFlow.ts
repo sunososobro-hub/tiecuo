@@ -50,6 +50,10 @@ export interface Rider {
 	cruise: number;
 	/** It drives through for certain; false for who waits for room */
 	isIn: boolean;
+	/** Seconds it has stood */
+	waited: number;
+	/** Whom it lets by: it goes behind them, wherever they are now. Undefined for who did not have to ask */
+	after?: Set<Vehicle>;
 }
 
 /** What is asked of the traffic on lanes */
@@ -67,6 +71,8 @@ const Gently = 0.4;
 const HardBrake = 1.6;
 /** Meters from middle to middle: nearer ones would touch, the widest truck beside a car */
 const LeastGap = 2.3;
+/** Meters: who stands at the line has not driven over it */
+const OverLine = 0.5;
 /** Meters between the places where two ways are measured */
 const Step = 2;
 /** Who walks up to one that hardly moves can get in: m/s, and meters to the side */
@@ -78,6 +84,9 @@ const PersonRoom = 2;
 const EnoughRoom = 0.6;
 const LeastRoom = 0.3;
 const Patience = 6;
+/** Who has waited for so long at the end of a ramp is let in: those on the lane slow down to so much of `rampSpeed` */
+const Courtesy = 12;
+const CourtesyPace = 0.6;
 
 /** Is it driven this way: a motorway, a ramp, or a way through a place without lines */
 export const isFlowing = ({road, free}: Track): boolean => !!road.highway || free !== undefined;
@@ -189,7 +198,7 @@ export default class FreeFlow {
 		this.riders = new Map();
 
 		for (const {track, vehicle} of drivers) {
-			const {speed, admitted} = this.roads.getState(vehicle);
+			const {speed, admitted, waited} = this.roads.getState(vehicle);
 			const half = vehicle.length / 2;
 			const add = ({way}: Track['free'], s: number, piece: Track): void => {
 				if (!this.riders.has(way)) {
@@ -197,7 +206,7 @@ export default class FreeFlow {
 				}
 
 				this.riders.get(way).push({
-					vehicle, s, half, speed, cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half || admitted.has(way)
+					vehicle, s, half, speed, waited, after: admitted.get(way), cruise: Math.max(getPace(piece, vehicle, 0), getPace(way.to, vehicle, 0)), isIn: !way.givesWay || s > -half + OverLine || admitted.has(way)
 				});
 			};
 			/** From its middle to where the piece begins */
@@ -263,8 +272,10 @@ export default class FreeFlow {
 				const {way, at} = piece.free;
 
 				if (i > 0 && at === 0 && way.givesWay && !state.admitted.has(way)) {
-					if (this.hasRoom(way, start, vehicle, state, scale)) {
-						state.admitted.add(way);
+					const after = this.findRoom(way, start, vehicle, state, scale);
+
+					if (after) {
+						state.admitted.set(way, after);
 					} else {
 						// the front stands where the other lane is still clear
 						stopFor(start - half);
@@ -273,6 +284,7 @@ export default class FreeFlow {
 				}
 
 				if (i === 0 || at === 0) {
+					politeMost = Math.min(politeMost, this.getCourtesy(way, start - at, vehicle, scale));
 					this.follow(way, start - at, vehicle, scale, (meters, ahead) => {
 						politeMost = Math.min(politeMost, getSafeSpeed(meters, ahead));
 						politeRoom = Math.min(politeRoom, Math.max(0, meters));
@@ -332,36 +344,62 @@ export default class FreeFlow {
 	private follow(way: FreeWay, start: number, vehicle: Vehicle, scale: number, stopFor: (meters: number, ahead: number) => void): void {
 		const half = vehicle.length / 2;
 
+		const after = this.roads.getState(vehicle).admitted.get(way);
+
 		way.meetings ??= getMeetings(way, scale);
 
-		for (const {other, kind, offset, to, theirEnd} of way.meetings) {
+		for (const {other, kind, offset, from, to, theirEnd} of way.meetings) {
 			// both have passed the place
 			if (kind !== 'join' && start + to < -half) {
 				continue;
 			}
 
 			for (const rider of this.riders.get(other) ?? []) {
-				const at = start + rider.s + offset;
+				if (rider.vehicle === vehicle || !rider.isIn || rider.s - rider.half >= theirEnd || kind === 'part' && rider.s <= 0 || rider.after?.has(vehicle)) {
+					continue;
+				}
 
-				if (rider.vehicle !== vehicle && rider.isIn && rider.s - rider.half < theirEnd && (kind !== 'part' || rider.s > 0) &&
-					(at > 0 || at === 0 && rider.vehicle.rider > vehicle.rider)) {
-					stopFor(at - half - rider.half - StopGap, rider.speed);
+				const at = start + rider.s + offset;
+				const room = at - half - rider.half - StopGap;
+
+				if (after?.has(rider.vehicle)) {
+					// it has not come by yet: not before it has
+					stopFor(Math.max(room, start + from - half), room > 0 ? rider.speed : 0);
+				} else if (at > 0 || at === 0 && rider.vehicle.rider > vehicle.rider) {
+					stopFor(room, rider.speed);
 				}
 			}
 		}
 	}
 
-	/** Would it get between those on the lane it comes onto, at the speed it has by then, without anybody having to brake hard */
-	private hasRoom(way: FreeWay, start: number, vehicle: Vehicle, state: DriverState, scale: number): boolean {
+	/** How fast it goes to let somebody in who has waited for long */
+	private getCourtesy(way: FreeWay, start: number, vehicle: Vehicle, scale: number): number {
+		way.meetings ??= getMeetings(way, scale);
+
+		return way.givesWay ? Infinity : way.meetings.reduce((pace, {other, kind, offset, from}) => {
+			const isAsked = kind === 'join' && (this.riders.get(other) ?? []).some(({isIn, waited, s, half}) => (
+				!isIn && waited > Courtesy && s > -half - StopGap && start + s + offset > vehicle.length / 2 + half
+			));
+
+			return isAsked ? Math.min(pace, ease(Tuning.traffic.rampSpeed * CourtesyPace, start + from - vehicle.length / 2)) : pace;
+		}, Infinity);
+	}
+
+	/**
+	 * Would it get between those on the lane it comes onto, at the speed it has by then, without anybody having to brake hard
+	 * @returns whom it has to let by first; null where there is no room
+	 */
+	private findRoom(way: FreeWay, start: number, vehicle: Vehicle, state: DriverState, scale: number): Set<Vehicle> | null {
 		const {motorwayBrake: brake, motorwayGap: wait} = Tuning.traffic;
 		const half = vehicle.length / 2;
 		const share = state.waited > Patience ? LeastRoom : EnoughRoom;
 		const giving = state.waited > Patience ? brake : Gently * brake;
 		const cruise = getPace(way.to, vehicle, 0);
+		const after = new Set<Vehicle>();
 
 		way.meetings ??= getMeetings(way, scale);
 
-		return way.meetings.every(({other, kind, offset, from, theirEnd}) => {
+		const isClear = way.meetings.every(({other, kind, offset, from, theirEnd}) => {
 			if (kind === 'part') {
 				return true;
 			}
@@ -382,10 +420,16 @@ export default class FreeFlow {
 					return true;
 				}
 
-				return near > 0 ?
-					near - body >= share * Math.max(0, speed * wait + (speed * speed - rider.speed * rider.speed) / (2 * brake)) :
-					-far - body >= share * rider.speed * wait + Math.max(0, rider.speed - speed) ** 2 / (2 * (giving + Pull));
+				if (near > 0) {
+					after.add(rider.vehicle);
+
+					return near - body >= share * Math.max(0, speed * wait + (speed * speed - rider.speed * rider.speed) / (2 * brake));
+				}
+
+				return !rider.after?.has(vehicle) && -far - body >= share * rider.speed * wait + Math.max(0, rider.speed - speed) ** 2 / (2 * (giving + Pull));
 			});
 		});
+
+		return isClear ? after : null;
 	}
 }

@@ -9,6 +9,7 @@ import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
 import {CloseRecipe, GroundMaterials, TerrainKind} from "~/app/three/groundCatalog";
+import {WornLeft} from "~/app/three/grassLand";
 import type {GroundPlace} from "~/app/three/groundNodes";
 import {getHarbourPlace} from "~/app/three/harbourConcrete";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
@@ -394,7 +395,7 @@ export function getCloseLand(
 		// `getLushCover` of grassLand.ts
 		const left = grown.cover.div(profile.cover).oneMinus().toVar();
 
-		grown.cover = left.sub(left.pow3()).mul(lush).add(left.oneMinus()).mul(profile.cover).toVar();
+		grown.cover = left.sub(left.pow3().mul(WornLeft)).mul(lush).add(left.oneMinus()).mul(profile.cover).toVar();
 	}
 
 	if (!isClose) {

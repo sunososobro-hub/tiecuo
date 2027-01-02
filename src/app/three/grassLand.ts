@@ -69,11 +69,14 @@ export function getCover(x: number, z: number): number {
 	return smooth(0.25, 0.75, patchy) * (1 - 0.6 * trodden) * MostCover;
 }
 
-/** What is thinly grown is overgrown, and what is bare stays bare: `getCloseLand` draws the ground of it with the same sum. lush: how much of that, 0 to 1 */
+/** How much of the bare earth is left among lush grass */
+export const WornLeft = 0.5;
+
+/** What is thinly grown is overgrown, and what is bare is thinly grown: `getCloseLand` draws the ground of it with the same sum. lush: how much of that, 0 to 1 */
 export function getLushCover(cover: number, lush: number): number {
 	const left = 1 - cover / MostCover;
 
-	return MostCover * (1 - left + (left - left ** 3) * lush);
+	return MostCover * (1 - left + (left - left ** 3 * WornLeft) * lush);
 }
 
 /** Grass comes in clumps a step or two across, 0 to 1 */

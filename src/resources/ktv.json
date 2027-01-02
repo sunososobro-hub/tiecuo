@@ -1,0 +1,25 @@
+{
+	"note": "KTV 包廂點歌（#1480，說明在 docs/ktv.md）。channels 是查證過的官方頻道，只收這些頻道的影片；room 用島的公尺，x 東、z 南",
+	"searchesPerDay": 40,
+	"freshDays": 14,
+	"seconds": [60, 600],
+	"mostInList": 50,
+	"ready": ["五月天", "周華健", "蔡依林", "張惠妹", "林俊傑", "告五人", "台語 情歌", "老歌 經典"],
+	"room": {
+		"corners": [[-26.33, 157.65], [-37.44, 161.57], [-39.17, 156.66], [-28.05, 152.75]],
+		"screen": [-33.6, 154.75],
+		"hours": [17, 2]
+	},
+	"channels": [
+		{"id": "UCPcF3KTqhD67ADkukx_OeDg", "name": "滾石唱片 ROCK RECORDS"},
+		{"id": "UCStpPtoeQUYII1Jsbl0qf8A", "name": "華納音樂 Warner Music Taiwan"},
+		{"id": "UCFtUq0ml-coWmD70Pt_urRA", "name": "台灣索尼音樂 Sony Music Taiwan"},
+		{"id": "UCgQ8olRhkepJWlVF9IVmPGQ", "name": "UNIVERSAL MUSIC TAIWAN 環球音樂"},
+		{"id": "UC7ovu6a8ydIbDy0fAKmoZ9A", "name": "相信音樂BinMusic"},
+		{"id": "UCzlIY_B9uPngUnRMtVVaGsg", "name": "SEEDMUSIC"},
+		{"id": "UCd7PrpU3WR60jMEZu4rCqzg", "name": "豪記唱片 HCM Music"},
+		{"id": "UCCsUQXwhDj4iVlhG4VCq6Kg", "name": "華研國際"},
+		{"id": "UCEsinqZjZ11w0T9ZvyKIr6A", "name": "福茂唱片"},
+		{"id": "UC3_xz4QncNGOgHZcLt5xfyg", "name": "杰威爾音樂 JVR Music Official"}
+	]
+}

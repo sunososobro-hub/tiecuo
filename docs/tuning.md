@@ -347,6 +347,20 @@
 
 `pictures` 是痕跡圖：`size` 幾公尺見方、`texels` 每邊幾點（2 的次方）；記憶體是 `texels² × 16` 位元組。
 
+## 地面貼圖留多大 `groundPictures`（#1464）
+
+和 `tuning` 同一份 `config.json`，最外層的另一塊。每個數字是**一張圖的邊長（像素）**，只收 128、256、512、1024，其他當沒寫。隨程式打包，改了要部署才生效。
+
+| 名字 | 是什麼 | `weak` | `medium` | `computer` |
+|---|---|---|---|---|
+| `land` | 底層地面那組 9 張（土、草、水泥、碎石、岩石） | 256 | 512 | 512 |
+| `paving` | 鋪在上面的九十幾張（路磚、柏油、球場、農田、碼頭） | 256 | 256 | 512 |
+
+- 三欄是 `src/app/device.ts` 的裝置等級：`weak` 是記憶體少或不說的手機（**iPhone 都算**），`medium` 是記憶體 6 GB 以上、8 核以上的手機。上次沒能進場、用省電模式重開的手機也照 `weak`。
+- 邊長加倍，顯示卡記憶體就四倍：`land` 從 256 到 512 多 9.4 MB，主程式另外多 7 MB。素材原檔多半是 512，寫 1024 現在只會多占記憶體。
+- `land` 比 `paving` 大時，屋前鋪的水泥地改讀 `land` 裡同一張水泥，不多占記憶體。
+- 什麼時候看得出來：手機橫拿、畫質「低」只畫 838×342，平視最近的地面一個像素就約 1 公分，跟 256 的一格一樣大，**看不出差別**；低頭看腳邊才看得到多出來的碎土。平視要更清楚得靠近景（#1420）或解析度。圖 `shots/1464-land.jpg`。
+
 ## 地面近景 `closeGround`（#1420）
 
 和 `tuning` 同一份 `config.json`，但是最外層的另一塊；跟著網站打包，改了要部署。鏡頭附近幾公尺的地面有高低：土塊、石子、裂縫（partmoor `concrete`），走遠淡回平的。哪種地面用哪一份寫在 `groundCatalog.ts` 的 `close`，怎麼接的看 `engine-three.md`「地面近景」。
@@ -385,6 +399,8 @@
 | `terrain` | 地形（土、草、水泥地） | `roughness` `normal` `grime` | 粗糙度寫死 0.9；法線用地面貼圖 |
 | `ground` | 路邊鋪面和圍籬 | `roughness` `normal` `grime` | 貼圖（圍籬沒有法線貼圖，`normal` 只影響鋪面） |
 | `road` | 馬路 | `roughness` `normal` | 粗糙度寫死 0.9（輪印、瀝青、積水在程式裡算）；法線用碎石貼圖 |
+| `roadWear` | 柏油舊化程度：國道以外的路（見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 畫法在 `app/three/roadWear.ts` |
+| `motorwayWear` | 同上，國道和匝道（`motorway`、`motorway_link`；預設見下面） | `piece` `seam` `track` `oil` `repair` `crack` `edge` | 同上 |
 | `paint` | 路面白漆 | `roughness` | 寫死 0.85 |
 | `water` | 水 | `roughness` `normal` | 寫死 0.12～0.7（泡沫）；波紋用水的貼圖 |
 | `house` | 房子外牆、屋頂 | `roughness` `metalness` `normal` `grime` | 貼圖（含走近換的高解析牆面） |
@@ -403,6 +419,20 @@
 | `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
 | `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
+
+### 柏油的舊化程度 `materials.roadWear`、`motorwayWear`（#1443）
+
+依路種各一組，0 是完全沒有，1 是一般馬路原本的樣子，範圍 0～3。規則在 [map-rules.md](map-rules.md)「柏油的舊化」。
+
+| 名字 | 做什麼 | 一般的路 | 國道、匝道 |
+|---|---|---|---|
+| `piece` | 一段一段鋪面的深淺差 | 1 | 0.3 |
+| `seam` | 段和段之間的瀝青接縫 | 1 | 0 |
+| `track` | 輪印多深；下雨先積水的位置不受影響 | 1 | 0.35 |
+| `oil` | 車道中間的滴油 | 1 | 0 |
+| `repair` | 補丁和管線長溝有多少（乘在出現的機會上） | 1 | 0 |
+| `crack` | 瀝青補過的裂縫、龜裂、水溝旁的細縫有多少 | 1 | 0 |
+| `edge` | 路緣崩掉、積沙土碎石多少（超過 1 一樣） | 1 | 0 |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 

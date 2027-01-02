@@ -139,7 +139,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		// Before anything changes the lines (#686)
 		const mapped = {map: vectorTile, size: 40075016.68 / (1 << zoom), scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)};
 		const roadBridges = this.params.roadBridges ?
-			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers}) : null;
+			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers, markMotorways: true}) : null;
 		const footbridges = this.params.footbridges ? map.getFootbridges({...mapped, rules: this.params.footbridges}) : null;
 		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
 		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
@@ -269,6 +269,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const barriers = map.createRoadBarriers({drops: channels, map: vectorTile, covers: vectorTile.polylines.filter(isCover), scale, rules: ChannelBarriers});
 		const objects = map.createMapObjects({
 			map: {...vectorTile, polylines: vectorTile.polylines.concat(<VectorPolyline[]>barriers.lines)}, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
+			// Their asphalt is kept better, see `getRoad` (#1443)
+			markMotorways: true,
 			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
 			openBarriers: {isLowBridge: line => !roadBridges?.isRaised(line) && !footbridges?.isRaised(line)}
 		});

@@ -71,6 +71,12 @@
 	],
 	"sea": {
 		"on": true, "live": true, "state": "medium", "most": 4.5,
+		"surf": {
+			"on": true, "phone": false,
+			"bed": [[0, 0.15], [3, 0.45], [20, 3], [60, 7], [120, 16]], "rise": [[0, -0.15], [2, 0.05], [20, 2.6]], "calm": [6, 24], "runUp": 16,
+			"look": {"foam": 1, "drops": 1, "soak": 1, "drySeconds": 20, "clearness": 2, "fade": 10, "hitForce": 0.12},
+			"sound": {"least": 0.15, "gap": 1.1, "near": 12}
+		},
 		"states": {
 			"calm": {"windSpeed": 3, "windFrom": 30, "fetch": 60, "swellHeight": 0.3, "swellPeriod": 6, "swellFrom": 75},
 			"medium": {"windSpeed": 7, "windFrom": 30, "fetch": 80, "swellHeight": 0.8, "swellPeriod": 7.5, "swellFrom": 75},
@@ -306,7 +312,7 @@
 	"stairs": {"on": true, "rise": 0.16, "width": 1.8},
 	"canals": {"on": true, "most": 3},
 	"highways": {"on": true, "lampEvery": 32, "lampReach": 600, "lampsBurn": false},
-	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
+	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30, "motorways": {"follow": 150},
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,
 			"hung": {"inset": 0.03, "sag": 0.09, "leastSag": 3, "low": 1.2, "fall": 0.8, "every": 2.5, "main": 0.12, "hanger": 0.03}}},
 	"drainCovers": {"spacing": 6, "jitter": 0.2, "dip": 0.2, "hollow": 0.5, "hollowRow": 6, "parkingRow": 3, "shares": [2, 1, 1]},

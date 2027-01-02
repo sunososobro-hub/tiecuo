@@ -16,6 +16,7 @@ import loadPlantAssets from "~/app/three/plantAssets";
 import PlantTurn from "~/app/three/plantTurn";
 import {getIslandSteep} from "~/app/three/islandGround";
 import {getLeafClear, setLeafSight} from "~/app/three/sightClear";
+import throwShadows from "~/app/three/throwShadows";
 import createYardLayers, {getSizes, YardRules} from "~/app/three/yards";
 import config from "~/resources/config.json";
 import getMapmoor from "~/lib/mapmoor";
@@ -122,6 +123,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 			// The alpha of the picture is the share of the sky's light (#281)
 			coverage: false,
 			buildMs: 1.5,
+			apart: context.hasParts,
 			origin: [pivot.x, pivot.y],
 			...options,
 			...turn.options,
@@ -253,18 +255,7 @@ export default function createBank(context: ThreeContext): ThreePart {
 	};
 }
 
-/** What stands first in the buffers is nearest: each shadow map draws only as many as it can show */
-export function limitShadows({near, within}: AroundForest, widest: number): void {
-	const {geometry} = near;
-	let all = 0;
-
-	near.onBeforeShadow = (_renderer: any, _object: any, _camera: any, shadowCamera: any): void => {
-		const width = shadowCamera.right - shadowCamera.left;
-
-		all = geometry.instanceCount;
-		geometry.instanceCount = width > widest ? 0 : Math.min(all, within(width).near);
-	};
-	near.onAfterShadow = (): void => {
-		geometry.instanceCount = all;
-	};
+/** Each shadow map draws only as many as it can show */
+export function limitShadows(grove: AroundForest, widest: number): void {
+	throwShadows(grove, (_kind, {left, right}) => right - left > widest ? 0 : right - left);
 }

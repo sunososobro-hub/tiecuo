@@ -266,7 +266,7 @@ export default class ThreeRenderSystem extends System {
 	/** One more each time the instances are chosen again */
 	private choice: number = 0;
 	/** The graphics card draws parts of a mesh, each camera its own (`drawParts.ts`); not on WebGL2 */
-	private hasParts: boolean = false;
+	public hasParts: boolean = false;
 	private readonly shadowViews: ShadowViews = new ShadowViews();
 	private housePages: TilePages = null;
 	private readonly viewVolume: any = new THREE.Frustum();

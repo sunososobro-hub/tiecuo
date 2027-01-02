@@ -309,7 +309,7 @@
 			"garden/shell_ginger": {"share": 0.7, "height": [1.5, 2.4], "crown": 0.6},
 			"garden/hibiscus": {"share": 0.3, "height": [1.3, 2.2], "crown": 0.57}}}},
 	"kerbPaint": {"mapped": true},
-	"woods": {"filled": true, "types": true,
+	"woods": {"filled": true, "types": true, "depthFirst": true,
 		"stands": {
 			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
 			"cedar": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},

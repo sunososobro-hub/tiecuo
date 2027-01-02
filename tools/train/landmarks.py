@@ -46,7 +46,7 @@ LOWER = 0.05
 GAP = 1
 HOLE = 60
 # metres: how far an outline may be from what it goes around
-SMOOTH = 0.8
+SMOOTH = 1.5
 
 
 def mercator(lat, lon):

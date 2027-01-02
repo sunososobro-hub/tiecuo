@@ -2,6 +2,7 @@
 // front, the others stand behind with what they carry, and they go again. When, who and what is kept of it is in lib/game/story/patrol.ts
 import {share} from "../../../../lib/game/ledger";
 import {DoorAlong, getHouseFrame, HouseFrame, placeAtHouse, placeTowards} from "../../../../lib/game/story/house";
+import {pickLooks} from "../../../../lib/game/story/looks";
 import type {Footprint} from "../../../../lib/game/footprint";
 import {pushOutOf} from "../../../../lib/game/story/jam";
 import {
@@ -179,14 +180,17 @@ export default class Patrol {
 
 		this.visit = visit;
 		this.state = 'comes';
-		this.members = getMembers(this.scenario, seed).map((id, i): Member => {
+		const ids = getMembers(this.scenario, seed);
+		const looks = pickLooks(ids, this.place.lookOf);
+
+		this.members = ids.map((id, i): Member => {
 			const spot = this.at(PatrolSpots[i]);
 			const start = placeTowards(this.frame, way, ComesFrom + Math.floor(i / 2) * 1.6);
 			// two and two beside each other
 			const aside = (i % 2 ? 0.55 : -0.55) * scale;
 
 			return {
-				id, look: this.place.lookOf(id), x: start.x + this.frame.fx * aside, z: start.z + this.frame.fz * aside,
+				id, look: looks[i], x: start.x + this.frame.fx * aside, z: start.z + this.frame.fz * aside,
 				heading: Math.atan2(spot.x - start.x, spot.z - start.z), walking: true, phase: share(`${id} phase`), role: 'waits',
 				hasBags: visit === 'help' && i > 0, next: 0, isCarrying: false, way: [this.at([7 + i * 0.4, PatrolSpots[i][1]]), spot]
 			};

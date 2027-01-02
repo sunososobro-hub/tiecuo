@@ -1,4 +1,5 @@
 import {share} from "../../../../lib/game/ledger";
+import {pickLooks} from "../../../../lib/game/story/looks";
 import {LinePerson, planLine, Spot} from "../../../../lib/game/story/shopLine";
 import type {TownNumbers} from "../../../../lib/game/story/town";
 import type {StoreFront} from "../../../systems/StoreSystem";
@@ -124,14 +125,13 @@ export default class Looters {
 			this.shop = front;
 			this.key = `${front.id} ${night}`;
 			this.way = [plan.door, ...plan.way];
-			this.all = Array.from({length: this.numbers.people}, (_, i): Looter => {
-				const id = `looter ${this.key} ${i}`;
+			const ids = Array.from({length: this.numbers.people}, (_, i) => `looter ${this.key} ${i}`);
+			const looks = pickLooks(ids, this.place.lookOf);
 
-				return {
-					id, look: this.place.lookOf(id), ...plan.door, heading: front.rotation, walking: false, phase: i * 0.4,
-					role: 'leaves', hasBags: true, next: 1, state: 'inside', wait: 0.5 + i * 4
-				};
-			});
+			this.all = ids.map((id, i): Looter => ({
+				id, look: looks[i], ...plan.door, heading: front.rotation, walking: false, phase: i * 0.4,
+				role: 'leaves', hasBags: true, next: 1, state: 'inside', wait: 0.5 + i * 4
+			}));
 
 			return;
 		}

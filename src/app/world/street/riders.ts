@@ -1,6 +1,6 @@
 // The people who ride the moving scooters: neighbours from the same factory as the ones on foot, sat down and with a helmet on (#260)
 import '../../../../partmoor/actions/stills.js';
-import {closeHands, getRidingPose} from "./riderPose";
+import {closeHands, getMotorcyclePose, getRidingPose, Motorcycle, RidingPose} from "./riderPose";
 import {loadPeopleFiles} from "../people/PeopleLoader";
 import {GLBGeometry} from "~/app/objects/models/parseGLB";
 import {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
@@ -100,11 +100,11 @@ function pressHead(person: PartmoorPerson, position: Float32Array, from: (p: Vec
 	});
 }
 
-/** One rider in the place of the scooter's own axes: draw it where the scooter is drawn */
-export function buildRider(person: PartmoorPerson, helmet: GLBGeometry, paint: Vec): ModelSourceBuffers {
-	const pose = getRidingPose(person);
+/** One rider in the place of the scooter's own axes: draw it where the scooter is drawn. Another `pose` and `rest` for another vehicle */
+export function buildRider(
+	person: PartmoorPerson, helmet: GLBGeometry, paint: Vec, pose: RidingPose = getRidingPose(person), rest: Float32Array = closeHands(person)
+): ModelSourceBuffers {
 	const place = getHelmetPlace(person);
-	const rest = closeHands(person);
 	const kept = pressHead(person, rest, place.from, place.to);
 	const body = Partmoor.bakePose({...person, mesh: {...person.mesh, position: rest}}, pose.tracks);
 	const position = Array.from(body.position, x => x * person.tall);
@@ -180,6 +180,49 @@ export interface RiderModels {
 	near: ModelSourceBuffers[];
 	far: ModelSourceBuffers[];
 	picture: ImageBitmap;
+}
+
+/** Who rides the motorcycles (#1335), of the list above: fewer, they are seldom seen. The first is the player seen from behind */
+const Motorcyclists = [1, 5, 2];
+export const MotorcyclistCount = Motorcyclists.length;
+
+export interface MotorcyclistModels {
+	near: ModelSourceBuffers[];
+	far: ModelSourceBuffers[];
+	/** Where the corners of the first one are in the steepest bend to the right and to the left */
+	right: Float32Array;
+	left: Float32Array;
+	picture: ImageBitmap;
+}
+
+/** Made when the first motorcycle with somebody on it is near */
+export async function loadMotorcyclists(): Promise<MotorcyclistModels> {
+	const [{maker, picture}, helmet] = await Promise.all([loadPeopleFiles(), ModelLibrary.loadModel('helmet')]);
+	const read = createReader(picture);
+	const build = (seed: number, level: number, paint: Vec, share: number): ModelSourceBuffers => {
+		const person = maker.make(seed, {level});
+
+		return buildRider(person, helmet, paint, getMotorcyclePose(person, share), closeHands(person, Motorcycle));
+	};
+	const pause = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+	const models: MotorcyclistModels = {near: [], far: [], right: null, left: null, picture};
+
+	for (const {seed, helmet: paint} of Motorcyclists.map(i => Riders[i])) {
+		models.near.push(build(seed, 1, paint, 0));
+		await pause();
+
+		if (!models.right) {
+			models.right = build(seed, 1, paint, 1).position;
+			await pause();
+			models.left = build(seed, 1, paint, -1).position;
+			await pause();
+		}
+
+		models.far.push(buildFarRider(build(seed, 2, paint, 0), read));
+		await pause();
+	}
+
+	return models;
 }
 
 /** Like all people they come only from the model library */

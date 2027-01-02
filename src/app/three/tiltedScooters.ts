@@ -4,11 +4,10 @@ import {ThreeContext, ThreePart} from "~/app/three/parts";
 import StreetSystem from "~/app/systems/StreetSystem";
 import RideSystem, {Owned} from "~/app/systems/RideSystem";
 import ControlsSystem from "~/app/systems/ControlsSystem";
-import TerrainSystem from "~/app/systems/TerrainSystem";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
 import {toLinear} from "~/app/three/groundNodes";
 import {MaterialScale} from "~/app/three/materialScale";
-import getStance from "~/app/world/street/stance";
+import standOwned from "~/app/three/standOwned";
 import Menu from "~/app/menu/menuState";
 
 // The scooters somebody has ridden (#529): the street's own are upright, whatever happens. These lean into a bend, dip when
@@ -22,7 +21,7 @@ const Lying = 1.32;
 const LyingLift = 0.26;
 
 /** For a thing with a place and a turn of its own. The color is the picture's, or the palette's, times that of the points */
-export function createSolidMaterial(context: ThreeContext, picture: ImageBitmap | null): any {
+export function createSolidMaterial(context: ThreeContext, picture: ImageBitmap | null, positionNode: any = null): any {
 	const material = new THREE.MeshStandardNodeMaterial({side: picture ? THREE.DoubleSide : THREE.FrontSide, roughness: 0.8});
 	let image = context.materials.palette;
 
@@ -38,10 +37,14 @@ export function createSolidMaterial(context: ThreeContext, picture: ImageBitmap 
 	material.colorNode = vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3')))), 1);
 	material.maskNode = color.a.greaterThan(0.5);
 
+	if (positionNode) {
+		material.positionNode = positionNode;
+	}
+
 	return material;
 }
 
-export function createSolidGeometry({model}: GenericInstancedObject): any {
+export function createSolidGeometry({model}: Pick<GenericInstancedObject, 'model'>): any {
 	const geometry = new THREE.BufferGeometry();
 
 	geometry.setIndex(new THREE.BufferAttribute(model.indices, 1));
@@ -97,36 +100,21 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 		mesh.scale.setScalar(scale);
 	};
 
-	const place = ({pose, vehicle, spec, tip}: Owned, isRidden: boolean, isSeen: boolean, scale: number): void => {
-		const {systemManager} = context;
-		const street = systemManager.getSystem(StreetSystem);
-		const heights = systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+	const place = (owned: Owned, isRidden: boolean, isSeen: boolean, scale: number): void => {
+		const {pose: {x, z, heading}, vehicle} = owned;
+		const street = context.systemManager.getSystem(StreetSystem);
 		const body = street.getModel(`${isRidden ? 'ridden' : 'parked'}${vehicle.kind}`);
-		const {x, z, heading, lean} = pose;
-		const {collision} = systemManager.getSystem(ControlsSystem);
-		const ground = heights.getHeightGlobalInterpolated(x, z, true);
-		// on a bridge it came up to (#686)
-		const under = ground === null ? null : collision.followDeck(pose, x, z, ground);
-		const stance = getStance(
-			(px, pz) => {
-				const land = heights.getHeightGlobalInterpolated(px, pz, true);
-
-				return under === null ? land : collision.getWheelHeight(px, pz, under, land);
-			},
-			pose, spec.length, scale
-		);
+		const stance = standOwned(context, owned, isRidden, scale, {angle: Lying, lift: LyingLift});
 
 		if (!body || !stance) {
 			return;
 		}
 
-		const share = tip ? tip.share * tip.share : 0;
-
-		angles.set(stance.pitch - (isRidden ? 0 : pose.pitch ?? 0), heading, isRidden ? lean : (tip?.side ?? 0) * Lying * share);
+		angles.set(stance.slope + stance.dive, heading, stance.lean);
 		turn.setFromEuler(angles);
 
 		const at: [number, number, number, number] = [
-			x - holder.position.x, stance.y + LyingLift * share * scale, z - holder.position.z, scale
+			x - holder.position.x, stance.y, z - holder.position.z, scale
 		];
 
 		// through the rider's own eyes only three/scooterCockpit.ts draws it
@@ -147,7 +135,7 @@ export default function createTiltedScooters(context: ThreeContext): ThreePart {
 			const {systemManager, camera, pivot} = context;
 			const street = systemManager.getSystem(StreetSystem);
 			const ride = systemManager.getSystem(RideSystem);
-			const scooters = ride.owned.filter(({vehicle}) => vehicle.type !== 'car');
+			const scooters = ride.owned.filter(({vehicle}) => vehicle.type === 'scooter');
 
 			street.tilts = true;
 			used.clear();

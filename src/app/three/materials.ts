@@ -34,6 +34,7 @@ import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
+import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
 import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
@@ -1009,6 +1010,14 @@ export default class MapMaterials {
 		)));
 	}
 
+	/** The color of a shutter on the plain blocks, by the number of whole rounds in its turn (wallShutters.ts): one draw for all of them */
+	private getTurnColor(): any {
+		const colors = ShutterColors.map(color => vec3(...[16, 8, 0].map(shift => (color >> shift & 255) / 255) as [number, number, number]));
+		const number = attribute('turn', 'float').div(ColorTurn).round();
+
+		return colors.slice(1).reduce((found: any, color, i) => select(number.equal(i + 1), color, found), colors[0]);
+	}
+
 	private turnInstance(v: any): any {
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
@@ -1034,7 +1043,9 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
-			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
+			const isManyColored = uv().x.greaterThan(4);
+			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)).sub(isTownhouse ? isManyColored.select(ManyColored, 0) : 0), uv().y));
+			const tint = attribute('color', 'vec3').mul(isTownhouse ? select(isManyColored, this.getTurnColor(), vec3(1)) : 1);
 			const normal = attribute('normal', 'vec3').abs();
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
 			const color = (hasPicture ? ownPicture('picture', place) : texture(this.palette, place)).toVar();
@@ -1055,7 +1066,7 @@ export default class MapMaterials {
 				Discard(this.getNextDoor());
 			}
 
-			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
+			return vec4(toLinear(color.rgb.mul(varying(tint)).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();
 
 		return material;

@@ -135,6 +135,11 @@ export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | Grou
 	isViaduct(line: VectorPolyline): boolean;
 	/** In meters */
 	getKerbLines(): GroundPoint[][];
+	/**
+	 * Draws stop lines back from the edge of the road where `isTaken` says that drains or red lines lie on that outline, and gives all the
+	 * paint there is then. `createStreet` calls it when it is asked for heights: ask all parts for heights before any for features. Meters
+	 */
+	clearEdges(isTaken: (outline: GroundPoint[]) => boolean): {points: GroundPoint[]; width: number | null}[];
 }
 
 /** A house at a street: the middle of its front and the way that faces, in meters */
@@ -159,8 +164,8 @@ export interface StreetOptions {
 	/** Of the house on a lot */
 	houseWidth: number;
 	lots?: StreetLot[];
-	/** Nothing stands on it */
-	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> | null;
+	/** Nothing stands on it. With `clearEdges` its stop lines make room for the drains, and the red lines stop at its paint */
+	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> & Partial<Pick<RoadSurface, 'clearEdges'>> | null;
 	/** Water and harbours, for the scooters along them; in the units of the tile */
 	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
 	/** Of the units of the tile: nothing is stood there. `isFace` of the earthworks keeps poles, pots and scooters off the faces cut behind houses (#120) */

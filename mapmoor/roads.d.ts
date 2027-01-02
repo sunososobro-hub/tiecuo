@@ -2,7 +2,7 @@
 // and z to the east from its south-west corner; `scale` is how many of them a meter has there. Sizes are meters, if nothing else is said.
 //
 // `map` is a tile as a `VectorReader` gives it, but with its nodes moved to such places: x = size - y, y = x. In it `y` is what is z here.
-import type {BuildingPiece} from './buildings.js';
+import type {BuildingPiece, PartHouseSize} from './buildings.js';
 import type {ChoiceName} from './materials.js';
 import type {Earthworks, GetHeights, GroundPoint} from './earthworks.js';
 import type {OMBBResult, VectorFeatureCollection, VectorNode, VectorPolyline} from './vector.js';
@@ -352,6 +352,76 @@ export declare function createMapObjects(options: {
 export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;
 /** Boulders and giant taro along the waterways, clear of houses */
 export declare function createBanks(options: {map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>; scale: number}): TilePart<Thing>;
+/** How the stairs of the map are built (#174). Meters, slopes in meters up for each meter along */
+export interface StairRules {
+	/** Of one step; what there is to climb is shared out evenly, so each is a little more or less */
+	rise: number;
+	/** The same where the land is steeper than stairs */
+	steepRise: number;
+	/** What is walked on between the curbs, where the map gives no width */
+	width: number;
+	/** Of the curb on either side, and how far it stands out above the edges of the steps */
+	curb: number;
+	curbHeight: number;
+	/** From one edge to the next where the land is steep */
+	tread: number;
+	/** The same where the steps would be higher than `leastOver` above the land otherwise, and the least of all, where there is no room */
+	steepTread: number;
+	leastOver: number;
+	leastTread: number;
+	/** Where one step would be longer than this, a few of them come together with a landing behind */
+	longTread: number;
+	/** So many, `tread` apart */
+	group: number;
+	/** Land that climbs less than this for `flatLength` stays a path */
+	leastSlope: number;
+	flatLength: number;
+	/** It goes up and down again by less than this: no stairs of their own on the way back */
+	dip: number;
+	/** What climbs less than this in all stays a path */
+	leastClimb: number;
+	/** The steps are at least so far above the highest land under them */
+	lift: number;
+	/** Foot of the sides, below the land */
+	foot: number;
+	/** Kept between the stairs and a wall; where less than `leastWidth` is left there are none */
+	toHouse: number;
+	leastWidth: number;
+	/** Kept from the edge of a road without a sidewalk */
+	toRoad: number;
+	/** In a built-up place the steps are concrete: so near to a house */
+	townReach: number;
+}
+
+export interface Stairs {
+	/** To be drawn with the fences; null where there are none. Its `far` is empty: in the distance the path below is all there is */
+	steps: StandingPiece | null;
+	/** Where one stands on them, for `createStairFinder`. Nine numbers each: x, z of four corners and the height above the sea, all in map units */
+	stands: Float32Array;
+	/** Of the ways with `highway=steps` on this tile: how many have a step anywhere, and how many stay a path because the land is level there */
+	built: number;
+	left: number;
+}
+
+/**
+ * The stairs of the map step by step (#174, docs/geometry.md). The land is not changed: each tread lies over the highest land below it and the
+ * sides go down into the slope. Nobody has to call it: the paths of `createMapObjects` stay as they are, below the steps.
+ * `map`: `polylines` without those that are up on a bridge, `areas` with the houses that are drawn. `getHeights`: on the land as it is changed
+ */
+export declare function createStairs(options: {
+	map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>;
+	scale: number;
+	ground: GroundSettings;
+	getHeights: GetHeights;
+	/** Where houses made of parts stand, and what one measures: with one, the other is needed */
+	lots?: StreetLot[];
+	houseSize?: PartHouseSize;
+	rules?: Partial<StairRules>;
+}): Promise<Stairs>;
+export declare function getStairDefaults(): StairRules;
+/** How high one stands on the stairs of a tile at a place in it, null beside them. Of two over each other the higher one */
+export declare function createStairFinder(stands: Float32Array): (x: number, z: number) => number | null;
+
 /** Corners, junctions, painted lines, dividers and kerbs of the roads of a town */
 export declare function createRoadSurface(options: {map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers}): RoadSurface;
 /** What a town in Taiwan has along its roads: sidewalks, red lines, drains, poles, lights, trees, pots, weeds and parked scooters */

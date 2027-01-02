@@ -24,6 +24,8 @@ export const MapmoorNeeds = [
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
+	// outdoor stairs step by step, and who stands on them (app/controls/WalkCollision.ts)
+	'createStairs', 'createStairFinder',
 	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
 	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',
 	// where cars stand on parking lots (lib/game/parking.ts)

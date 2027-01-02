@@ -52,9 +52,25 @@ const Resting: Record<string, Turn> = {'UpperArm.L': [-0.42, 0, 0.02], 'Forearm.
 const Crossed: Record<string, Turn> = {'Thigh.L': [-1.68, 0.3, -0.72], 'Shin.L': [2.3, 0, 0.95], 'Foot.L': [0.7]};
 const CrossedSink = 0.72;
 
+/** Lying turns about the feet, which are `at`: the head to the back on the back, forward on the face. Half as thick as a body, up */
+const LieSink = -0.12;
+
 const breath = (t: number, seconds: number, size: number = 0.02): number => Math.sin(t / seconds * Around * Math.round(seconds / 4)) * size;
 
 export const FolkPoses: Record<string, Pose> = {
+	/** Asleep on the back */
+	lie: {seconds: 8, sink: LieSink, bones: t => ({
+		Root: [-Math.PI / 2], Chest: [breath(t, 8, 0.04)], Head: [0.1, 0.25], 'UpperArm.L': [-0.1, 0, 0.12], 'Forearm.L': [-0.5, 0, 0.3]
+	})},
+	/** On the face, the head to one side */
+	lieFront: {seconds: 8, sink: LieSink, bones: t => ({
+		Root: [Math.PI / 2], Chest: [breath(t, 8, 0.04)], Head: [-0.15, 1.1], 'UpperArm.L': [-0.25, 0, 0.1], 'Forearm.L': [-0.3]
+	})},
+	/** On one side, the knees drawn up */
+	lieSide: {seconds: 8, sink: LieSink - 0.08, bones: t => ({
+		Root: [0, Math.PI / 2, -Math.PI / 2], Chest: [0.08 + breath(t, 8, 0.04)], Head: [0.2], 'Thigh.L': [-0.8], 'Shin.L': [1.3],
+		'UpperArm.L': [-0.9, 0, 0.1], 'Forearm.L': [-1.1]
+	})},
 	/** Behind a stall or a counter */
 	serve: {seconds: 8, bones: t => {
 		const busy = during(1, 5, t, 0.8) * Math.sin(t * Math.PI * 1.5);

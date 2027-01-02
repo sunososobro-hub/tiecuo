@@ -10,6 +10,7 @@ import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
@@ -88,6 +89,7 @@ class WorkerInstance {
 					data.stairs,
 					data.fittings,
 					data.villageRoads,
+					data.streamBeds,
 					data.drainCovers,
 					data.canals,
 					data.barrierRoom
@@ -111,6 +113,7 @@ class WorkerInstance {
 		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null,
+		streamBeds?: Partial<StreamBedRules> | null,
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
 		barrierRoom?: Partial<BarrierRoomRules> | null
@@ -127,6 +130,7 @@ class WorkerInstance {
 			fittings,
 			drainCovers,
 			villageRoads,
+			streamBeds,
 			canals,
 			barrierRoom,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),

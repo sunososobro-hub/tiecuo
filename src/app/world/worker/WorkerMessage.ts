@@ -1,6 +1,7 @@
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
@@ -33,6 +34,7 @@ export namespace WorkerMessage {
 		/** What lies on the drains along the streets (mapmoor#196) */
 		drainCovers?: StreetOptions['drainCovers'];
 		villageRoads?: VillageRoadRules | null;
+		streamBeds?: Partial<StreamBedRules> | null;
 		barrierRoom?: Partial<BarrierRoomRules> | null;
 		stairs?: Partial<StairRules> | null;
 		canals?: CanalRules | null;

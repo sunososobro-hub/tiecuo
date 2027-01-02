@@ -17,6 +17,24 @@ export interface Opened {
 	bitmaps: ImageBitmap[];
 }
 
+/** What is seen of somebody in a long robe (#1194) */
+const Bare = ['head', 'eye', 'lash', 'arm', 'hand', 'shoe', 'sole'];
+
+/** Only some of the pieces of a body */
+function keep(mesh: PartmoorPerson['mesh'], parts: Record<string, [number, number]>, names: string[]): PartmoorPerson['mesh'] {
+	const ranges = names.map(name => parts[name]).filter(Boolean);
+	const isKept = (v: number): boolean => ranges.some(([from, to]) => v >= from && v < to);
+	const indices: number[] = [];
+
+	for (let i = 0; i < mesh.indices.length; i += 3) {
+		if (isKept(mesh.indices[i])) {
+			indices.push(mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]);
+		}
+	}
+
+	return {...mesh, indices: new Uint32Array(indices)};
+}
+
 /**
  * One of the neighbours: a body with the clothes in colours of their own, and what it looks like masked, in long sleeves or dead
  * @param deadSurfaces normals and occlusion/roughness of the dead, when blood on them is thick and wet (#984)
@@ -39,6 +57,11 @@ export default function createNeighbour({person, bitmaps}: Opened, dead: ImageBi
 		age: Ages[age],
 		gloved: null,
 		face: own ? {asMade: person.levels[0], bend: own.bend} : undefined,
+		undress: (isBald): ReturnType<PersonBody['dress']> => {
+			const [mesh, ...others] = levels.map((level, i) => keep(level, person.parts[i], isBald ? Bare : [...Bare, 'hair']));
+
+			return {mesh, farther: others, picture, relief, surface};
+		},
 		dress: (clothes): ReturnType<PersonBody['dress']> => {
 			if (clothes.startsWith('dead')) {
 				// the same body is not the same person twice (#406): every tint of the dead has clothes of its own

@@ -41,6 +41,8 @@ export interface PersonBody {
 	sleeved?: Pick<PersonBody, 'mesh' | 'gloved'>;
 	/** The people of #322 know their own clothes: 'plain', 'careful', 'dead', each also with ' sleeved' */
 	dress?: (clothes: string) => Pick<Costume, 'mesh' | 'picture'> & Fine;
+	/** What of them shows out of a robe (#1194) */
+	undress?: (isBald: boolean) => Pick<Costume, 'mesh' | 'picture'> & Fine;
 }
 
 /** What the models of #322 have more than one body and one picture */

@@ -29,7 +29,9 @@ const views = asked.filter(word => /^(view|seat|front)=/.test(word)).map(word =>
 fs.mkdirSync(out, {recursive: true});
 const bundle = (await R('esbuild').build({
 	entryPoints: [path.join(root, 'tools/train/station-shot.entry.ts')], bundle: true, write: false, format: 'esm', target: 'es2022',
-	tsconfig: path.join(root, 'tsconfig.json'), logLevel: 'warning', loader: {'.worker.ts': 'empty'}
+	tsconfig: path.join(root, 'tsconfig.json'), logLevel: 'warning', loader: {'.worker.ts': 'empty'},
+	// as webpack.config.js: the older three.js draws now and then one material with the picture of another (WebGL2)
+	alias: {'three/webgpu': 'three-webgpu/webgpu', 'three/tsl': 'three-webgpu/tsl', 'three/addons': 'three-webgpu/addons'}
 })).outputFiles[0].text;
 const server = http.createServer((q, r) => {
 	const url = decodeURIComponent(q.url.split('?')[0]);

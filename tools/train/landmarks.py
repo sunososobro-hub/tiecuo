@@ -365,8 +365,10 @@ def main(ref, out, any_commit):
                         way, off = (b - a)[[0, 2]], (p - a)[[0, 2]]
                         t = min(1, max(0, off @ way / (way @ way)))
                         top = a[1] + (b[1] - a[1]) * t
-                        if np.linalg.norm(off - way * t) < wider['half'] + chain['half'] and -LAYERED < p[1] - top < LAYERED:
-                            p[1] = min(p[1], top - LOWER)
+                        # a sheet lies on its own girder, which the narrower road must not sink into
+                        reach = LOWER if decks_of[chain['picture']].get('sheet') else LAYERED
+                        if np.linalg.norm(off - way * t) < wider['half'] + chain['half'] and -reach < p[1] - top < reach:
+                            p[1] = min(p[1], top - min(LOWER, reach / 2))
         anchors, decks, widths = [], [], {}
         for chain in chains:
             deck = decks_of[chain['picture']]

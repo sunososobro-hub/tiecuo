@@ -39,7 +39,7 @@ test('the shapes are those of the pinned commit, all of them, and no picture of 
 	expect(index.source.commit).toBe(readJSON('tools/train/train.json').commit);
 	expect(LineLandmarks.map(({name}) => name)).toEqual(rules.landmarks.map(({name}: {name: string}) => name));
 	expect(fs.readdirSync(Folder).sort()).toEqual(['index.json', ...LineLandmarks.map(({name}) => `${name}.bin.gz`)].sort());
-	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002, 80316]);
+	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002, 79668]);
 	expect(bridge.decks).toHaveLength(12);
 	expect(bridge.anchors).toHaveLength(8);
 });

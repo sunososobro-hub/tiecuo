@@ -7,6 +7,8 @@ import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fitt
 import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
+import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 
@@ -37,6 +39,8 @@ export interface TileRequestParams {
 	streamBeds: Partial<StreamBedRules> | null;
 	/** Null: walls and fences stand where the map has them, on a road as well (`barrierRoomRules.ts`) */
 	barrierRoom: Partial<BarrierRoomRules> | null;
+	/** Null where the newer tags of the map are not used (`mapTagRules.ts`) */
+	mapTags: MapTagRules | null;
 	/** Null where outdoor stairs are a path on the slope (`stairRules.ts`) */
 	stairs: Partial<StairRules> | null;
 	/** Null where the water of canals leans with the land (`canalRules.ts`) */
@@ -47,6 +51,8 @@ export interface TileRequestParams {
 	forestTypes: boolean;
 	/** Red and yellow lines along the roads as a city has mapped them (`kerbPaint.ts`) */
 	kerbPaint: boolean;
+	/** Crossings, temples and parks as the map says (`mappedPlaces.ts`) */
+	mappedPlaces: MappedPlaces;
 	/** Null for plain blocks (#1330) */
 	fittings: FittingRules | null;
 }

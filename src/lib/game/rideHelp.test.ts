@@ -1,4 +1,4 @@
-import {applyRideHelp, getHelp, getSign, getUsualLevel, readLevel, RideHelp} from './rideHelp';
+import {applyRideHelp, getHelp, getHint, getSign, getUsualLevel, readLevel, RideHelp} from './rideHelp';
 import * as config from '~/resources/config.json';
 
 beforeEach(() => applyRideHelp());
@@ -65,4 +65,20 @@ test('whoever is slowed down by the easy help never sees it red', () => {
 
 		expect(getSign('easy', {...bend, distance: 10, speed: advised}, slowed, null).isFast).toBe(false);
 	}
+});
+
+test('the note says that it is on and how to put it off and on again (#1554)', () => {
+	applyRideHelp(config.rideHelp);
+	expect(getHint('easy', false, 600, false, 'I')).toEqual({text: '彎道降速輔助開啟中', how: '按 I 關閉'});
+	expect(getHint('standard', false, 0, false, 'I')).toBeNull();
+	expect(getHint('hard', false, 0, true, 'I')).toBeNull();
+	expect(getHint('standard', true, 1, true, 'I').how).toBe('點這裡開回來');
+	expect(getHint('standard', true, RideHelp.hint.afterSeconds, true, 'I')).toBeNull();
+	expect(getHint('easy', true, 600, false, 'I').how).toBe('按 I 關閉');
+
+	applyRideHelp({hint: {on: 1, onSeconds: 3, afterSeconds: -1}});
+	expect(RideHelp.hint).toMatchObject({on: '彎道降速輔助開啟中', onSeconds: 3, afterSeconds: 6});
+	expect(getHint('easy', false, 3, false, 'I')).toBeNull();
+	expect(getHint('easy', true, 5, false, 'I')).not.toBeNull();
+	applyRideHelp(config.rideHelp);
 });

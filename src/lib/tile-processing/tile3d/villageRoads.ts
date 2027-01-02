@@ -49,6 +49,7 @@ export const buildRoadWalls = (
 	getHeights: Tile3DProviderParams['heightPromise'], things: {x: number; z: number}[]
 ): Promise<RoadWalls | null> => walls ? getMapmoor().createRoadWalls({
 	map, settlement, scale, getHeights, things, rules: walls, steady: village.steady, materialNumbers: MaterialNumbers,
+	retainingWalls: map.retainingWalls,
 	// old concrete with the stains of rain, and no picture more
 	material: 'sea_wall'
 }) : Promise.resolve(null);

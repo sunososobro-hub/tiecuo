@@ -51,6 +51,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyH', 'leap', Dead, ['world/infection/Leap.ts']],
 	['KeyJ', 'search the house', Story, ['world/story/StoryView.ts']],
 	['KeyJ', 'search for the hidden', Dead, ['world/infection/Hiders.ts']],
+	['KeyI', 'help in the bends off and on', ['drive'], ['world/story/RideHint.ts']],
 	['KeyI', 'look at an arm', Story, ['systems/PeopleSystem.ts']],
 	['KeyL', 'light', Story, ['systems/PeopleSystem.ts']],
 	['KeyN', 'board up', Story, ['systems/PeopleSystem.ts']],

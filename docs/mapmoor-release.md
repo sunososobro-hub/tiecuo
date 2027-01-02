@@ -42,6 +42,9 @@
 ## 紅線、黃線（mapmoor#175）
 線在圖磚的 `kerbPaint` 圖層，`vectorReader.ts` 開了 `kerbPaint` 才讀；對到哪條路緣由 `createRoadSurface` 算，規則在 mapmoor `docs/kerb-paint.md`。Tin 只有開關（`world/kerbPaint.ts`）、黃漆的編號和顏色，以及 `licenses.html` 的出處。路緣石上的漆跟路緣石同一個網格，著色器看編號分。備用副本（937d8bb）還沒有這段：連不上線上版時照舊用猜的，多出來的圖層會略過。換副本要先讓出約 10 KB 的程式大小（`tools/sizegate.mjs`）。
 
+## 斑馬線、廟、公園照地圖（mapmoor#172、#173）
+圖磚的 `crossing`、`worship`、`park` 層（mapmoor#155），要用才讀（`setExtraLayers`），節點要跟其他東西一起轉座標。規則全在 mapmoor。Tin 只有開關（`config.json` 的 `mappedCrossings`、`mappedTemples`、`mappedParks`，`world/mappedPlaces.ts`）和抓鄰居圖磚（`tile3d/mappedTemples.ts`）。`createRoadSurface` 和 `createLaneGraph` 要給一樣的 `mappedCrossings`。
+
 ## 橋（mapmoor#67）
 程式在 mapmoor `src/tile3d/bridges/`，說明在那邊的 `docs/bridges.md`。圖磚 Worker 呼叫 `getRoadBridges`、`getFootbridges`，頁面的 `app/three/bridges.ts` 把周圍圖磚接起來算橋面，`WalkCollision` 用同一份回答人站多高。
 - 國道路寬變化和匝道貼近處的缺角（#1545）：`config.json` 的 `highways.edges.fillNarrowing`，原樣傳給 `getMotorwayEdgesInSteps` 的 `rules`。

@@ -16,7 +16,7 @@ import Menu from "~/app/menu/menuState";
 import {CarLevel} from "~/app/world/street/carModels";
 import loadMotorcycle, {BikePiece, MotorcycleModel} from "~/app/world/street/motorcycleModel";
 import {getBarTurn, getRiderShift} from "~/app/vehicles/driveFeel";
-import {MotoPaints, Vehicle} from "~/lib/game/traffic";
+import {MotoAccent, MotoPaints, Vehicle} from "~/lib/game/traffic";
 
 // The motorcycles (#1335): those of the traffic, those left at the kerb, and the one the player rides, with the rider on it.
 // Drawn as the cars are, in the same materials: three levels by distance, wheels that turn, a handlebar that steers, a light that says it brakes
@@ -117,7 +117,8 @@ export default function createMotorcycles(context: ThreeContext): ThreePart {
 	const loading: Set<CarLevel> = new Set();
 	const chosen: WeakMap<Vehicle, CarLevel> = new WeakMap();
 	const limits = isPhone() ? [PhoneNear, PhoneMidMeters] : [NearMeters, MidMeters];
-	const paints = MotoPaints.map(pair => pair.map(hex => new THREE.Color(hex)));
+	const paints = MotoPaints.map(hex => new THREE.Color(hex));
+	const accent = new THREE.Color(MotoAccent);
 	const turned = new THREE.Quaternion();
 	const sprung = new THREE.Quaternion();
 	const angles = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -170,7 +171,7 @@ export default function createMotorcycles(context: ThreeContext): ThreePart {
 		}
 
 		const {model: {pivots, steering}, pieces} = level;
-		const [paint, accent] = paints[vehicle.kind % paints.length];
+		const paint = paints[vehicle.kind % paints.length];
 		const place = new THREE.Vector3(x - holder.position.x, y, z - holder.position.z);
 		const pivot = (name: BikePiece): any => new THREE.Vector3(...pivots.get(name));
 		const put = (name: BikePiece, at: any, turn: any): void => pieces.get(name)?.add(at, scale, turn, paint, lights, accent);

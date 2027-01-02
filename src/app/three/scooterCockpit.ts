@@ -5,6 +5,7 @@ import ControlsSystem from "~/app/systems/ControlsSystem";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import Menu from "~/app/menu/menuState";
+import {isPhone} from "~/app/three/engineChoice";
 import {createMesh, createPicture, KnownPictures} from "~/app/three/cockpit";
 import RideSystem from "~/app/systems/RideSystem";
 import {takeParts} from "~/app/world/street/motorcycleModel";
@@ -73,7 +74,7 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 	const bar = new THREE.Group();
 	const steering = new THREE.Vector3(0, 1, 0);
 	const dials: Map<string, any> = new Map();
-	const painted: {look: any; own: any; which: number}[] = [];
+	const painted: {look: any; own: any}[] = [];
 	let paint = -1;
 	let state: 'nothing' | 'asked' | 'loaded' | 'building' | 'ready' = 'nothing';
 	let time = 0;
@@ -122,8 +123,8 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 
 				if (part.name === 'mirror') {
 					mesh.material = createMirror(context);
-				} else if (part.name === 'paint' || part.name === 'accent') {
-					painted.push({look: mesh.material, own: new THREE.Color(...part.material.color.slice(0, 3)), which: part.name === 'paint' ? 0 : 1});
+				} else if (part.name === 'paint') {
+					painted.push({look: mesh.material, own: new THREE.Color(...part.material.color.slice(0, 3))});
 				}
 
 				if (isDial) {
@@ -145,14 +146,20 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		state = 'loaded';
 	};
 
-	/** One piece in a frame: to write all the shaders in the same one would stop a phone for a second */
+	/** One of each kind in a frame, as the same shader does for the rest: to write them all in one would stop a phone for a second */
 	const build = async (target: any): Promise<void> => {
 		const {renderer} = context;
 		const meshes: any[] = [];
 
 		holder.traverse((object: any) => object.isMesh && meshes.push(object));
 
-		for (const mesh of meshes) {
+		const kinds: Map<string, any> = new Map(meshes.map(mesh => {
+			const {type, map, normalMap, emissiveMap, transparent} = mesh.material;
+
+			return [[type, !!map, !!normalMap, !!emissiveMap, transparent].join(), mesh];
+		}));
+
+		for (const mesh of [...kinds.values(), inside]) {
 			const before = renderer.getRenderTarget();
 			let done: Promise<void>;
 
@@ -190,15 +197,18 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 			const controls = context.systemManager.getSystem(ControlsSystem);
 			const {ride} = controls;
 
-			holder.visible = Boolean(ride) && !controls.isThirdPerson && ride.spec.lean > 0;
+			const isRiding = Boolean(ride) && ride.spec.lean > 0;
+
+			holder.visible = isRiding && !controls.isThirdPerson;
+
+			// ready for when one looks through the rider's eyes. A phone has no memory to spare for what may never be seen
+			if (state === 'nothing' && isRiding && (holder.visible || !isPhone())) {
+				state = 'asked';
+				load().catch(e => console.warn('No front for the scooter', e));
+			}
 
 			if (!holder.visible) {
 				return;
-			}
-
-			if (state === 'nothing') {
-				state = 'asked';
-				load().catch(e => console.warn('No front for the scooter', e));
 			}
 
 			const {driven, revs} = context.systemManager.getSystem(RideSystem);
@@ -208,8 +218,8 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 
 			if (paint !== wanted && painted.length > 0) {
 				paint = wanted;
-				painted.forEach(({look, own, which}) => {
-					const {r, g, b} = new THREE.Color(MotoPaints[wanted][which]);
+				painted.forEach(({look, own}) => {
+					const {r, g, b} = new THREE.Color(MotoPaints[wanted]);
 
 					// its own color is in the corners, with the shade
 					look.color.setRGB(r / own.r, g / own.g, b / own.b);
@@ -238,7 +248,15 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 		},
 
 		draw(): void {
-			if (!holder.visible || context.mapShare === 1 || ['nothing', 'asked', 'building'].includes(state)) {
+			if (state === 'loaded') {
+				// its shaders are built for the place it is drawn into: from here. Until the last one is there nothing is shown
+				state = 'building';
+				build(context.renderer.getRenderTarget())
+					.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
+					.then(() => state = 'ready');
+			}
+
+			if (!holder.visible || context.mapShare === 1 || state !== 'ready') {
 				return;
 			}
 
@@ -257,16 +275,6 @@ export default function createScooterCockpit(context: ThreeContext): ThreePart {
 			skyLight.color.copy(context.skyLight.color);
 			skyLight.groundColor.copy(context.skyLight.groundColor);
 			skyLight.intensity = context.skyLight.intensity;
-
-			if (state === 'loaded') {
-				// its shaders are built for the place it is drawn into: from here. Until the last one is there nothing is shown
-				state = 'building';
-				build(context.renderer.getRenderTarget())
-					.catch((e: unknown) => console.warn('The front of the scooter comes with a hitch', e))
-					.then(() => state = 'ready');
-
-				return;
-			}
 
 			context.renderer.clearDepth();
 			context.renderer.render(scene, camera);

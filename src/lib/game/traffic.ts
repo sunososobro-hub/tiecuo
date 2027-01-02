@@ -66,10 +66,10 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 }
 
 export const ScooterKinds = 6;
-/** Fairing and stripes of the motorcycles, sRGB (#1335). The first is as the library has it */
-export const MotoPaints: [number, number][] = [
-	[0x62686e, 0xc14a19], [0x1c448f, 0xc9ccd0], [0x9c1b18, 0x1b1c1e], [0xd9dad8, 0x1c448f], [0x191b1e, 0x7e868c], [0x2c6b38, 0xd9dad8]
-];
+/** Fairings of the motorcycles, sRGB (#1335). The first is as the library has it */
+export const MotoPaints = [0x62686e, 0x1c448f, 0x191b1e, 0xd9dad8, 0x8a7f6c, 0x24502f];
+/** The stripes of all of them: farther off they are in the picture of the model and cannot be painted over */
+export const MotoAccent = 0xc14a19;
 /** 估：公尺每秒 */
 export const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */

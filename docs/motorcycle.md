@@ -8,7 +8,7 @@
 | 車頭、儀表、後照鏡（第一人稱，速克達也用它） | `src/app/three/scooterCockpit.ts` |
 | 騎士的坐姿和過彎內移 | `src/app/world/street/riderPose.ts` 的 `Motorcycle`、`Tuck`、`Over`；算法是 partmoor `sit` |
 | 引擎聲：六檔、四段循環、收油放炮、退檔補油 | `src/lib/game/engineSound.ts` 的 `stepMotoMix`，播放在 `controls/DriveSounds.ts`；算法是 partmoor `engine` |
-| 顏色 | `src/lib/game/traffic.ts` 的 `MotoPaints`（車殼、飾條），第一、第三人稱同一組 |
+| 顏色 | `src/lib/game/traffic.ts` 的 `MotoPaints`（車殼），第一、第三人稱同一組；飾條固定橘色，因為中、遠景的飾條畫在貼圖裡，染不了 |
 | 路上佔幾成 | `config.json` 的 `tuning.traffic.motoShare`、`motoMountainShare` |
 
 - 掛點、輪心、轉向軸從模型檔的 `sockets` 讀；換模型時坐姿的數字要跟著改，`motorcycleModel.test.ts` 會擋。

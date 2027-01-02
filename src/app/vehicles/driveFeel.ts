@@ -40,9 +40,11 @@ export function getLaunchSpec(spec: VehicleSpec, state: DriveState, input: Drive
 	return {...spec, acceleration: spec.acceleration * (1 + (spec.launch ?? LaunchPull) * left) * (1 - (spec.fade ?? 0) * share * share)};
 }
 
-/** Beside the road the tyres hold less */
+/** Beside the road the tyres hold less, and grass and gravel take the speed away */
 export const getGroundSpec = (spec: VehicleSpec, isOffRoad: boolean): VehicleSpec =>
-	isOffRoad && spec.offRoad !== undefined ? {...spec, grip: spec.grip * spec.offRoad} : spec;
+	isOffRoad && spec.offRoad !== undefined ? {
+		...spec, grip: spec.grip * spec.offRoad, maxSpeed: Math.min(spec.maxSpeed, spec.offSpeed ?? Infinity), drag: Math.max(spec.drag, spec.offDrag ?? 0)
+	} : spec;
 
 /** The horizon is askew for whoever rides a motorcycle: radians the picture leans to the right */
 export const getHorizon = (spec: VehicleSpec, lean: number, isBehind: boolean): number =>
@@ -121,7 +123,7 @@ export class CrashPace {
 }
 
 /** Whoever sits in the open is thrown off by a hit like this */
-export const isThrown = (spec: VehicleSpec, hit: number): boolean => spec.lean > 0 && hit >= Tuning.game.crashSpeed;
+export const isThrown = (spec: VehicleSpec, hit: number): boolean => spec.lean > 0 && hit >= (spec.crashAt ?? Tuning.game.crashSpeed);
 
 /** Share of the health such a fall costs: more the harder it was */
 export const getCrashDamage = (hit: number): number =>

@@ -46,6 +46,8 @@ export interface SnowedGround {
 export interface GroundMarks {
 	/** TSL, inside `Fn`. place: from the pivot, pixel: meters, share: how much of that kind of ground is there, 0 to 1 */
 	lay(kind: MarkedKind, on: SnowedGround, place: any, pixel: any, share: any): void;
+	/** How firm it has been pressed there, 0 to 1. up: the normal of the land */
+	getPressed(place: any, pixel: any, up: any, share: any): any;
 }
 
 /**

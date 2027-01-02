@@ -29,6 +29,19 @@ export interface LoadOptions<N extends MapmoorName> {
     timeoutMs?: number;
     /** Longest wait for workers to take the local copy, or for one that is added later */
     workerTimeoutMs?: number;
+    /**
+     * A slow worker is not a broken one: the local copy, and a worker added later, are waited for as long as it takes, and
+     * `workerTimeoutMs` is not used. Only what is really wrong fails them: an error, another build, a missing function, or the
+     * `error` event of a worker (its script broke), which is listened for where the worker has `addEventListener`. Default false
+     */
+    waitForWorkers?: boolean;
+    /** When neither the online release nor the local copy worked: waits so long and goes through both again, once for each number. Default none */
+    retryWaitsMs?: readonly number[];
+    /**
+     * For a retry: the workers that failed are stopped, and this is asked for ones to use in their place, e.g. the same restarted.
+     * Without it the same ones are asked again, which cannot help one whose script broke
+     */
+    newWorkers?: () => readonly WorkerLike[];
     fetch?: typeof fetch;
     evaluate?: (text: string) => Promise<unknown>;
 }

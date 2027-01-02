@@ -29,7 +29,7 @@ test('the motorcycle is a vehicle of its own, and the scooter stays as it was (#
 	expect(isMotorcycle(scooter)).toBe(false);
 	expect(scooter).toMatchObject({maxSpeed: 14, acceleration: 5, braking: 9, grip: 7.5, lean: 0.35, turnRadius: 2});
 	expect(getVehicleEngineKind('moto', 0)).toBe('moto');
-	expect(isThrown(moto, Tuning.game.crashSpeed)).toBe(true);
+	expect(isThrown(moto, Tuning.moto.crashAt)).toBe(true);
 });
 
 test('its numbers come from config.json', () => {
@@ -79,7 +79,8 @@ test('leans 45 degrees at most, before it turns; the brake in a bend is no slide
 test('beside the road it holds less and runs wider', () => {
 	const spec = getVehicleSpec('moto', 0);
 	const [on, off] = [start(15), start(15)];
-	const rough = getGroundSpec(spec, true);
+	// as fast as on it: that it also slows down is in rideGuide.test.ts
+	const rough = {...getGroundSpec(spec, true), maxSpeed: spec.maxSpeed, drag: spec.drag};
 
 	expect(getGroundSpec(spec, false)).toBe(spec);
 	expect(getGroundSpec(getVehicleSpec('car', 0), true)).toEqual(getVehicleSpec('car', 0));

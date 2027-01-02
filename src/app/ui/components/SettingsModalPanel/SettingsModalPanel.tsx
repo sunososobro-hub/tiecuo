@@ -10,6 +10,8 @@ import SettingGroup, {SettingsGroupStructure} from "~/app/ui/components/Settings
 import ModalButtonRow from "~/app/ui/components/ModalPanel/ModalButtonRow";
 import SoundVolumes, {resetVolumes} from "~/app/ui/components/SettingsModalPanel/SoundVolumes";
 import HelpSetting from "~/app/ui/components/SettingsModalPanel/HelpSetting";
+import RideHelpSetting from "~/app/ui/components/SettingsModalPanel/RideHelpSetting";
+import {setRideHelpChoice} from "~/app/rideHelpChoice";
 import {setHelp} from "~/app/helpChoice";
 import FireSetting from "~/app/ui/components/SettingsModalPanel/FireSetting";
 import TurnSetting from "~/app/ui/components/SettingsModalPanel/TurnSetting";
@@ -94,6 +96,7 @@ const SettingsModalPanel: React.FC<{
 						})
 					}
 					<HelpSetting key={`help${volumeResets}`}/>
+					<RideHelpSetting key={`ride${volumeResets}`}/>
 					<TurnSetting/>
 					{sideways.fullscreenRefused && <p style={{margin: 0, fontSize: 12, lineHeight: 1.8}}>
 						加入主畫面就沒有網址列
@@ -133,6 +136,7 @@ const SettingsModalPanel: React.FC<{
 							resetRadioVolume();
 							setFireOnly(false);
 							setHelp(null);
+							setRideHelpChoice(null);
 							setVolumeResets(volumeResets + 1);
 						}
 					]}

@@ -98,7 +98,7 @@ describe('the trails (tools/scenery/greens.py)', () => {
 
 	test('the files are those the plants were looked for in, and the count of what goes is right', () => {
 		for (const [name, trail] of Object.entries(trails)) {
-			for (const level of ['far', 'near'] as const) {
+			for (const level of (['far', 'near'] as const).filter(one => trail[one])) {
 				const glb = read(`${name}_${level}.glb`);
 				const cleared = leaveOutGreens(glb, trail[level]);
 
@@ -112,7 +112,7 @@ describe('the trails (tools/scenery/greens.py)', () => {
 	});
 
 	test('a file made anew is drawn whole', () => {
-		expect(leaveOutGreens(read('south_far.glb'), {of: 1, gone: [0, 1]})).toBeNull();
+		expect(leaveOutGreens(read('south_far.glb'), {part: 1, of: 1, gone: [0, 1]})).toBeNull();
 	});
 
 	test('every plant of theirs has a model', () => {

@@ -50,18 +50,19 @@ const Rules = config.scenery.plants as unknown as IslandPlantRules;
 
 /** What tools/scenery/greens.py found in the models of the trails: triangles to leave out, and the plants to stand there */
 export interface Trail {
-	far: Gone;
-	near: Gone;
+	far?: Gone;
+	near?: Gone;
 	props: Record<string, number[][]>;
 }
 
-/** Of a part with so many triangles: from which one on how many are not drawn, and so on */
+/** Of the part with this number among those of `LeafPart`, which has so many triangles: from which one on how many are not drawn, and so on */
 interface Gone {
+	part: number;
 	of: number;
 	gone: number[];
 }
 
-/** The material in those models which is seen from both sides; its second part holds the leaves and trunks */
+/** The material in those models which the plants have */
 const LeafPart = 'flat_plain';
 
 /** So that no root looks out on uneven ground. Meters */
@@ -163,8 +164,8 @@ export class PlantSquares {
 }
 
 /** The model of an area without the plain shapes of its plants. Null where the file is not the one they were looked for in */
-export function leaveOutGreens(glb: GLBGeometry, {of, gone}: Gone): GLBGeometry | null {
-	const part = glb.parts.filter(({name}) => name === LeafPart)[1];
+export function leaveOutGreens(glb: GLBGeometry, {part: number, of, gone}: Gone): GLBGeometry | null {
+	const part = glb.parts.filter(({name}) => name === LeafPart)[number];
 
 	if (part?.count !== of * 3) {
 		return null;
@@ -295,7 +296,7 @@ export default function createIslandPlants(context: ThreeContext): IslandPlants 
 	return {
 		async clear(name, level, glb): Promise<GLBGeometry> {
 			const trail = (await loadTrails())[name];
-			const cleared = trail ? leaveOutGreens(glb, trail[level]) : glb;
+			const cleared = trail?.[level] ? leaveOutGreens(glb, trail[level]) : glb;
 
 			if (!cleared) {
 				console.error(`${name}_${level}.glb is not the file its plants were looked for in: run tools/scenery/greens.py`);

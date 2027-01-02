@@ -91,6 +91,7 @@
 			"townBamboo": {"height": 4.15, "as": {"forest/bamboo_clump": 1}, "apart": 2.5},
 			"townFern": {"height": 0.5, "as": {"forest/fern_clump": 1}, "low": true},
 			"trailTree": {"height": 1, "as": {"forest/cryptomeria_b": 1, "forest/tree_slim_a": 0.7, "forest/tree_slim_b": 0.7}},
+			"trailCrown": {"height": 1, "as": {"forest/tree_round_b": 1}},
 			"trailBush": {"height": 0.62, "as": {"forest/shrub_wild": 1}, "low": true},
 			"trailTuft": {"height": 0.35, "as": {"forest/fern_clump": 1, "forest/weed_flower": 0.7}, "low": true},
 			"townBanyan": {"height": 14.9, "as": {"forest/tree_round_b": 1}, "without": "^body_[234]$"}}},

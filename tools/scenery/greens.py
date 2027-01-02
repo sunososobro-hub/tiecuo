@@ -3,8 +3,8 @@
     python3 tools/scenery/greens.py        (needs numpy; run it again after convert.py made one of these areas anew)
 
 Writes src/resources/reserved/plants/trails.json. For each area:
-  far, near   what the game leaves out of <area>_far.glb and <area>_near.glb: of the second part called `flat_plain` (what is seen from
-              both sides: leaves, trunks, cloth) the triangles [from, how many, from, how many ...]. `of` is how many it has: another number
+  far, near   what the game leaves out of <area>_far.glb and <area>_near.glb: of the part called `flat_plain` with this number (`part`; the
+              second is what is seen from both sides: leaves, trunks, cloth) the triangles [from, how many, from, how many ...]. `of` is how many it has: another number
               and the file is not the one this was made from
   props       x, y, z, turn, height of each plant, by the names `scenery.plants` of config.json knows
 """
@@ -12,6 +12,8 @@ import json, os, sys
 import numpy as np
 
 AREAS = ['south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'top', 'descent']
+# areas with a few trees among everything else, in the first part. `keep`: the trunk and the hanging roots stay, a crown is put over them
+TOWNS = {'street': {'keep': [10, 107, 18, 120]}, 'summit': {}, 'harbor': {}}
 TOWN = os.path.join(os.path.dirname(__file__), '../../src/resources/reserved/town')
 OUT = os.path.join(os.path.dirname(__file__), '../../src/resources/reserved/plants/trails.json')
 TYPES = {5120: ('i1', 127), 5121: ('u1', 255), 5122: ('<i2', 32767), 5123: ('<u2', 65535), 5125: ('<u4', 1), 5126: ('<f4', 1)}
@@ -118,8 +120,39 @@ def place(x, y, z, height):
     return [round(float(x), 2), round(float(y), 2), round(float(z), 2), turn(x, z), round(float(height), 2)]
 
 
+def find_town_trees(area, keep=None):
+    """Trunks with something green on top, and greens as high as a tree, whose trunk was cut off with the edge of the area"""
+    _, corners, triangles, colors = [p for p in read_parts(os.path.join(TOWN, f'{area}_far.glb')) if p[0] == 'flat_plain'][0]
+    pieces = split(corners, triangles, colors)
+    props = {'trailTree': [], 'trailCrown': []}
+    gone = []
+    if keep:
+        x0, z0, x1, z1 = keep
+        inside = [p for p in pieces if p['low'][0] > x0 and p['high'][0] < x1 and p['low'][2] > z0 and p['high'][2] < z1 and p['low'][1] > 11]
+        gone = [p for p in inside if p['green']]
+        trunks = [p for p in pieces if p['brown'] and len(p['own']) == 24 and x0 < p['low'][0] < x1 and z0 < p['low'][2] < z1 and p['high'][1] - p['low'][1] > 5]
+        x, y, z = np.mean([foot(t) for t in trunks], axis=0)
+        props['trailCrown'].append(place(x, y, z, max(p['high'][1] for p in gone) - y))
+    else:
+        greens = [p for p in pieces if p['green'] and len(p['own']) <= 20 and p['high'][1] - p['low'][1] > 2]
+        for trunk in [p for p in pieces if p['brown'] and len(p['own']) in (16, 28) and p['high'][1] - p['low'][1] > 3]:
+            x, y, z = foot(trunk, True)
+            crown = [g for g in greens if g['low'][0] - 0.3 < x < g['high'][0] + 0.3 and g['low'][2] - 0.3 < z < g['high'][2] + 0.3 and g['low'][1] - 1 < y < g['high'][1] + 2.5]
+            if crown:
+                x, y, z = foot(trunk)
+                props['trailCrown' if len(crown[0]['own']) == 20 else 'trailTree'].append(place(x, y, z, max(g['high'][1] for g in crown) - y))
+                gone += [trunk, *crown]
+        done = {id(p) for p in gone}
+        for g in [g for g in greens if id(g) not in done and g['high'][1] - g['low'][1] > 6]:
+            x, _, z = (g['low'] + g['high']) / 2
+            props['trailTree'].append(place(x, g['low'][1], z, g['high'][1] - g['low'][1]))
+            gone.append(g)
+    print(area, props)
+    return {'props': props, 'far': {'part': 0, 'of': len(triangles), 'gone': runs(gone)}}
+
+
 def main():
-    found = {}
+    found = {area: find_town_trees(area, **options) for area, options in TOWNS.items()}
     for area in AREAS:
         out = {'props': {'trailTree': [], 'trailBush': [], 'trailTuft': []}}
         for level in ['far', 'near']:
@@ -157,7 +190,7 @@ def main():
                         wide = max(high[0] - low[0], high[2] - low[2])
                         if wide >= LEAST:
                             out['props']['trailTuft'].append(place(x, low[1], z, wide))
-            out[level] = {'of': len(triangles), 'gone': runs(gone)}
+            out[level] = {'part': 1, 'of': len(triangles), 'gone': runs(gone)}
         found[area] = out
         heights = [p[4] for p in out['props']['trailTree']]
         print(area, {k: len(v) for k, v in out['props'].items()}, f'trees {min(heights)} to {max(heights)} m', {k: f"{sum(out[k]['gone'][1::2])} of {out[k]['of']} triangles" for k in ('far', 'near')})

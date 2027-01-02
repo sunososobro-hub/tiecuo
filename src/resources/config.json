@@ -102,7 +102,9 @@
 		}
 	},
 	"photo": {"fov": [28, 82], "mark": "tin.jovenven.com", "file": "taiwan-photo.png",
-		"selfie": {"fov": 55, "distance": [1.2, 4.5, 2.4], "height": 1.35, "look": 1.0, "clear": 0.4, "figure": 0.24, "bright": [0.7, 1.4], "size": [0.4, 2.2]}
+		"selfie": {"fov": 55, "distance": [1.2, 4.5, 2.4], "height": 1.35, "look": 1.0, "clear": 0.4, "figure": 0.24, "bright": [0.7, 1.4], "size": [0.4, 2.2],
+			"camera": [1280, 960], "calm": 1, "edge": {"trim": 4, "low": 0.4, "high": 0.8, "feather": [1, 1, 1], "inset": [2, 1, 1], "smear": 8},
+			"still": {"size": 448, "timeout": 5000, "memory": 4}}
 	},
 	"train": {
 		"on": false,

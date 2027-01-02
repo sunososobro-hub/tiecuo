@@ -81,7 +81,7 @@ test('nothing is asked or fetched before the press, and the first time it is sai
 
 	panel.onYes();
 	await settle();
-	expect(asked).toEqual([{audio: false, video: {facingMode: 'user', width: {ideal: 640}}}]);
+	expect(asked).toEqual([{audio: false, video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 960}}}]);
 	expect([selfie.isOn, live()]).toEqual([true, 1]);
 	// only the files of one fixed version
 	expect(fetched.length).toBeGreaterThan(0);
@@ -129,16 +129,23 @@ test('no camera: said in words, and the scenery can still be taken', async () =>
 	selfie.stop();
 });
 
+const Fetches: Record<string, string> = {
+	'cutout.js': 'fetch(root+name,{integrity:hashes[name],credentials:\'omit\',referrerPolicy:\'no-referrer\'}',
+	'portrait.js': 'fetch(root+path,{integrity:hash,credentials:\'omit\',referrerPolicy:\'no-referrer\',signal}'
+};
+
 test('no line of photo mode sends anything, and the report takes the canvas of the game alone', () => {
 	const files = ['PhotoMode.ts', 'PhotoScreen.ts', 'Selfie.ts', 'SelfiePanel.ts'].map(file => `src/app/photo/${file}`)
-		.concat(['frontcam', 'cutout', 'photo', 'phoneturn'].map(part => `partmoor/selfie/${part}.js`));
+		.concat(['frontcam', 'cutout', 'portrait', 'photo', 'phoneturn'].map(part => `partmoor/selfie/${part}.js`));
 
 	for (const file of files) {
 		const code = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
 		const found = code.match(/sendBeacon|XMLHttpRequest|WebSocket|RTCPeerConnection|MediaRecorder|indexedDB|localStorage|createReport|\bfetch\([^)]*/g) ?? [];
 
 		// the files of the model come, nothing goes: no method, no body
-		expect([file, found]).toEqual([file, file.endsWith('cutout.js') ? ['fetch(root+name,{integrity:hashes[name],credentials:\'omit\',referrerPolicy:\'no-referrer\'}'] : []]);
+		const [name] = Object.keys(Fetches).filter(part => file.endsWith(part));
+
+		expect([file, found]).toEqual([file, name ? [Fetches[name]] : []]);
 	}
 
 	expect(fs.readFileSync('src/app/screenshot.ts', 'utf8').match(/getElementById\('\w+'\)/g)).toEqual(['getElementById(\'canvas\')', 'getElementById(\'canvas\')']);

@@ -23,6 +23,13 @@ const Title = readTitle();
 const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 	? content.toString().replace(/__GAME_NAME__/g, () => Title.name) : content;
 
+// the modules of /street/, each still a file of its own, without their comments and long names (#1194)
+const shrinkStreet = async (content, from) => {
+	const text = withTitle(content, from);
+
+	return /\.js$/.test(from) ? (await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {module: true})).code : text;
+};
+
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
@@ -66,7 +73,7 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\// // browser modules, copied as they are
+				exclude: /^street\// // browser modules: `shrinkStreet`
 			})
 		]
 	},
@@ -107,7 +114,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: shrinkStreet},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},

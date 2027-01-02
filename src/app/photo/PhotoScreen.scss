@@ -123,17 +123,26 @@
 	width: 96px;
 }
 
+// at the top: the face is lower down, and has to be seen while it is made lighter
 .tools {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
 	gap: 8px;
+
+	.plain {
+		padding: 8px 12px;
+	}
 }
 
 .sliders {
+	position: absolute;
+	top: calc(70px + env(safe-area-inset-top));
+	left: calc(12px + env(safe-area-inset-left));
 	display: flex;
 	flex-direction: column;
-	width: min(100%, 340px);
+	width: min(100% - 24px, 340px);
 	padding: 4px 14px 8px;
 	box-sizing: border-box;
 	border-radius: 14px;
@@ -261,17 +270,7 @@
 		display: none;
 	}
 
-	.tools {
-		position: absolute;
-		left: calc(12px + env(safe-area-inset-left));
-		bottom: calc(8px + env(safe-area-inset-bottom));
-		flex-direction: column;
-	}
-
 	.sliders {
-		position: absolute;
-		left: calc(120px + env(safe-area-inset-left));
-		bottom: calc(60px + env(safe-area-inset-bottom));
 		width: 300px;
 	}
 
@@ -285,7 +284,7 @@
 	.said {
 		position: absolute;
 		left: 50%;
-		top: calc(12px + env(safe-area-inset-top));
+		bottom: calc(60px + env(safe-area-inset-bottom));
 		transform: translateX(-50%);
 	}
 

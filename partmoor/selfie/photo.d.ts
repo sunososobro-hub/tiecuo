@@ -13,7 +13,7 @@ export interface Figure {
 export function createFigure(options?: Record<string, number | boolean>): Figure;
 export type PhotoLayer = (g: CanvasRenderingContext2D, w: number, h: number) => void;
 export function composePhoto(source: HTMLCanvasElement, options?: {
-	layers?: PhotoLayer[]; lines?: string[]; size?: number; least?: number; color?: string; font?: string;
+	layers?: PhotoLayer[]; lines?: string[]; size?: number; least?: number; color?: string; font?: string; shadow?: string; blur?: number;
 }): HTMLCanvasElement | null;
 export function isBlank(canvas: HTMLCanvasElement, by?: number): boolean;
 export function photoFile(canvas: HTMLCanvasElement, name?: string, type?: string, quality?: number): Promise<File>;

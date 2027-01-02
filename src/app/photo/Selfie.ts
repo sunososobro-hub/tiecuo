@@ -223,7 +223,8 @@ export default class Selfie {
 		if (now - this.tonedAt > ToneEvery) {
 			this.tonedAt = now;
 			onNextFrame(canvas => {
-				this.tone = sceneTone(canvas);
+				// never lighter than the camera saw: what is white already would lose its shape
+				this.tone = sceneTone(canvas, {most: 1});
 				this.applyLook();
 			});
 		}

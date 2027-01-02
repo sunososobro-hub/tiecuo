@@ -244,7 +244,7 @@ export default class PhotoMode implements Lens {
 				return;
 			}
 
-			const picture = composePhoto(canvas, {layers: this.selfie.layers, lines: [this.place, `${PhotoConfig.mark}　${Credit}`]});
+			const picture = composePhoto(canvas, {layers: this.selfie.layers, lines: [this.place, `${PhotoConfig.mark}　${Credit}`], shadow: '#000', blur: 7});
 
 			this.isShooting = false;
 			photoFrame.isSharp = false;

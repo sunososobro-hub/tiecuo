@@ -28,6 +28,10 @@ export interface Stretch extends Lane {
 	clear: [number, number];
 	/** What is ahead and behind, the nearest first, for the axles of long vehicles */
 	route: {ahead: Stretch[]; behind: Stretch[]};
+	/** It goes on in the next tile: at its start, at its end */
+	isCut: [boolean, boolean];
+	/** Nobody sees what comes and goes there */
+	isEndHidden: boolean;
 	/** Map units: what it lies within */
 	box: Box;
 	isActive: boolean;
@@ -218,7 +222,7 @@ export default class HighwayTraffic {
 	private loaded: string = '';
 	private all: Stretch[] = [];
 	private active: Stretch[] = [];
-	private sight: {x: number; z: number; reach: number} = {x: 0, z: 0, reach: 0};
+	private sight: {x: number; z: number; reach: number; isSeen: (x: number, z: number) => boolean} = {x: 0, z: 0, reach: 0, isSeen: () => true};
 	/** What one sees, with its vehicles */
 	public near: Stretch[] = [];
 	private readonly speeds: WeakMap<Vehicle, number> = new WeakMap();
@@ -233,12 +237,14 @@ export default class HighwayTraffic {
 	 * @param tiles those the place is near to, `HighwayMargin` beyond `reach` too
 	 * @param reach of what is seen, map units
 	 * @param isStopped for good: nobody drives in any more
+	 * @param isSeen is the place in the picture. Tiles are only loaded where the camera looks: behind its back roads end at their border
 	 * @param isThere can something stand there: is the deck of the bridge here, or the ground. Asked for places in sight only
 	 */
 	public look(
-		tiles: readonly HighwayTile[], x: number, z: number, reach: number, scale: number, isStopped: boolean, isThere: (lane: Lane, at: Placed) => boolean
+		tiles: readonly HighwayTile[], x: number, z: number, reach: number, scale: number, isStopped: boolean,
+		isThere: (lane: Lane, at: Placed) => boolean, isSeen: (x: number, z: number) => boolean = (): boolean => true
 	): void {
-		this.sight = {x, z, reach: reach + OutOfSight * scale};
+		this.sight = {x, z, reach: reach + OutOfSight * scale, isSeen};
 		this.setTiles(tiles, scale);
 
 		const wide = reach + HighwayMargin * scale;
@@ -264,6 +270,8 @@ export default class HighwayTraffic {
 			}
 		}
 
+		this.lookAtEnds();
+
 		for (const stretch of this.active) {
 			this.fill(stretch, scale);
 
@@ -275,6 +283,17 @@ export default class HighwayTraffic {
 
 	private isHidden({x, z}: {x: number; z: number}): boolean {
 		return Math.hypot(x - this.sight.x, z - this.sight.z) > this.sight.reach;
+	}
+
+	/** The camera turns: once in every frame */
+	private lookAtEnds(): void {
+		for (const stretch of this.active) {
+			if (!stretch.next?.isActive) {
+				const [x, z] = stretch.road.points[stretch.road.points.length - 1];
+
+				stretch.isEndHidden = this.isHidden({x, z}) || !stretch.next && stretch.isCut[1] && !this.sight.isSeen(x, z);
+			}
+		}
 	}
 
 	/** One of the places in sight will do: at its ends the deck may be that of the next piece */
@@ -413,9 +432,7 @@ export default class HighwayTraffic {
 			last = last.next;
 		}
 
-		const [x, z] = last.road.points[last.road.points.length - 1];
-
-		return last.next !== stretch && !this.isHidden({x, z});
+		return last.next !== stretch && !last.isEndHidden;
 	}
 
 	/** Where a road comes out of what is not seen, somebody drives in as soon as there is room */
@@ -433,7 +450,12 @@ export default class HighwayTraffic {
 		const start = stretch.clear[0] + one.length / 2;
 		// as far behind the first as it would be had it come in just then, or at the start
 		const room = Math.min(stretch.clear[1] - one.length / 2, first.s - Math.max(stretch.gap, (first.length + one.length) / 2 + StopGap));
-		const s = [...first.s < Infinity ? [room] : [], start].find(where => where >= start && where <= room && this.isHidden(at(stretch, where, scale)));
+		const isFree = (where: number): boolean => {
+			const place = at(stretch, where, scale);
+
+			return this.isHidden(place) || !stretch.before && stretch.isCut[0] && !this.sight.isSeen(place.x, place.z);
+		};
+		const s = [...first.s < Infinity ? [room] : [], start].find(where => where >= start && where <= room && isFree(where));
 
 		if (s !== undefined) {
 			const vehicle = {...one, s, aside: stretch.aside, route: stretch.route};
@@ -446,6 +468,8 @@ export default class HighwayTraffic {
 
 	/** Drives everything around. `getLevel` of a road: what is in the way there besides this traffic */
 	public drive(seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level): void {
+		this.lookAtEnds();
+
 		const obstacles = this.findObstacles(seconds, scale, isOnFoot, getLevel);
 		const all = this.active.flatMap(stretch => stretch.vehicles
 			.sort((a, b) => b.s - a.s).map((vehicle, i): [Stretch, Vehicle, Vehicle | null] => [stretch, vehicle, stretch.vehicles[i - 1] ?? null]));
@@ -606,9 +630,7 @@ export default class HighwayTraffic {
 
 			if (!on.next?.isActive) {
 				// it leads nowhere, or to what has not come yet. Who is out of sight drives on and is gone
-				const [x, z] = on.road.points[on.road.points.length - 1];
-
-				if (!this.isHidden({x, z})) {
+				if (!on.isEndHidden) {
 					stopFor(start - (on.length - on.clear[1]) - half);
 				}
 
@@ -662,6 +684,10 @@ function getStart(stretch: Stretch, other: Stretch): number {
 }
 
 function createStretches(roads: readonly RoadLine[], {x, z, size}: HighwayTile, scale: number): Stretch[] {
+	const isOnBorder = ([px, pz]: [number, number]): boolean => (
+		[px - x, x + size - px, pz - z, z + size - pz].some(off => Math.abs(off) < 0.05)
+	);
+
 	return roads.filter(({highway}) => highway).flatMap(road => {
 		const ways = road.oneway ? [road.points] : [road.points, [...road.points].reverse()];
 
@@ -671,7 +697,7 @@ function createStretches(roads: readonly RoadLine[], {x, z, size}: HighwayTile, 
 			return {
 				road: {...road, points, oneway: true}, length, vehicles: [], aside: getAside(road.half * 2 / scale, road.oneway),
 				next: null, before: null, clear: [0, length], route: {ahead: [], behind: []},
-				box: getBox(points),
+				isCut: [isOnBorder(points[0]), isOnBorder(points[points.length - 1])], isEndHidden: false, box: getBox(points),
 				isActive: false, isFilled: false, isOpen: true, gap: 0
 			};
 		});

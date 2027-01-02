@@ -11,7 +11,9 @@ import loadRiders, {loadMotorcyclists, MotorcyclistCount, MotorcyclistModels, Ri
 import getStance from "../world/street/stance";
 import ModelLibrary from "../world/ModelLibrary";
 import {isPhone} from "../three/engineChoice";
+import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
+import Vec3 from "~/lib/math/Vec3";
 import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
@@ -37,6 +39,11 @@ const MaxDeltaTime = 0.1;
 const RiderNearDistance = 35;
 /** 估：藏起來的車要離別台這麼遠才再出現，公尺 */
 const ShowAgain = 0.5;
+
+/** So much around a place is in the picture when it is: a coach and its shadow, metres */
+const SeenRoom = 20;
+/** 估：metres over the land, higher than any viaduct */
+const HighestRoad = 100;
 
 /** A car as it stands on the road */
 export interface CarView {
@@ -144,6 +151,17 @@ export default class StreetSystem extends System {
 	public getRoadHeight({road: {isBridge}}: Lane, {x, z, heading}: Placed): number | null {
 		return isBridge ? this.systemManager.getSystem(ControlsSystem).collision?.getRoadDeck(x, z, heading) ?? null :
 			this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+	}
+
+	/** Does the camera look at this place, or at what is up on a bridge there */
+	private isInPicture(x: number, z: number, scale: number): boolean {
+		const {camera} = this.systemManager.getSystem(SceneSystem).objects;
+		const land = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) ?? 0;
+		const room = SeenRoom * scale;
+
+		return camera.isFrustumIntersectsBoundingBox(new AABB3D(
+			new Vec3(x - room, land - room, z - room), new Vec3(x + room, land + HighestRoad * scale, z + room)
+		));
 	}
 
 	private addObject(name: string, model: ModelSourceBuffers): GenericInstancedObject {
@@ -290,7 +308,9 @@ export default class StreetSystem extends System {
 		});
 
 		if (this.isTuned) {
-			this.highways.look(highways, x, z, reach, scale, isStopped, (lane, at) => this.getRoadHeight(lane, at) !== null);
+			this.highways.look(
+				highways, x, z, reach, scale, isStopped, (lane, at) => this.getRoadHeight(lane, at) !== null, (px, pz) => this.isInPicture(px, pz, scale)
+			);
 			this.laneTraffic ??= new LaneTraffic(getMapmoor());
 			this.laneTraffic.look(withLanes, x, z, reach, scale, isStopped, (px, pz) => {
 				const key = `${px} ${pz}`;

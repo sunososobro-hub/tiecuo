@@ -240,6 +240,34 @@ test('they stop before a bridge whose deck is not here yet', () => {
 	expect(traffic.near.find(({vehicles}) => vehicles.includes(vehicle)).road.isBridge).toBe(true);
 });
 
+test('behind the camera, where no tiles are loaded, they drive off and come in at the border', () => {
+	// two ways, and only the tile to the east: who looks there sees no jam grow into the picture, nor the road run empty
+	const count = (isSeen: (x: number) => boolean): {standing: number; all: number} => {
+		const here = {getRoads: () => [main([[3000, 0], [-3000, 0]]), main([[-3000, 20], [3000, 20]])], x: -20, z: -4000, size: 8000};
+		const traffic = new HighwayTraffic(createRandom());
+
+		for (let i = 0; i < 60 / Step; i++) {
+			if (i % 20 === 0) {
+				traffic.look([here], 0, 0, 180, 1, false, () => true, isSeen);
+			}
+
+			traffic.drive(Step, 1, true, nobody);
+		}
+
+		const get = (): Vehicle[] => traffic.near.flatMap(stretch => stretch.vehicles.filter(vehicle => placeCar(stretch, vehicle, 1, false).x < 180));
+		const before = new Map(get().map(vehicle => [vehicle, vehicle.s]));
+
+		traffic.drive(Step, 1, true, nobody);
+
+		return {all: before.size, standing: get().filter(vehicle => vehicle.s - before.get(vehicle) < 0.1).length};
+	};
+	const [seen, unseen] = [count(() => true), count(x => x > 0)];
+
+	expect(seen.standing).toBeGreaterThan(10);
+	expect(unseen.standing).toBe(0);
+	expect(unseen.all).toBeGreaterThan(5);
+});
+
 test('a ramp that ends before one\'s eyes does not fill up', () => {
 	const count = (end: number): number => {
 		const road = tile([main([[-1000, 0], [end, 0]], {highway: 'ramp', half: 2})]);

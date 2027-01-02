@@ -5,11 +5,7 @@ import {StreetPower} from "~/app/three/streetLights";
 import '../../../partmoor/smooth/warmup.js';
 import '../../../partmoor/smooth/sendless.js';
 import '../../../partmoor/smooth/keepshaders.js';
-<<<<<<< Updated upstream
-=======
-import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import {skipDarkLights} from '../../../partmoor/darklights/darklights.js';
->>>>>>> Stashed changes
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import letGo from "~/app/three/letGo";

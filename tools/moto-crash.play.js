@@ -12,7 +12,7 @@ for (const [n, [lat, lon]] of places.entries()) {
 	// the first way off the road that ends in a crash, tried without drawing
 	const ready = await p.evaluate(async ([lat, lon, speed]) => {
 		const {ride, controls, street} = window.gameSystems, nav = controls.freeNavigator, R = 20037508.342789244, scale = nav.ride?.scale ?? ride.scale, owned = ride.owned.at(-1);
-		if (nav.thrown) nav.standUp(); if (!nav.isThirdPerson) nav.toggleThirdPerson();
+		if (nav.thrown) nav.standUp(); if (!nav.ride) ride.getIn(owned); if (!nav.isThirdPerson) nav.toggleThirdPerson();
 		const at = [Math.log(Math.tan((90 + lat) * Math.PI / 360)) / Math.PI * R, lon / 180 * R]; const all = [];
 		for (const {road: {points}} of street.nearLanes) for (let i = 1; i < points.length; i++) { const [a, b] = [points[i - 1], points[i]], away = Math.hypot(a[0] - at[0], a[1] - at[1]); if (away < 150 * scale) all.push({away, a, h: Math.atan2(b[0] - a[0], b[1] - a[1])}); }
 		for (const {a, h: along} of all.sort((a, b) => a.away - b.away)) for (const off of [0.5, -0.5, 0.7, -0.7, 0.9, -0.9]) {

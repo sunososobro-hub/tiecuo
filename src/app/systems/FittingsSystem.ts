@@ -5,6 +5,7 @@ import Tile from "../objects/Tile";
 import StretchedInstancedObject from "../objects/StretchedInstancedObject";
 import isInDoorway from "../world/fittings/isInDoorway";
 import isOnCutWall from "../world/fittings/isOnCutWall";
+import isBehindHouse, {HouseBox, isNearHouse, readHouseBoxes} from "../world/fittings/isBehindHouse";
 import type {Vertex} from "../world/interiors/openBuilding";
 import getFittingRules, {FittingSettings} from "../world/fittings/fittingRules";
 import loadFitting, {getShadowBounds, hasShadow, isFine} from "../world/fittings/fittingModels";
@@ -29,6 +30,7 @@ export default class FittingsSystem extends System {
 	/** Empty while loading, or when it could not be loaded: then the painted window is all there is */
 	private readonly objects: Map<FittingKind, StretchedInstancedObject> = new Map();
 	private shadows: StretchedInstancedObject = null;
+	private readonly houses: WeakMap<Tile, HouseBox[]> = new WeakMap();
 	/** By what is left of a building: does the wall behind a thing still stand */
 	private readonly onCutWalls: WeakMap<Vertex[], Map<number, boolean>> = new WeakMap();
 	private chosen: {x: number; y: number; z: number; time: number; collected: number; key: string} =
@@ -83,7 +85,21 @@ export default class FittingsSystem extends System {
 		return known.get(index);
 	}
 
-	private collect(tile: Tile, places: Map<FittingKind, number[]>, originX: number, originZ: number): void {
+	/** The townhouses of all tiles so near that something may hang behind their walls */
+	private getHouses(): HouseBox[] {
+		const {x, z} = this.chosen;
+
+		return [...this.systemManager.getSystem(TileSystem).tiles.values()].flatMap(tile => {
+			// Those of the map do not move: read once, also when a shop takes one away and it is drawn in another way
+			if (!this.houses.has(tile) && tile.instanceBuffers.size) {
+				this.houses.set(tile, readHouseBoxes(tile));
+			}
+
+			return (this.houses.get(tile) ?? []).filter(house => isNearHouse(house, x, z, this.rules.far * 1.3));
+		});
+	}
+
+	private collect(tile: Tile, houses: HouseBox[], places: Map<FittingKind, number[]>, originX: number, originZ: number): void {
 		const {fittings: {places: all, buildings}, position} = tile;
 		const {x: cameraX, y: cameraY, z: cameraZ} = this.chosen;
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
@@ -119,6 +135,11 @@ export default class FittingsSystem extends System {
 
 			// Its ground floor is a shop now with a front of its own: only what still has a wall behind it
 			if (left && !this.isLeft(left, i, () => isOnCutWall({kind, x, y, z, rotation: all[i + 4], wider, higher: all[i + 6]}, left, scale))) {
+				continue;
+			}
+
+			// A house on the edge of two tiles may be a townhouse in the one and a plain block in the other
+			if (isBehindHouse({kind, x: position.x + x, y, z: position.z + z, rotation: all[i + 4], wider}, houses, scale)) {
 				continue;
 			}
 
@@ -164,7 +185,9 @@ export default class FittingsSystem extends System {
 		const places: Map<FittingKind, number[]> = new Map();
 		const shadows: number[] = [];
 
-		tiles.forEach(tile => this.collect(tile, places, originX, originZ));
+		const houses = this.getHouses();
+
+		tiles.forEach(tile => this.collect(tile, houses, places, originX, originZ));
 
 		for (const kind of FittingKinds) {
 			const list = places.get(kind) ?? [];

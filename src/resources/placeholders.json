@@ -191,6 +191,9 @@
 "concreteDiffuse": "data:image/webp;base64,UklGRioAAABXRUJQVlA4IB4AAABwAQCdASoQABAAAkA4JZwCdAF1AAD+yTq8EX2ZMAA=",
 "concreteNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAIHgAD+zoL/z0z/7l/+tvk70l0uLQAA",
 "concreteMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAADQAQCdASoQABAAAkA4JaACdLoB+AADsAD+8dyP/CrcMQzVf/fQD3oB70A/wQAA",
+"quayConcreteDiffuse": "data:image/webp;base64,UklGRiYAAABXRUJQVlA4IBoAAAAwAQCdASoQABAAAkA4JaQAA3AA/ttOl4EAAA==",
+"quayConcreteNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/6En/7l/+tvk70l0uLQAA",
+"quayConcreteMask": "data:image/webp;base64,UklGRjoAAABXRUJQVlA4IC4AAACwAQCdASoQABAAAkA4JaACdLoABDAAAP7zLD/7FnLYF4//vGf/3Gf/3Gf+7gAA",
 "weedySoilDiffuse": "data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAACwAQCdASoQABAAAkA4JYzuF7YJUARgAP7vXY2yW/LfhD+jxJOJHFOWh4CxpNGye5qh7gpJpZQHTcXypYr4jFhus62WiNgAAAA=",
 "weedySoilNormal": "data:image/webp;base64,UklGRjQAAABXRUJQVlA4ICgAAABwAQCdASoQABAAAkA4JaACdAFAAAD+2O7/56Z/9y//W3sZjCaSOwAA",
 "weedsDiffuse": "data:image/webp;base64,UklGRi4AAABXRUJQVlA4ICIAAABQAQCdASoQABAAAkA4JYgABAAAAP7vUoIV/9feUOxMXhAA"

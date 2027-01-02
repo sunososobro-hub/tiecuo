@@ -10,6 +10,7 @@ import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import getStairRules from "~/app/world/stairRules";
+import hasKerbPaint from "~/app/world/kerbPaint";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
 import getBarrierRoomRules from "~/app/world/barrierRoomRules";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
@@ -172,6 +173,7 @@ export default class TileLoadingSystem extends System {
 			stairs: getStairRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
+			kerbPaint: hasKerbPaint(location.search),
 			fittings: getFittingRules(location.search),
 			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)

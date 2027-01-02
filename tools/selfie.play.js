@@ -4,7 +4,7 @@ const name = process.env.PHOTO_NAME || 'selfie';
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'BAD ', what); if (!ok) process.exitCode = 1; };
 const press = label => p.evaluate(l => document.querySelector(`button[aria-label="${l}"]`).click(), label);
 // one version each: the quick cut, and for the photo what runs the careful one and the model of it
-const Files = ['@mediapipe/selfie_segmentation@0.1.1675465747/', 'onnxruntime-web@1.22.0/dist/', '@newbiecheng/no996-models-vision@0.2.0/models/'].map(f => `https://cdn.jsdelivr.net/npm/${f}`);
+const Files = ['npm/@mediapipe/selfie_segmentation@0.1.1675465747/', 'gh/sunososobro-hub/partmoor@c77c42869ab731ed39ffdc4783cd83f4885dc870/dist/portrait.js', 'npm/onnxruntime-web@1.22.0/dist/', 'npm/@newbiecheng/no996-models-vision@0.2.0/models/'].map(f => `https://cdn.jsdelivr.net/${f}`);
 const sent = [];
 p.on('request', r => { if (r.method() !== 'GET' || Files.some(f => r.url().startsWith(f))) sent.push([r.method(), r.url(), (r.postData() ?? '').length]); });
 await p.evaluate(() => {

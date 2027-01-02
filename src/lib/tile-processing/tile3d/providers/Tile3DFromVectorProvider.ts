@@ -15,6 +15,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import judgeTile, {isChannel, isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
 import digTrenches, {ChannelBarriers, isCover} from "~/lib/tile-processing/tile3d/trenches";
 import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
+import trimOwnWays from "~/lib/tile-processing/tile3d/trimOwnWays";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -135,12 +136,19 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(vectorTile, x, y, zoom);
 
+		if (this.params.hooks?.ownDecks?.isPast && this.params.roadBridges?.own?.length) {
+			const at = [this.params.hooks.ownDecks, MathUtils.tile2meters(x, y + 1, zoom), MathUtils.getMercatorScaleFactorForTile(x, y, zoom)] as const;
+
+			vectorTile.polylines = trimOwnWays(vectorTile.polylines, ...at);
+			vectorTile.bridges = trimOwnWays(vectorTile.bridges ?? [], ...at);
+		}
+
 		const map = getMapmoor();
 		const shore = map.getShoreOnTile(vectorTile);
 		// Before anything changes the lines (#686)
 		const mapped = {map: vectorTile, size: 40075016.68 / (1 << zoom), scale: MathUtils.getMercatorScaleFactorForTile(x, y, zoom)};
 		const roadBridges = this.params.roadBridges ?
-			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers}) : null;
+			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers, markMotorways: true}) : null;
 		const footbridges = this.params.footbridges ? map.getFootbridges({...mapped, rules: this.params.footbridges}) : null;
 		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
 		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
@@ -272,6 +280,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const isLowBridge = (line: unknown): boolean => !roadBridges?.isRaised(<VectorPolyline>line) && !footbridges?.isRaised(<VectorPolyline>line);
 		const objects = map.createMapObjects({
 			map: {...vectorTile, polylines: vectorTile.polylines.concat(<VectorPolyline[]>barriers.lines)}, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
+			// Their asphalt is kept better, see `getRoad` (#1443)
+			markMotorways: true,
 			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
 			openBarriers: {isLowBridge},
 			// and before that go aside where they would stand on a road or at its very edge (mapmoor#195). What guards a channel stays at its rim

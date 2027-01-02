@@ -2,6 +2,13 @@ import type ControlsSystemType from "~/app/systems/ControlsSystem";
 import type {GameMode} from "~/lib/game/mode";
 import {beginsInOwnEyes} from "~/lib/game/mode";
 
+jest.mock('~/resources/config.json', () => {
+	const config = jest.requireActual('../../resources/config.json');
+
+	// some take all of it and some its default
+	return {...config, __esModule: true, default: config};
+});
+
 // Through whose eyes a game begins (#1403): the address is read, the menu and the walking are the real ones, on level ground without a map
 jest.mock('~/app/systems/SceneSystem', () => ({__esModule: true, default: class Scene {}}));
 jest.mock('~/app/systems/TerrainSystem', () => ({__esModule: true, default: class Terrain {}}));

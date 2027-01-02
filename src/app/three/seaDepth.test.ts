@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let mockShore: (x: number) => number = null;
 
+jest.mock('three/webgpu', () => jest.requireMock('three/tsl'));
 jest.mock('three/tsl', () => {
 	const get = (value: any): number => typeof value === 'number' ? value : value.value;
 	const wrap = (value: number): any => {
@@ -24,7 +25,6 @@ jest.mock('three/tsl', () => {
 		return node;
 	};
 
-	// the tests have one module for 'three/webgpu' and 'three/tsl'
 	return {
 		DataTexture: class {}, Vector2: class {}, RedFormat: 0, LinearFilter: 0,
 		renderGroup: null, float: wrap, uniform: (value: any): any => wrap(typeof value === 'number' ? value : 0),

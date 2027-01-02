@@ -6,7 +6,9 @@ import {getGameParams} from "~/app/world/worker/gameHooks";
 import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
 import getMapmoor from "~/lib/mapmoor";
 import {finish} from "~/lib/steps";
-import {createLand, getBends, getOwnDecks, getOwnWays, getPlace, isOnLineLandmark, LineLandmarks, moveOntoDeck, readShapes} from "./landmarks";
+import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
+import trimOwnWays, {getKeptId} from "~/lib/tile-processing/tile3d/trimOwnWays";
+import {createLand, getApartWays, getBends, getOwnDecks, getOwnWays, getPlace, isOnLineLandmark, isPastDecks, LineLandmarks, moveOntoDeck, readShapes} from "./landmarks";
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('../../resources/config.json')}));
 
@@ -16,6 +18,7 @@ const index = readJSON('src/resources/landmarks/index.json');
 const rules = readJSON('tools/train/landmarks.json');
 const bridge = LineLandmarks.find(({decks}) => decks);
 const {x: atX, z: atZ, scale} = getPlace(bridge);
+const harbour = LineLandmarks.find(({name}) => name === 'danjiang_bridge');
 const paint = (): null => null;
 const read = (name: string): ReturnType<typeof readShapes> => {
 	const data = zlib.gunzipSync(fs.readFileSync(path.join(Folder, `${name}.bin.gz`)));
@@ -36,7 +39,7 @@ test('the shapes are those of the pinned commit, all of them, and no picture of 
 	expect(index.source.commit).toBe(readJSON('tools/train/train.json').commit);
 	expect(LineLandmarks.map(({name}) => name)).toEqual(rules.landmarks.map(({name}: {name: string}) => name));
 	expect(fs.readdirSync(Folder).sort()).toEqual(['index.json', ...LineLandmarks.map(({name}) => `${name}.bin.gz`)].sort());
-	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002]);
+	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002, 83268]);
 	expect(bridge.decks).toHaveLength(12);
 	expect(bridge.anchors).toHaveLength(8);
 });
@@ -118,9 +121,17 @@ test('one walks up every ramp and over the bridge without a step', () => {
 });
 
 test('the ways of the map that give way are off for both kinds of bridges, and come back with the landmarks turned off', () => {
-	expect(getOwnWays('')).toEqual(bridge.ways);
-	expect(getRoadBridgeRules('').own).toEqual(bridge.ways);
-	expect(getFootbridgeRules('').own).toEqual(bridge.ways);
+	const ways = [...bridge.ways, ...harbour.ways];
+
+	expect(getOwnWays('')).toEqual(ways);
+	expect(new Set(ways).size).toBe(ways.length);
+
+	for (const rules of [getRoadBridgeRules(''), getFootbridgeRules('')]) {
+		expect(rules.own).toEqual(ways);
+		expect(rules.apart).toEqual(harbour.apart);
+	}
+
+	expect(getApartWays('?landmarks=0')).toEqual([]);
 	expect(getRoadBridgeRules('?landmarks=0').own).toEqual([]);
 });
 
@@ -161,7 +172,123 @@ test('nothing of the map is built or grows where a ride of the park stands', () 
 		expect(isTaken(place.x + 40, place.z)).toBe(false);
 	}
 
+	// the tower of a bridge, which the map has as a house of 211 m
+	const {x, z, scale: size} = getPlace(harbour);
+
+	for (const [px, pz] of [[449.2, 395.2], [451.6, 395.7]]) {
+		expect(isTaken(x + px * size, z + pz * size)).toBe(true);
+	}
+
+	expect(isTaken(x + 480 * size, z + 395 * size)).toBe(false);
 	// below a bridge there are trees and houses
 	expect(isOnLineLandmark(atX, atZ)).toBe(false);
 	expect(getGameParams(false).hooks.ownDecks).toBeUndefined();
+});
+
+describe('the bridge over the mouth of the river', () => {
+	const {x: originX, z: originZ, scale: size} = getPlace(harbour);
+	const Flat = 4;
+	const Foot = 260;
+	const ground = (): number => Flat * size;
+	const own = getOwnDecks(harbour, ground, () => ({walkLeft: 0, walkRight: 0, minU: 0, maxU: 1, material: 1}), Foot);
+	const main = harbour.decks.filter(deck => getBends(deck).some(([x]) => x < 0));
+	/** The end over the other bank, where the map goes on */
+	const [[endX, endZ], [beforeX, beforeZ]] = ((): number[][] => {
+		const bends = getBends(main[0]);
+
+		return bends[0][0] < 0 ? bends.slice(0, 2) : bends.slice(-2).reverse();
+	})();
+	const length = Math.hypot(endX - beforeX, endZ - beforeZ);
+	const past = (meters: number): [number, number] => [endX + (endX - beforeX) / length * meters, endZ + (endZ - beforeZ) / length * meters];
+
+	test('eight lanes side by side, for cars, buses, motorcycles and people, from bank to bank', () => {
+		expect(main.map(([, forward, backward]) => forward + backward).sort()).toEqual([0, 0, 1, 1, 1, 1, 2, 2]);
+
+		for (const deck of main) {
+			const xs = getBends(deck).map(([x]) => x);
+
+			expect(Math.max(...xs)).toBeGreaterThan(740);
+			expect(Math.min(...xs)).toBeLessThan(-430);
+		}
+
+		// those without lanes are for people, no car goes by them
+		expect(own.filter(({flags}) => flags === Foot).every(({paint}) => !paint)).toBe(true);
+		expect(own.filter(({flags}) => !flags).every(({paint}) => !!paint)).toBe(true);
+	});
+
+	test('one walks along every deck, over the joints to the ramps, without a step or a gap', () => {
+		const decks = getMapmoor().createDeckIndex({segments: own, scale: size});
+
+		for (const deck of harbour.decks) {
+			const bends = getBends(deck);
+
+			for (let i = 1; i < bends.length; i++) {
+				const [[ax, az, ay], [bx, bz, by]] = [bends[i - 1], bends[i]];
+				const length = Math.hypot(bx - ax, bz - az);
+				const count = Math.ceil(length * 2);
+
+				expect(Math.abs(by - ay) / length).toBeLessThan(0.12);
+
+				for (let k = 0; k <= count; k++) {
+					const [x, z, y] = [ax + (bx - ax) * k / count, az + (bz - az) * k / count, ay + (by - ay) * k / count];
+					const heights = decks.getHeights(originX + x * size, originZ + z * size);
+
+					expect(heights.some(top => Math.abs(top / size - Flat - y) < 0.1)).toBe(true);
+				}
+			}
+		}
+
+		// every end up in the air but those the map goes on from lies on another deck
+		for (const deck of harbour.decks) {
+			for (const [end, before] of [getBends(deck).slice(0, 2), getBends(deck).slice(-2).reverse()]) {
+				const on = decks.getHeights(originX + end[0] * size, originZ + end[1] * size).filter(top => Math.abs(top / size - Flat - end[2]) < 0.45);
+
+				if (end[2] > 1 && end[0] > 0 && !(deck[1] + deck[2] === 0 && before[2] > end[2] && end[0] > 900)) {
+					expect(on.length).toBeGreaterThan(1);
+				}
+			}
+		}
+	});
+
+	test('what the map has past its end stays, and goes on from there as high as it is', () => {
+		const {buildBridgeDecksInSteps, createDeckIndex, getRoadBridges} = getMapmoor();
+		const [id] = harbour.ways;
+		const at = ([x, z]: [number, number]): any => ({x: x * size + 2000, y: z * size + 2000});
+		const line: any = {
+			nodes: [-200, -50, 60, 400].map(past).map(at), osmReference: {type: 2, id}, descriptor: {type: 'path', pathType: 'roadway', width: 8, bridgeLayer: 1}
+		};
+		const corner = {x: originX - 2000, y: originZ - 2000};
+
+		expect(isPastDecks(id, originX + endX * size, originZ + endZ * size)).toBe(false);
+		expect(isPastDecks(id, originX + past(5)[0] * size, originZ + past(5)[1] * size)).toBe(true);
+		// the other bridge gives way as a whole
+		expect(isPastDecks(bridge.ways[0], originX + past(5)[0] * size, originZ + past(5)[1] * size)).toBe(false);
+
+		// where the ring ends on the ground, below the ramps, the road goes on
+		const ring = harbour.decks.map(deck => getBends(deck)).map(bends => bends[0][2] < 1 ? bends : [...bends].reverse())
+			.find(([[x, , y]]) => x < 850 && y < 0.1);
+
+		expect(isPastDecks(id, originX + 821.5 * size, originZ + 588.7 * size)).toBe(true);
+		expect(isPastDecks(id, originX + ring[3][0] * size, originZ + ring[3][1] * size)).toBe(false);
+
+		const hook = {ways: harbour.ways, isPast: isPastDecks};
+		const [given, kept, ...more] = trimOwnWays([line], hook, corner, size);
+
+		expect(more).toEqual([]);
+		expect([given, kept].map(({osmReference}) => osmReference.id)).toEqual([id, getKeptId(id)]);
+		expect(given.nodes[given.nodes.length - 1]).toEqual(kept.nodes[0]);
+		expect([given.nodes[0], kept.nodes[kept.nodes.length - 1]]).toEqual([line.nodes[0], line.nodes[3]]);
+		// the same backwards, and in a tile that only has the far part
+		expect(trimOwnWays([{...line, nodes: [...line.nodes].reverse()}], hook, corner, size).map(({osmReference}) => osmReference.id)).toEqual([getKeptId(id), id]);
+		expect(trimOwnWays([{...line, nodes: line.nodes.slice(2)}], hook, corner, size).map(({osmReference}) => osmReference.id)).toEqual([getKeptId(id)]);
+
+		const rules = getRoadBridgeRules('');
+		const map: any = {bridges: [given, kept], polylines: [given, kept], areas: []};
+		const {pieces} = getRoadBridges({map, size: 4000, scale: size, rules, materialNumbers: MaterialNumbers});
+		const decks = createDeckIndex({segments: finish(buildBridgeDecksInSteps({tiles: [{x: corner.x, z: corner.y, pieces}], getGround: ground, rules, scale: size, own})), scale: size});
+		const top = (meters: number): number => Math.max(...decks.getHeights(originX + past(meters)[0] * size, originZ + past(meters)[1] * size)) / size;
+
+		expect(Math.abs(top(4) - top(-4))).toBeLessThan(0.5);
+		expect(top(398) - Flat).toBeLessThan(0.5);
+	});
 });

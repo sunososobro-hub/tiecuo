@@ -7,6 +7,8 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {decrypt, getLandmarkKey} from "~/app/world/landmarks/taipei101";
+import {getSites} from "~/app/world/landmarks/outlines";
+import {Sites} from "~/app/world/landmarks/site";
 import {Landmark, Landmarks} from "~/app/world/landmarks/list";
 
 // Buildings with a model of their own, at their real places (#462, #466, #468, #469). See world/landmarks/list.ts
@@ -180,6 +182,11 @@ function createLandmark(
 			addWalls(models.near, ground);
 		}
 	};
+}
+
+/** Before anybody can land, and so before the graphics card is ready. Those beside the line too (#1459) */
+export function markSites(): void {
+	Sites.splice(0, Infinity, ...getSites(location.search));
 }
 
 export default function createLandmarks(context: ThreeContext): ThreePart {

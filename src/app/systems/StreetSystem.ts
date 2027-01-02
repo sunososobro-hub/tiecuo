@@ -11,14 +11,17 @@ import loadRiders, {loadMotorcyclists, MotorcyclistCount, MotorcyclistModels, Ri
 import getStance from "../world/street/stance";
 import ModelLibrary from "../world/ModelLibrary";
 import {isPhone} from "../three/engineChoice";
+import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
+import Vec3 from "~/lib/math/Vec3";
 import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import {createKept, KeptRide} from "../../lib/game/ownRide";
-import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
+import LaneTraffic, {LaneTile, Level} from "../../lib/game/laneTraffic";
+import HighwayTraffic, {HighwayMargin, HighwayTile} from "../../lib/game/highway";
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
@@ -36,6 +39,11 @@ const MaxDeltaTime = 0.1;
 const RiderNearDistance = 35;
 /** 估：藏起來的車要離別台這麼遠才再出現，公尺 */
 const ShowAgain = 0.5;
+
+/** So much around a place is in the picture when it is: a coach and its shadow, metres */
+const SeenRoom = 20;
+/** 估：metres over the land, higher than any viaduct */
+const HighestRoad = 100;
 
 /** A car as it stands on the road */
 export interface CarView {
@@ -78,8 +86,10 @@ export default class StreetSystem extends System {
 	private roads: RoadLine[] = [];
 	private readonly lanes: Map<string, Lane> = new Map();
 	private near: Lane[] = [];
-	/** On the roads whose lanes are known (#1324): all but motorways and what is not paved */
+	/** On the roads whose lanes are known (#1324): all but motorways, which have their own, and what is not paved */
 	private laneTraffic: LaneTraffic = null;
+	/** On motorways and their ramps (#1438) */
+	private readonly highways: HighwayTraffic = new HighwayTraffic();
 	/** In the bays of the parking lots of each tile, and the ones around (#1324) */
 	private readonly lots: Map<string, Lane[]> = new Map();
 	private parked: {lane: Lane; view: CarView}[] = [];
@@ -117,7 +127,7 @@ export default class StreetSystem extends System {
 
 	/** The traffic around: RideSystem takes vehicles out of it (#309) */
 	public get nearTraffic(): readonly Lane[] {
-		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? [], ...this.parked.map(({lane}) => lane)];
+		return this.near.length === 0 ? [] : [...this.near, ...this.laneTraffic?.near ?? [], ...this.highways.near, ...this.parked.map(({lane}) => lane)];
 	}
 
 	/** Is this the carriageway, of the roads around the camera */
@@ -141,6 +151,17 @@ export default class StreetSystem extends System {
 	public getRoadHeight({road: {isBridge}}: Lane, {x, z, heading}: Placed): number | null {
 		return isBridge ? this.systemManager.getSystem(ControlsSystem).collision?.getRoadDeck(x, z, heading) ?? null :
 			this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+	}
+
+	/** Does the camera look at this place, or at what is up on a bridge there */
+	private isInPicture(x: number, z: number, scale: number): boolean {
+		const {camera} = this.systemManager.getSystem(SceneSystem).objects;
+		const land = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true) ?? 0;
+		const room = SeenRoom * scale;
+
+		return camera.isFrustumIntersectsBoundingBox(new AABB3D(
+			new Vec3(x - room, land - room, z - room), new Vec3(x + room, land + HighestRoad * scale, z + room)
+		));
 	}
 
 	private addObject(name: string, model: ModelSourceBuffers): GenericInstancedObject {
@@ -202,6 +223,7 @@ export default class StreetSystem extends System {
 		const near: Lane[] = [];
 		const seen: Set<string> = new Set();
 		const withLanes: LaneTile[] = [];
+		const highways: HighwayTile[] = [];
 		const getHeight = (px: number, pz: number): number | null => heights.getHeightGlobalInterpolated(px, pz, true);
 		this.roads = [];
 
@@ -209,6 +231,12 @@ export default class StreetSystem extends System {
 
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			const {x: tileX, z: tileZ} = tile.position;
+
+			const wide = reach + HighwayMargin * scale;
+
+			if (tile.roads && x > tileX - wide && z > tileZ - wide && x < tileX + size + wide && z < tileZ + size + wide) {
+				highways.push({getRoads: () => unpackRoads(tile.roads, tileX, tileZ), x: tileX, z: tileZ, size});
+			}
 
 			if (!tile.roads || x < tileX - reach || z < tileZ - reach || x > tileX + size + reach || z > tileZ + size + reach) {
 				continue;
@@ -263,7 +291,7 @@ export default class StreetSystem extends System {
 						continue;
 					}
 
-					lane = road.hasLanes && tile.lanes ? {road, length: 0, vehicles: []} : createLane(road, scale, isMountain);
+					lane = road.highway || road.hasLanes && tile.lanes ? {road, length: 0, vehicles: []} : createLane(road, scale, isMountain);
 					this.lanes.set(key, lane);
 				}
 
@@ -280,6 +308,9 @@ export default class StreetSystem extends System {
 		});
 
 		if (this.isTuned) {
+			this.highways.look(
+				highways, x, z, reach, scale, isStopped, (lane, at) => this.getRoadHeight(lane, at) !== null, (px, pz) => this.isInPicture(px, pz, scale)
+			);
 			this.laneTraffic ??= new LaneTraffic(getMapmoor());
 			this.laneTraffic.look(withLanes, x, z, reach, scale, isStopped, (px, pz) => {
 				const key = `${px} ${pz}`;
@@ -399,9 +430,13 @@ export default class StreetSystem extends System {
 		};
 
 		if (visible && !broken) {
-			this.laneTraffic?.drive(step, scale, !this.systemManager.getSystem(ControlsSystem).ride, isBridge => ({
+			const isOnFoot = !this.systemManager.getSystem(ControlsSystem).ride;
+			const getLevel = (isBridge: boolean): Level => ({
 				person: isBridge === (deck !== null) ? onFoot : null, others: isBridge ? beforeUp : before
-			}));
+			});
+
+			this.laneTraffic?.drive(step, scale, isOnFoot, getLevel);
+			this.highways.drive(step, scale, isOnFoot, getLevel);
 		}
 
 		// no road and nobody else gets into their bays, only what somebody has driven there
@@ -417,8 +452,8 @@ export default class StreetSystem extends System {
 			}
 		}
 
-		for (const lane of visible ? [...this.near, ...this.near.length > 0 && this.laneTraffic?.near || []] : []) {
-			if (!broken && lane.length > 0 && lane.road.kerb === undefined) {
+		for (const lane of visible ? [...this.near, ...this.near.length > 0 ? [...this.laneTraffic?.near ?? [], ...this.highways.near] : []] : []) {
+			if (!broken && lane.length > 0 && lane.road.kerb === undefined && !lane.road.highway) {
 				const isUp = !!lane.road.isBridge;
 
 				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before);

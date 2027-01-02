@@ -781,11 +781,14 @@ export default class RideSystem extends System {
 
 		const pointer = isOnFoot && lost ? pointTo({x, z, yaw: controls.walkYaw}, lost, scale) : null;
 
+		// on the island of the temples: to another place (#1194)
+		const go = isOnFoot && Menu.mode === 'relax' ? getActionDock().getLabel('G') : null;
+
 		this.finder ??= new FindRide();
 		this.finder.show(lost ? RideNames[lost.kind] : '', pointer,
 			// one that has just come is marked however near
 			isOnFoot && lost && (pointer || this.finder.isSaying) ? this.project(lost.x, lost.z, scale) : null,
-			isCalling && isHudHidden && name ? `B ${name}` : null, seconds);
+			isHudHidden ? [isCalling && name && `B ${name}`, go && `G ${go}`].filter(Boolean) : [], seconds);
 	}
 
 	/** Where the top of the vehicle is in the picture, pixels; null behind the eyes */

@@ -53,6 +53,14 @@ const Config = {
 			statusDefault: 'on',
 			category: 'general'
 		},
+		// The scenery mode only (#1194): its clock stands still, and by night the market is open
+		sceneryHour: {
+			label: '時刻',
+			status: ['6', '12', 'sky', '21'],
+			statusLabels: ['清晨', '中午', '傍晚', '晚上'],
+			statusDefault: 'sky',
+			category: 'general'
+		},
 		quality: {
 			label: '畫質',
 			status: ['auto', '0', '1', '2', '3'],

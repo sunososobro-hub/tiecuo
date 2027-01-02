@@ -6,8 +6,8 @@ import config from "~/resources/config.json";
 
 jest.mock("~/resources/config.json", () => ({__esModule: true, default: jest.requireActual("~/resources/config.json")}));
 // no graphics card here: nothing of a shader is built in these tests
-jest.mock('three/webgpu', () => ({}));
-jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value})}));
+jest.mock('three/webgpu', () => ({}), {virtual: true});
+jest.mock('three/tsl', () => ({uniform: (value: unknown): unknown => ({value})}), {virtual: true});
 jest.mock('~/app/three/engineChoice', () => ({isPhone: (): boolean => false}));
 
 const used = GroundMaterials.filter(({close}) => close);
@@ -17,15 +17,27 @@ const looksOf = (recipe: CloseRecipe): string[] => Object.keys(config.closeGroun
 describe('the ground near the camera (#1420)', () => {
 	it('has a look for every ground of the catalog that asks for one, and no look for nobody', () => {
 		for (const recipe of recipes) {
-			expect(used.filter(({close}) => close.recipe === recipe).map(({close}) => close.look).sort()).toEqual(looksOf(recipe).sort());
+			expect(used.filter(({close}) => close.recipe === recipe).flatMap(({close: {look}}) => typeof look === 'string' ? [look] : Object.values(look)).sort()).toEqual(looksOf(recipe).sort());
 		}
 
-		expect(used.map(({name}) => name)).toEqual(['工地土', '泥土路', '底層地面（土和草）']);
+		expect(used.map(({name}) => name)).toEqual(['柏油', '路磚', '石塊路', '工地土', '鐵道道碴', '泥土路', '碎石', '底層地面（土和草）']);
+	});
+
+	it('has a look for each texture where they differ, and for no other', () => {
+		for (const {ids, close: {look}} of used) {
+			expect(typeof look === 'string' ? ids : Object.keys(look).map(Number).sort()).toEqual(typeof look === 'string' ? ids : [...ids].sort());
+		}
 	});
 
 	it('only says numbers that partmoor knows', () => {
-		for (const look of looksOf('soil')) {
-			expect(Object.keys(Partmoor.SOIL)).toEqual(expect.arrayContaining(Object.keys(getLook('soil', look, false))));
+		const known: Record<CloseRecipe, object> = {
+			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL
+		};
+
+		for (const recipe of recipes) {
+			for (const look of looksOf(recipe)) {
+				expect(Object.keys(known[recipe])).toEqual(expect.arrayContaining(Object.keys(getLook(recipe, look, true))));
+			}
 		}
 	});
 
@@ -35,6 +47,22 @@ describe('the ground near the camera (#1420)', () => {
 
 			expect([packed, clods, cracked].filter(share => [share].flat().some(Boolean)).length).toBeLessThanOrEqual(2);
 		}
+	});
+
+	it('has as many stones to a picture as it is wide, or the joints would lie beside those of the picture', () => {
+		// meters one repeat is laid in: mapmoor's PavementSize at our latitude, and the units of cobblestones
+		const pictures: Record<string, number> = {pavement: 1.6 / Math.cos(24 * Math.PI / 180), cobblestone: 6};
+
+		for (const look of looksOf('paving')) {
+			const {stones, size} = getLook('paving', look, false) as {stones: number; size: number[]};
+
+			expect(size[0]).toBe(size[1]);
+			expect(Math.abs(stones * size[0] / pictures[look] - 1)).toBeLessThan(0.02);
+		}
+	});
+
+	it('leaves no earth between stones on a phone: that is more than a tenth slower', () => {
+		expect([getLook('gravel', 'gravel', true).share ?? 1, getLook('ballast', 'railway', true).share ?? 1]).toEqual([1, 1]);
 	});
 
 	it('can be switched one by one, by the config and in the address', () => {

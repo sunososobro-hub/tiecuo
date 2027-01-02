@@ -16,7 +16,8 @@ const Given = {x0: -80, z0: -110, columns: 151, rows: 281};
 const Out = {x0: -86, z0: -106, columns: 191, rows: 277};
 const given = readNumbers(new URL('heights.bin', import.meta.url));
 const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json');
-const areas = names.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
+// beside them lie the people, what there is to do and the lots
+const areas = names.map(name => ({name, ...JSON.parse(fs.readFileSync(new URL(name, town), 'utf8'))})).filter(area => area.floors);
 const floors = areas.flatMap(area => area.floors);
 // a way through the mountain has the land over it
 const ways = areas.flatMap(area => area.under ? [] : area.ways ?? []);
@@ -85,6 +86,13 @@ function getRiver(x, z) {
 	return found;
 }
 
+const pads = areas.flatMap(area => area.pads ?? []);
+/** A house on a slope has its ground made flat */
+const level = (land, x, z) => pads.reduce((land, {at, turn, half, y, ease}) => {
+	const [dx, dz] = [x - at[0], z - at[1]], [u, v] = [dx * Math.cos(turn) - dz * Math.sin(turn), dx * Math.sin(turn) + dz * Math.cos(turn)];
+	return land + (y - land) * (1 - smooth(Math.hypot(Math.max(0, Math.abs(u) - half[0]), Math.max(0, Math.abs(v) - half[1])) / ease));
+}, land);
+
 /** Where a road crosses a river on a bridge the land goes on, under the deck: the cars of the map drive on the ground. Null elsewhere */
 const getDam = (x, z) => waters.flatMap(({dams = []}) => dams).reduce((found, {x0, x1, z0, z1, y0, y1}) => (
 	x < x0 || x > x1 || z < z0 || z > z1 ? found : y0 + (y1 - y0) * (z - z0) / (z1 - z0)), null);
@@ -104,7 +112,7 @@ for (let j = 0, at = 0; j < Hill.rows; j++) for (let i = 0; i < Hill.columns; i+
 const land = new Float64Array(Out.columns * Out.rows);
 for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++, at++) {
 	const [x, z] = [Out.x0 + i, Out.z0 + j], now = getAround(x, z);
-	land[at] = dig(now + (getGiven(x, z) - now) * getShare(x, z), x, z, getIsland(x, z) > 0.05 || x < 60);
+	land[at] = dig(level(now + (getGiven(x, z) - now) * getShare(x, z), x, z), x, z, getIsland(x, z) > 0.05 || x < 60);
 }
 const out = Int16Array.from(land, height => Math.round(height * 100));
 
@@ -178,16 +186,34 @@ for (const {i: column, j: row, x, z, height} of corners.values()) {
 }
 corners.clear();
 
-// What grows out of the ground stands on it, a little in it
-for (const {wood} of areas) {
+/** In a wall, a pedestal or a figure of its own area. Round ones are trunks: a tree has its own */
+const isWalled = (solids, x, y, z) => solids.some(solid => {
+	const [bottom, top] = solid.slice(-2);
+	if (solid.length === 5 || y + 1 < bottom || y > top) return false;
+	const ring = solid.length === 10 ? [0, 2, 4, 6].map(i => [solid[i], solid[i + 1]]) : [[solid[0], solid[1]], [solid[2], solid[1]], [solid[2], solid[3]], [solid[0], solid[3]]];
+	const sides = ring.map(([ax, az], i) => { const [bx, bz] = ring[(i + 1) % 4]; return Math.sign((bx - ax) * (z - az) - (bz - az) * (x - ax)); });
+	return Math.abs(sides.reduce((sum, side) => sum + side, 0)) === 4;
+});
+
+// What grows out of the ground stands on it, a little in it. On a cliff with a niche in it that may be the floor of the niche: none is left in what stands there
+for (const {name, wood, solids} of areas) {
 	if (!wood) continue;
 	const numbers = readNumbers(new URL(wood.file, town)), [x0, y0, z0] = wood.middle ?? [0, 0, 0];
+	const kept = [], left = {};
 	let at = 0;
 	for (const [slot, count] of Object.entries(wood.kinds)) for (let i = 0; i < count; i++, at += 6) {
-		if (!wood.rooted.includes(slot)) continue;
-		numbers[at + 1] = Math.round((Math.min(...getDrawn(x0 + numbers[at] / 100, z0 + numbers[at + 2] / 100)) - 0.12 - y0) * 100);
+		const [x, z] = [x0 + numbers[at] / 100, z0 + numbers[at + 2] / 100];
+		if (wood.rooted.includes(slot)) numbers[at + 1] = Math.round((Math.min(...getDrawn(x, z)) - 0.12 - y0) * 100);
+		if (wood.rooted.includes(slot) && isWalled(solids, x, y0 + numbers[at + 1] / 100, z)) continue;
+		kept.push(...numbers.subarray(at, at + 6));
+		left[slot] = (left[slot] ?? 0) + 1;
 	}
-	fs.writeFileSync(new URL(wood.file, town), Buffer.from(numbers.buffer));
+	fs.writeFileSync(new URL(wood.file, town), Buffer.from(Int16Array.from(kept).buffer));
+	if (kept.length === numbers.length) continue;
+	const url = new URL(name, town), text = fs.readFileSync(url, 'utf8'), write = kinds => `"kinds": {${Object.entries(kinds).map(([slot, count]) => `"${slot}": ${count}`).join(', ')}}`;
+	if (!text.includes(write(wood.kinds))) throw new Error(`The trees of ${name} are not where they are looked for`);
+	fs.writeFileSync(url, text.replace(write(wood.kinds), write(left)));
+	console.log(`${name}: ${(numbers.length - kept.length) / 6} trees stood in something`);
 }
 fs.writeFileSync(new URL('land.bin', town), Buffer.from(out.buffer));
 fs.writeFileSync(new URL('hill.bin', town), Buffer.from(Int16Array.from(hill, height => Math.floor(height / Hill.unit)).buffer));

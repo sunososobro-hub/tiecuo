@@ -2,7 +2,10 @@ import type {GroundMaterialNumbers} from "../../../../mapmoor/roads";
 import {ProjectedTextures} from "./textures";
 
 /** Which picture the game has for each material of the ground that mapmoor knows */
-export const MaterialNumbers: GroundMaterialNumbers = {
+export const MaterialNumbers: GroundMaterialNumbers & {
+	/** Newer than the copy in mapmoor/, which has no such lines (mapmoor#175) */
+	yellow_paint: number;
+} = {
 	water: ProjectedTextures.Water,
 	paving_stones: ProjectedTextures.Pavement,
 	asphalt: ProjectedTextures.Asphalt,

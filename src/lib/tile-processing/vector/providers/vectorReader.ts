@@ -29,8 +29,12 @@ export function setKerbPaint(isOn: boolean): void {
 	kerbPaint = isOn;
 }
 
-const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> =>
-	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods, forestTypes, kerbPaint});
+const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => {
+	// A copy of the map code from before one of them was added takes no notice of it
+	const options = {filledWoods, forestTypes, kerbPaint};
+
+	return (await whenMapmoor()).createVectorTileReader(fetchVectorTile, options);
+};
 
 /**
  * The island has a harbor and paths of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that, and its

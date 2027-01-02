@@ -26,6 +26,17 @@ const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
+// three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
+const smaller = async (content, from) => {
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module: true});
+
+	if (!code) {
+		throw new Error(`${from}: ${errors}`);
+	}
+
+	return code;
+};
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -128,7 +139,7 @@ module.exports = (env, argv) => ([{
 				{from: './package.json', to: path.resolve(__dirname, 'build/version.json'), transform: () => JSON.stringify({commit: COMMIT_SHA, date: BUILD_DATE})},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({
-					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`)
+					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`), transform: smaller
 				}))
 			]
 		}),

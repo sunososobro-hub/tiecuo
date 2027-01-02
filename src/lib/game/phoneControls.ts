@@ -77,7 +77,9 @@ export const pickNear = (shown: readonly string[], order: readonly string[]): st
  * The buttons with a place of their own: the trigger, the tongue (#788), the push (#743), and for one of the dead the way down and the
  * wall. The wall must not take the place beside the trigger: a door in reach belongs there (#810)
  */
-export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false): 'fire' | 'leap' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | 'rise' | 'dive' | null => (
+export const getOwnPlace = (key: string, isDead: boolean, isSearching: boolean = false, isRiding: boolean = false): 'fire' | 'leap' | 'tongue' | 'push' | 'leave' | 'eye' | 'ear' | 'jump' | 'rise' | 'dive' | null => (
+	// in a vehicle X is no change of guns and T is the radio, not the tongue: on the pedals neither may stand (#1307)
+	isRiding && (key === 'X' || key === 'T') ? null :
 	key === 'fire' ? 'fire' : key === 'Rise' ? 'rise' : key === 'Dive' ? 'dive' : isDead && key === 'H' ? 'leap' : isDead && key === 'T' ? 'tongue' : key === 'K' || isDead && (key === 'Z' || key === 'Q') ? 'push' :
 		isDead && key === 'G' ? 'leave' : isDead && key === 'R' ? 'eye' : isDead && key === 'Y' && !isSearching ? 'ear' : isDead && key === 'B' ? 'jump' :
 			// the living change guns above the place for doors (#842)

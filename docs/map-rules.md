@@ -228,6 +228,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 只有缺口，還沒有門：標了大門的點要重切圖磚才有（mapmoor#156 第 2 段）。
 - 檢查：`src/app/controls/gates/gates.test.ts`（真圖磚：牆不可以橫在路中線上）。圖：`docs/shots/mapmoor-156/`（左改前、右改後；綠島發電廠、學校、工廠、社區）。
 
+## 戶外階梯（mapmoor#174）
+
+圖上的 `highway=steps` 做成一階一階，全台同一套，不寫地點。規則、參數和預設值在 mapmoor `docs/geometry.md`「戶外階梯」；這裡只有開關和想改的數字：`config.json` 的 `stairs`（`on`，和 mapmoor `StairRules` 的任何一項），`?stairs=0` 關掉看前後。
+
+- 階數照地形的實際高低差算；坡緩的幾階一組、中間平台；幾乎沒高低差的還是步道。天橋的樓梯照舊，屋內樓梯是 #1189。
+- 地形沒有為階梯改過：踏面在寬度內最高的地面上，兩側往下收進坡裡。底下那條步道還在，遠處看到的就是它。
+- **踩到的就是看到的**：`Tile.stairs` 是踏面，`WalkCollision` 的 `getFloorHeight`（自己）、`getDeckHeight`／`followDeck`（人、殭屍、車）都把它當成架在地上的東西。一階一階的起伏由 `floorLift.ts` 緩過去。階梯底下沒有空間，從側面走過來會直接站上去。
+- 「一個在橋上、一個在橋下，互相碰不到」只看橋（`getBridgeHeight`），階梯不算。
+- 材質：房子旁邊用水泥，離房子遠的用石板，有 `surface` 標籤照標籤。扶手沒做。
+- 檢查：`src/app/controls/stairs/stairs.test.ts`（從底走到頂）。圖：`docs/shots/mapmoor-174/`。
+
 ## 海堤（mapmoor#119）
 
 全台同一套規則，不寫地點。圖上的 `wall=seawall` 由 mapmoor 的 `createSeaWalls` 長出來，規則和數字在那邊 `docs/ground.md` 的「海堤」。改前改後（左改前、右改後）：[綠島南寮](shots/mapmoor-119/nanliao.jpg)、[公館、白沙、台中港](shots/mapmoor-119/harbours.jpg)、[出生點](shots/mapmoor-119/spawn.jpg)。

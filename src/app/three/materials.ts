@@ -60,6 +60,9 @@ export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
+
+/** Of paving and loose stones close by, where the picture that says it is not read: it is nearly the same all over, 0.79 to 0.9 */
+const CloseRoughness = 0.85;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
 /** The picture of a road is so many lanes wide, mapmoor's getRoadUV counts with the same */
@@ -331,6 +334,10 @@ export class GroundShape {
 
 const slopeToNormal = (slope: any): any => vec3(slope.x.negate(), 1, slope.y.negate()).normalize();
 
+/** Where the concrete lies in LandPictures (ThreeRenderSystem.ts): color and normal */
+const ConcreteLayer = 0;
+const ConcreteNormalLayer = 1;
+
 export interface MapPictures {
 	houses: PictureArray;
 	nearHouses: PictureArray;
@@ -505,15 +512,18 @@ export default class MapMaterials {
 			};
 			// Share the existing named noise function with the other terrain layers.
 			const noises = {groundHash, groundNoise, groundTexture, groundYard};
+			// Once for both grounds that ask: reading the snow costs more than most of them
+			let lying: any = null;
+			const getLying = (): any => lying ??= this.snow.getAmountNode(vPlace, vHeight).toVar();
 			const {close, input} = getCloseLand(ground, {place: vPlace, slope: vSlope, view, getCover: () => max(
-				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), this.snow.getAmountNode(vPlace, vHeight))
+				max(smoothstep(0.35, 0.65, usage), smoothstep(0, 1.5, room)), max(smoothstep(0.5, 1, vSlope.length()), getLying())
 			)}, soil, noises);
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
 				...input, land: land.texture, grass: grass.texture, usage, groundGrime
 			}, soil, noises);
 			// Before any `If()`, as the earth. On what is steeper than this there is no floor to walk on
 			const closeWood = getCloseGround(null, ground, {land: 'forest', place: vPlace, slope: vSlope, view, getCover: () => max(
-				max(getWoodAmount(room).oneMinus(), smoothstep(0.8, 1.2, vSlope.length())), this.snow.getAmountNode(vPlace, vHeight, getWoodAmount(room))
+				max(getWoodAmount(room).oneMinus(), smoothstep(0.8, 1.2, vSlope.length())), getLying()
 			)});
 			/** How much of the bare earth is left to see: paving lies on it, then what follows here */
 			const seen = close && smoothstep(0.45, 0.8, reached).oneMinus().toVar();
@@ -869,6 +879,8 @@ export default class MapMaterials {
 			// Leaves and wire are thinner than a pixel: more or fewer pixels instead of a hard edge
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
+			this.sharpenConcrete(id, picture);
+
 			const color = picture.color.rgb.toVar();
 			const roughness = picture.mask.x.toVar();
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
@@ -942,6 +954,32 @@ export default class MapMaterials {
 		return texture(ground.texture, place).depth(int(layers.x.round())).grad(dx, dy).rgb;
 	}
 
+	/**
+	 * Concrete before houses is also a picture of the land, which a phone with room keeps larger than those of the paving (#1464): it is
+	 * read there, for no memory at all. Where both are as large nothing is added to the shader
+	 */
+	private sharpenConcrete(id: any, picture: {color: any; normal: any}): void {
+		const {land, ground} = this.pictures;
+
+		if (land.size <= ground.size) {
+			return;
+		}
+
+		// Upside down here (`isFlipped`)
+		const place = vec2(uv().x, uv().y.oneMinus()).toVar();
+		const dx = dFdx(place).toVar();
+		const dy = dFdy(place).toVar();
+
+		picture.normal = picture.normal.toVar();
+
+		If(id.equal(ProjectedTextures.Concrete), () => {
+			const read = (layer: number): any => texture(land.texture, place).depth(int(layer)).grad(dx, dy);
+
+			picture.color.rgb.assign(read(ConcreteLayer).rgb);
+			picture.normal.xy.assign(read(ConcreteNormalLayer).xy.mul(2).sub(1));
+		});
+	}
+
 	/** close: where closeGround.ts draws stones of its own, those of the picture are not read */
 	private getGroundPicture(id: any, place: any = uv(), close: ClosePicture = null): {color: any; normal: any; mask: any; layers: any} {
 		const {ground} = this.pictures;
@@ -950,12 +988,14 @@ export default class MapMaterials {
 		if (close) {
 			const readClose = (layer: any): any => texture(ground.texture, close.uv).depth(int(layer.round())).grad(close.dx, close.dy);
 			const normal = vec3(0, 0, 1).toVar();
+			const mask = vec4(CloseRoughness, 0, 0, 1).toVar();
 
 			If(close.flat.lessThan(0.97), () => {
-				normal.assign(mix(readClose(layers.y).xyz.mul(2).sub(1), vec3(0, 0, 1), close.flat));
+				normal.assign(mix(readClose(layers.y).xyz.mul(2).sub(1), normal, close.flat));
+				mask.assign(mix(readClose(layers.z), mask, close.flat));
 			});
 
-			return {color: readClose(layers.x).toVar(), normal, mask: readClose(layers.z).toVar(), layers};
+			return {color: readClose(layers.x).toVar(), normal, mask, layers};
 		}
 
 		const read = (layer: any): any => texture(ground.texture, place).depth(int(layer.round())).toVar();

@@ -58,7 +58,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 換或加模型、音效、任何看得到聽得到的檔 | 先放進 meshmoor 的 `main`，再登記：照名字用的模型改 `tools/models.mjs` 的對照表，照路徑抓的檔在 `src/resources/libraryFiles.json` 加一行；跑 `node tools/library.mjs ../meshmoor`（一次更新全部打包備援和 `tools/library-list.json`；和別人撞到就重跑）。漏了 `npm test` 會紅（`library.test.ts`） |
 | 換花草樹盆栽 | 改 `src/app/objects/models/plantList.ts` 的名字（行道樹、溪邊姑婆芋也在裡面），跑 `node tools/library.mjs ../meshmoor`；哪些樹算行道樹看 `config.json` 的 `streetTrees` |
 | 只換東西的樣子 | 改 meshmoor 的 `main`，R2 上傳成功後預覽站（`dev.tiecuo.pages.dev`、其他 Pages 分支預覽）自動讀 `v/main.json`；正式站不跟著更新。會改到大小、原點、節點名的，要確認遊戲端相容再發版 |
-| 換用哪個檔、改數值 | 改本倉庫的 [`src/resources/config.json`](src/resources/config.json)（用哪些零件、數值多少，#679），合進 `dev`、過關就自動上線。meshmoor 的 `games/tiecuo/config.json` 只剩 `info`、`groups`（圖鑑的中文名、分類）有在讀，其他是留給舊版的 |
+| 換用哪個檔、改數值 | 改本倉庫的 [`src/resources/config.json`](src/resources/config.json)（用哪些零件、數值多少，#679），合進 `main` 就上線。meshmoor 的 `games/tiecuo/config.json` 只剩 `info`、`groups`（圖鑑的中文名、分類）有在讀，其他是留給舊版的 |
 | 正式素材升版／退版 | 預覽驗收並確認 R2 上傳成功後，改 meshmoor 的 `games/tiecuo/version.json` 的 `ref` 成已驗收 main commit；正式站（`tiecuo.pages.dev`、`tin.jovenven.com`）重開後讀該版本，不需要重新部署 Tin。新功能用到新素材時，正式升版前確認該版本包含需要的檔案；讀不到仍使用打包備援 |
 | 換主角（或之後其他固定角色）的長相 | 改 `src/app/world/people/characters.ts` 那一行；模型要有 `people_clips` 的骨頭名稱、靜止時不轉、一張圖包在檔案裡（產生器 meshmoor `tools/hero/hero.py`） |
 | 房門、招牌重出 GLB | 形狀在 `tools/built/`（只給這支工具用，遊戲只讀 GLB）：`node tools/export_models.mjs <資料夾>`，放進 meshmoor 的 `doors/`、`signs/`，再跑 `tools/library.mjs` |
@@ -68,7 +68,7 @@ Fork 自 [Streets GL](https://github.com/StrandedKitty/streets-gl)（MIT，Stran
 | 樣品街 | `/street/`：`src/street`，不經過地圖程式，用 three.js 拼 meshmoor 的房屋零件，可以走也可以飛。是假的街，只用來快速試玩，新功能做在地圖上（`docs/test-area.md`）。零件永遠抓最新版。地面是 partmoor 的 `layerGround` 混土、草、苔、碎石，配方在 `groundLayers`；拍圖用 `node tools/street-shots.mjs <資料夾> ../meshmoor`（`PHONE=1` 手機直拿） |
 | 房子裡面 | `src/street/interior.js`：每棟照自己的種子決定房型、家具、顏色和地板，樓梯走得上去；走路測試 `node tools/interior.test.mjs`。樣品街按 E 開關鐵門 |
 | 更新地圖資料 | 看 `docs/map-data.md` |
-| 上線 | PR 合進 `dev`：先上測試站，全綠自動升到 `main` 並上線（[`docs/dev-line.md`](docs/dev-line.md)） |
+| 上線 | PR 開到 `main`：快檢過就自動合併，合併即上線（[`docs/dev-line.md`](docs/dev-line.md)） |
 
 貼圖是自己畫的或用 meshmoor 的 CC0 材質，成品放在 meshmoor `base/textures/`（產生腳本在那邊的 `tools/surfaces/`），遊戲從 R2 下載，抓不到用內建的；介面字型圖 Inter 是 SIL OFL。地形高度是內政部 2026 年版 20 公尺 DTM（政府資料開放授權第 1 版，mapmoor 的 `tools/dem/build.py`），海、離島、新竹苗栗間的管制山區和台灣以外用 AWS 上的 Terrain Tiles 補（海面當 0 公尺）。地圖資料是自己切的，涵蓋全台，台灣以外還是抓它的伺服器，見 `docs/map-data.md`。
 

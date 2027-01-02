@@ -32,8 +32,8 @@ describe('the ground near the camera (#1420)', () => {
 	it('only says numbers that partmoor knows', () => {
 		const known: Record<CloseRecipe, object> = {
 			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL,
-			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0, bumps: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, bumps: 0},
-			sand: {...Partmoor.SAND, bumps: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: []}
+			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0, bumps: 0, soak: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, bumps: 0, soak: 0},
+			sand: {...Partmoor.SAND, bumps: 0, soak: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: [], soak: 0}
 		};
 
 		for (const recipe of recipes) {
@@ -65,6 +65,20 @@ describe('the ground near the camera (#1420)', () => {
 
 	it('leaves no earth between stones on a phone: that is more than a tenth slower', () => {
 		expect([getLook('gravel', 'gravel', true).share ?? 1, getLook('ballast', 'railway', true).share ?? 1]).toEqual([1, 1]);
+	});
+
+	it('leaves the ridges of a field, the crests of sand and the heaps of a wood dry in the heaviest rain', () => {
+		// partmoor's water.js: the lowest places fill first, all of it is under water from there on
+		const isAllWet = (wetness: number): boolean => wetness >= 0.65;
+
+		for (const recipe of ['field', 'track', 'sand', 'woodland'] as const) {
+			for (const look of looksOf(recipe)) {
+				const {soak} = getLook(recipe, look, true) as {soak: number};
+
+				expect(soak).toBeGreaterThan(0);
+				expect(isAllWet(soak)).toBe(false);
+			}
+		}
 	});
 
 	it('can be switched one by one, by the config and in the address', () => {

@@ -172,6 +172,10 @@
 			"sand": {"packed": [0.9, 0.88, 0.86], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
 		}
 	},
+	"groundPictures": {
+		"land": {"weak": 256, "medium": 512, "computer": 512},
+		"paving": {"weak": 256, "medium": 256, "computer": 512}
+	},
 	"closeGround": {
 		"soil": {
 			"on": true,
@@ -185,13 +189,13 @@
 		},
 		"asphalt": {
 			"on": true,
-			"all": {"mends": 0},
+			"all": {"mends": 0, "crackWidth": 0.006, "holeColor": [1.5, 1.42, 1.3]},
 			"looks": {
 				"street": {"holes": 0.03},
 				"alley": {"holes": 0.06},
 				"yard": {"holes": 0.03}
 			},
-			"phone": {}
+			"phone": {"fade": [0.014, 0.045], "crackWidth": 0.0065, "crackDepth": 0.016, "crackColor": [0.28, 0.27, 0.26]}
 		},
 		"paving": {
 			"on": true,
@@ -205,12 +209,12 @@
 			},
 			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
-		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {"fade": [0.005, 0.024]}},
+		"gravel": {"on": true, "all": {}, "looks": {"gravel": {"size": 0.045, "depth": 0.021}}, "phone": {"fade": [0.007, 0.03]}},
 		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}},
 		"field": {
 			"on": true,
 			"all": {
-				"picture": 50, "green": 0.6, "bumps": 0.6, "clodSize": 0.1, "fade": [0.006, 0.08],
+				"picture": 50, "soak": 0.55, "green": 0.6, "bumps": 0.6, "clodSize": 0.1, "fade": [0.006, 0.08],
 				"clodColor": [0.75, 0.72, 0.68], "clodTop": [1.27, 1.26, 1.24]
 			},
 			"looks": {
@@ -220,15 +224,15 @@
 			},
 			"phone": {"fade": [0.008, 0.14]}
 		},
-		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5, "clods": 0.45, "clodSize": 0.08, "clodDepth": 0.016, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
+		"track": {"on": true, "all": {"bumps": 0.4, "soak": 0.6, "gauge": 1.5, "clods": 0.45, "clodSize": 0.08, "clodDepth": 0.016, "rutColor": [0.84, 0.82, 0.8]}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.01, 0.13]}},
 		"sand": {
-			"on": true, "all": {"bumps": 0.5, "shore": [0.3, 1]},
+			"on": true, "all": {"bumps": 0.5, "soak": 0.5, "shore": [0.3, 1]},
 			"looks": {"sand": {"turn": 0.8, "rippleSize": 0.12, "rippleDepth": 0.013}},
 			"phone": {"fade": [0.012, 0.06], "crestColor": [1.24, 1.22, 1.19], "troughColor": [0.84, 0.82, 0.79]}
 		},
 		"woodland": {
 			"on": true,
-			"all": {"plain": [0.067, 0.07, 0.022]},
+			"all": {"plain": [0.067, 0.07, 0.022], "soak": 0.5},
 			"looks": {
 				"forest": {"roots": 0.75},
 				"scrub": {"roots": 0}
@@ -258,14 +262,17 @@
 		"stands": {
 			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
 			"cedar": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
-			"pine": {"kinds": {"cryptomeria_a": 0.6, "cryptomeria_b": 1.4}},
-			"cypress": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
-			"hemlock": {"kinds": {"cryptomeria_a": 1, "cryptomeria_b": 1}},
-			"fir": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}},
+			"pine": {"kinds": {"taiwan_red_pine_a": 1.2, "taiwan_red_pine_b": 0.8}, "standIn": {"kinds": {"cryptomeria_a": 0.6, "cryptomeria_b": 1.4}}},
+			"cypress": {"kinds": {"taiwan_cypress_a": 3, "taiwan_cypress_b": 1}, "standIn": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}}},
+			"hemlock": {"kinds": {"taiwan_hemlock_a": 1, "taiwan_hemlock_b": 1}, "standIn": {"kinds": {"cryptomeria_a": 1, "cryptomeria_b": 1}}},
+			"fir": {"kinds": {"taiwan_fir_a": 1, "taiwan_fir_b": 0.8, "taiwan_fir_dead": 0.2}, "standIn": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}}},
 			"bamboo": {"kinds": {"bamboo_clump": 1, "tree_slim_a": 0.05}},
-			"casuarina": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}},
-			"mangrove": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}
-		}},
+			"casuarina": {"kinds": {"casuarina_a": 1.2, "casuarina_b": 0.8}, "standIn": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}}},
+			"mangrove": {"kinds": {"mangrove_a": 1.3, "mangrove_b": 0.7}, "scale": 1.3, "standIn": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}}
+		},
+		"spacings": {"taiwan_red_pine_a": 5.5, "taiwan_red_pine_b": 5.5, "taiwan_cypress_a": 6.5, "taiwan_cypress_b": 6.5, "taiwan_hemlock_a": 7.5, "taiwan_hemlock_b": 7.5,
+			"taiwan_fir_a": 5, "taiwan_fir_b": 5, "taiwan_fir_dead": 5, "casuarina_a": 5, "casuarina_b": 5, "mangrove_a": 2.4, "mangrove_b": 2.4},
+		"trunks": {"taiwan_cypress_a": 0.83, "taiwan_cypress_b": 1.5, "taiwan_hemlock_a": 0.62, "taiwan_hemlock_b": 0.37}},
 	"fittings": {"on": true, "where": null,
 		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "shutters": true, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},
@@ -572,6 +579,19 @@
 		"cryptomeria_a": "styles/modern/realistic/nature/forest/cryptomeria_a.glb",
 		"cryptomeria_b": "styles/modern/realistic/nature/forest/cryptomeria_b.glb",
 		"tree_round_b": "styles/modern/realistic/nature/forest/tree_round_b.glb",
+		"taiwan_red_pine_a": "styles/modern/realistic/nature/forest_trees/taiwan_red_pine_a.glb",
+		"taiwan_red_pine_b": "styles/modern/realistic/nature/forest_trees/taiwan_red_pine_b.glb",
+		"taiwan_cypress_a": "styles/modern/realistic/nature/forest_trees/taiwan_cypress_a.glb",
+		"taiwan_cypress_b": "styles/modern/realistic/nature/forest_trees/taiwan_cypress_b.glb",
+		"taiwan_hemlock_a": "styles/modern/realistic/nature/forest_trees/taiwan_hemlock_a.glb",
+		"taiwan_hemlock_b": "styles/modern/realistic/nature/forest_trees/taiwan_hemlock_b.glb",
+		"taiwan_fir_a": "styles/modern/realistic/nature/forest_trees/taiwan_fir_a.glb",
+		"taiwan_fir_b": "styles/modern/realistic/nature/forest_trees/taiwan_fir_b.glb",
+		"taiwan_fir_dead": "styles/modern/realistic/nature/forest_trees/taiwan_fir_dead.glb",
+		"casuarina_a": "styles/modern/realistic/nature/forest_trees/casuarina_a.glb",
+		"casuarina_b": "styles/modern/realistic/nature/forest_trees/casuarina_b.glb",
+		"mangrove_a": "styles/modern/realistic/nature/forest_trees/mangrove_a.glb",
+		"mangrove_b": "styles/modern/realistic/nature/forest_trees/mangrove_b.glb",
 		"street_tree": "styles/modern/realistic/nature/forest/street_tree.glb",
 		"farm_betel_palm": "styles/modern/realistic/nature/farm/betel_palm.glb",
 		"farm_rice_patch": "styles/modern/realistic/nature/farm/rice_patch.glb",
@@ -707,7 +727,7 @@
 		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
 		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 3.2, "leanHeavy": 30, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "steerIn": 2.5, "steerBack": 4, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
-		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45},
+		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45, "motorwaySpacing": 45, "motorwaySpeed": 26.4, "rampSpeed": 13.9, "heavyPace": 0.87, "motorwayBrake": 5, "motorwayGap": 0.9},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
 		"game": {
@@ -1207,6 +1227,7 @@
 		"handsZombieSkin": {"file": "styles/modern/realistic/tex/hands_zombie_c.jpg", "zh": "殭屍手皮膚", "group": "貼圖", "sub": "人物"},
 		"furnitureIndex": {"file": "styles/modern/realistic/index.json", "zh": "家具目錄（資料檔）", "group": "介面與字型", "sub": "資料檔"},
 		"forestLeavesNormal": {"file": "styles/modern/realistic/nature/forest/tex/forest_n.webp", "zh": "森林植物葉片・法線", "group": "貼圖", "sub": "樹與植物"},
+		"forestTreesNormal": {"file": "styles/modern/realistic/nature/forest_trees/tex/forest_trees_n.webp", "zh": "高山與海邊的樹葉片・法線", "group": "貼圖", "sub": "樹與植物"},
 		"indoorWall": {"file": "base/textures/surface/plaster_1024_c.webp", "zh": "屋內牆面・顏色", "group": "貼圖", "sub": "屋內"},
 		"indoorWood": {"file": "base/textures/surface/wood_strips_1024_c.webp", "zh": "屋內木地板・顏色", "group": "貼圖", "sub": "屋內"},
 		"indoorTile": {"file": "base/textures/surface/floor_tile_1024_c.webp", "zh": "屋內磁磚地・顏色", "group": "貼圖", "sub": "屋內"},
@@ -1239,9 +1260,11 @@
 		"tex_cream": {"file": "styles/modern/realistic/tex/cream_c.jpg", "zh": "家具材質・米色漆", "group": "貼圖", "sub": "家具材質"},
 		"tex_plush": {"file": "styles/modern/realistic/tex/plush_c.jpg", "zh": "家具材質・長毛絨", "group": "貼圖", "sub": "家具材質"},
 		"forestLeaves": {"file": "styles/modern/realistic/nature/forest/tex/forest_c.webp", "zh": "森林植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"forestTrees": {"file": "styles/modern/realistic/nature/forest_trees/tex/forest_trees_c.webp", "zh": "高山與海邊的樹葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"bankStone": {"file": "styles/modern/realistic/nature/bank/tex/bank_stone_c.webp", "zh": "邊坡石頭・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"bankFace": {"file": "styles/modern/realistic/nature/bank/tex/bank_face_c.webp", "zh": "貼坡岩壁・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"forestLeavesFar": {"file": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp", "zh": "森林植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"forestTreesFar": {"file": "styles/modern/realistic/nature/forest_trees/tex/forest_trees_far_c.webp", "zh": "高山與海邊的樹遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"farmLeaves": {"file": "styles/modern/realistic/nature/farm/tex/farm_c.webp", "zh": "農地植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"farmLeavesFar": {"file": "styles/modern/realistic/nature/farm/tex/farm_far_c.webp", "zh": "農地植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"gardenLeaves": {"file": "styles/modern/realistic/nature/garden/tex/garden_c.webp", "zh": "庭院植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},

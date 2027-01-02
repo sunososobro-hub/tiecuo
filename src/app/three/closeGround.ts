@@ -116,6 +116,9 @@ const toSRGB = (light: any): any => light.max(0).pow(1 / 2.2);
 /** What a place has for the recipes here; partmoor is not told */
 const forPartmoor = ({uv, toUV, hand, height, readPicture, ...place}: any): any => place;
 
+/** soak: how much of the rain stays on it, 0 to 1, the rest runs off: with all of it a field is under water up to the ridges */
+const soaked = ({wetness, ...place}: any, soak: any): any => ({...forPartmoor(place), wetness: wetness.mul(soak)});
+
 /** So much wider than the map says mapmoor draws a road of sand; its picture is as long as the road is wide there (`getPathParams`) */
 const SandRoadStretch = 1.7;
 /** Map units of a meter in the middle of Taiwan */
@@ -147,9 +150,6 @@ const getGravel = (getUsual: () => Record<string, any>, isBroken: boolean): Reci
 	})
 });
 
-/** How much lower than the rest of a lane its tracks count for the rain: as `getRoad` has it */
-const TrackLow = [0.15, 0.5];
-
 const Recipes: Record<CloseRecipe, Recipe> = {
 	soil: {
 		draw: (place, look) => Partmoor.soilNodes(TSL, getNoises()).soilClose(forPartmoor(place), look),
@@ -157,9 +157,10 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	},
 	asphalt: {
 		isOfRoads: true,
+		// Not told that the tracks are lower: the rain that stands in them is drawn by `getRoad`, here it fills the cracks and holes
 		draw: (place, look: any, {road, hasLanes, laneMeters, seed, track, tired, holes, mend}) =>
 			Partmoor.asphaltNodes(TSL, getNoises()).asphaltClose({
-				...forPartmoor(place), road: select(hasLanes, road, place.at).toVar(), seed, track, tired, low: track.mul(TrackLow[1]).add(TrackLow[0]), ...(look.quality === 'high' && {mend})
+				...forPartmoor(place), road: select(hasLanes, road, place.at).toVar(), seed, track, tired, ...(look.quality === 'high' && {mend})
 			}, {...look, lane: laneMeters, holes: look.holes === 0 ? 0 : holes.mul(look.holes)}),
 		getUsual: () => Partmoor.ASPHALT as ReturnType<Recipe['getUsual']>
 	},
@@ -175,7 +176,7 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	// first ridge is, `green`: how much what is green on it holds the earth together, `bumps`: how much is left of the bumps of the picture
 	field: {
 		isLight: true,
-		draw(place, {picture, rows, top, green, bumps, ...look}: any) {
+		draw(place, {picture, rows, top, green, bumps, soak, ...look}: any) {
 			const {uv, hand, cover, pixel, readPicture} = place;
 			const spacing = float(picture).div(rows).toVar();
 			const grass = float(0).toVar();
@@ -188,7 +189,7 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 			});
 
 			return Partmoor.fieldNodes(TSL, getNoises()).fieldClose({
-				...forPartmoor(place), grass, run: vec2(uv.x.mul(rows).sub(top).mul(spacing), uv.y.mul(picture).mul(hand)).toVar()
+				...soaked(place, soak), grass, run: vec2(uv.x.mul(rows).sub(top).mul(spacing), uv.y.mul(picture).mul(hand)).toVar()
 			}, {...look, spacing});
 		},
 		getUsual: () => ({...Partmoor.SOIL, ...Partmoor.FIELD}) as ReturnType<Recipe['getUsual']>,
@@ -200,12 +201,12 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	// Two tracks of wheels
 	track: {
 		isLight: true,
-		draw(place, {bumps, gauge, ...look}: any) {
+		draw(place, {bumps, gauge, soak, ...look}: any) {
 			const {uv, hand} = place;
 			const width = getRoadWidth(uv).toVar();
 			const size = vec2(width, width.div(SandRoadStretch).mul(hand)).toVar();
 			const run = vec2(uv.x.sub(0.5), uv.y).mul(size).toVar();
-			const near = Partmoor.fieldNodes(TSL, getNoises()).trackClose({...forPartmoor(place), run}, {...look, gauge: width.sub(TrackMargin).min(gauge)});
+			const near = Partmoor.fieldNodes(TSL, getNoises()).trackClose({...soaked(place, soak), run}, {...look, gauge: width.sub(TrackMargin).min(gauge)});
 
 			return {...near, moved: near.run.sub(run).div(size)};
 		},
@@ -215,8 +216,8 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	// `shore`: up to that high above the sea waves have washed it flat, and from there on not at all. Meters
 	sand: {
 		isLight: true, isMarked: true,
-		draw: (place, {shore, bumps, ...look}: any) => Partmoor.sandNodes(TSL, getNoises()).sandClose({
-			...forPartmoor(place), washed: smoothstep(shore[0], shore[1], place.height).oneMinus()
+		draw: (place, {shore, bumps, soak, ...look}: any) => Partmoor.sandNodes(TSL, getNoises()).sandClose({
+			...soaked(place, soak), washed: smoothstep(shore[0], shore[1], place.height).oneMinus()
 		}, look),
 		getUsual: () => ({...Partmoor.SAND as ReturnType<Recipe['getUsual']>, shore: [0, 0]}),
 		getPicture: (near, {at, toUV}, {bumps}) => ({shift: toUV(near.at.sub(at)), flat: near.near.mul(float(1).sub(bumps))})
@@ -224,7 +225,7 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	// `plain`: what its picture is on average, as light
 	woodland: {
 		isLight: true,
-		draw: (place, {plain, ...look}: any) => Partmoor.woodlandNodes(TSL, getNoises()).woodlandClose(forPartmoor(place), look),
+		draw: (place, {plain, soak, ...look}: any) => Partmoor.woodlandNodes(TSL, getNoises()).woodlandClose(soaked(place, soak), look),
 		getUsual: () => Partmoor.WOODLAND as ReturnType<Recipe['getUsual']>,
 		getPicture: (near, {at, toUV}) => ({shift: toUV(near.at.sub(at))})
 	}
@@ -324,6 +325,9 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 
 	const way = uv && found.some(({recipe}) => Recipes[recipe].getPicture) ? getWayToUV(uv, spot) : null;
 
+	// once for all of them: reading the snow costs more than most of what follows
+	const hidden = getCover().max(spot.seam).toVar();
+
 	const all = [...new Set(found.map(({recipe}) => recipe))].map((recipe): CloseGround => {
 		const {draw, getUsual, getPicture, isMarked, isLight} = Recipes[recipe];
 		const usual = getUsual();
@@ -332,7 +336,6 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 		}));
 		const names = [...new Set(grounds.flatMap(({look}) => Object.keys(look)))];
 		const isHere = id ? grounds.map(({is}) => is).reduce((a, b) => a.or(b)) : null;
-		const hidden = getCover().max(spot.seam).toVar();
 		const place = {
 			at: spot.at, dx: spot.dx, dy: spot.dy, pixel: spot.pixel, grit: getGrit(), view: toEye, sun: toSun, wetness: view.wetness,
 			cover: isHere ? select(isHere, hidden, 1) : hidden, ...(grass && {grass}), ...(getPressed && isMarked && {pressed: getPressed()}),

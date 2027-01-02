@@ -987,6 +987,7 @@ export default class SurvivalGame {
 		this.jamWait = 0;
 		this.read.splice(0, this.read.length, ...this.read.filter(key => !/^(said|scene|roadblock) |^slept$/.test(key)));
 		this.goals.length = 0;
+		Object.keys(this.guide.known).forEach(id => delete this.guide.known[id]);
 		this.won = undefined;
 		this.deadFor = 0;
 		this.ending.hide();

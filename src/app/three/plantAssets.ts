@@ -7,31 +7,15 @@ import openLibraryPicture from "~/app/world/libraryPicture";
 import getBitmapTexture from "~/app/three/bitmapTexture";
 
 const Folder = 'styles/modern/realistic/nature/';
+/** partmoor writes the size of a picture into the shader: as large as that of the stones on banks, plants of yards need no shaders of their own (#1301) */
+const GardenPicture = 1024;
 
 /** Each picture is sent to the graphics card once, whoever draws with it: the trees of the map too (Plants.ts) */
 async function getPicture(path: string, isColor: boolean): Promise<any> {
 	// repeated: rock on steep slopes goes on and on
-	return getBitmapTexture(await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
-}
+	const size = path.endsWith('/garden_c.webp') ? Math.min(GardenPicture, Limits[device].leafPicture) : Limits[device].leafPicture;
 
-let flat: any = null;
-
-/** Only the leaves near by have them. Those of gardens are one even pixel: without any they would need shaders of their own */
-async function getNormals(picture: string): Promise<any> {
-	if (picture.endsWith('/forest_c.webp')) {
-		return getPicture(picture.replace('_c.webp', '_n.webp'), false);
-	}
-
-	if (!picture.endsWith('/garden_c.webp')) {
-		return null;
-	}
-
-	if (!flat) {
-		flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
-		flat.needsUpdate = true;
-	}
-
-	return flat;
+	return getBitmapTexture(await openLibraryPicture(path, size), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
 }
 
 /**
@@ -64,7 +48,8 @@ export default async function loadPlantAssets(getFile: (name: string) => string,
 			geometry,
 			material: picture ? {
 				map: await getPicture(picture, true),
-				normalMap: await getNormals(picture)
+				// Only the leaves near by have one
+				normalMap: picture.endsWith('/forest_c.webp') ? await getPicture(picture.replace('_c.webp', '_n.webp'), false) : null
 			} : {}
 		};
 

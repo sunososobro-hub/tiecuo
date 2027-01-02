@@ -86,3 +86,9 @@ The layer woodType of the map tiles (tools/map/foresttypes.py, docs/forest-types
 Agriculture, Taiwan (農業部, https://data.gov.tw/dataset/57873), changed: types grouped, small patches and edges smoothed. 此開放資料依政府資料開放授權條款
 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。政府資料開放授權條款：https://data.gov.tw/license
 No such data is in this repository.
+
+The layer kerbPaint of the map tiles (tools/map/kerbpaint.py, docs/kerb-paint.md) is made from 臺北市禁停紅黃線路段分布圖 (2024) of the Taipei City Traffic
+Engineering Office (臺北市交通管制工程處, https://data.gov.tw/dataset/128231), changed: only shapes and the kind of line, doubles left out, pieces joined; a game
+draws them on its own roads. 此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。
+政府資料開放授權條款：https://data.gov.tw/license
+No such data is in this repository.

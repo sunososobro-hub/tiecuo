@@ -47,7 +47,7 @@ const SeenRoom = 20;
 const HighestRoad = 100;
 
 /** Metres to the sides of the middle of a vehicle where a deck is looked for, the nearest first */
-const BesideSlit = [0, 1.5, -1.5, 3, -3, 4.5, -4.5];
+const BesideSlit = [1.5, -1.5, 3, -3, 4.5, -4.5];
 
 /** A car as it stands on the road */
 export interface CarView {
@@ -166,18 +166,16 @@ export default class StreetSystem extends System {
 		}
 
 		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		let height = collision?.getRoadDeck(x, z, heading) ?? null;
+
 		// between the deck of a ramp and that of the road it joins there may be a slit: then as high as they are
-		const sides = isFlowing(lane as Track) ? BesideSlit.map(aside => aside * this.scale) : [0];
+		for (let i = 0; height === null && collision && i < BesideSlit.length && isFlowing(lane as Track); i++) {
+			const aside = BesideSlit[i] * this.scale;
 
-		for (const aside of sides) {
-			const height = collision?.getRoadDeck(x - Math.cos(heading) * aside, z + Math.sin(heading) * aside, heading) ?? null;
-
-			if (height !== null) {
-				return height;
-			}
+			height = collision.getRoadDeck(x - Math.cos(heading) * aside, z + Math.sin(heading) * aside, heading);
 		}
 
-		return null;
+		return height;
 	}
 
 	/** Does the camera look at this place, or at what is up on a bridge there */

@@ -193,7 +193,7 @@ export function setTrafficShare(share: number): void {
 }
 
 /** Metres of road for each vehicle */
-export const getSpacing = (kind: 'townSpacing' | 'mountainSpacing' | 'motorwaySpacing'): number => Tuning.traffic[kind] / trafficShare;
+export const getSpacing = (kind: 'townSpacing' | 'mountainSpacing' | 'motorwaySpacing' | 'motorwayLaneSpacing' | 'rampLaneSpacing'): number => Tuning.traffic[kind] / trafficShare;
 
 /**
  * The same road always gets the same vehicles, as many as `tuning.traffic` of config.json says (#526)

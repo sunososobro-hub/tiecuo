@@ -11,6 +11,14 @@ const play: PlayFile = read('town/play.json');
 const lots: LotsFile = read('town/lots.json');
 const library: Record<string, string> = JSON.parse(fs.readFileSync(path.join(__dirname, '../../resources/libraryFiles.json'), 'utf8'));
 
+/** The names of the nodes of a file of things */
+const readNodes = (name: string): string[] => {
+	const bytes = fs.readFileSync(path.join(__dirname, '../../resources/reserved/town', name));
+
+	return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8')).nodes.map((node: {name: string}) => node.name);
+};
+const things = readNodes('night_things.glb');
+
 describe('what one can do on the island', () => {
 	test('every deed has its words, its sound and what it lights', () => {
 		for (const {id, deeds, lot} of play.spots) {
@@ -18,12 +26,22 @@ describe('what one can do on the island', () => {
 			expect(deeds.length).toBeLessThan(9);
 
 			for (const deed of deeds) {
-				if (!['kneel', 'jiao', 'lot', 'card', 'read', 'thread'].includes(deed.do)) {
+				if (!['kneel', 'jiao', 'lot', 'card', 'read', 'thread', 'booth'].includes(deed.do)) {
 					expect([id, deed.label, deed.lines?.length > 0, !!deed.key]).toEqual([id, deed.label, true, true]);
 				}
 
 				if (deed.sound) {
 					expect(play.sounds[deed.sound]).toBeDefined();
+				}
+
+				if (deed.do === 'booth') {
+					// whoever hits nothing wins something too, and the best comes first
+					expect(deed.prizes[deed.prizes.length - 1][0]).toBe(0);
+					expect(deed.prizes.map(([least]) => least)).toEqual(deed.prizes.map(([least]) => least).sort((a, b) => b - a));
+				}
+
+				if (deed.do === 'eat') {
+					expect(things).toContain(deed.thing);
 				}
 
 				if (deed.lamp) {

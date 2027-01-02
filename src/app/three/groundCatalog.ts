@@ -39,7 +39,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	{
 		name: '水泥', ids: [T.Concrete], terrain: ['apron'],
 		textures: ['concreteDiffuse', 'concreteNormal', 'concreteMask'],
-		places: ['房子前的水泥地', '長出來房子的地坪', '路緣石', '港口的碼頭、防波堤（圖磚的 harbour 層，quays.ts）', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
+		places: ['房子前的水泥地', '長出來房子的地坪', '路緣石', 'surface=concrete 的鋪面和步道', '房子周圍的底層地面（只取明暗）']
 	},
 	{
 		name: '水泥路', ids: [T.ConcreteRoad, T.ConcreteUnmarkedRoad], terrain: [],
@@ -76,6 +76,9 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('泥土路', T.DirtRoad, ['dirt 材質的路']),
 	own('沙土路', T.SandRoad, ['sand 材質的路']),
 	own('碎石', T.Gravel, ['鋪碎石的地方']),
+	own('碼頭水泥', T.QuayConcrete, ['港口的碼頭和港區地面（圖磚的 harbour 層，quays.ts）', '碼頭邊的直牆和緣石', '水漬、磨白、縫是 partmoor concrete 畫的（harbourConcrete.ts）']),
+	own('堤頂水泥', T.BreakwaterConcrete, ['防波堤的堤頂，和走在上面的車道、步道']),
+	own('海堤', T.SeaWall, ['wall=seawall 的海堤；黑水痕、青苔、模板線是 partmoor concrete 畫的']),
 	own('水溝蓋', T.DrainGrate, ['馬路邊的水溝蓋']),
 	own('人孔蓋', T.Manhole, ['馬路上的人孔蓋']),
 	own('樹籬', T.Hedge, ['分隔島和圍籬的樹籬']),

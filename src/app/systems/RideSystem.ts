@@ -5,6 +5,7 @@ import PeopleSystem from "./PeopleSystem";
 import TerrainSystem from "./TerrainSystem";
 import TileSystem from "./TileSystem";
 import Menu from "../menu/menuState";
+import {isStoryMode} from "../storyMode";
 import {startOnRoad} from "../../lib/game/startOnRoad";
 import offerInteraction from "../world/story/Interact";
 import getActionDock from "../world/story/ActionDock";
@@ -198,16 +199,20 @@ export default class RideSystem extends System {
 
 	/** Every vehicle near the point: left behind ones, the traffic and the scooters parked at the roadside */
 	private *getAround(x: number, z: number, scale: number): Generator<Candidate> {
+		yield* this.getLeft(x, z, scale);
+		yield* this.getTraffic(x, z, scale);
+		yield* this.getParked(x, z, scale);
+		yield* this.getOwnAtTheDoor(x, z, scale);
+	}
+
+	/** Those somebody has been in */
+	private *getLeft(x: number, z: number, scale: number): Generator<Candidate> {
 		for (const owned of this.owned) {
 			// one that lies in deep water does not start again (#699)
 			if (owned !== this.current && Math.hypot(owned.pose.x - x, owned.pose.z - z) < Around * scale && !this.isInWater(owned)) {
 				yield {pose: owned.pose, spec: owned.spec, take: (): Owned => owned};
 			}
 		}
-
-		yield* this.getTraffic(x, z, scale);
-		yield* this.getParked(x, z, scale);
-		yield* this.getOwnAtTheDoor(x, z, scale);
 	}
 
 	/** The one the player came home with (#292) */
@@ -817,7 +822,8 @@ export default class RideSystem extends System {
 
 			// not through the wall of the player's own house, before which their car stands (#1148)
 			if (!this.systemManager.getSystem(PeopleSystem).survival?.home.isInside(x, z)) {
-				found = findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
+				// what has been driven before the traffic that stands beside it: one's things are in there (#1148)
+				found = (isStoryMode ? findVehicle(this.getLeft(x, z, scale), x, z, Reach, scale) : null) ?? findVehicle(this.getAround(x, z, scale), x, z, Reach, scale);
 			}
 		}
 

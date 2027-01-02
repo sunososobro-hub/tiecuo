@@ -717,7 +717,7 @@ export default class SurvivalGame {
 			return stopped;
 		}
 
-		const atHome = driven ? null : this.home.describe(here, this.progress, id => this.moodOf(id));
+		const atHome = driven ? null : this.home.describe({...here, carried: this.trunks.total.meals}, this.progress, id => this.moodOf(id));
 		// the lamp and a door to be mended come after everything but hunger
 		const house = !driven && (!atHome || this.home.isMinor) ? this.street.describeHouse(x, z, this.home.isDownstairs(here.feet, scale)) : null;
 

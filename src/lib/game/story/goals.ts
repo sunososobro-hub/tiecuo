@@ -117,10 +117,15 @@ export function passGoals(scenario: Scenario, story: Story, area: string, now: G
 /**
  * The one to do now: the first of the file that is open. Null when there is nothing to do
  * @param isDriving somebody at the wheel is on the way somewhere: the first that has a place goes before the others (W8)
+ * From when the house has to be shut until the next morning nobody is sent out to a shop or a filling station, whether it is shut or not (W8)
  */
 export function getGoal(scenario: Scenario, story: Story, area: string, kept: string[], isDriving: boolean = false): Goal | null {
 	const {begun} = story.areas[area];
-	const open = scenario.goals.filter(goal => !kept.includes(goal.id) && isOpen(scenario, goal, getDay(story), begun));
+	const day = getDay(story);
+	const isLate = scenario.goals.some(goal => goal.done.shut && isOpen(scenario, goal, day, begun));
+	const open = scenario.goals.filter(goal => (
+		!kept.includes(goal.id) && isOpen(scenario, goal, day, begun) && !(isLate && goal.target && goal.target !== 'home')
+	));
 
 	return isDriving && open.find(({target}) => target) || open[0] || null;
 }

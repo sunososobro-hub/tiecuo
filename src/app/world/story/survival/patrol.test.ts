@@ -72,11 +72,14 @@ test('they come along the road, stand in the yard clear of the car, of each othe
 
 	patrol.people.forEach((one, i) => {
 		// before the front, out of the arcade, and not on the road
-		expect(placeOf(one).out).toBeGreaterThan(1.5);
+		expect(placeOf(one).out).toBeGreaterThan(1.1);
 		expect(placeOf(one).out).toBeLessThan(scenario.outbreak.home.drive - 4);
 		patrol.people.slice(i + 1).forEach(other => expect(Math.hypot(one.x - other.x, one.z - other.z)).toBeGreaterThan(0.9 * scale));
 	});
 
+	// one need not open the door for it
+	expect(patrol.describe({...now, ...placeAtHouse(frame, -3.6, -1.15)}, world.story)).not.toBeNull();
+	expect(patrol.describe({...now, ...placeAtHouse(frame, -8, -1.15)}, world.story)).toBeNull();
 	const view = patrol.describe(now, world.story);
 	expect(view.buttons.map(({title}) => title)).toEqual([words.help.accept[0], words.help.decline[0]]);
 	view.buttons[0].run();

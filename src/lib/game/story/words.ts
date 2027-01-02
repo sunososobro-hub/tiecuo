@@ -91,7 +91,7 @@ export interface KnockWords {
 	cold: string[];
 	/** Somebody at the door sees one of the dead come (W5) */
 	scared: string;
-	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'none', string> &
+	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'inTrunk' | 'none', string> &
 		Record<'eat' | 'store' | 'take', ButtonWords>;
 	neighbour: {title: string; knock: ButtonWords; hurt: string[]; calm: string[]; afraid: string[]; nobody: string};
 }
@@ -396,7 +396,7 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	texts('knock.room.answers', knock?.room?.answers, ['well', 'unwell', 'long'], 2);
 	texts('knock.news', knock?.news, ['meals', 'water', 'tip', 'tipNone', 'turned', 'turnedShut', 'fled']);
 	texts('knock', knock, ['cold'], 2);
-	texts('knock.home', knock?.home, ['title', 'stash', 'full', 'mouths', 'nothing', 'hungry', 'hungryNote', 'none']);
+	texts('knock.home', knock?.home, ['title', 'stash', 'full', 'mouths', 'nothing', 'hungry', 'hungryNote', 'inTrunk', 'none']);
 	texts('knock.home', knock?.home, ['eat', 'store', 'take'], 2);
 	texts('knock.neighbour', knock?.neighbour, ['title', 'nobody']);
 	texts('knock.neighbour', knock?.neighbour, ['knock', 'hurt', 'calm', 'afraid'], 2);

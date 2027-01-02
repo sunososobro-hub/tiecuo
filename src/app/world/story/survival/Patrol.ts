@@ -23,16 +23,16 @@ const GoesTo = 52;
 /** So near to the house the player has to be for them to come, and so far off they do not wait, metres */
 const AtHome = 32;
 const Lost = 95;
-/** To the one who talks, metres: through the shutter too */
-const TalkReach = 4.6;
+/** To the one who talks, metres: also from behind the shutter, which stays shut (`PatrolSpots`) */
+const TalkReach = 5.6;
 /** Somebody stands this wide, metres */
 const Body = 0.35;
 /** Days until they try again, when something came between */
 const TryAgain = 0.05;
 /** Before the front, and to the right as seen from the street, metres: the one who talks, then the others. Clear of the car and of the way to the door */
-export const PatrolSpots: [number, number][] = [[2.9, DoorAlong], [4.3, DoorAlong + 1.3], [4.5, DoorAlong - 1], [5.7, DoorAlong + 0.3]];
+export const PatrolSpots: [number, number][] = [[1.5, DoorAlong], [2.9, DoorAlong + 1.3], [3.1, DoorAlong - 1.1], [4.3, DoorAlong + 0.3]];
 /** Where the water is put down */
-const PutDown: [number, number] = [0.5, DoorAlong + 0.9];
+const PutDown: [number, number] = [1, DoorAlong + 0.9];
 
 interface Member extends LinePerson {
 	way: Spot[];

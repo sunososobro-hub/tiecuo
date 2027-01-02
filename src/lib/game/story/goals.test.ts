@@ -74,7 +74,11 @@ test('before it gets dark the house comes first, and on the last night only that
 	expect(current(2.62, [])).toBe('dusk2');
 	expect(pass(2.62, [], {isShut: false})).toEqual([]);
 	expect(pass(2.62, [], {isShut: true})).toEqual(['dusk2']);
-	expect(current(2.68, ['dusk2', 'stock'])).toBe('fuel');
+	// with the door shut nobody is sent out again; who did not go in yet is told so
+	expect(current(2.55, ['stock', 'knock'])).toBe('fuel');
+	expect(current(2.68, ['dusk2', 'stock', 'knock'])).toBeUndefined();
+	expect(current(2.95, ['dusk2', 'stock', 'knock'])).toBeUndefined();
+	expect(current(3.1, ['dusk2', 'stock', 'knock'])).toBe('fuel');
 	expect(pass(2.68, ['dusk2'], {tank: 0.95})).toEqual(['fuel']);
 	expect(current(5.3, [])).toBe('ready');
 	expect(current(5.8, [])).toBe('dawn');

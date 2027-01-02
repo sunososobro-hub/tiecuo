@@ -663,6 +663,9 @@ declare const Partmoor: {
 	): number;
 	createDriveCamera(pose: {heading: number}): PartmoorDriveCamera;
 	stepDriveCamera(camera: PartmoorDriveCamera, state: PartmoorDriveState, spec: PartmoorVehicleSpec, seconds: number): PartmoorDriveCamera;
+	/** A two-wheeler without its rider falls over and slides until `canLie` says no. True while it slides (0.77.0) */
+	stepFallen(state: {x: number; z: number}, fallen: {share: number; vx: number; vz: number}, seconds: number, scale: number,
+		canLie?: (x: number, z: number) => boolean, options?: {fallSeconds?: number; drag?: number}): boolean;
 	createRagdolls(options: {
 		ground: (x: number, z: number, y: number) => number | null;
 		depth?: (x: number, z: number, radius: number, y: number) => number;

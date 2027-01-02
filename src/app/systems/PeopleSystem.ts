@@ -29,6 +29,7 @@ import {
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
+import {KeptRide, keepRide} from "../../lib/game/ownRide";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
@@ -257,7 +258,7 @@ export default class PeopleSystem extends System {
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** The player's scooter or car, at the door (#292); drawn by StreetSystem */
-	public parked: {kind: 'scooter' | 'car' | 'moto'; color: number; x: number; z: number; heading: number} = null;
+	public parked: KeptRide = null;
 	private life: Life = null;
 	/** Meals those at home are owed */
 	private readonly table: Table = {owed: 0};
@@ -581,7 +582,7 @@ export default class PeopleSystem extends System {
 	 */
 	private keepPlace(): LeftCar | null {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const driven = this.systemManager.getSystem(RideSystem).driven;
+		const {driven, mine} = this.systemManager.getSystem(RideSystem);
 
 		if (controls.walkState === 'walking') {
 			let {x, z}: {x: number; z: number} = controls.thrown ?? controls.personPosition;
@@ -596,16 +597,12 @@ export default class PeopleSystem extends System {
 			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
 		}
 
-		if (driven) {
-			const {vehicle, pose} = driven;
+		// the one driven, or got out of (#1401)
+		return mine ? keepRide(mine.vehicle, mine.pose) : this.left;
+	}
 
-			return {
-				kind: vehicle.type, color: vehicle.type === 'car' ? this.leftCar?.color ?? 0 : vehicle.kind,
-				x: pose.x, z: pose.z, heading: pose.heading
-			};
-		}
-
-		// still where the page before left it, and nobody has got in since
+	/** The vehicle the page before left, still there: nobody has got in since */
+	public get left(): LeftCar | null {
 		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;
 	}
 

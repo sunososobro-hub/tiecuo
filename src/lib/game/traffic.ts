@@ -234,6 +234,13 @@ export function createMoto(number: number = 0): Vehicle {
 	};
 }
 
+/** A scooter that stands there */
+export function createScooter(number: number = 0): Vehicle {
+	return {
+		type: 'scooter', kind: number % ScooterKinds, paint: 0, rider: 0, length: ScooterLength, s: 0, forward: true, left: true, askew: 0
+	};
+}
+
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
 export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
 	const {points, half, isBridge, kerb} = road;

@@ -31,8 +31,8 @@ const Tach = 'tach_bar';
 const Digits = ['digit_100', 'digit_10', 'digit_1'];
 const Cells = 11;
 const Blank = 10;
-/** 估：the glass of the mirrors looks at the road close behind: turned up by this much the horizon is in it. And it is round */
-const Mirror = {up: 0.22, round: 0.22};
+/** 估：the glass of the mirrors looks at the road close behind: turned up by this much the horizon is in it. And it is round: so much more for each metre above its middle */
+const Mirror = {up: 0.22, round: 0.22 / 0.034};
 /** A phone held sideways is very wide and shows less from top to bottom: the eyes a little lower, or the hands are cut off */
 const WideAspect = 1.9;
 const WideDown = 0.05;
@@ -60,10 +60,10 @@ export function getRiderTilt({ride, isThirdPerson}: ControlsSystem): number {
  */
 function createMirror({sky}: ThreeContext, position: Float32Array): any {
 	const heights = position.filter((_, i) => i % 3 === 1);
-	const [foot, top] = [Math.min(...heights), Math.max(...heights)];
+	const middle = (Math.min(...heights) + Math.max(...heights)) / 2;
 	const material = new THREE.MeshBasicNodeMaterial({side: THREE.DoubleSide});
 	const back = vec4(reflect(positionViewDirection.negate(), normalView), 0).mul(cameraViewMatrix).y;
-	const height = back.add(Mirror.up).add(positionGeometry.y.sub((top + foot) / 2).div((top - foot) / 2).mul(Mirror.round)).toVar();
+	const height = back.add(Mirror.up).add(positionGeometry.y.sub(middle).mul(Mirror.round)).toVar();
 	const above = mix(sky.horizon, sky.zenith, height.max(0).sqrt());
 	const land = sky.horizon.mul(vec3(0.07, 0.09, 0.05));
 	// the road is lighter far off, where it is seen flat

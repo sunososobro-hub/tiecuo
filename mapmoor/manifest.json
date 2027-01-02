@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "573c3e42987768b2",
+  "build": "34b9733c35eaa3ee",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -196,9 +196,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 739420,
-      "gzip": 269696,
-      "sha256": "129ba6e64c1e3afb624fddcd923919eb358e52b11f78b661cb3767ae9a2b98c6"
+      "bytes": 741494,
+      "gzip": 270396,
+      "sha256": "6cd5ca7715a638926682821b40b72178604bbf43a5b9a19c40daa866ceb89f3c"
     },
     "loader.js": {
       "bytes": 8946,
@@ -206,9 +206,9 @@
       "sha256": "ef9071afaa8f68de112e9bd549b626ed8ae9afeaebb0f7bd2f139d5cce7b1757"
     },
     "vector.d.ts": {
-      "bytes": 9946,
-      "gzip": 3332,
-      "sha256": "d9940db6438b4d7f039b5d4fcfff2f421bbb92af71e6bbed8e92dec688bc916f"
+      "bytes": 12514,
+      "gzip": 4154,
+      "sha256": "ff6e950735c3b7e144a46fd29c73deaf5b500b694aa52fa2d59a28979b82a00a"
     },
     "earthworks.d.ts": {
       "bytes": 9173,

@@ -16,7 +16,7 @@ jobs:
       checks: ${{ steps.plan.outputs.checks }}
       wanted: ${{ steps.plan.outputs.wanted }}
     steps:
-      - if: github.base_ref == 'dev' && github.head_ref != 'main'
+      - if: github.base_ref == 'dev' && !startsWith(github.head_ref, 'main')
         run: echo "::error::dev 不再上線（docs/dev-line.md）：把這張 PR 的 base 改成 main，再把 main 併進分支推一次" && exit 1
       # Names of files are enough, not what is in them
       - uses: actions/checkout@v4

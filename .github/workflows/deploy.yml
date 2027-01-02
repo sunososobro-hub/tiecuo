@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
   issues: write
-# One at a time. A running deploy is never cut off; of the waiting ones only the newest stays, so many merges in a row still end live.
+# One at a time. No deploy cuts off a running one (only rollback.yml does); of the waiting ones only the newest stays, so many merges in a row still end live.
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false

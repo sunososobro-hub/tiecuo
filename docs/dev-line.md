@@ -21,7 +21,7 @@
 - 不准改基準（`tools/perfgate-base.json`）或記憶體上限來過關。
 
 ## 退回
-Actions → [rollback](https://github.com/sunososobro-hub/tin-apocalypse/actions/workflows/rollback.yml) → Run workflow，留空就是上一版，一分鐘內換好。**接著要開 PR 退掉弄壞的那張**，不然下一次合併又會上線。
+Actions → [rollback](https://github.com/sunososobro-hub/tin-apocalypse/actions/workflows/rollback.yml) → Run workflow，留空就是上一版。會停掉正在跑的部署，換版只要幾秒（機器都在忙時要先排隊）。**接著要開 PR 退掉弄壞的那張**，不然下一次合併又會上線。
 
 ## 每天的比較
 `daily.yml` 每天 04:23 拿正式站跟前一天比（`docs/perf-gate.md`）。連兩次都量到變差才開單，列出這段時間合進來的 PR；沒變差不出聲。

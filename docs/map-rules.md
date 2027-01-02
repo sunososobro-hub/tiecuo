@@ -240,6 +240,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 全台同一套規則，不寫地點。mapmoor 說哪一塊是什麼（`quay_concrete`、`breakwater_concrete`、`sea_wall`），`materialNumbers.ts` 給編號；貼圖是 meshmoor `terrain/concrete_aged_*`（三種共用一組，3 公尺一張），畫法是 partmoor `concrete`，接線在 `three/harbourConcrete.ts`，數值在 `config.json` 的 `materials`（[tuning.md](tuning.md)「港口的舊水泥」）。改前改後（左改前、右改後）：[綠島南寮](shots/1334/nanliao.jpg)、[小琉球白沙](shots/1334/baisha.jpg)、[台中港](shots/1334/taichung.jpg)。
 
+各地深淺不同（#1395，改前改後：[南寮](shots/1395/nanliao.jpg)、[八斗子](shots/1395/badouzi.jpg)、[台中港](shots/1395/taichung.jpg)、[水溝](shots/1395/ditch.jpg)）：牆照朝向、離水多近、年雨量變深偏橄欖，港區的地照衛星的深淺，再乘一張分區表；擋土牆、水溝壁也吃。不為地點寫程式，要改一區看 `docs/tuning.md`「水泥色調」。
+
 | 規則 | 現在的值 |
 |---|---|
 | 屋前空地 | 照舊，還是 `Concrete`（#990 的顏色），不吃這裡的數值（[前後一樣](shots/1334/yard.jpg)） |

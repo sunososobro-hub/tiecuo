@@ -367,7 +367,11 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 			scale.value = meter;
 			isNew = true;
 			yield;
-			yield* putLights(camera);
+
+			if (StreetPower.isOn || rules.lampsBurn) {
+				yield* putLights(camera);
+			}
+
 			yield* clearing.fill(edges, meter);
 		} finally {
 			drawn = version;
@@ -420,6 +424,8 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 		batches.forEach(({at, way, meshes, count}, key) => {
 			if (count) {
 				[at, way].forEach(list => {
+					list.clearUpdateRanges();
+					list.addUpdateRange(0, count * 3);
 					list.needsUpdate = true;
 				});
 			}
@@ -439,7 +445,7 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 			night.value = THREE.MathUtils.clamp(-up / 0.07, 0, 1);
 			power.value = StreetPower.isOn || rules.lampsBurn ? night.value : 0;
 			wait -= deltaTime;
-			clearing.update(deltaTime);
+			clearing.update(deltaTime, getCamera());
 
 			if (context.highways && !isBusy && context.highways.version !== drawn) {
 				isBusy = true;

@@ -8,6 +8,8 @@ const Cell = 1.5;
 const Beside = 0.7;
 /** Seconds without a change before the plants are told: while tiles come in there is one after the other */
 const Calm = 4;
+/** Map units: what changed further away was not planted yet, or too far off to be seen */
+const Near = 600;
 /** Numbers of cells across: more than there are in the map */
 const Across = 2 ** 26;
 
@@ -72,18 +74,30 @@ export default class HighwayClearing {
 		this.wait = Calm;
 	}
 
-	public update(deltaTime: number): void {
+	/** @param camera where plants matter */
+	public update(deltaTime: number, camera: {x: number; z: number}): void {
 		if (!this.next || (this.wait -= deltaTime) > 0) {
 			return;
 		}
 
 		const {cells, next} = this;
-		const isSame = cells.size === next.size && [...next].every(cell => cells.has(cell));
+		const isNear = (cell: number): boolean => Math.abs(Math.floor(cell / Across) * Cell - camera.x) < Near && Math.abs(cell % Across * Cell - camera.z) < Near;
+		const hasNew = (more: Set<number>, than: Set<number>): boolean => {
+			for (const cell of more) {
+				if (!than.has(cell) && isNear(cell)) {
+					return true;
+				}
+			}
+
+			return false;
+		};
+		const isChanged = hasNew(next, cells) || hasNew(cells, next);
 
 		this.cells = next;
 		this.next = null;
 
-		if (!isSame) {
+		// everything around is planted anew: not for what lies far ahead while one drives along
+		if (isChanged) {
 			this.heights.cutVersion++;
 		}
 	}

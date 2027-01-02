@@ -60,6 +60,9 @@ export const PatternSize = Config.TileSize * Config.TerrainDetailUVScale;
 
 /** Size of the pictures in the fringe of an area, which has no UV for them. Meters */
 const FringeMeters = 20;
+
+/** Of paving and loose stones close by, where the picture that says it is not read: it is nearly the same all over, 0.79 to 0.9 */
+const CloseRoughness = 0.85;
 /** Steeper than this nothing is parked. Rise per meter */
 const MaxLean = 0.5;
 /** The picture of a road is so many lanes wide, mapmoor's getRoadUV counts with the same */
@@ -928,12 +931,14 @@ export default class MapMaterials {
 		if (close) {
 			const readClose = (layer: any): any => texture(ground.texture, close.uv).depth(int(layer.round())).grad(close.dx, close.dy);
 			const normal = vec3(0, 0, 1).toVar();
+			const mask = vec4(CloseRoughness, 0, 0, 1).toVar();
 
 			If(close.flat.lessThan(0.97), () => {
-				normal.assign(mix(readClose(layers.y).xyz.mul(2).sub(1), vec3(0, 0, 1), close.flat));
+				normal.assign(mix(readClose(layers.y).xyz.mul(2).sub(1), normal, close.flat));
+				mask.assign(mix(readClose(layers.z), mask, close.flat));
 			});
 
-			return {color: readClose(layers.x).toVar(), normal, mask: readClose(layers.z).toVar(), layers};
+			return {color: readClose(layers.x).toVar(), normal, mask, layers};
 		}
 
 		const read = (layer: any): any => texture(ground.texture, place).depth(int(layer.round())).toVar();

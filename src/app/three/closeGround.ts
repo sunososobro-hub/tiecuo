@@ -224,6 +224,9 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 
 	const toUV = uv && found.some(({recipe}) => Recipes[recipe].getPicture) ? getWayToUV(uv, spot) : null;
 
+	// once for all of them: reading the snow costs more than most of what follows
+	const hidden = getCover().max(spot.seam).toVar();
+
 	const all = [...new Set(found.map(({recipe}) => recipe))].map((recipe): CloseGround => {
 		const {draw, getUsual, getPicture} = Recipes[recipe];
 		const usual = getUsual();
@@ -232,7 +235,6 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 		}));
 		const names = [...new Set(grounds.flatMap(({look}) => Object.keys(look)))];
 		const isHere = id ? grounds.map(({is}) => is).reduce((a, b) => a.or(b)) : null;
-		const hidden = getCover().max(spot.seam).toVar();
 		const place = {
 			at: spot.at, dx: spot.dx, dy: spot.dy, pixel: spot.pixel, grit: getGrit(), view: toEye, sun: toSun, wetness: view.wetness,
 			cover: isHere ? select(isHere, hidden, 1) : hidden, ...(grass && {grass}), ...(pressed && {pressed}), ...(getPicture && {uv})

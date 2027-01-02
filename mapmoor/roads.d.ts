@@ -342,11 +342,13 @@ export declare function getFinerMaterials(): Record<FinerMaterial, GroundMateria
  * `hasRoadSurface`: `createRoadSurface` paves the junctions, and the roads run on below it. `hasSeaWalls`: `createSeaWalls` builds the
  * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
  * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
- * the map then says which ways go over them
+ * the map then says which ways go over them. `markMotorways`: the U of a motorway and of its ramps says that it is one, so that the game can
+ * draw it another way: `floor(floor(U / 3) / 81)` is 16 or more there, and below that on all other roads. It is the same road, in the same place
  */
 export declare function createMapObjects(options: {
 	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;
 	scale: number; ground: GroundSettings; hasRoadSurface?: boolean; hasSeaWalls?: boolean; openBarriers?: boolean | Partial<BarrierGapRules>;
+	markMotorways?: boolean;
 }): MapObjects;
 /** Poles, towers and the wires between them, from the map */
 export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;

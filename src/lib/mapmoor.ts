@@ -8,7 +8,7 @@ export const MapmoorNeeds = [
 	'classifyGround', 'parseGroundChoices', // reading map tiles and OSM tags (lib/tile-processing/vector)
 	'createVectorTileSource', 'createVectorTileReader', 'readVectorTileLayers', 'convertCommandsToPolygon', 'decodeVectorTile', 'getBuildingParams',
 	// what lines and bare ground are by their neighbours (tile3d/judgedLines.ts)
-	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
+	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'measureLand', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
@@ -16,6 +16,8 @@ export const MapmoorNeeds = [
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// where snow lies (app/three/SnowCover.ts)
 	'createSnowMap',
+	// how old ground looks from place to place (app/three/GroundTones.ts)
+	'getYearlyRain', 'getHarbourLight',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',

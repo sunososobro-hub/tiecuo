@@ -1,0 +1,153 @@
+// The way from one place to another along the real roads (#1442). The tiles of the map are asked for along the straight line between them, wider
+// where no road goes through; the way itself is partmoor's `route`
+import getMapmoor from "~/lib/mapmoor";
+import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
+import {VectorTile} from "~/lib/tile-processing/vector/providers/pbf/VectorTile";
+import MathUtils from "~/lib/math/MathUtils";
+import {CarRoads} from "~/lib/game/traffic";
+import {RunCourse, RunRules, Spot} from "~/lib/game/run";
+import {fromTile, TileUnits, toTile, Zoom} from "~/app/ui/components/Minimap/mapTiles";
+
+export interface PlannedRun {
+	course: RunCourse;
+	/** Map units */
+	points: [number, number][];
+	/** Half the width of the road at each piece, metres */
+	halves: number[];
+	scale: number;
+	metres: number;
+}
+
+const AtOnce = 6;
+/** Tiles to both sides of the straight line, one try after the other. A road through the hills goes far round */
+const Widths = [1, 2.2, 4];
+/** A way so many times as long as the straight line may have a shorter one a little farther out */
+const Roundabout = 1.9;
+/** What a metre counts for: a through road rather than the lanes beside it, and never a motorway */
+const Costs: Record<string, number> = {motorway: Infinity, motorway_link: Infinity, unclassified: 1.1, residential: 1.3, living_street: 1.6};
+/** Metres wide where the map does not say */
+const RoadWidths: Record<string, number> = {trunk: 14, primary: 13, secondary: 12, tertiary: 7};
+
+const toUnits = ({lat, lon}: Spot): {x: number; z: number} => {
+	const {x, y} = MathUtils.degrees2meters(lat, lon);
+
+	return {x, z: y};
+};
+
+type Net = ReturnType<typeof Partmoor.createRoadNet>;
+
+async function addTile(net: Net, x: number, y: number): Promise<void> {
+	const data = await fetchVectorTile(x, y, Zoom);
+
+	if (!data) {
+		return;
+	}
+
+	const mapmoor = getMapmoor();
+	const {vectorTileTagTypes: types} = mapmoor as unknown as {vectorTileTagTypes?: Record<string, number>};
+	const tile: VectorTile.Tile = mapmoor.decodeVectorTile(data, 1, types);
+	const roads: Parameters<typeof Partmoor.addRoads>[2] = [];
+
+	for (const layer of tile.layers.values()) {
+		for (const {type, tags, geometry} of layer.features) {
+			const kind = String(tags.pathType);
+
+			if (type !== VectorTile.FeatureType.LineString || tags.type !== 'path' || !CarRoads.includes(kind)) {
+				continue;
+			}
+
+			const width = Number(tags.width) || Math.max(Number(tags.lanes) * 3 || 0, RoadWidths[kind] ?? 6);
+
+			for (const line of geometry as [number, number][][]) {
+				for (const points of Partmoor.clipRoad(line, {left: 0, right: 1, top: 0, bottom: 1})) {
+					roads.push({
+						points: points.map(([px, py]): [number, number] => {
+							const at = fromTile({x: x + px, y: y + py});
+
+							return [at.x, at.z];
+						}),
+						oneway: Boolean(tags.oneway), cost: Costs[kind] ?? 1, name: width / 2
+					});
+				}
+			}
+		}
+	}
+
+	Partmoor.addRoads(net, `${x}/${y}`, roads);
+}
+
+/** The tiles within `width` of the line from a to b */
+function getTilesAlong(a: {x: number; y: number}, b: {x: number; y: number}, width: number): [number, number][] {
+	const found: [number, number][] = [];
+	const [dx, dy] = [b.x - a.x, b.y - a.y];
+
+	for (let x = Math.floor(Math.min(a.x, b.x) - width); x <= Math.floor(Math.max(a.x, b.x) + width); x++) {
+		for (let y = Math.floor(Math.min(a.y, b.y) - width); y <= Math.floor(Math.max(a.y, b.y) + width); y++) {
+			const t = Math.max(0, Math.min(1, ((x + 0.5 - a.x) * dx + (y + 0.5 - a.y) * dy) / (dx * dx + dy * dy || 1)));
+
+			if (Math.hypot(a.x + dx * t - x - 0.5, a.y + dy * t - y - 0.5) <= width) {
+				found.push([x, y]);
+			}
+		}
+	}
+
+	return found;
+}
+
+/** @returns the way, or in words why there is none */
+export default async function planRun(course: RunCourse): Promise<PlannedRun | string> {
+	const [from, to] = [toUnits(course.from), toUnits(course.to)];
+	const scale = MathUtils.getMercatorScaleFactor(course.from.lat);
+	const straight = Math.hypot(to.x - from.x, to.z - from.z) / scale;
+	const {least, most, reach} = RunRules;
+
+	if (straight > most) {
+		return `太遠了，直線最多 ${most / 1000} 公里`;
+	}
+
+	// no road between them can be shorter; a loop is none of these
+	if (straight < least / 3) {
+		return `太近了，路線至少要 ${least} 公尺`;
+	}
+
+	const net = Partmoor.createRoadNet({scale});
+	const asked: Set<string> = new Set();
+	let route: ReturnType<typeof Partmoor.findRoute> = null;
+	let missing = 0;
+
+	for (const width of Widths) {
+		const tiles = getTilesAlong(toTile(from), toTile(to), width).filter(([x, y]) => !asked.has(`${x}/${y}`));
+		const next = async (): Promise<void> => {
+			for (let tile = tiles.pop(); tile; tile = tiles.pop()) {
+				asked.add(tile.join('/'));
+				await addTile(net, ...tile).catch(e => {
+					missing++;
+					console.warn('No roads of tile', tile, e);
+				});
+			}
+		};
+
+		await Promise.all(Array.from({length: AtOnce}, next));
+		route = Partmoor.findRoute(net, from, to, {reach});
+
+		if (route && route.length < Math.max(straight, TileUnits / scale) * Roundabout) {
+			break;
+		}
+	}
+
+	if (!route) {
+		if (missing > 0 && net.size === 0) {
+			return '抓不到地圖，看一下網路再試';
+		}
+
+		const isNear = (place: {x: number; z: number}): boolean => Partmoor.findRoute(net, place, {x: place.x + 1, z: place.z + 1}, {reach}) !== null;
+
+		return !isNear(from) ? '起點附近沒有車走的路' : !isNear(to) ? '終點附近沒有車走的路' : '這兩點之間的路接不起來';
+	}
+
+	if (route.length < least) {
+		return `太短了，路線至少要 ${least} 公尺`;
+	}
+
+	return {course, points: route.points, halves: route.names.map(Number), scale, metres: route.length};
+}

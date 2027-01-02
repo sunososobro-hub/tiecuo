@@ -1,0 +1,252 @@
+// 「跑山計分」 (#1442). Only the card of the result takes a finger or the mouse
+.root {
+	position: fixed;
+	z-index: 7;
+	inset: 0;
+	pointer-events: none;
+	color: #fff;
+	font: 600 15px/1.4 system-ui, sans-serif;
+
+	[hidden] {
+		display: none;
+	}
+}
+
+.bar,
+.warning {
+	position: absolute;
+	left: 50%;
+	white-space: nowrap;
+	border-radius: 14px;
+	background: rgba(20, 17, 13, 0.78);
+	transform: translateX(-50%);
+}
+
+// above the sign of the next bend (BendSign.scss)
+.bar {
+	top: calc(14px + env(safe-area-inset-top, 0px));
+	display: flex;
+	align-items: baseline;
+	gap: 16px;
+	padding: 5px 18px;
+	font-variant-numeric: tabular-nums;
+}
+
+.score {
+	font-size: 22px;
+	line-height: 1.3;
+}
+
+.warning {
+	top: calc(186px + env(safe-area-inset-top, 0px));
+	padding: 7px 16px;
+}
+
+.told {
+	position: absolute;
+	top: calc(126px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	font: 800 28px/1.5 system-ui, sans-serif;
+	white-space: nowrap;
+	text-shadow: 0 0 4px #000, 0 2px 8px rgba(0, 0, 0, 0.8);
+	transform: translateX(-50%);
+	animation: told 0.25s ease-out;
+
+	&[data-bad] {
+		color: #ffb59e;
+	}
+}
+
+@keyframes told {
+	from {
+		opacity: 0;
+		transform: translateX(-50%) scale(1.4);
+	}
+}
+
+.count {
+	position: absolute;
+	top: 38%;
+	left: 50%;
+	font: 900 120px/1 system-ui, sans-serif;
+	text-shadow: 0 4px 24px rgba(0, 0, 0, 0.8);
+	transform: translate(-50%, -50%);
+}
+
+// its tip is over the place on the road
+.flag {
+	position: absolute;
+	top: 0;
+	left: 0;
+	padding: 3px 11px;
+	border-radius: 9px;
+	background: #ffd23a;
+	color: #1b1712;
+	font-weight: 700;
+	white-space: nowrap;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 100%;
+		left: calc(50% - 8px);
+		width: 16px;
+		height: 10px;
+		background: inherit;
+		clip-path: polygon(0 0, 100% 0, 50% 100%);
+	}
+}
+
+.card {
+	position: fixed;
+	z-index: 40;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.45);
+	color: #fff;
+	font: 500 16px/1.5 system-ui, sans-serif;
+
+	&[hidden] {
+		display: none;
+	}
+}
+
+.box {
+	box-sizing: border-box;
+	width: min(440px, 92vw);
+	max-height: 94%;
+	overflow: auto;
+	padding: 20px 24px;
+	border-radius: 16px;
+	background: rgba(28, 26, 24, 0.96);
+
+	h2 {
+		margin: 0;
+		font-size: 18px;
+	}
+
+	dl {
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		gap: 3px 16px;
+		margin: 10px 0;
+		font-variant-numeric: tabular-nums;
+	}
+
+	dt {
+		opacity: 0.75;
+	}
+
+	dd {
+		margin: 0;
+	}
+
+	p {
+		margin: 10px 0 14px;
+
+		&[data-best] {
+			color: #ffd23a;
+			font-weight: 700;
+		}
+	}
+}
+
+.total {
+	font: 800 52px/1.2 system-ui, sans-serif;
+
+	&[data-void] {
+		font-size: 28px;
+	}
+
+	small {
+		font-size: 18px;
+		font-weight: 600;
+		opacity: 0.75;
+	}
+}
+
+.cost {
+	color: #ffb59e;
+	text-align: right;
+}
+
+.buttons {
+	display: flex;
+	gap: 10px;
+
+	button {
+		flex: 1;
+		min-height: 48px;
+		padding: 0 8px;
+		border: 1px solid rgba(255, 255, 255, 0.35);
+		border-radius: 12px;
+		background: transparent;
+		color: inherit;
+		font: 700 16px system-ui, sans-serif;
+		white-space: nowrap;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+
+	.pick {
+		border-color: #e0564c;
+		background: #b3261e;
+	}
+}
+
+// A phone, always held sideways: its speed is at the top in the middle, the small map below this on the left
+:global(html.phone-hud) .bar {
+	top: calc(8px + env(safe-area-inset-top, 0px));
+	left: calc(12px + env(safe-area-inset-left, 0px));
+	gap: 12px;
+	padding: 3px 13px;
+	font-size: 14px;
+	transform: none;
+}
+
+:global(html.phone-hud) .score {
+	font-size: 18px;
+}
+
+:global(html.phone-hud) .told {
+	top: calc(90px + env(safe-area-inset-top, 0px));
+	font-size: 24px;
+}
+
+:global(html.phone-hud) .warning {
+	top: calc(132px + env(safe-area-inset-top, 0px));
+	font-size: 14px;
+}
+
+// little height: the marks beside the list of what they were taken off for
+@media (max-height: 480px) {
+	.box {
+		width: min(600px, 92vw);
+		padding: 12px 18px;
+		font-size: 14px;
+
+		h2 {
+			font-size: 15px;
+		}
+
+		dl {
+			gap: 0 14px;
+			margin: 4px 0;
+		}
+
+		p {
+			margin: 4px 0 8px;
+		}
+	}
+
+	.total {
+		float: right;
+		font-size: 40px;
+	}
+
+	.buttons {
+		clear: both;
+	}
+}

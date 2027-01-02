@@ -22,7 +22,7 @@ import isMiddleIn, {isInTile} from "~/app/world/isMiddleIn";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
-import type {DeckIndex} from "../../../mapmoor/bridges";
+import type {BridgeSegment, DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import getMapmoor from "~/lib/mapmoor";
@@ -534,6 +534,11 @@ export default class WalkCollision {
 		const height = this.getDecks?.().getAlong(x, z, heading) ?? null;
 
 		return height === null ? null : height + this.deckLift;
+	}
+
+	/** The decks there are now */
+	public getDeckSegments(): readonly BridgeSegment[] {
+		return this.getDecks?.().segments ?? [];
 	}
 
 	/** They stand up there without having come up the ramp: a car that was driving over the bridge */

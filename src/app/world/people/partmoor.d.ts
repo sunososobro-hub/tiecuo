@@ -628,6 +628,19 @@ interface PartmoorDeviceFacts {
 	largestPicture?: number;
 }
 
+interface PartmoorRun {
+	readonly stage: 'ready' | 'counting' | 'running' | 'done' | 'void';
+	readonly count: number; readonly seconds: number; readonly at: number; readonly left: number; readonly length: number; readonly way: number;
+	readonly isAstray: boolean; readonly isBackwards: boolean; readonly place: {x: number; z: number}; readonly back: number;
+}
+
+interface PartmoorFault {kind: 'fault'; name: string; points: number}
+
+interface PartmoorRunResult {
+	score: number; seconds: number; top: number; length: number; isDone: boolean; why: string | null;
+	faults: {name: string; times: number; seconds: number; points: number}[];
+}
+
 declare const Partmoor: {
 	createAssets(options: {
 		game: string; newest?: boolean; slots?: Record<string, string>; copies?: Record<string, string>; levelCopyFirst?: boolean;
@@ -662,6 +675,29 @@ declare const Partmoor: {
 		road: PartmoorRoadAhead | null, place: PartmoorRoadPlace | null,
 		how: {slow?: {hold: number; brake: number; early?: number}; follow?: number; wait?: number; ease?: number; keep?: number}, seconds: number
 	): PartmoorDriveInput;
+	/** The way along the roads (`route`), see app/world/run/planRun.ts */
+	createRoadNet(options?: {scale?: number; join?: number}): {readonly size: number};
+	addRoads(net: {readonly size: number}, key: string, roads: {points: [number, number][]; oneway?: boolean; cost?: number; name?: unknown}[]): void;
+	clipRoad(points: [number, number][], box: {left: number; right: number; top: number; bottom: number}): [number, number][][];
+	findRoute(net: {readonly size: number}, from: {x: number; z: number}, to: {x: number; z: number}, options?: {reach?: number; off?: number; heading?: number}):
+		{points: [number, number][]; length: number; names: unknown[]; scale: number} | null;
+	/** A run along a way with marks off (`course`), see app/world/run/RunPlay.ts */
+	createRun(route: {points: readonly [number, number][]; scale?: number; halves?: number[]}, rules?: {
+		full?: number; least?: number; faults?: Record<string, {once?: number; each?: number; every?: number; rest?: number; after?: number}>;
+		beside?: number; finish?: number; gain?: number; slack?: number; fastest?: number;
+	}): PartmoorRun;
+	startRun(run: PartmoorRun, count?: number): void;
+	stepRun(run: PartmoorRun, at: {x: number; z: number; heading: number; speed: number; isRiding: boolean}, seconds: number): {kind: 'go' | 'done' | 'astray' | 'back'}[];
+	addFault(run: PartmoorRun, name: string): PartmoorFault | null;
+	holdFault(run: PartmoorRun, name: string, isOn: boolean, seconds: number, addOnce?: boolean): PartmoorFault | null;
+	voidRun(run: PartmoorRun, why: string): void;
+	getResult(run: PartmoorRun): PartmoorRunResult;
+	isBetter(a: {score: number; seconds: number}, b: {score: number; seconds: number} | null): boolean;
+	createLineWatch(): {side: number};
+	watchLine(
+		watch: {side: number}, lines: readonly (readonly [number, number, number, number])[], pose: {x: number; z: number; heading: number},
+		spec: {length: number; width: number}, way: number, options?: {scale?: number; reach?: number; room?: number; keep?: number}
+	): {isOver: boolean; isCrossed: boolean; hasCrossed: boolean; aside: number | null};
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;

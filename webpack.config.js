@@ -37,6 +37,25 @@ const smaller = async (content, from) => {
 	return code;
 };
 
+// the modules and the parts of partmoor for /street/: the same code without its comments, all but who made it and the licence
+const smallerStreet = async (content, from) => {
+	const text = withTitle(content, from);
+
+	if (!/\.js$/.test(from)) {
+		return text;
+	}
+
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: text.toString()}, undefined, {
+		module: /^(import|export)\b/m.test(text), format: {comments: /licen[cs]e|copyright|\bMIT\b/i}
+	});
+
+	if (!code) {
+		throw new Error(`${from}: ${errors}`);
+	}
+
+	return code;
+};
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -118,7 +137,7 @@ module.exports = (env, argv) => ([{
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
-				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
+				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: smallerStreet},
 				{from: './src/manifest.webmanifest', to: path.resolve(__dirname, 'build/manifest.webmanifest'), transform: withTitle},
 				// VenGame reads it to know the author owns this site; keep it while the game is listed
 				{from: './src/game-verify.txt', to: path.resolve(__dirname, 'build/game-verify.txt')},

@@ -6,7 +6,7 @@ import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules} from "../../../../mapmoor/roads";
+import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -28,6 +28,7 @@ export interface TileRequestParams {
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 	streetTrees: StreetTreeRules;
+	drainCovers: StreetOptions['drainCovers'];
 	/** Null: every road is one of a town (`villageRoads.ts`) */
 	villageRoads: VillageRoadRules | null;
 	/** Null where outdoor stairs are a path on the slope (`stairRules.ts`) */

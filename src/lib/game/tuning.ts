@@ -149,7 +149,9 @@ const Ranges = {
 		rampSpeed: [13.9, 5, 30],
 		heavyPace: [0.87, 0.3, 1],
 		motorwayBrake: [5, 2, 10],
-		motorwayGap: [0.9, 0.3, 4]
+		motorwayGap: [0.9, 0.3, 4],
+		// whether somebody drives them in the scenery mode, 0 or 1 (#1460). The other ways to play go by `start` and the story
+		relaxDriven: [1, 0, 1]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them
@@ -338,7 +340,7 @@ const MaterialRanges = {
 	}
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount', 'relaxDriven'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

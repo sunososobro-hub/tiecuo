@@ -4,7 +4,9 @@ import * as raw from "~/resources/survival/words.json";
 import {StepsPerDay} from "./outbreak";
 import {getBelievers, Story} from "./progress";
 import type {Goods} from "../foraging";
+import {Cause, Causes, InFate, InFates, OutFate, OutFates} from "./ending";
 import {Note, Sign, Signs} from "./knocks";
+import {Wakings, Woken} from "./sleep";
 import type {GoalState} from "./goals";
 import type {Scenario} from "./scenario";
 import type {Level} from "./shopping";
@@ -89,7 +91,7 @@ export interface KnockWords {
 	cold: string[];
 	/** Somebody at the door sees one of the dead come (W5) */
 	scared: string;
-	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'none', string> &
+	home: Record<'title' | 'stash' | 'full' | 'mouths' | 'nothing' | 'hungry' | 'hungryNote' | 'inTrunk' | 'none', string> &
 		Record<'eat' | 'store' | 'take', ButtonWords>;
 	neighbour: {title: string; knock: ButtonWords; hurt: string[]; calm: string[]; afraid: string[]; nobody: string};
 }
@@ -99,7 +101,7 @@ export interface NightWords {
 	/** Before it gets dark: on the days when one of them may come, on the last day, and when the lamp burns */
 	dusk: Record<'stray' | 'gone' | 'lamp', string>;
 	lamp: Record<'isOn' | 'isOff' | 'seen', string> & Record<'on' | 'off', ButtonWords>;
-	door: Record<'title' | 'holds' | 'weak' | 'helped' | 'quiet' | 'broken' | 'gone' | 'loose' | 'later', string> & Record<'mend', ButtonWords>;
+	door: Record<'title' | 'holds' | 'weak' | 'helped' | 'quiet' | 'broken' | 'gone' | 'loose' | 'later' | 'spoils' | 'spoilt', string> & Record<'mend', ButtonWords>;
 }
 
 /** The street as it goes down (W6) */
@@ -132,6 +134,47 @@ export interface GoalWords {
 	items: Record<string, ButtonWords>;
 }
 
+/** The boot of a car (W8). `{n}` and `{size}` are portions */
+export type TrunkWords = Record<'title' | 'count' | 'holds' | 'empty' | 'full' | 'bagFull', string> & Record<'put' | 'take', ButtonWords>;
+
+/** Beside the bed or the sofa, and on waking up (W8) */
+export interface SleepWords {
+	title: string;
+	lie: ButtonWords;
+	/** In the place of the button on the last night */
+	notNow: string;
+	asleep: string;
+	getUp: string;
+	woken: Record<Woken, string>;
+}
+
+/** What one can say: on the button, under it, and what they answer */
+type Option = [string, string, string];
+
+/** The neighbourhood watch (W8) */
+export interface PatrolWords {
+	title: string;
+	help: Record<'comes' | 'hello' | 'ask', string> & Record<'accept' | 'decline', Option>;
+	ledger: Record<'comes' | 'hello' | 'ask', string> & Record<'honest' | 'less' | 'silent', Option>;
+	/** When nobody talks to them, and what they have put down */
+	nobody: string;
+	carried: string;
+}
+
+/** How it ends (W8) */
+export interface EndingWords {
+	won: {title: string; lead: string};
+	lost: {title: string; causes: Record<Cause, string>};
+	rows: Record<'until' | 'takenIn' | 'sentAway' | 'patrol', string>;
+	nobody: string;
+	takenIn: Record<InFate, string>;
+	sentAway: Record<OutFate, string>;
+	/** By the answer to the question how much there is in the house; `none`: they never asked */
+	patrol: Record<'honest' | 'less' | 'silent' | 'ignored' | 'none', string>;
+	goOn: string;
+	again: string;
+}
+
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
 export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
 
@@ -148,6 +191,10 @@ export interface Words {
 	night: NightWords;
 	town: TownWords;
 	goals: GoalWords;
+	trunk: TrunkWords;
+	sleep: SleepWords;
+	patrol: PatrolWords;
+	ending: EndingWords;
 }
 
 export const getWords = (): Words => raw as unknown as Words;
@@ -281,7 +328,7 @@ export function getNotices(words: Words, begun: Begun): Notice[] {
 }
 
 /** Mistakes in the words, each with where it is; none for a good file */
-export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night, town, goals}: Words, {events, goals: list}: Scenario): string[] {
+export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, night, town, goals, trunk, sleep, patrol, ending}: Words, {events, goals: list}: Scenario): string[] {
 	const mistakes: string[] = [];
 	const names = new Set(events.map(({id}) => id));
 	const ids = new Set<string>();
@@ -338,7 +385,7 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	texts('night.dusk', night?.dusk, ['stray', 'gone', 'lamp']);
 	texts('night.lamp', night?.lamp, ['isOn', 'isOff', 'seen']);
 	texts('night.lamp', night?.lamp, ['on', 'off'], 2);
-	texts('night.door', night?.door, ['title', 'holds', 'weak', 'helped', 'quiet', 'broken', 'gone', 'loose', 'later']);
+	texts('night.door', night?.door, ['title', 'holds', 'weak', 'helped', 'quiet', 'broken', 'gone', 'loose', 'later', 'spoils', 'spoilt']);
 	texts('night.door', night?.door, ['mend'], 2);
 	texts('knock.seen', knock?.seen, [...Signs.filter(sign => sign !== 'slip'), 'cut', 'none'], 1);
 	texts('knock.buttons', knock?.buttons, ['ask', 'letIn', 'shutIn', 'sendAway'], 2);
@@ -349,7 +396,7 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	texts('knock.room.answers', knock?.room?.answers, ['well', 'unwell', 'long'], 2);
 	texts('knock.news', knock?.news, ['meals', 'water', 'tip', 'tipNone', 'turned', 'turnedShut', 'fled']);
 	texts('knock', knock, ['cold'], 2);
-	texts('knock.home', knock?.home, ['title', 'stash', 'full', 'mouths', 'nothing', 'hungry', 'hungryNote', 'none']);
+	texts('knock.home', knock?.home, ['title', 'stash', 'full', 'mouths', 'nothing', 'hungry', 'hungryNote', 'inTrunk', 'none']);
 	texts('knock.home', knock?.home, ['eat', 'store', 'take'], 2);
 	texts('knock.neighbour', knock?.neighbour, ['title', 'nobody']);
 	texts('knock.neighbour', knock?.neighbour, ['knock', 'hurt', 'calm', 'afraid'], 2);
@@ -368,6 +415,25 @@ export function findWordMistakes({apps, videos, posts, talk, shop, fuel, knock, 
 	texts('town.theft', town?.theft, ['seen', 'driver'], 2);
 	texts('town.thirst', town?.thirst, ['title', 'gauge', 'none']);
 	texts('town.thirst', town?.thirst, ['drink'], 2);
+
+	texts('trunk', trunk, ['title', 'count', 'holds', 'empty', 'full', 'bagFull']);
+	texts('trunk', trunk, ['put', 'take'], 2);
+	texts('sleep', sleep, ['title', 'notNow', 'asleep', 'getUp']);
+	texts('sleep', sleep, ['lie'], 2);
+	texts('sleep.woken', sleep?.woken, Wakings);
+	texts('patrol', patrol, ['title', 'nobody', 'carried']);
+	texts('patrol.help', patrol?.help, ['comes', 'hello', 'ask']);
+	texts('patrol.help', patrol?.help, ['accept', 'decline'], 3);
+	texts('patrol.ledger', patrol?.ledger, ['comes', 'hello', 'ask']);
+	texts('patrol.ledger', patrol?.ledger, ['honest', 'less', 'silent'], 3);
+	texts('ending', ending, ['nobody', 'goOn', 'again']);
+	texts('ending.won', ending?.won, ['title', 'lead']);
+	texts('ending.lost', ending?.lost, ['title']);
+	texts('ending.lost.causes', ending?.lost?.causes, Causes);
+	texts('ending.rows', ending?.rows, ['until', 'takenIn', 'sentAway', 'patrol']);
+	texts('ending.takenIn', ending?.takenIn, InFates);
+	texts('ending.sentAway', ending?.sentAway, OutFates);
+	texts('ending.patrol', ending?.patrol, ['honest', 'less', 'silent', 'ignored', 'none']);
 
 	texts('goals', goals, ['intro', 'now', 'today', 'none', 'here']);
 	texts('goals.states', goals?.states, ['done', 'missed', 'now', 'open', 'later']);

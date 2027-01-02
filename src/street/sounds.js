@@ -68,7 +68,8 @@ const RECORDED = {
 		'truck_start', 'truck_idle_loop', 'truck_rev', 'truck_drive_loop', 'truck_slowdown', 'truck_stop_clunk',
 		'scooter_start', 'scooter_idle_loop', 'scooter_drive_loop', 'scooter_stop',
 		'door_clunk_1', 'door_clunk_2', 'tire_screech', 'crash_guardrail', 'crash_heavy',
-		'ambulance_siren', 'motorbike_pass', 'horn'   // STORY
+		'ambulance_siren', 'motorbike_pass', 'horn',   // STORY
+		'rail_roll_loop', 'rail_motor_loop', 'rail_brake_loop', 'rail_clack', 'rail_door_open', 'rail_door_close'   // app/world/train/TrainSounds.ts
 	]
 };
 

@@ -82,7 +82,7 @@
 - **「實驗中」標籤**：`config.json` 的 `scenery.tag`；改字或清空就好，不用改程式
 - **霧**：`config.json` 的 `looks.scenery`，只有放鬆模式用。`haze`、`mist` 都是 0.15，40 公里外的大武山才看得清楚。玩家「霧」的設定是跟別的模式共用、預設「濃」，所以進島時不套用；在島上重新選一次才算
 - **遠處的海**：圖磚只到幾百公尺外，再遠只有地面，平常被霧蓋住；放鬆模式把遠處高度 0 的地畫成海（`src/app/three/farSea.ts`），別的模式的 shader 不變
-- **街區**（#1194）：廟埕、老街、溪邊、港口照原樣搬過來的建築和細地形在 `src/resources/reserved/town/`，怎麼搬、怎麼改在 `docs/scenery-areas.md`。河道和瀑布也在那裡，地圖檔沒有；地圖檔的碼頭不載。地圖檔裡那條直的步道還在，會從廟埕底下穿過去；要改道得重切地圖檔
+- **街區和登山步道**（#1194）：廟埕、老街、溪邊、港口、登山步道到山頂，照原樣搬過來的建築和細地形在 `src/resources/reserved/town/`，怎麼搬、怎麼改在 `docs/scenery-areas.md`。河道和瀑布也在那裡，地圖檔沒有；地圖檔的碼頭和步道不載（`vectorReader.ts`）
 - 看圖：`REAL=1 SEA_LEVEL=1 QUERY=mode=relax node tools/preview.mjs …`，島的檔直接讀這個資料夾
 
 ### 全台海域浮潛（#1208）
@@ -101,7 +101,9 @@
 - **水下世界**（#1118）：有 WebGPU 的電腦和手機，站在水邊（上島的碼頭、綠島的沙灘就是）就在背景備好 `abyssal-garden/` 的水下世界（同網域 iframe），眼睛一入水淡入過去、遊戲暫停；還沒備好先在下面那片海底游（畫面上寫進度），備好再換；浮到水面回原地，離水遠了才放掉；手機把長好的世界存在瀏覽器裡，第二次起直接讀（#1281）；WebGL2、載入失敗、記憶體太小或當掉過的手機用上面那片海底。開關是 `scenery.snorkel.garden.on`，做法在 `abyssal-garden/README.md`
 - **水下畫面和生物**（`three/reef/`，放鬆模式才載入）：水色、光紋、從下看的水面用 partmoor `underwaterview`；兩群魚和魟魚用 `shoal`（靠近會散開）。珊瑚、扇形珊瑚、海綿、海草、礁石一叢一叢長（`scatter.ts`），只擺游泳者 42 公尺內的
 - **夜裡的手電筒**：光隨距離變強，貼著石頭會照成死白。在水下（`lib/game/flashlightBeam.ts`）燈源退到眼睛後方 1.5 公尺、亮度剩三成
-- **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字；留空用 `standIns.ts` 程式產生的暫代品（珊瑚、扇形珊瑚、海綿、魚、魟魚移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）。手機用少分段；電腦 22 公尺內用原作的分段，較遠的同形狀少分段。meshmoor#455 的模型到了全部填上後刪掉 `standIns.ts`。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜）：現在是佔位模型 `greenTurtle`（meshmoor#466，CC0；手機用 `_far`），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。#1118 的水下世界裡的魚和海龜另外設在 `scenery.snorkel.garden.life`（#1314，`abyssal-garden/README.md`）
+- **換模型**：`scenery.snorkel.life` 每種填 `models` 裡的名字，或一串 `{"model", "size"}`（#1314）：有幾種就混著長，`size` 是照實際大小放大幾倍，魚是一種一群。電腦 11 公尺內用近級，較遠和手機用 `_far`；手機擺的數量較少（`PhoneShare`），三角形總數只比暫代品時多約 4%。留空、或模型都載不到，就用 `standIns.ts` 程式產生的暫代品（移植自 abyssal-garden，MIT，授權全文在檔頭；海草和礁石是本庫自寫）：現在只剩扇形珊瑚、兩種海綿、礁石、魟魚，模型庫還沒有。暫代品電腦 22 公尺內用原作的分段，手機用少分段。綠蠵龜沒有暫代品（`life.turtle` 留空就沒有龜），用 `shoal` 的 `createManta` 游，`rigid` 讓龜殼不彎；在水底附近和水面之間來回（換氣），靠太近會游開。#1118 的水下世界裡的魚和海龜另外設在 `scenery.snorkel.garden.life`（#1314，`abyssal-garden/README.md`）
+- **顏色**（#1314）：同一行可加 `tint`（顏色乘幾倍 [紅, 綠, 藍]，補回水吃掉的）和 `even`（0～1，花紋往平均色靠多少，腦紋珊瑚用）。模型庫的珊瑚會避開桶狀海綿。
+- **看舊的**：網址加 `sealife=old`，兩種水下都照原本的魚和暫代品，也沒有海龜。對照：`?mode=relax&nostats=1` 和 `?mode=relax&nostats=1&sealife=old`。
 
 ## 房子
 

@@ -121,7 +121,8 @@ test('less and less traffic, and who is gone stays away', () => {
 	const draws = shops.map(i => (i + 0.5) / shops.length);
 	const counts = stages.map(stage => draws.filter(draw => isStillAbout(town, stage, draw)).length);
 
-	expect(counts[0]).toBe(shops.length);
+	expect(counts[0] / shops.length).toBeCloseTo(town.traffic.calm, 2);
+	expect(counts[0]).toBeGreaterThan(0);
 	expect(counts[counts.length - 1]).toBe(0);
 	expect([...counts].sort((a, b) => b - a)).toEqual(counts);
 });

@@ -4,13 +4,14 @@ import {readGame, SaveKey, writeGame} from "../save";
 import {applyTuning, nobodyAlive, setOwnTuning, Tuning} from "../tuning";
 import {createSurvivor} from "../hunger";
 import type {Storage} from "../slots";
-import {dayToTime, getStoryTuning, storyClock, timeToDay} from "./clock";
+import {dayToTime, getStoryTuning, resumeTime, storyClock, timeToDay} from "./clock";
 import {createStoryStorage, offStorySearch, readStoryDay, wantsStory} from "./entry";
-import {advanceStory, createStory, isDark} from "./progress";
+import {advanceStory, createStory, getDaySeconds, getLightShare, isDark} from "./progress";
 import {getSurvival} from "./survival";
 import * as config from "~/resources/config.json";
 
 const scenario = getSurvival();
+const Light = getLightShare(scenario);
 
 afterEach(() => setOwnTuning(null));
 
@@ -35,17 +36,17 @@ test('only ?story=survival asks for it, and ?survival is something else', () => 
 
 test('the hour on the screen, the dark and the day of the story are the same moment, all day long', () => {
 	setOwnTuning(getStoryTuning(scenario));
-	expect(DAY).toBe(720);
+	expect(DAY).toBe(getDaySeconds(scenario));
 	expect(storyClock(scenario, dayToTime(scenario, 0))).toBe('第 0 天 05:30');
-	expect(storyClock(scenario, dayToTime(scenario, 2 / 3))).toBe('第 0 天 18:30');
+	expect(storyClock(scenario, dayToTime(scenario, Light))).toBe('第 0 天 18:30');
 	expect(storyClock(scenario, dayToTime(scenario, 0.999))).toMatch(/^第 0 天 05:2/);
 	expect(storyClock(scenario, dayToTime(scenario, 1))).toBe('第 1 天 05:30');
 
-	// 13 hours of light in 480 seconds, 11 hours of dark in 240
+	// 13 hours of light, then 11 hours of dark
 	for (let day = 0.005; day < 6; day += 0.01) {
 		const time = dayToTime(scenario, day);
 		const part = day % 1;
-		const hour = (5.5 + (part < 2 / 3 ? part * 1.5 * 13 : 13 + (part - 2 / 3) * 3 * 11)) % 24;
+		const hour = (5.5 + (part < Light ? part / Light * 13 : 13 + (part - Light) / (1 - Light) * 11)) % 24;
 
 		expect(timeToDay(scenario, time)).toBeCloseTo(day, 6);
 		expect(minutes(time) / 60).toBeCloseTo(hour, 5);
@@ -63,10 +64,10 @@ test('config.json that comes later does not take the day of the story away; with
 	expect(nobodyAlive()).toBe(true);
 
 	setOwnTuning(getStoryTuning(scenario));
-	expect(DAY).toBe(720);
+	expect(DAY).toBe(getDaySeconds(scenario));
 	applyTuning({...tuning, game: {...tuning.game, daySeconds: 300, sightDay: 20}});
-	expect(DAY).toBe(720);
-	expect(Tuning.game.darkShare).toBeCloseTo(1 / 3, 9);
+	expect(DAY).toBe(getDaySeconds(scenario));
+	expect(Tuning.game.darkShare).toBeCloseTo(1 - Light, 9);
 	expect(Tuning.game.coatBlocks).toBe(0);
 	expect(Tuning.start.pistol).toBe(0);
 	expect(nobodyAlive()).toBe(false);
@@ -118,4 +119,17 @@ test('a story goes on from the save as if nothing had been', () => {
 	delete broken.areas.city.begun;
 	expect(readGame(writeGame({...game(900), survival: {progress: broken, read: []}})).survival).toBeUndefined();
 	expect('survival' in readGame(writeGame(game(900)))).toBe(false);
+});
+
+test('a game kept while the days had another length goes on at the hour its story is at, and any other exactly where it was', () => {
+	const older = {...scenario, outbreak: {...scenario.outbreak, time: {...scenario.outbreak.time, lightSeconds: 480, darkSeconds: 240}}};
+
+	for (const day of [0, 0.3, 1.9, 3.42, 5.8]) {
+		const progress = createStory(older, 4);
+		const time = dayToTime(older, day) + 1;
+		advanceStory(older, progress, timeToDay(older, time));
+
+		expect(timeToDay(scenario, resumeTime(scenario, time, progress))).toBeCloseTo(progress.step / 96, 6);
+		expect(resumeTime(older, time, progress)).toBe(time);
+	}
 });

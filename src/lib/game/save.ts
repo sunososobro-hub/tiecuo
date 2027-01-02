@@ -16,6 +16,8 @@ import {Knocks, readKnocks} from "./story/knocks";
 import {Bought, readBought} from "./story/shopping";
 import {readStreet, StreetKept} from "./story/streetDead";
 import {readRoadblock, Roadblock} from "./story/roadblock";
+import {KeptCar, readCars} from "./story/trunk";
+import {PatrolKept, readPatrol} from "./story/patrol";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -69,7 +71,11 @@ export interface Game {
 	/** Seconds into the story */
 	story: number;
 	/** Only in the survival story (#1148): how far it has come, what has been read on the phone, what was bought today, the tank, and who came to the door */
-	survival?: {progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks; street?: StreetKept; water?: number; roadblock?: Roadblock; goals?: string[]};
+	survival?: {
+		progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks; street?: StreetKept; water?: number; roadblock?: Roadblock; goals?: string[];
+		/** Every vehicle somebody has been in, where it was left, with what is in it; what the neighbourhood watch was told; and the day on which it was won */
+		cars?: KeptCar[]; patrol?: PatrolKept; won?: number;
+	};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
 	/** When it was saved, ms since 1970 (#5 needs it to work out what happened meanwhile) */
@@ -188,6 +194,9 @@ export function readGame(text: string | null): Game | null {
 			...(raw.survival.street ? {street: readStreet(raw.survival.street)} : {}),
 			...(readRoadblock(raw.survival.roadblock) ? {roadblock: readRoadblock(raw.survival.roadblock)} : {}),
 			...(Array.isArray(raw.survival.goals) ? {goals: raw.survival.goals.filter((id: unknown) => typeof id === 'string')} : {}),
+			...(Array.isArray(raw.survival.cars) ? {cars: readCars(raw.survival.cars)} : {}),
+			...(raw.survival.patrol ? {patrol: readPatrol(raw.survival.patrol)} : {}),
+			...(isAmount(raw.survival.won) ? {won: raw.survival.won} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {}),
 			...(isAmount(raw.survival.water) ? {water: Math.min(1, raw.survival.water)} : {})
 		}} : {}),

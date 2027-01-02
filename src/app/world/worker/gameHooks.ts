@@ -2,13 +2,17 @@ import Config from "~/app/Config";
 import {isOnLandmarkSite} from "~/app/world/landmarks/list";
 import {getLandmarkKey} from "~/app/world/landmarks/taipei101";
 import {getRoadRank} from "~/lib/game/cars";
+import {hasLanes, packCarLanes} from "~/lib/game/carLanes";
 import getHouseLevels from "~/lib/game/houseLevels";
 import {NonHomeKinds} from "~/lib/game/households";
+import {packBays} from "~/lib/game/parking";
 import {CarRoads, packRoads} from "~/lib/game/traffic";
+import {getGroveTrees} from "~/lib/game/story/grove";
 import {createYard, getHomeLots} from "~/lib/game/story/house";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
-import type {TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import getMapmoor from "~/lib/mapmoor";
+import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
 import type {Tile3DProviderParams} from "~/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider";
 
 const Towns: WeakMap<LineData, ReturnType<typeof getLineTown>> = new WeakMap();
@@ -33,7 +37,13 @@ const getRail = (line: LineData): ReturnType<typeof getLineRail> => {
 
 const packCarRoads = (roads: TileRoad[]): Float32Array => packRoads(roads
 	.filter(({roadClass}) => CarRoads.includes(roadClass))
-	.map(({points, half, oneway, roadClass, isBridge}) => ({points, half, oneway, rank: getRoadRank(roadClass), isBridge})));
+	.map(({points, half, oneway, roadClass, isBridge, material}) => ({
+		points, half, oneway, rank: getRoadRank(roadClass), isBridge, hasLanes: hasLanes(roadClass, material)
+	})));
+
+const packLanes: TileHooks['packLanes'] = (graph, roads, scale) => packCarLanes(
+	graph(), roads.filter(({roadClass, material}) => hasLanes(roadClass, material)), scale, getMapmoor().packLaneGraph
+);
 
 /**
  * What this game wants of the map code, which knows nothing of the game (#1044). Used in the worker: no page here
@@ -54,12 +64,16 @@ export function getGameParams(
 		smoothNormalsAngle: Config.BuildingSmoothNormalsThreshold,
 		hooks: {
 			packRoads: packCarRoads,
+			// Which way they turn (#1324)
+			packLanes,
+			// Where they stand off the street
+			packParking: (lots, roads, scale) => packBays(lots, roads, scale, getMapmoor()),
 			// Nobody lives there (#30)
 			flagBuilding: kind => NonHomeKinds.includes(kind),
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: createYard(storyHome)} : {}),
+			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: createYard(storyHome), getTrees: (x: number, y: number) => getGroveTrees(storyHome, x, y)} : {}),
 			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
 		}
 	};

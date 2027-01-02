@@ -5,6 +5,7 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB from "~/app/objects/models/parseGLB";
 import Menu from "~/app/menu/menuState";
 import {createMesh, createPicture} from "~/app/three/cockpit";
+import {getHorizon} from "~/app/vehicles/driveFeel";
 
 // The front of the scooter and the rider's hands, seen through one's own eyes (#321): two library models, hung around the eyes
 
@@ -25,17 +26,15 @@ const WideUp = 1.27;
 const UprightForward = -0.8;
 /** How far the handlebar turns at full lock, radians */
 const BarTurn = 0.3;
-/** Share of the bike's lean that the rider's head, and so the picture, takes. 估 */
-const HeadTilt = 0.3;
 /** 估：how far the engine shakes the front, metres, and how fast, radians a second */
 const Shake = 0.0016;
 const ShakeSpeed = 75;
 
 const isStill = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-/** How far the picture leans to the right, radians: only from the saddle */
+/** How far the picture leans to the right, radians */
 export function getRiderTilt({ride, isThirdPerson}: ControlsSystem): number {
-	return ride && ride.spec.lean > 0 && !isThirdPerson && !isStill.matches ? (ride.state.lean ?? 0) * HeadTilt : 0;
+	return ride && !isStill.matches ? getHorizon(ride.spec, ride.state.lean ?? 0, isThirdPerson) : 0;
 }
 
 export default function createScooterCockpit(context: ThreeContext): ThreePart {

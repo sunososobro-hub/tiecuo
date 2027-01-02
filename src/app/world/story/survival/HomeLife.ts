@@ -60,6 +60,8 @@ export interface HomeNow {
 	stash: Stash;
 	/** Those in the house have missed a meal */
 	isHungry: boolean;
+	/** Meals in the boots of cars (W8) */
+	carried?: number;
 	useHome(): void;
 }
 
@@ -129,7 +131,8 @@ export default class HomeLife {
 		this.scene.clear();
 	}
 
-	private nameOf(id: string): string {
+	/** What somebody who came to the door is called */
+	public nameOf(id: string): string {
 		const who = getWho(this.place.getSeed(), id);
 
 		return this.place.nameOf(who, this.place.lookOf(who));
@@ -476,7 +479,7 @@ export default class HomeLife {
 			return {title: home.hungry, aside: '', note: '', buttons: [this.getEating(now, meals)]};
 		}
 
-		return survivor.food < 0.25 ? {title: home.hungry, aside: '', note: stash.meals >= 1 ? home.hungryNote : home.none, buttons: []} : null;
+		return survivor.food < 0.25 ? {title: home.hungry, aside: '', note: stash.meals >= 1 ? home.hungryNote : (now.carried ?? 0) >= 1 ? home.inTrunk : home.none, buttons: []} : null;
 	}
 
 	/** Somebody else's shut door: whoever bleeds is not let in (W4), and neither is anybody else by now */

@@ -11,8 +11,8 @@ import {
 	getPartHouseOutline, getPartHouseRoom, getPartHouseShell, getPartHouseWalls, getShutterWalls, getStandingFloor, planPartHouse
 } from "~/app/world/interiors/partHouse";
 import {House, isInRing} from "~/app/world/interiors/housePlan";
-import {furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
-import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSeenWall, isInSlab} from "~/app/world/interiors/houseWalls";
+import {furnishFlatsInSteps, furnishGroundInSteps, furnishUpstairsInSteps} from "~/app/world/interiors/houseRooms";
+import {getHouseLines, getSlope, getStandingHeights, isInFootprint, isInHouse, isInSeenWall, isInSlab, isStoreyNear} from "~/app/world/interiors/houseWalls";
 import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
@@ -86,6 +86,8 @@ export interface CollisionTile {
 	extrudedMesh?: {positions: Float32Array; data?: Parameters<typeof openBuildingInSteps>[0]};
 	interiors?: OpenedBuilding[];
 	buildingOffsetMap?: Map<number, [number, number]>;
+	/** Nobody lives there, as the map says */
+	nonHomes?: Set<number>;
 	isBuildingVisible?: (id: number) => boolean;
 	addInterior?: (id: number, interior: OpenedBuilding) => void;
 	/** What `addInterior` would have to work out */
@@ -101,6 +103,8 @@ export interface CollisionTile {
 	/** Where water is seen, see mapmoor's `getWaterMap` */
 	water?: Uint8Array;
 	sea?: Uint8Array;
+	/** See `solidWalls.ts` */
+	seaWalls?: Float32Array;
 }
 
 interface MapBuilding {
@@ -682,6 +686,13 @@ export default class WalkCollision {
 			grid.addTrianglesLater(triangles, 0, triangles.length / 3);
 		}
 
+		// walls against the sea, higher than anybody (mapmoor#119)
+		for (let i = 0; i < (tile.seaWalls?.length ?? 0); i += 6) {
+			const [ax, az, bx, bz, bottom, top] = tile.seaWalls.subarray(i, i + 6);
+
+			grid.addWall({ax, az, bx, bz, bottom, top});
+		}
+
 		this.addInstancesLater(grid, tile);
 
 		for (const door of this.getDoors(tile)) {
@@ -811,13 +822,16 @@ export default class WalkCollision {
 	/**
 	 * Gives the buildings around the point their door and ground floor, the nearest first
 	 * @param ms to work at it in this call: a house takes a phone 100 ms and more (#711)
+	 * @param feet how high one stands: of a block of flats only the floors near to that are furnished. Without it all are
 	 * @returns whether all of them are open
 	 */
-	public openNear(x: number, z: number, getGround: (x: number, z: number) => number | null, ms: number = Infinity): boolean {
+	public openNear(
+		x: number, z: number, getGround: (x: number, z: number) => number | null, ms: number = Infinity, feet: number | null = null
+	): boolean {
 		const until = performance.now() + ms;
 
 		do {
-			this.opening ??= this.findNext(x, z, getGround);
+			this.opening ??= this.findNext(x, z, getGround, feet);
 
 			if (!this.opening) {
 				return true;
@@ -832,7 +846,9 @@ export default class WalkCollision {
 	}
 
 	/** What has to be done next around the point. Null when there is nothing */
-	private findNext(x: number, z: number, getGround: (x: number, z: number) => number | null): Opening | null {
+	private findNext(
+		x: number, z: number, getGround: (x: number, z: number) => number | null, feet: number | null
+	): Opening | null {
 		let next: Opening = null;
 		let least = Infinity;
 		const offer = (distance: number, tile: CollisionTile, start: () => Generator<void>): void => {
@@ -844,7 +860,7 @@ export default class WalkCollision {
 
 		this.forEachNear(x, z, this.tileSize / 2, (grid, localX, localZ, tile) => {
 			this.offerPartHouses(tile, localX, localZ, offer);
-			this.offerUpstairs(tile, localX, localZ, offer);
+			this.offerUpstairs(tile, localX, localZ, feet, offer);
 
 			if (!tile.addInterior) {
 				return;
@@ -917,7 +933,8 @@ export default class WalkCollision {
 			getObstacles(tile).filter(o => isNear(o.x, o.z, ObstacleReach)),
 			getPartHouseOutlines(tile).filter(([[px, pz]]) => isNear(px, pz, HouseDepth * 2)),
 			building.id, this.hasUpstairs,
-			MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(building.x + tile.position.x, building.z + tile.position.z).lat)
+			MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(building.x + tile.position.x, building.z + tile.position.z).lat),
+			tile.nonHomes?.has(building.id)
 		);
 
 		if (!interior) {
@@ -959,9 +976,14 @@ export default class WalkCollision {
 	}
 
 	/** Furniture for the upper floors of a house that somebody is about to enter */
-	private offerUpstairs(tile: CollisionTile, localX: number, localZ: number, offer: Offer): void {
+	private offerUpstairs(tile: CollisionTile, localX: number, localZ: number, feet: number | null, offer: Offer): void {
 		for (const interior of tile.interiors ?? []) {
 			const {house, door, floor} = interior;
+
+			if (house?.storeys[0].flats) {
+				this.offerFlats(tile, interior, localX, localZ, feet, offer);
+				continue;
+			}
 
 			if (!house || !house.storeys.some((storey, i) => i > 0 && !storey.furniture)) {
 				continue;
@@ -972,6 +994,45 @@ export default class WalkCollision {
 			if (distance < FurnishRadius || isOnFloor(localX, localZ, floor)) {
 				offer(Math.min(distance, FurnishRadius), tile, () => this.furnishAbove(tile, interior));
 			}
+		}
+	}
+
+	/** A floor of a block at a time. The ground floor comes last of all that is near: people hide there too, but nobody sees it from the street */
+	private offerFlats(
+		tile: CollisionTile, interior: OpenedBuilding, localX: number, localZ: number, feet: number | null, offer: Offer
+	): void {
+		const {house, door} = interior;
+		// the floors above may reach farther than the ground floor: over an arcade
+		const distance = isInFootprint(house, localX, localZ) ? 0 : Math.hypot(door.x - localX, door.z - localZ);
+
+		for (const [level, storey] of house.storeys.entries()) {
+			if (storey.furniture || level > 0 && (distance >= FurnishRadius || feet !== null && !isStoreyNear(storey, feet))) {
+				continue;
+			}
+
+			// the floor one is on goes before those over and under it
+			const aside = feet === null ? 0 : Math.abs(storey.floorHeight - feet) / 100;
+
+			offer((distance < FurnishRadius ? distance : OpenRadius + distance) + aside, tile, () => this.furnishFlats(tile, interior, level));
+		}
+	}
+
+	private *furnishFlats(tile: CollisionTile, interior: OpenedBuilding, level: number): Generator<void> {
+		const {house, door} = interior;
+		const storey = house.storeys[level];
+		const seed = Math.abs(getPlaceId(door.x + tile.position.x, door.z + tile.position.z));
+		const furniture = yield* furnishFlatsInSteps(house, level, seed, door);
+		const grid = this.getGrid(tile);
+
+		// what stands on the ground floor is kept with the building, not with the storey
+		storey.furniture = level ? furniture : [];
+
+		if (!level) {
+			interior.furniture = [...interior.furniture ?? [], ...furniture];
+		}
+
+		if (grid) {
+			addFurniture(grid, {furniture, floorHeight: storey.floorHeight});
 		}
 	}
 

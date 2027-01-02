@@ -3,7 +3,7 @@ import {createSurvivor} from "../hunger";
 import {createHealth} from "../health";
 import {createStash} from "../stash";
 import {Game, readGame, writeGame} from "../save";
-import {getDoorstep, getHouseFrame, getHouseMiddle} from "./house";
+import {getDoorstep, getHouseFrame, getHouseMiddle, getParking} from "./house";
 import {createKnocks} from "./knocks";
 import {moveHome} from "./moved";
 import {createStory} from "./progress";
@@ -46,6 +46,19 @@ test('a game kept in the old house goes on at the door of the new one, with a ca
 
 	// once is enough
 	expect(moveHome(moved, outbreak)).toBeNull();
+});
+
+test('with the car comes everything that was in the boots of all of them, and one car stands in the yard (W8)', () => {
+	const game = keep({x: old.x, z: old.y});
+	const vehicle = {type: 'car' as const, kind: 1, paint: 2, rider: 3, length: 4.4};
+	const car = {vehicle, x: old.x + 90, z: old.y, heading: 2, tank: 0.05, trunk: {meals: 2, water: 1, medicine: 0}};
+	game.survival.cars = [{...car, x: old.x}, {...car, isOwn: true, trunk: {meals: 1, water: 4, medicine: 1}}];
+	const {survival: {cars}} = readGame(writeGame(moveHome(game, outbreak)));
+
+	expect(cars).toHaveLength(1);
+	expect(cars[0]).toMatchObject({vehicle, isOwn: true, tank: outbreak.fuel.start, trunk: {meals: 3, water: 5, medicine: 1}});
+	const yard = getParking(outbreak.home);
+	expect(Math.hypot(cars[0].x - yard.x, cars[0].z - yard.z)).toBeLessThan(0.01);
 });
 
 test('nothing is done to a game of this house, to one of the other games, or to none', () => {

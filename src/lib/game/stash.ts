@@ -41,8 +41,15 @@ export function useHome(stash: Stash, survivor: Survivor, health: Health): void 
 		return;
 	}
 
+	if (move === 'take') {
+		fillBag(stash, survivor, health);
+	}
+}
+
+/** Out of what is put away into the bag, as much as it holds */
+export function fillBag(stash: Stash, survivor: Survivor, health: Health): void {
 	// one of each in turn, so that much of one thing does not crowd the others out of the bag
-	for (let moved = move === 'take'; moved;) {
+	for (let moved = true; moved;) {
 		moved = false;
 
 		for (const kind of ['meals', 'water', 'medicine'] as const) {

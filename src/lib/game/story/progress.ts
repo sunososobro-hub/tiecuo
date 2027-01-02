@@ -193,11 +193,11 @@ function step(scenario: Scenario, story: Story): void {
 	}
 }
 
-/** Brings the story up to `day`, however long it has been. It never goes back */
+/** Brings the story up to `day`, however long it has been. It never goes back. Once it is over the days still go by: one may play on (W8) */
 export function advanceStory(scenario: Scenario, story: Story, day: number): void {
 	const goal = Math.floor(day * StepsPerDay + 1e-6);
 
-	while (story.step < goal && !story.over) {
+	while (story.step < goal) {
 		step(scenario, story);
 	}
 }

@@ -4,9 +4,13 @@
 
 import type {Goods} from "../foraging";
 import {findGoalMistakes, Goal} from "./goals";
+import {findGroveMistakes, GroveNumbers} from "./grove";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
+import {findPatrolMistakes, PatrolNumbers} from "./patrol";
+import {findSleepMistakes, SleepNumbers} from "./sleep";
 import {DeadNumbers, findDeadMistakes} from "./streetDead";
 import {findTownMistakes, TownNumbers} from "./town";
+import {findTrunkMistakes, TrunkNumbers} from "./trunk";
 
 /** [least, most] */
 type Range = [number, number];
@@ -75,6 +79,10 @@ export interface Outbreak {
 		from: number[];
 		/** The car at the beginning: metres before the front, and to the right as seen from the road. It looks away from the door (W7) */
 		car: {out: number; right: number};
+		/** What grows around the yard (W8) */
+		trees: GroveNumbers;
+		/** On roads within so many metres only this share of the usual traffic drives: nobody has much to do out here (W8) */
+		quiet: {reach: number; share: number};
 	};
 	time: {lightSeconds: number; darkSeconds: number};
 	people: number;
@@ -100,6 +108,10 @@ export interface Outbreak {
 	dead: DeadNumbers;
 	/** Shops, water, light and cars as it all goes down (W6) */
 	town: TownNumbers;
+	/** The boots of cars, sleeping, and the neighbourhood watch (W8) */
+	trunk: TrunkNumbers;
+	sleep: SleepNumbers;
+	patrol: PatrolNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -141,7 +153,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'trunk', 'sleep', 'patrol', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -151,7 +163,7 @@ const StageConditions = ['believers', 'emptyShop', 'policeBelow', 'day', 'nightO
 const StageKeys = ['id', 'name', 'until', 'latest', 'order', 'shelves', 'police'];
 const EventKeys = ['id', 'name', 'by', 'from', 'to', 'when', 'night', 'cost', 'perDay'];
 /** The parts of #1148 that show something */
-const Parts = ['W2', 'W3', 'W4', 'W5', 'W6', 'W7'];
+const Parts = ['W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'];
 
 const isObject = (value: any): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
 const list = (value: any): any[] => Array.isArray(value) ? value : [];
@@ -215,7 +227,7 @@ export function findMistakes(outbreak: any, stages: any, events: any, goals?: an
 
 	for (const [part, ranges] of Object.entries(OutbreakRanges)) {
 		const named = part === 'start' || part === 'home';
-		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : [], ...part === 'home' ? ['from', 'car'] : []]);
+		keys(`outbreak.${part}`, outbreak?.[part], [...Object.keys(ranges), ...named ? ['name'] : [], ...part === 'home' ? ['from', 'car', 'trees', 'quiet'] : []]);
 		Object.entries(ranges).forEach(([key, range]) => number(`outbreak.${part}.${key}`, outbreak?.[part]?.[key], range));
 
 		if (named) {
@@ -233,6 +245,11 @@ export function findMistakes(outbreak: any, stages: any, events: any, goals?: an
 	keys('outbreak.home.car', outbreak?.home?.car, ['out', 'right']);
 	number('outbreak.home.car.out', outbreak?.home?.car?.out, [2.5, 30]);
 	number('outbreak.home.car.right', outbreak?.home?.car?.right, [-30, 30]);
+
+	found.push(...findGroveMistakes(outbreak?.home?.trees));
+	keys('outbreak.home.quiet', outbreak?.home?.quiet, ['reach', 'share']);
+	number('outbreak.home.quiet.reach', outbreak?.home?.quiet?.reach, [0, 2000]);
+	number('outbreak.home.quiet.share', outbreak?.home?.quiet?.share, Share);
 
 	number('outbreak.people', outbreak?.people, [1000, 1e9]);
 
@@ -253,7 +270,8 @@ export function findMistakes(outbreak: any, stages: any, events: any, goals?: an
 		}
 	}
 
-	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead), ...findTownMistakes(outbreak?.town, stageIds));
+	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead), ...findTownMistakes(outbreak?.town, stageIds),
+		...findTrunkMistakes(outbreak?.trunk), ...findSleepMistakes(outbreak?.sleep), ...findPatrolMistakes(outbreak?.patrol));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

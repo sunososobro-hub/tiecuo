@@ -3,6 +3,7 @@
 // 自己寫 日夜和守門：partmoor 的 horde 只管一群怎麼追人，「哪一晚來幾隻、門撐多久」只有這個劇本用得到
 import type {DeadManner} from "../dead";
 import {share} from "../ledger";
+import type {Stash} from "../stash";
 import {Tuning} from "../tuning";
 import {getPerson, Guest, Knocks} from "./knocks";
 import {getDay, getEvents, getLightShare, Story} from "./progress";
@@ -31,7 +32,11 @@ export interface DeadNumbers {
 	/** So many in each lot, so many hours apart; at most so many on their feet at once */
 	horde: {waves: number[]; everyHours: number; most: number; phoneMost: number};
 	/** Seconds the shut front door bears one of them, how many get at it at once, and how much longer it holds for each one inside who leans against it */
-	door: {holdSeconds: number; atOnce: number; brace: number};
+	door: {
+		holdSeconds: number; atOnce: number; brace: number;
+		/** Once it is broken: seconds until one of them that is in the house has spoilt one portion of what is put away downstairs (W8) */
+		rummageSeconds: number;
+	};
 	/** Hours before dark at which one is told */
 	warnHours: number;
 }
@@ -85,6 +90,9 @@ export interface StreetKept {
 	isLampOn: boolean;
 	/** The last day on which one was told that it gets dark */
 	warned: number;
+	/** Part of the next portion they are at, and how many they have spoilt since the door gave way (W8) */
+	rummaged?: number;
+	spoilt?: number;
 }
 
 export const createStreet = (): StreetKept => ({done: {}, strays: [], door: 1, isLampOn: true, warned: -1});
@@ -104,7 +112,8 @@ export function readStreet(raw: any): StreetKept {
 			})),
 		door: isCount(raw?.door) ? Math.min(1, raw.door) : fresh.door,
 		isLampOn: typeof raw?.isLampOn === 'boolean' ? raw.isLampOn : fresh.isLampOn,
-		warned: isCount(raw?.warned) ? raw.warned : fresh.warned
+		warned: isCount(raw?.warned) ? raw.warned : fresh.warned,
+		...(isCount(raw?.rummaged) ? {rummaged: raw.rummaged} : {}), ...(isCount(raw?.spoilt) ? {spoilt: raw.spoilt} : {})
 	};
 }
 
@@ -223,6 +232,29 @@ export function wearDoor({door: {holdSeconds, atOnce, brace}}: DeadNumbers, kept
 	return kept.door === 0;
 }
 
+/**
+ * The door is broken and so many of them are in the house (W8): what is put away downstairs is spoilt one portion after the other, what
+ * there is most of first. True when one has just gone
+ */
+export function rummage({door: {rummageSeconds}}: DeadNumbers, kept: StreetKept, stash: Stash, count: number, seconds: number): boolean {
+	if (kept.door > 0 || count <= 0 || stash.meals + stash.water + stash.medicine < 1) {
+		return false;
+	}
+
+	kept.rummaged = (kept.rummaged ?? 0) + count * seconds / rummageSeconds;
+	const [most] = (['meals', 'water', 'medicine'] as const).filter(kind => stash[kind] >= 1).sort((a, b) => stash[b] - stash[a]);
+
+	if (kept.rummaged < 1 || !most) {
+		return false;
+	}
+
+	kept.rummaged--;
+	stash[most]--;
+	kept.spoilt = (kept.spoilt ?? 0) + 1;
+
+	return true;
+}
+
 /** From this stage on there may be one of them out there in the dark */
 export const isStreetUnsafe = ({stages, events}: Scenario, {stage}: Story): boolean => (
 	stage >= stages.findIndex(({id}) => id === events.find(event => event.id === Strays)?.from)
@@ -247,7 +279,7 @@ export function findDeadMistakes(dead: any): string[] {
 		noise: {crouch: [0, 30], run: [0, 60], car: [0, 60], bang: [0, 60], walls: [0, 1]},
 		// those farther than 70 are forgotten (Outbreak.ts)
 		comeFrom: {least: [25, 65], most: [25, 65]},
-		door: {holdSeconds: [1, 600], atOnce: [1, 20], brace: [0, 10]}
+		door: {holdSeconds: [1, 600], atOnce: [1, 20], brace: [0, 10], rummageSeconds: [0.5, 600]}
 	};
 	const number = (where: string, value: unknown, [least, most]: [number, number]): void => {
 		if (typeof value !== 'number' || !(value >= least && value <= most)) {

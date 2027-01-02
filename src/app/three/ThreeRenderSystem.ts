@@ -7,6 +7,7 @@ import '../../../partmoor/smooth/keepshaders.js';
 import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import weather from "~/app/world/weather/Weather";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
 import System from "~/app/System";
@@ -14,12 +15,14 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
+import FittingsSystem from "~/app/systems/FittingsSystem";
 import FurnitureSystem from "~/app/systems/FurnitureSystem";
 import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
 import Tile from "~/app/objects/Tile";
 import InstancedObject from "~/app/objects/InstancedObject";
 import GenericInstancedObject from "~/app/objects/GenericInstancedObject";
+import StretchedInstancedObject from "~/app/objects/StretchedInstancedObject";
 import ModelManager from "~/app/objects/models/ModelManager";
 import type {ModelSourceBuffers} from "~/app/objects/models/ModelManager";
 import {addSurface} from "~/app/three/surfaceKit";
@@ -33,7 +36,8 @@ import {Tile3DBuffersExtruded, Tile3DBuffersProjected} from "~/lib/tile-processi
 import Vec2 from "~/lib/math/Vec2";
 import AABB3D from "~/lib/math/AABB3D";
 import MathUtils from "~/lib/math/MathUtils";
-import {fujiAlpineShare} from "./fujiGroundRules";
+import {getRockShare} from "./rock";
+import SnowCover from "./SnowCover";
 import GroundHeights from "~/app/three/GroundHeights";
 import {FineRings} from "~/app/three/ringGrid";
 import {getLongLensFov, isZombieView} from "~/app/three/bodycamMotion";
@@ -81,6 +85,7 @@ import startRecord from "~/app/startRecord";
 import lossRecord from "~/app/lossRecord";
 import {setHighlight} from "~/app/three/materialPick";
 import {pickMode} from "~/app/three/pickMode";
+import getBitmapTexture from "~/app/three/bitmapTexture";
 import {findByTerrain, findByTextureId, getTextureUses, TextureUse} from "~/app/three/groundCatalog";
 import {findTriangle, findVertex, groundKindAt} from "~/app/three/groundSample";
 import {
@@ -226,6 +231,7 @@ export default class ThreeRenderSystem extends System {
 	private lensKey: string = '';
 	private frame: number = 0;
 	public heights: GroundHeights;
+	public snow: SnowCover;
 	public builtUp: BuiltUpLand;
 	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
 		work();
@@ -271,7 +277,6 @@ export default class ThreeRenderSystem extends System {
 	private paletteVersion: number = -1;
 	/** Things from the library by what their shader has to do; those with a picture bring it along */
 	private readonly instanceMaterials: Map<string, any> = new Map();
-	private readonly instancePictures: Map<ImageBitmap, any> = new Map();
 	private readonly tiles: Map<Tile, TileMeshes> = new Map();
 	private readonly instances: Map<InstancedObject, InstanceMesh> = new Map();
 	/** Their shaders and pictures are there: a picture, or the material of what has none */
@@ -490,13 +495,11 @@ export default class ThreeRenderSystem extends System {
 			const slope = Math.hypot(height(2, 0) - height(-2, 0), height(0, 2) - height(0, -2)) / 4;
 			const {x: offsetX, y: offsetZ} = this.view.patternOffset.value;
 			const usage = this.builtUp.getUsage(tile, north, east);
-			const camera = this.view.camera.value;
-			const alpine = fujiAlpineShare(x, z, height(0, 0), slope,
-				Math.hypot(x - this.pivot.x - camera.x, z - this.pivot.y - camera.y), usage);
+			const bare = Math.max(getRockShare(x, z, height(0, 0), slope, usage), this.snow.getAmount(x, z));
 
 			return {material: findByTerrain(groundKindAt(
 				x - this.pivot.x + offsetX, z - this.pivot.y + offsetZ,
-				usage, slope, this.builtUp.getRoom(tile, north, east) ?? 0, alpine
+				usage, slope, this.builtUp.getRoom(tile, north, east) ?? 0, bare
 			)), source: nobody};
 		}
 
@@ -531,9 +534,10 @@ export default class ThreeRenderSystem extends System {
 			this.heights.addClearing(createYard(getSurvival().outbreak.home));
 		}
 
+		this.snow = new SnowCover(this.systemManager.getSystem(TerrainSystem), this.work);
 		this.builtUp = new BuiltUpLand();
 		this.materials = new MapMaterials(
-			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.palette, () => this.sky
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.palette, () => this.sky
 		);
 	}
 
@@ -712,6 +716,7 @@ export default class ThreeRenderSystem extends System {
 		// everything is chosen again
 		this.chosen.x = Infinity;
 		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
+		this.systemManager.getSystem(FittingsSystem).share = houseReach;
 
 		if (savesMemory) {
 			this.coarse = coarse;
@@ -756,6 +761,8 @@ export default class ThreeRenderSystem extends System {
 		}
 
 		this.updateCamera(deltaTime);
+		weather.update(deltaTime);
+		this.view.wetness.value = weather.roads;
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
@@ -1214,6 +1221,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.occupied.add(tile, ground);
 		this.parts.forEach(part => part.addTile?.(tile, group, ground));
+
 		this.placeTile(tile, group);
 		this.building.delete(tile);
 		this.tiles.set(tile, meshes);
@@ -1378,7 +1386,8 @@ export default class ThreeRenderSystem extends System {
 			// The last one that was drawn: of a model that never got ready nobody has seen anything
 			const previous = entry && (entry.mesh.parent ? entry.mesh : entry.previous);
 
-			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ?? InstanceStructure.Generic;
+			const structure = Tile3DInstanceLODConfig[name as Tile3DInstanceType]?.structure ??
+				(object instanceof StretchedInstancedObject ? InstanceStructure.Stretched : InstanceStructure.Generic);
 			const mesh = new THREE.Mesh(
 				createInstanceGeometry(object.model, structure, object.instanceCount),
 				this.getInstanceLook(name, object, structure)
@@ -1422,7 +1431,9 @@ export default class ThreeRenderSystem extends System {
 			entry.choice = this.choice;
 		}
 
-		setViews(entry.mesh, this.getInstanceViews(entry.sorted, entry.mesh.castShadow));
+		const views = this.getInstanceViews(entry.sorted, entry.mesh.castShadow);
+
+		setViews(entry.mesh, object instanceof GenericInstancedObject && object.isShadowOnly ? views & ~1 : views);
 		entry.mesh.position.set(object.position.x - this.pivot.x, object.position.y, object.position.z - this.pivot.y);
 
 		const standModel = this.getStandModel(name, object);
@@ -1576,21 +1587,10 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private getInstancePicture(object: InstancedObject): any {
-		const picture = object instanceof GenericInstancedObject ? object.picture : null;
+		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
 
-		if (!picture) {
-			return null;
-		}
-
-		if (!this.instancePictures.has(picture)) {
-			const texture = new THREE.Texture(picture);
-
-			texture.flipY = false;
-			texture.needsUpdate = true;
-			this.instancePictures.set(picture, texture);
-		}
-
-		return this.instancePictures.get(picture);
+		// leaves are sRGB for the graphics card, as in the woods, which have the same pictures
+		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace);
 	}
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */
@@ -1621,6 +1621,11 @@ export default class ThreeRenderSystem extends System {
 
 		if (structure === InstanceStructure.Advanced) {
 			return this.materials.wire;
+		}
+
+		// What hangs on the plain blocks is made of the parts of the townhouses (#1330)
+		if (structure === InstanceStructure.Stretched) {
+			return this.materials.townhouse;
 		}
 
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};

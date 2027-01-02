@@ -53,9 +53,11 @@ export interface DebugStart {
 	clock: number | null;
 	/** How many of the dead stand there at once */
 	dead: number;
+	/** &ride=moto: on a motorcycle on the nearest road, the way the address looks (#1335) */
+	ride: 'moto' | null;
 }
 
-/** What the address asks for: ?debug&day=3&night&arm=pistol&dead=5. Whatever makes no sense is left out */
+/** What the address asks for: ?debug&day=3&night&arm=pistol&dead=5&ride=moto. Whatever makes no sense is left out */
 export function readDebugStart(search: string): DebugStart {
 	const query = new URLSearchParams(search);
 	const day = Number(query.get('day'));
@@ -67,7 +69,8 @@ export function readDebugStart(search: string): DebugStart {
 		night: query.has('night') && query.get('night') !== '0',
 		arm: ArmKinds.find(kind => kind === query.get('arm')) ?? null,
 		clock: time ? Number(time[1]) * 60 + Number(time[2]) : null,
-		dead: dead > 0 ? Math.min(MaxDead, dead) : 0
+		dead: dead > 0 ? Math.min(MaxDead, dead) : 0,
+		ride: query.get('ride') === 'moto' ? 'moto' : null
 	};
 }
 

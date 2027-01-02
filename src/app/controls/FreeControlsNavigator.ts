@@ -31,7 +31,7 @@ import {
 	createDriveCamera, Depth, DriveCamera, DriveInput, DriveState, getChaseCamera, getDriveInput, getDriverEye, getForwardYaw, getVehiclePoint,
 	stepDrive, stepDriveCamera, VehicleSpec
 } from "~/app/vehicles/drive";
-import {Framing, getLaunchSpec, getSlideInput, stepFraming} from "~/app/vehicles/driveFeel";
+import {Framing, getGroundSpec, getLaunchSpec, getSlideInput, isMotorcycle, stepFraming} from "~/app/vehicles/driveFeel";
 import {pressed} from '~/app/playStats';
 import {Drop, Falling, startFall, stepFall} from "~/lib/game/airDrop";
 
@@ -124,6 +124,8 @@ export interface Seat {
 	change(): void;
 	/** What the other view is called */
 	other(): string;
+	/** Meters ahead of the eyes where the vehicle's own lamp begins, past the glass; 0 where nothing is lit from the seat (#1327) */
+	lamp(): number;
 }
 
 /** A vehicle being driven */
@@ -140,6 +142,8 @@ export interface Ride {
 	isStalled?: boolean;
 	/** Why it is stalled, when that is not water (#1148) */
 	stall?: string;
+	/** Its wheels are beside the road (#1335) */
+	isOffRoad?: boolean;
 	/** Goes its own way in the place of partmoor's `drive`: a train on its rails (#1163). It changes `state` */
 	move?: (input: DriveInput, seconds: number) => void;
 	/** With `move`: the height of what it stands on, in the place of the ground */
@@ -700,9 +704,11 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const driven = this.pads ? {
 			throttle: MathUtils.clamp(keys.throttle + this.pads.throttle, -1, 1),
 			steer: MathUtils.clamp(keys.steer + this.pads.steer, -1, 1),
-			handbrake: keys.handbrake || this.pads.handbrake
+			// the brake pedal locks the wheel of a car in a bend, not that of a motorcycle
+			handbrake: keys.handbrake || this.pads.handbrake && !isMotorcycle(spec)
 		} : keys;
-		const input = getSlideInput(this.ride.isStalled ? {...driven, throttle: 0, handbrake: false} : driven, state);
+		const asked = this.ride.isStalled ? {...driven, throttle: 0, handbrake: false} : driven;
+		const input = isMotorcycle(spec) ? asked : getSlideInput(asked, state);
 
 		if (this.ride.isStalled) {
 			const left = Math.exp(-WaterDrag * deltaTime);
@@ -719,7 +725,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 			this.ride.move(input, deltaTime);
 		} else {
 			hit = stepDrive(
-				state, input, getLaunchSpec(spec, state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
+				state, input, getLaunchSpec(getGroundSpec(spec, this.ride.isOffRoad), state, input), deltaTime, scale, (x, z, radius) => this.getDepth(x, z, radius),
 				{ground: (x, z) => this.collision.getWheelHeight(x, z, this.rideHeight, this.getGroundHeight(x, z) ?? under)}
 			);
 		}
@@ -754,7 +760,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		// from behind it trails the turn; the driver's own head does not
 		const facing = state.heading + (inSeat ? rideCamera.look : 0);
-		this.rideYaw = getForwardYaw(this.isThirdPerson && !isStill ? rideCamera.heading : facing) + this.rideLook;
+		const behind = rideCamera.heading + rideCamera.look * (spec.lookBehind ?? 0);
+		this.rideYaw = getForwardYaw(this.isThirdPerson && !isStill ? behind : facing) + this.rideLook;
 		this.yaw = MathUtils.normalizeAngle(this.rideYaw);
 		this.rideYaw = this.yaw;
 
@@ -1752,7 +1759,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		if (this.walkState === 'walking') {
 			this.collision.openNear(
 				this.camera.position.x, this.camera.position.z, (x, z) => this.getGroundHeight(x, z),
-				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost)
+				this.cover ? LandingTime : MathUtils.clamp(frameTime * 100, OpenTime, OpenTimeMost),
+				this.cover ? null : this.camera.position.y
 			);
 			const {x, z} = this.camera.position;
 			isCarried = this.carry(deltaTime);

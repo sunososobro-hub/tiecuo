@@ -679,6 +679,111 @@
       2.99
      ],
      "parts": []
+    },
+    "shrub_round": {
+     "zh": "矮樹叢（寫實）",
+     "file": "nature/garden/shrub_round.glb",
+     "mid": "nature/garden/shrub_round_mid.glb",
+     "far": "nature/garden/shrub_round_far.glb",
+     "tris": 624,
+     "tris_mid": 168,
+     "tris_far": 6,
+     "size": [
+      7.63,
+      1.53,
+      5.99
+     ],
+     "parts": []
+    },
+    "cherry_tree": {
+     "zh": "櫻花（寫實）",
+     "file": "nature/garden/cherry_tree.glb",
+     "mid": "nature/garden/cherry_tree_mid.glb",
+     "far": "nature/garden/cherry_tree_far.glb",
+     "tris": 978,
+     "tris_mid": 258,
+     "tris_far": 48,
+     "size": [
+      5.5,
+      5.76,
+      5.06
+     ],
+     "parts": []
+    },
+    "pine": {
+     "zh": "松樹（寫實）",
+     "file": "nature/garden/pine.glb",
+     "mid": "nature/garden/pine_mid.glb",
+     "far": "nature/garden/pine_far.glb",
+     "tris": 1004,
+     "tris_mid": 248,
+     "tris_far": 48,
+     "size": [
+      2.68,
+      3.9,
+      3.09
+     ],
+     "parts": []
+    },
+    "court_tree": {
+     "zh": "庭院樹（柏，寫實）",
+     "file": "nature/garden/court_tree.glb",
+     "mid": "nature/garden/court_tree_mid.glb",
+     "far": "nature/garden/court_tree_far.glb",
+     "tris": 890,
+     "tris_mid": 174,
+     "tris_far": 48,
+     "size": [
+      4.08,
+      10.5,
+      3.92
+     ],
+     "parts": []
+    },
+    "tree_round": {
+     "zh": "圓樹（寫實）",
+     "file": "nature/garden/tree_round.glb",
+     "mid": "nature/garden/tree_round_mid.glb",
+     "far": "nature/garden/tree_round_far.glb",
+     "tris": 848,
+     "tris_mid": 196,
+     "tris_far": 48,
+     "size": [
+      3.24,
+      4.22,
+      3.8
+     ],
+     "parts": []
+    },
+    "shell_ginger": {
+     "zh": "月桃（寫實）",
+     "file": "nature/garden/shell_ginger.glb",
+     "mid": "nature/garden/shell_ginger_mid.glb",
+     "far": "nature/garden/shell_ginger_far.glb",
+     "tris": 308,
+     "tris_mid": 88,
+     "tris_far": 6,
+     "size": [
+      2.19,
+      2.06,
+      2.32
+     ],
+     "parts": []
+    },
+    "hibiscus": {
+     "zh": "朱槿（寫實）",
+     "file": "nature/garden/hibiscus.glb",
+     "mid": "nature/garden/hibiscus_mid.glb",
+     "far": "nature/garden/hibiscus_far.glb",
+     "tris": 444,
+     "tris_mid": 70,
+     "tris_far": 6,
+     "size": [
+      2.09,
+      2.03,
+      2.13
+     ],
+     "parts": []
     }
    }
   },
@@ -1289,17 +1394,43 @@
     "moto_cockpit": {
      "zh": "機車車頭（第一人稱）",
      "file": "vehicles/moto_cockpit.glb",
-     "tris": 3297,
+     "tris": 37908,
      "size": [
-      0.83,
-      0.63,
-      0.97
+      0.82,
+      0.62,
+      1.03
      ],
      "parts": [
       "body",
+      "tach_bar",
+      "digit_100",
+      "digit_10",
+      "digit_1",
       "handlebar"
      ],
-     "note": "和 scooter.glb 同一套座標；handlebar 節點繞自己的 y 轉就是打龍頭"
+     "note": "和 sportbike 同一台車、同一套座標，把手給 hands_glove_ride 握。handlebar 繞自己的 y 轉就是打龍頭。tach_bar 的 scale.x 0～1 是轉速（從騎士左邊長到右邊，檔案裡是 .11 怠速）；digit_100／10／1 共用一條 11 格的數字圖（0～9、空白），改貼圖 offset.x：要顯示 n，個位填 n/11，十位、百位填 (n-10)/11（檔案裡預設是空白）。材質 mirror 是鏡面、paint 是車色、Needle 和 GaugeLight 要自發光"
+    },
+    "sportbike": {
+     "zh": "大型重機",
+     "file": "vehicles/sportbike.glb",
+     "tris": 60648,
+     "size": [
+      0.82,
+      1.11,
+      2.06
+     ],
+     "mid": "vehicles/sportbike_mid.glb",
+     "tris_mid": 15252,
+     "far": "vehicles/sportbike_far.glb",
+     "tris_far": 4325,
+     "parts": [
+      "body",
+      "handlebar",
+      "wheel_front",
+      "wheel_rear",
+      "brake_light"
+     ],
+     "note": "和 moto_cockpit 同一台車、同一套座標。車殼材質 Paint 可染色；wheel_front 掛在 handlebar 底下，兩輪繞自己的 x 轉。龍頭請繞掛點 steer_axis 的兩點連線轉（前傾 24 度），直接繞 y 轉前輪會偏離地面接點。煞車燈 brake_light 的材質是 LampTail，發亮調它的 emissive。掛點：seat、grip_l/r、peg_l/r、seat_pillion、steer_axis、wheel_front/rear（輪心、接地點）、exhaust、eye"
     }
    }
   },

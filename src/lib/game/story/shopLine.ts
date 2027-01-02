@@ -1,6 +1,7 @@
 // The people before a shop in the survival story (#1148, W3): a line that moves up, those who come out with both hands full,
 // and two who quarrel. Who stands where, no drawing. Metres are times `scale`.
 // 自己寫 排隊：partmoor 的 crowd、horde 是走動和圍上來，沒有排隊
+import {pickLook} from "./looks";
 
 export interface Spot {
 	x: number;
@@ -88,7 +89,7 @@ export default class ShopLine {
 		const id = `${this.key} ${number}`;
 
 		return {
-			id, look: this.lookOf(id), x, z, heading: Math.atan2(door.x - x, door.z - z), walking: false, phase: number * 0.37 % 1,
+			id, look: pickLook(id, this.people.map(({look}) => look), this.lookOf), x, z, heading: Math.atan2(door.x - x, door.z - z), walking: false, phase: number * 0.37 % 1,
 			role, hasBags, next: 0
 		};
 	}

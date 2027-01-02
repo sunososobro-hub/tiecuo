@@ -4,6 +4,7 @@
 import type {Footprint} from "../../../../lib/game/footprint";
 import {getFootprint, Lane, Placed, place as placeVehicle, RoadLine, Shown, Vehicle} from "../../../../lib/game/traffic";
 import {share} from "../../../../lib/game/ledger";
+import {pickLook, pickLooks} from "../../../../lib/game/story/looks";
 import {getDue, movePass, Pass, PassKind, placePass, planPass} from "../../../../lib/game/story/passes";
 import {planRoadblock, Roadblock} from "../../../../lib/game/story/roadblock";
 import {getHeapSize, getHeapSpots, getPiles, HeapSpot, Pile} from "../../../../lib/game/story/rubbish";
@@ -334,8 +335,11 @@ export default class StreetLife {
 		}
 
 		if (this.guards.length === 0) {
+			const ids = this.roadblock.guards.map((_, i) => `guard ${i}`);
+			const looks = pickLooks(ids, this.place.lookOf);
+
 			this.guards = this.roadblock.guards.map((at, i): LinePerson => ({
-				...at, id: `guard ${i}`, look: this.place.lookOf(`guard ${i}`), walking: false, phase: i * 0.5, role: 'waits', hasBags: false, next: 0
+				...at, id: ids[i], look: looks[i], walking: false, phase: i * 0.5, role: 'waits', hasBags: false, next: 0
 			}));
 		}
 
@@ -418,10 +422,7 @@ export default class StreetLife {
 
 	/** Of those who are there together no two look the same */
 	private pickLook(id: string): number {
-		const taken = this.actors.map(({look}) => look);
-		const looks = Array.from({length: 12}, (_, i) => this.place.lookOf(i ? `${id} ${i}` : id));
-
-		return looks.find(look => !taken.includes(look)) ?? looks[0];
+		return pickLook(id, this.actors.map(({look}) => look), this.place.lookOf);
 	}
 
 	private keepTheft({x, z, scale, seconds, say}: StreetLifeNow): void {

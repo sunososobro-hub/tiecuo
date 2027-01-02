@@ -8,9 +8,10 @@ import {fleeHome, getWho} from "~/lib/game/story/knocks";
 import {getDay, isDark, Story} from "~/lib/game/story/progress";
 import type {Scenario} from "~/lib/game/story/scenario";
 import {
-	fellStray, getManner, getStepNoise, getWay, getWayHome, isDuskNear, isOfHorde, isStreetUnsafe, passStreet, skipStreet, Stray, StreetKept, wearDoor
+	fellStray, getManner, getStepNoise, getWay, getWayHome, isDuskNear, isOfHorde, isStreetUnsafe, passStreet, rummage, skipStreet, Stray, StreetKept, wearDoor
 } from "~/lib/game/story/streetDead";
 import {fillAll, NightWords, Words} from "~/lib/game/story/words";
+import type {Stash} from "~/lib/game/stash";
 import {Tuning} from "~/lib/game/tuning";
 import type {CardButton, CardView} from "./CounterCard";
 import type HomeLife from "./HomeLife";
@@ -145,6 +146,48 @@ export default class StreetDead {
 	public get isBanging(): boolean {
 		return this.atDoor > 0;
 	}
+
+	/** The door is broken, and one of them has come in by it (W8) */
+	public get isInHouse(): boolean {
+		return this.kept.door <= 0 && this.countInHouse() > 0;
+	}
+
+	private countInHouse(): number {
+		return [...this.bodies.values()].filter(({dead}) => this.home.isInside(dead.x, dead.z)).length;
+	}
+
+	/** One of them is on its feet within so many metres of a place */
+	public isAnyOut(at: {x: number; z: number}, metres: number): boolean {
+		return this.now !== null && this.isAnyNear(at, metres);
+	}
+
+	/** Upstairs they get at nobody, and downstairs at everything: every frame, whether one sees it or not (W8) */
+	public rummage({stash}: {stash: Stash}, seconds: number): void {
+		const count = this.kept.door > 0 ? 0 : this.countInHouse();
+		const {spoils, spoilt} = this.words.door;
+
+		if (count === 0) {
+			if (this.kept.spoilt && this.hasHeard) {
+				this.place.report(fillAll(spoilt, {n: this.kept.spoilt}));
+				this.kept.spoilt = 0;
+			}
+
+			this.hasHeard = false;
+			return;
+		}
+
+		if (rummage(this.numbers, this.kept, stash, count, seconds)) {
+			if (!this.hasHeard) {
+				this.place.report(spoils);
+			}
+
+			this.hasHeard = true;
+			this.place.save();
+		}
+	}
+
+	/** One knows by now that they are at it */
+	private hasHeard: boolean = false;
 
 	/** Another day was asked for (?debug) */
 	public jump(story: Story): void {

@@ -44,6 +44,25 @@ test('the fine rings go over into each other and into the land', () => {
 	}
 });
 
+test('land known finely is shaded as steep as it is, other land as its large triangles (#1194)', () => {
+	// a bank of 4 m in level land
+	const bank: Height = x => x > 100 ? 4 : x > 96 ? x - 96 : 0;
+	const map = createEarthworksMap();
+
+	map.add(createEarthworks({strips: [], getNatural: () => 0, getDetail: bank}).getBuffers(), 0, 0);
+
+	const [round, real] = [false, true].map(isDetailed => {
+		const ring = new Float32Array(RingCorners ** 2 * 4);
+
+		fillFineRing(ring, 0, 0, 0, 0, () => 0, (x, z) => map.getBlock(x, z), isDetailed);
+
+		return Array.from({length: RingCells}, (_, x) => ring[(40 * RingCorners + x) * 4 + 2]);
+	});
+
+	expect(Math.max(...round)).toBeLessThan(0.05);
+	expect(Math.max(...real)).toBeGreaterThan(0.6);
+});
+
 test('the drawn ground stays below the water, also where a ring takes the shape of the next one', () => {
 	// The sea in the south, a basin cut 120 m into the land, and a survey that knows of neither
 	const hill = (x: number): number => Math.max(0, x - 180) * 0.025 * 1.1;

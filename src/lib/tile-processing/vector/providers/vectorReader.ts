@@ -10,21 +10,33 @@ export interface VectorReader {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;
 }
 
-const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => (await whenMapmoor()).createVectorTileReader(fetchVectorTile);
+let filledWoods = false;
 
-/** The island has a harbor of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that */
-function dropQuay(collection: VectorFeatureCollection, {x, y, zoom}: {x: number; y: number; zoom: number}): VectorFeatureCollection {
+/** Whether the woods the map itself does not have are read as well (mapmoor#121, `woods` of config.json) */
+export function setFilledWoods(isOn: boolean): void {
+	filledWoods = isOn;
+}
+
+const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> =>
+	(await whenMapmoor()).createVectorTileReader(fetchVectorTile, {filledWoods});
+
+/**
+ * The island has a harbor and paths of its own (#1194, `lib/scenery/town.ts`): the plain quay of its map would stick out of that, and its
+ * one straight path runs through the yard of the temple and across the trail up the mountain
+ */
+function dropPlain(collection: VectorFeatureCollection, {x, y, zoom}: {x: number; y: number; zoom: number}): VectorFeatureCollection {
 	if (hasIslandMap(x, y, zoom)) {
 		collection.areas = collection.areas.filter(({descriptor}) => !descriptor.type.startsWith('harbour'));
+		collection.polylines = collection.polylines.filter(({descriptor}) => descriptor.pathType !== 'footway');
 	}
 
 	return collection;
 }
 
 const vectorReader: VectorReader = {
-	getCollection: async tile => dropQuay(<VectorFeatureCollection><unknown>await (await read()).getCollection(tile), tile),
+	getCollection: async tile => dropPlain(<VectorFeatureCollection><unknown>await (await read()).getCollection(tile), tile),
 	getFeaturesOfTypes: async (x, y, zoom, types) =>
-		dropQuay(<VectorFeatureCollection><unknown>await (await read()).getFeaturesOfTypes(x, y, zoom, types), {x, y, zoom})
+		dropPlain(<VectorFeatureCollection><unknown>await (await read()).getFeaturesOfTypes(x, y, zoom, types), {x, y, zoom})
 };
 
 export default vectorReader;

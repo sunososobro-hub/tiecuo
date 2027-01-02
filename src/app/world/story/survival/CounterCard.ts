@@ -141,7 +141,7 @@ export default class CounterCard {
 		this.meter.hidden = view.meter === undefined;
 		this.meter.style.setProperty('--meter', (view.meter ?? 0).toFixed(2));
 
-		for (const {key, title, note, level = '', run, isDocked = false} of view.buttons) {
+		for (const [at, {key, title, note, level = '', run, isDocked = false}] of view.buttons.entries()) {
 			if (!this.buttons.has(key)) {
 				this.create(key);
 			}
@@ -150,6 +150,12 @@ export default class CounterCard {
 			button.run = run;
 			button.isDocked = isDocked;
 			button.element.disabled = run === null;
+
+			// they are made once, whichever card had them first
+			if (button.element.style.order !== String(at)) {
+				button.element.style.order = String(at);
+			}
+
 			CounterCard.write(button.title, title);
 			CounterCard.write(button.note, note);
 

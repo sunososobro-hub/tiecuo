@@ -92,6 +92,8 @@ export default class PlayPanel {
 			const choice = this.choices[Number(e.code.replace(/^Digit/, '')) - 1];
 
 			if (choice && this.isOpen) {
+				// else the 1 that asks for the slip is the first thing written on it
+				e.preventDefault();
 				this.pick(choice[0]);
 			}
 		});
@@ -234,7 +236,13 @@ export default class PlayPanel {
 			done(Array.from(input.value.trim() || sample).slice(0, most).join(''), kind);
 		};
 
-		input.addEventListener('keydown', e => e.key === 'Enter' && !e.isComposing && finish());
+		input.addEventListener('keydown', e => {
+			if (!e.isComposing && e.key === 'Enter') {
+				finish();
+			} else if (!e.isComposing && e.key === 'Escape') {
+				this.hideCard();
+			}
+		});
 		this.slip.replaceChildren(
 			create('div', 'text-align:center;font:700 18px/1.5 serif;color:#f0cf8a;', title),
 			...hint ? [create('div', 'font:14px/1.5 sans-serif;opacity:.85;', hint)] : [],

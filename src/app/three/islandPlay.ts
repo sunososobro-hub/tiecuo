@@ -803,7 +803,7 @@ export default function createIslandPlay(context: ThreeContext): ThreePart {
 		put('scope', scope, '望遠鏡', () => lookThrough(scope));
 		put('stele', stele, '看碑', () => readStele(stele));
 		put('heap', heap, '掃落葉', () => sweep(heap.index));
-		getActionDock().show('G', isFree && Math.hypot(me.x, me.z) < AskWithin ? '傳送' : null, showPlaces);
+		getActionDock().show('G', isFree && !open && Math.hypot(me.x, me.z) < AskWithin ? '傳送' : null, showPlaces);
 	};
 
 	/** With it to one's right, three times */

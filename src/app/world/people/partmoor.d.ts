@@ -172,6 +172,36 @@ interface PartmoorSea {
 	dispose(): void;
 }
 
+/** Numbers of partmoor's `surf` */
+interface PartmoorSurfLook {
+	foam?: number;
+	drops?: number;
+	soak?: number;
+	drySeconds?: number;
+	clearness?: number;
+	fade?: number;
+	hitForce?: number;
+	sun?: number[];
+	sunColor?: number[];
+	skyColor?: number[];
+}
+
+/** partmoor's `surf`: waves that break on a beach */
+interface PartmoorSurf {
+	readonly tier: 'full' | 'phone' | 'light';
+	readonly object: any;
+	/** 0 to 1: how much of it is there yet */
+	readonly ready: number;
+	set(next: PartmoorSurfLook): PartmoorSurf;
+	setOrigin(x: number, z: number): void;
+	update(seconds: number, x: number, z: number, whole?: boolean): void;
+	groundChanged(): void;
+	takeHits(): {x: number; z: number; force: number; loud: number}[];
+	waves(input: {at: any; waterDepth?: any; shore?: any; spacing?: any}): Record<'offset' | 'slope' | 'normal' | 'foam' | 'roughness' | 'lather' | 'glow' | 'depth' | 'share' | 'edge' | 'through', any>;
+	ground(at: any): Record<'wet' | 'film' | 'bubbles' | 'depth', any>;
+	dispose(): void;
+}
+
 /** partmoor's `weather`: what a real place has now, by the names of `fallback` */
 interface PartmoorReport<T> {
 	/** Always the same object, gliding to `target` */
@@ -532,6 +562,25 @@ interface PartmoorMenu {
 	destroy(): void;
 }
 
+/** partmoor's `bends`: the road ahead and help in its bends (#1408), only there once app/vehicles/rideGuide.ts is loaded */
+interface PartmoorRoadAhead {
+	x: number;
+	z: number;
+	scale: number;
+	every: number;
+	points: [number, number][];
+	ways: number[];
+	curves: number[];
+	halves: number[];
+}
+/** Metres along it, and to the right of its middle; `askew` radians the nose points to the right of it */
+interface PartmoorRoadPlace {
+	at: number;
+	aside: number;
+	askew: number;
+	half: number;
+}
+
 /** partmoor's `drivepad`: a slider that steers and two pedals, for a phone (#840) */
 type PartmoorPedal = 'gas' | 'brake';
 interface PartmoorPedals {
@@ -601,6 +650,18 @@ declare const Partmoor: {
 	/** What this device can take (`device`), see app/device.ts */
 	classifyDevice(facts: PartmoorDeviceFacts, options?: {memory?: number; cores?: number; picture?: number}): 'weak' | 'medium' | 'computer';
 	readDevice(options?: {memory?: number}): PartmoorDeviceFacts;
+	traceRoad(roads: readonly {points: [number, number][]; half: number; oneway: boolean}[], x: number, z: number, heading: number, options?: {
+		scale?: number; reach?: number; behind?: number; near?: number; every?: number; snap?: number; turn?: number; smooth?: number;
+	}): PartmoorRoadAhead | null;
+	findOnRoad(road: PartmoorRoadAhead, x: number, z: number, heading: number): PartmoorRoadPlace | null;
+	getNextBend(road: PartmoorRoadAhead, place: PartmoorRoadPlace, how: {hold: number; below: number; least?: number}):
+		{distance: number; way: 1 | -1; speed: number; radius: number; turn: number; length: number} | null;
+	createRideHelp(): {idle: number; slowing: number; following: number};
+	helpRide(
+		help: {idle: number; slowing: number; following: number}, input: PartmoorDriveInput, state: PartmoorDriveState, spec: PartmoorVehicleSpec,
+		road: PartmoorRoadAhead | null, place: PartmoorRoadPlace | null,
+		how: {slow?: {hold: number; brake: number; early?: number}; follow?: number; wait?: number; ease?: number; keep?: number}, seconds: number
+	): PartmoorDriveInput;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -629,6 +690,10 @@ declare const Partmoor: {
 	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]} & PartmoorSeaState): PartmoorSea;
 	SEA_WAVES: {shoreWidth: number};
 	seaSheet(options?: {near?: number; far?: number; around?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
+	/** The waves that come ashore (`surf`), see three/surf.ts */
+	createSurf(three: any, tsl: any, options: {renderer: any; sea: PartmoorSea; ground: (x: number, z: number) => number; tier?: string} & PartmoorSurfLook): PartmoorSurf;
+	surfSheet(options: {tier: string; rim?: number; far?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
+	surfSheetAt(x: number, z: number, options: {tier: string; origin?: number[]}): [number, number];
 	/** The picture it reads: size x size x 4 bytes */
 	rippleNoise(size?: number): Uint8Array;
 	/** TSL ground functions (`ground`); the game hands in three/tsl. Forwarded by three/groundNodes.ts */
@@ -671,6 +736,14 @@ declare const Partmoor: {
 	};
 	GRAVEL: Record<string, any>;
 	BALLAST: Record<string, any>;
+	/** Fields, tracks, sand and the floor of a wood near the camera. Forwarded by three/closeGround.ts */
+	fieldNodes(tsl: any, noises: {groundHash: any}): Record<'fieldClose' | 'trackClose', (place: {run?: any; [name: string]: any}, look?: object) => {run: any; near: any; [name: string]: any}>;
+	FIELD: Record<string, any>;
+	TRACK: Record<string, any>;
+	sandNodes(tsl: any, noises: {groundHash: any}): {sandClose(place: {washed?: any; [name: string]: any}, look?: object): {at: any; near: any; [name: string]: any}};
+	SAND: Record<string, any>;
+	woodlandNodes(tsl: any, noises: {groundHash: any}): {woodlandClose(place: {[name: string]: any}, look?: object): {at: any; near: any; bare: any; [name: string]: any}};
+	WOODLAND: Record<string, any>;
 	/** Where groundSoil has grass, and where its earth is trodden: hand it over as `grown` */
 	groundSoilCover(tsl: any, input: {ground: any}, profile: {cover: number}, kit: {groundNoise: any}): {trodden: any; cover: any};
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; grown?: any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
@@ -834,6 +907,8 @@ declare const Partmoor: {
 	sendChangedAttributes(backend: any): boolean;
 	sendChangedNumbers(backend: any): boolean;
 	keepShaders(renderer: any): (() => number) | null;
+	/** New kinds of things seen in the same frame come one after the other in the next ones. Null when three.js has changed inside */
+	spreadShaders(renderer: any, options?: {ms?: number; frame?: () => number}): (() => number) | null;
 	buildShadersBeside(renderer: any): boolean;
 	createQuality(options: {
 		maxLevel: number;

@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "283ab590307f42c9",
+  "build": "5fca5e9a5b136b9e",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -69,6 +69,7 @@
     "createVectorTileReader",
     "createVectorTileSource",
     "createWaterFlow",
+    "createWaterLevels",
     "cutInCell",
     "decodeHeightTile",
     "decodeTerrarium",
@@ -148,6 +149,7 @@
     "getTilesToAsk",
     "getToneSources",
     "getVillageDefaults",
+    "getWaterLevelDefaults",
     "getWaterMap",
     "getYearlyRain",
     "harbourRoadRule",
@@ -204,9 +206,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 790191,
-      "gzip": 274363,
-      "sha256": "b6e5d9b9a5c51f66ac10cc70cee50c7e4927c48a9b6a15826d3818c8c3c0e954"
+      "bytes": 795055,
+      "gzip": 276128,
+      "sha256": "29d966eea183c4680fa7af9e68ad19d3b6f2fefcc0b20d1c9b0a35e178cf5199"
     },
     "loader.js": {
       "bytes": 10016,
@@ -239,9 +241,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 21932,
-      "gzip": 7061,
-      "sha256": "59260ed9036e8c1e0d2ec16063e2a61756b237b8bcff31095403680645a0baf0"
+      "bytes": 24212,
+      "gzip": 7737,
+      "sha256": "b5adec3f086e28278b2f9fd7df516a4fd5f4b9471295055887796b0d970322e4"
     },
     "bridges.d.ts": {
       "bytes": 12712,

@@ -1,5 +1,10 @@
 // A whole real tile with canals, ditches and streams in town, Fengyuan (mapmoor#171): what is seen, what is walked into and what stops a car
 // are one and the same. © OpenStreetMap contributors (ODbL), made by docs/n1/fixtures.mjs of mapmoor
+jest.mock("~/resources/config.json", () => {
+	const real = jest.requireActual("~/resources/config.json");
+
+	return {...real, __esModule: true, default: real};
+});
 jest.mock("pbf", () => ({__esModule: true, default: jest.requireActual("pbf")}));
 jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 	__esModule: true,
@@ -19,6 +24,7 @@ jest.mock("~/lib/tile-processing/vector/providers/fetchVectorTile", () => ({
 
 import WalkCollision, {type CollisionTile} from "~/app/controls/WalkCollision";
 import {getGameParams} from "./gameHooks";
+import getCanalRules from "~/app/world/canalRules";
 import getMapmoor from "~/lib/mapmoor";
 import MathUtils from "~/lib/math/MathUtils";
 import type Tile3DFeatureCollection from "~/lib/tile-processing/tile3d/features/Tile3DFeatureCollection";
@@ -92,4 +98,40 @@ it('puts a wall nobody goes through between a road and a channel', () => {
 			expect(((at.x - middle[0]) * nx + (at.z - middle[1]) * nz) * side).toBeGreaterThan(0);
 		}
 	}
+});
+
+describe('on land that slopes and waves (mapmoor#214)', () => {
+	// Meters, in the coordinates of the tile
+	const land = (px: number, pz: number): number => 20 + px * 0.03 - pz * 0.02 + Math.sin(pz / 60);
+	const make = (canals: object | null): Promise<Tile3DFeatureCollection> => new Tile3DFromVectorProvider({
+		overpassEndpoint: '', hasEarthworks: true, canals,
+		heightPromise: async (at): Promise<Float64Array> => Float64Array.from({length: at.length / 2}, (_, i) => land(at[i * 2], at[i * 2 + 1])), ...getGameParams(false)
+	}).getCollection({x, y, zoom: 16});
+
+	it('the bed one falls to is half a meter below water that is level from wall to wall', async () => {
+		const [level, leaning] = [await make(getCanalRules('')), await make(getCanalRules('?canallevel=0'))];
+
+		expect(leaning.trenchBeds).toBeNull();
+		expect(level.trenchBeds.length * 2).toBe(level.trenches.length);
+
+		// The ends of each short side of an opening lie across the canal from each other
+		const isCanal = (k: number): boolean => !isNaN(level.trenchBeds[k]);
+		const at = (k: number): [number, number] => [level.trenches[k * 2], level.trenches[k * 2 + 1]];
+		const rises: number[] = [], before: number[] = [];
+
+		for (let k = 0; k < level.trenchBeds.length; k++) {
+			const next = k % 3 === 2 ? k - 2 : k + 1, [ax, az] = at(k), [bx, bz] = at(next);
+
+			if (isCanal(k) && Math.abs(Math.hypot(bx - ax, bz - az) / scale - 4.35) < 0.05) {
+				rises.push(Math.abs(level.trenchBeds[k] - level.trenchBeds[next]) / scale);
+				before.push(Math.abs(land(ax, az) - land(bx, bz)));
+			}
+		}
+
+		const middle = (values: number[]): number => [...values].sort((a, b) => a - b)[values.length >> 1];
+
+		expect(rises.length).toBeGreaterThan(5);
+		expect(middle(before)).toBeGreaterThan(0.05);
+		expect(middle(rises)).toBeLessThan(0.02);
+	}, 60000);
 });

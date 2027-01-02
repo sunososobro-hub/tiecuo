@@ -15,6 +15,7 @@ import {withLook} from "~/lib/game/look";
 import {isIslandShown} from "~/lib/scenery/island";
 import {applyScenery, applySpawn, applySurvival} from "~/lib/game/mode";
 import {applyOwnRide} from "~/lib/game/ownRide";
+import {applyRideHelp} from "~/lib/game/rideHelp";
 import {applyDuel} from "~/lib/game/duel";
 import {applyWeather} from "~/lib/game/weather";
 import {applyGuess} from "~/lib/game/guess";
@@ -191,7 +192,7 @@ export default new class ModelLibrary {
 	/** `/config.json` is src/resources/config.json of this repo, served with the site: change a path there to swap a model, a `file` under `sounds` or `assets` to swap a sound or a picture, a number under `tuning` or `materials`, a whole style under `look` and `looks`, or one object's ground under `ground` */
 	private async fetchConfig(): Promise<void> {
 		const config = await ModelLibrary.fetchJSON(ConfigURL);
-		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess, weather, ownRide} = config;
+		const {models, sounds, assets, ground, credit, contact, spawn, survival, scenery, duel, guess, weather, ownRide, rideHelp} = config;
 		const {tuning, materials} = withLook(config, undefined, isIslandShown() ? 'scenery' : null);
 
 		applyTuning(tuning);
@@ -204,6 +205,7 @@ export default new class ModelLibrary {
 		applyGuess(guess);
 		applyWeather(weather);
 		applyOwnRide(ownRide);
+		applyRideHelp(rideHelp);
 		applyMaterials(materials);
 		setGroundChoices(ground);
 

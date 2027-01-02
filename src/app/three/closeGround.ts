@@ -172,10 +172,10 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 	gravel: getGravel(() => Partmoor.GRAVEL, false),
 	ballast: getGravel(() => ({...Partmoor.GRAVEL, ...Partmoor.BALLAST}), true),
 	// The furrows are where the picture has its dark lines. `picture`: map units one of it is laid over, `rows`: how many lines it has, `top`: on which the
-	// first ridge is, `green`: how much what is green on it holds the earth together
+	// first ridge is, `green`: how much what is green on it holds the earth together, `bumps`: how much is left of the bumps of the picture
 	field: {
 		isLight: true,
-		draw(place, {picture, rows, top, green, ...look}: any) {
+		draw(place, {picture, rows, top, green, bumps, ...look}: any) {
 			const {uv, hand, cover, pixel, readPicture} = place;
 			const spacing = float(picture).div(rows).toVar();
 			const grass = float(0).toVar();
@@ -192,14 +192,15 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 			}, {...look, spacing});
 		},
 		getUsual: () => ({...Partmoor.SOIL, ...Partmoor.FIELD}) as ReturnType<Recipe['getUsual']>,
-		getPicture: (near, {uv, hand}, {picture, rows, top}) => ({
+		getPicture: (near, {uv, hand}, {picture, rows, top, bumps}) => ({
+			flat: near.near.mul(float(1).sub(bumps)),
 			shift: vec2(near.run.x.div(picture).add(float(top).div(rows)), near.run.y.mul(hand).div(picture)).sub(uv)
 		})
 	},
-	// Two tracks of wheels. `sandy`: how much of the small bumps of the picture is left beside them
+	// Two tracks of wheels
 	track: {
 		isLight: true,
-		draw(place, {sandy, gauge, ...look}: any) {
+		draw(place, {bumps, gauge, ...look}: any) {
 			const {uv, hand} = place;
 			const width = getRoadWidth(uv).toVar();
 			const size = vec2(width, width.div(SandRoadStretch).mul(hand)).toVar();
@@ -209,16 +210,16 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 			return {...near, moved: near.run.sub(run).div(size)};
 		},
 		getUsual: () => ({...Partmoor.SOIL, ...Partmoor.TRACK}) as ReturnType<Recipe['getUsual']>,
-		getPicture: (near, _, {sandy}) => ({shift: near.moved, flat: near.near.mul(float(1).sub(sandy))})
+		getPicture: (near, _, {bumps}) => ({shift: near.moved, flat: near.near.mul(float(1).sub(bumps))})
 	},
 	// `shore`: up to that high above the sea waves have washed it flat, and from there on not at all. Meters
 	sand: {
 		isLight: true, isMarked: true,
-		draw: (place, {shore, sandy, ...look}: any) => Partmoor.sandNodes(TSL, getNoises()).sandClose({
+		draw: (place, {shore, bumps, ...look}: any) => Partmoor.sandNodes(TSL, getNoises()).sandClose({
 			...forPartmoor(place), washed: smoothstep(shore[0], shore[1], place.height).oneMinus()
 		}, look),
 		getUsual: () => ({...Partmoor.SAND as ReturnType<Recipe['getUsual']>, shore: [0, 0]}),
-		getPicture: (near, {at, toUV}, {sandy}) => ({shift: toUV(near.at.sub(at)), flat: near.near.mul(float(1).sub(sandy))})
+		getPicture: (near, {at, toUV}, {bumps}) => ({shift: toUV(near.at.sub(at)), flat: near.near.mul(float(1).sub(bumps))})
 	},
 	// `plain`: what its picture is on average, as light
 	woodland: {

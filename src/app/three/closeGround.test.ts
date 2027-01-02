@@ -32,8 +32,8 @@ describe('the ground near the camera (#1420)', () => {
 	it('only says numbers that partmoor knows', () => {
 		const known: Record<CloseRecipe, object> = {
 			soil: Partmoor.SOIL, asphalt: Partmoor.ASPHALT, paving: {...Partmoor.PAVING, stones: 0}, gravel: Partmoor.GRAVEL, ballast: Partmoor.GRAVEL,
-			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, sandy: 0},
-			sand: {...Partmoor.SAND, sandy: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: []}
+			field: {...Partmoor.SOIL, ...Partmoor.FIELD, picture: 0, rows: 0, top: 0, green: 0, bumps: 0}, track: {...Partmoor.SOIL, ...Partmoor.TRACK, bumps: 0},
+			sand: {...Partmoor.SAND, bumps: 0, shore: []}, woodland: {...Partmoor.WOODLAND, plain: []}
 		};
 
 		for (const recipe of recipes) {

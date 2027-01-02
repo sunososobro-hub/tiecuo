@@ -203,13 +203,16 @@
 					"cornerSize": 0.07, "chipSize": 0.035, "chipDepth": 0.009, "tone": 0.1, "fade": [0.006, 0.034], "gapColor": [1.25, 1.1, 0.9]
 				}
 			},
-			"phone": {}
+			"phone": {"fade": [0.01, 0.036], "tone": 0.22, "corner": 0.14, "cornerSize": 0.035}
 		},
-		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {}},
-		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {}},
+		"gravel": {"on": true, "all": {}, "looks": {"gravel": {}}, "phone": {"fade": [0.005, 0.024]}},
+		"ballast": {"on": true, "all": {}, "looks": {"railway": {}}, "phone": {"fade": [0.008, 0.034]}},
 		"field": {
 			"on": true,
-			"all": {"picture": 50, "green": 0.6},
+			"all": {
+				"picture": 50, "green": 0.6, "bumps": 0.6, "clods": 0.7, "clodSize": 0.09,
+				"clodColor": [0.8, 0.77, 0.74], "clodTop": [1.2, 1.19, 1.18]
+			},
 			"looks": {
 				"farmland0": {"rows": 28, "top": 0.223, "depth": 0.1, "bed": 0.3, "drills": 4, "drillDepth": 0.04},
 				"farmland1": {"rows": 20, "top": 0.23, "depth": 0.04, "bed": 0.3, "drills": 6, "drillDepth": 0.06},
@@ -217,8 +220,8 @@
 			},
 			"phone": {"fade": [0.008, 0.14]}
 		},
-		"track": {"on": true, "all": {"sandy": 0.4, "gauge": 1.5}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.008, 0.1]}},
-		"sand": {"on": true, "all": {"sandy": 0.5, "shore": [0.3, 1]}, "looks": {"sand": {"turn": 0.8}}, "phone": {"fade": [0.008, 0.045]}},
+		"track": {"on": true, "all": {"bumps": 0.4, "gauge": 1.5}, "looks": {"sandRoad": {}}, "phone": {"fade": [0.008, 0.1]}},
+		"sand": {"on": true, "all": {"bumps": 0.5, "shore": [0.3, 1]}, "looks": {"sand": {"turn": 0.8}}, "phone": {"fade": [0.008, 0.045]}},
 		"woodland": {
 			"on": true,
 			"all": {"plain": [0.067, 0.07, 0.022]},

@@ -156,7 +156,9 @@ const Ranges = {
 		rampLaneSpacing: [110, 15, 5000],
 		exitShare: [0.25, 0, 1],
 		// whether somebody drives them in the scenery mode, 0 or 1 (#1460). The other ways to play go by `start` and the story
-		relaxDriven: [1, 0, 1]
+		relaxDriven: [1, 0, 1],
+		// of those vehicles, how many there are on a phone: each one that drives costs more than one that stands
+		relaxPhoneShare: [0.4, 0.05, 1]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them

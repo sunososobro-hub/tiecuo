@@ -17,7 +17,7 @@ import Vec3 from "~/lib/math/Vec3";
 import getMapmoor from "~/lib/mapmoor";
 import {
 	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
-	unpackRoads, Vehicle
+	setTrafficShare, unpackRoads, Vehicle
 } from "../../lib/game/traffic";
 import {createKept, KeptRide} from "../../lib/game/ownRide";
 import LaneTraffic, {Beyond, LaneTile, Level, Track} from "../../lib/game/laneTraffic";
@@ -26,7 +26,7 @@ import HighwayTraffic, {HighwayMargin, HighwayTile} from "../../lib/game/highway
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
 import {CarKinds, getAxleReach} from "../../lib/game/cars";
-import {isDriven} from "../../lib/game/driven";
+import {getTrafficShare, isDriven} from "../../lib/game/driven";
 import Menu from "../menu/menuState";
 
 // Cars and scooters on the roads (#24): a town has more of them than people on foot. They stop for good when it breaks out
@@ -401,6 +401,8 @@ export default class StreetSystem extends System {
 
 		this.isTraffic = isDriven(Menu.mode, people.storyTime);
 		const broken = !this.isTraffic;
+
+		setTrafficShare(getTrafficShare(Menu.mode, isPhone()));
 
 		this.wait -= step;
 

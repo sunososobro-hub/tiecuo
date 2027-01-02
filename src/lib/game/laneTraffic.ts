@@ -9,7 +9,7 @@ import {isInTheWay} from "./footprint";
 import FreeFlow, {Favour, FreeWay, getMeetings, isFlowing} from "./freeFlow";
 import {getCruise, HighwayMargin} from "./highway";
 import RoadObstacles, {Box} from "./roadObstacles";
-import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Placed, Shown, Speed, StopGap, Vehicle} from "./traffic";
+import {createLane, createVehicle, CrossGap, getFootprint, getSpacing, isHeldUp, Lane, place, placeCar, Placed, Shown, Speed, StopGap, Vehicle} from "./traffic";
 import {Tuning} from "./tuning";
 
 /** What of mapmoor is used here */
@@ -690,7 +690,7 @@ export default class LaneTraffic {
 		}
 
 		if (track.road.highway) {
-			const {vehicles} = createLane(track.road, scale, false, Tuning.traffic.motorwaySpacing / this.getSpacing(track));
+			const {vehicles} = createLane(track.road, scale, false, getSpacing('motorwaySpacing') / this.getSpacing(track));
 
 			track.fresh = vehicles.length;
 			track.vehicles = track.vehicles.length > 0 ? track.vehicles : track.isBlind && !track.isComing && !isStopped ? [] : vehicles;
@@ -738,9 +738,7 @@ export default class LaneTraffic {
 
 	/** Meters of a lane of a motorway for each vehicle */
 	private getSpacing({road: {highway}, thin}: Track): number {
-		const {motorwayLaneSpacing, rampLaneSpacing} = Tuning.traffic;
-
-		return (highway === 'main' ? motorwayLaneSpacing : rampLaneSpacing) * thin / Math.max(0.01, this.around.highwayShare ?? 1);
+		return getSpacing(highway === 'main' ? 'motorwayLaneSpacing' : 'rampLaneSpacing') * thin / Math.max(0.01, this.around.highwayShare ?? 1);
 	}
 
 	/** A lane, or of the ways through a place where roads part or join one that nobody else has to be asked about */

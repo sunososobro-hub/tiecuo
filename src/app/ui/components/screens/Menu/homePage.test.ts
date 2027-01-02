@@ -21,10 +21,11 @@ const show = (given: Given, modes: PartmoorHomeMode[] = layout.modes): Shown => 
 const fresh: Given = {resume: {hidden: true}, relax: {sub: '實驗中'}};
 const infect = '當殭屍（▶\uFE0E 點這裡開始）';
 
-test('two groups and the settings; nobody is offered the duel or the driving', () => {
+test('two groups, the run through the hills and the settings; nobody is offered the duel', () => {
 	expect(show(fresh)).toEqual([
 		['殭屍模式', [infect, '打殭屍（測試中）', '排行榜']],
 		['放鬆模式', ['浮潛（實驗中）', '看點猜點（開發中）', '排行榜']],
+		'跑山計分',
 		'設定'
 	]);
 	expect(layout.selected).toBe('infect');

@@ -659,6 +659,62 @@
 				2.445103406906128
 			]
 		},
+		"townPalm": {
+			"path": "styles/taiwan/lowpoly/nature/palm_mid.glb",
+			"local": "/models/palm_mid.glb",
+			"min": [
+				-3.101557970046997,
+				0.0,
+				-3.405057907104492
+			],
+			"max": [
+				3.101557970046997,
+				8.220802307128906,
+				3.405057907104492
+			]
+		},
+		"townBicycle": {
+			"path": "styles/taiwan/lowpoly/vehicles/bicycle.glb",
+			"local": "/models/bicycle.glb",
+			"min": [
+				-0.2580280303955078,
+				-0.0026790706906467676,
+				-0.8619611859321594
+			],
+			"max": [
+				0.2607846260070801,
+				0.9680545330047607,
+				0.8299999833106995
+			]
+		},
+		"townHut": {
+			"path": "styles/taiwan/lowpoly/buildings/hut_far.glb",
+			"local": "/models/hut_far.glb",
+			"min": [
+				-2.0999999046325684,
+				0.0,
+				-1.9700000286102295
+			],
+			"max": [
+				2.0999999046325684,
+				5.420000076293945,
+				2.069999933242798
+			]
+		},
+		"townHoop": {
+			"path": "styles/taiwan/lowpoly/outdoor/basketball_hoop.glb",
+			"local": "/models/basketball_hoop.glb",
+			"min": [
+				-0.8999999761581421,
+				0.0,
+				-0.8560000061988831
+			],
+			"max": [
+				0.8999999761581421,
+				3.825000047683716,
+				0.8199601769447327
+			]
+		},
 		"townRiverLantern": {
 			"path": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 			"local": "/models/lantern_riverside_far.glb",

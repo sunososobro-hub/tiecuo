@@ -240,6 +240,15 @@ describe('bare rock on steep land', () => {
 		expect(createFaces((_x, z) => z * 1.2).faces.hasSteepLand(200, 400, 224, 424)).toBe(true);
 	});
 
+	test('lays none on a wall, where they would be pulled into long leaves (#1542)', () => {
+		const count = (rise: number): number => createFaces((_x, z) => z * rise).faces.grow(200, 400, 400, 500).length;
+
+		expect(count(2.1)).toBeLessThan(count(1.5));
+		expect(count(2.1)).toBeGreaterThan(0);
+		expect(count(2.8)).toBe(0);
+		expect(count(5)).toBe(0);
+	});
+
 	test('keeps off roads and fields, looks down the slope, and its rim is under the ground', () => {
 		// rises to the east, with a ridge along it behind which it falls again
 		const height = (x: number, z: number): number => 1.5 * (z < 450 ? z : 900 - z) + 4 * Math.sin(x / 30);

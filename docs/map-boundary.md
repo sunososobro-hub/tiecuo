@@ -26,6 +26,7 @@
 | `tile3d/villageRoads` | 村落路的接線：`config.json` 的 `villageRoads`、行政區類型、擋土牆用哪種水泥 |
 | `earthworks/grid`、`coast` | 同樣是載完前就要用的數字，`mapmoor.test.ts` 比對 |
 | `tile3d/armourOnTile` | 消波塊的模型、數值和數量 |
+| `tile3d/centreLines` | 雙黃線畫在哪：跟這款的路面著色器同一套算法（跑山計分用，`docs/run-score.md`） |
 | `tile3d/shoreGravel` | 海邊礫石的高度條件（規則在 mapmoor，高度和哪裡是海只有遊戲知道） |
 | `tile3d/judgedLines`、`trenches`、`handlers/PartHandler`、`toBox`、`providers/Tile3DFromVectorProvider` | 接線：抓鄰居圖磚、把 mapmoor 做的東西放進圖磚 |
 | `vector/providers/fetchVectorTile`、`vectorReader`、`fuji` | 讀哪些檔、快取名 |

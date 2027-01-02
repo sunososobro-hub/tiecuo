@@ -7,7 +7,8 @@ import {getOwnSpot, getTrack, onRiding} from "~/lib/game/whereabouts";
 import {findRoadName, joinPlace} from "~/lib/game/roadName";
 import Menu from "~/app/menu/menuState";
 import gameHud from "~/app/gameHud";
-import MapTiles, {drawMark, drawMe, drawTrack, OwnMark, toTile} from "./mapTiles";
+import {getRunMap, getRunPicker, onRunPicker} from "~/lib/game/runMap";
+import MapTiles, {BackMark, drawMark, drawMe, drawTrack, drawWay, FinishMark, OwnMark, StartMark, toTile} from "./mapTiles";
 import getTownName from "./townName";
 import BigMap from "./BigMap";
 import MathUtils from "~/lib/math/MathUtils";
@@ -61,7 +62,12 @@ const Minimap: React.FC = () => {
 	latest.current = {shown, isHunt, isBig};
 	isRidingNow.current = isRiding;
 
-	const closeBig = useCallback((): void => setBig(false), []);
+	const closeBig = useCallback((): void => {
+		setBig(false);
+		getRunPicker()?.close();
+	}, []);
+
+	useEffect(() => onRunPicker(isPicking => setBig(isPicking)), []);
 
 	useEffect(() => onRadar(setHunt), []);
 
@@ -84,7 +90,12 @@ const Minimap: React.FC = () => {
 				setAsked(!latest.current.shown);
 				pressed('minimap');
 			} else if (e.code === 'Comma' && !latest.current.isHunt && (latest.current.isBig || !gameHud.isPaused && actions.getStreetViewpoint())) {
-				setBig(!latest.current.isBig);
+				if (latest.current.isBig) {
+					closeBig();
+				} else {
+					setBig(true);
+				}
+
 				pressed('map-big');
 			}
 		};
@@ -162,7 +173,14 @@ const Minimap: React.FC = () => {
 			context.translate(-centre.x, -centre.y);
 
 			ground.current.draw(context, centre, 1, 1, metres);
-			drawTrack(context, getTrack(), 4 / metres);
+			const run = getRunMap();
+
+			if (run?.points) {
+				drawWay(context, run.points, 9 / metres);
+			} else {
+				drawTrack(context, getTrack(), 4 / metres);
+			}
+
 			context.restore();
 			context.font = 'bold 18px system-ui, sans-serif';
 			context.textAlign = 'center';
@@ -212,6 +230,25 @@ const Minimap: React.FC = () => {
 				const share = Math.min(1, rim / Math.hypot(dx, dy));
 
 				mark(dx * share, dy * share, ...OwnMark);
+			}
+
+			// the ends of a run (#1442): where it goes on is on the rim while it is far, the start only when it is near
+			if (run?.points) {
+				const ends: [{x: number; z: number}, [string, string], boolean][] = [
+					[{x: run.points[0][0], z: run.points[0][1]}, StartMark, false],
+					[{x: run.points[run.points.length - 1][0], z: run.points[run.points.length - 1][1]}, FinishMark, true],
+					...(run.back ? [[run.back, BackMark, true] as [{x: number; z: number}, [string, string], boolean]] : [])
+				];
+
+				for (const [spot, [text, color], isOnRim] of ends) {
+					const at = toTile(spot);
+					const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
+					const share = Math.min(1, rim / Math.hypot(dx, dy));
+
+					if (share === 1 || isOnRim) {
+						mark(dx * share, dy * share, text, color);
+					}
+				}
 			}
 
 			if (radar) {

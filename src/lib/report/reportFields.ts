@@ -30,7 +30,7 @@ export interface Report {
 	os?: string;
 }
 
-const Modes = ['打殭屍', '當殭屍', '飆車', '療育'];
+const Modes = ['打殭屍', '當殭屍', '飆車', '跑山計分', '療育'];
 const MostErrors = 5;
 const ErrorLength = 200;
 const MostRows = 12;

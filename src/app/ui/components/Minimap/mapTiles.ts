@@ -257,3 +257,25 @@ export function drawMark(context: CanvasRenderingContext2D, x: number, y: number
 }
 
 export const OwnMark: [string, string] = ['車', '#c2410c'];
+
+/** The way of 「跑山計分」 (#1442), in the units of the tiles */
+export function drawWay(context: CanvasRenderingContext2D, points: readonly (readonly [number, number])[], width: number): void {
+	context.beginPath();
+	points.forEach(([px, pz], i) => {
+		const {x, y} = toTile({x: px, z: pz});
+
+		if (i === 0) {
+			context.moveTo(x, y);
+		} else {
+			context.lineTo(x, y);
+		}
+	});
+	context.strokeStyle = '#ff8a1f';
+	context.lineWidth = width;
+	context.lineCap = context.lineJoin = 'round';
+	context.stroke();
+}
+
+export const StartMark: [string, string] = ['起', '#1d8a4a'];
+export const FinishMark: [string, string] = ['終', '#b3261e'];
+export const BackMark: [string, string] = ['回', '#b8860b'];

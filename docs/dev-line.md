@@ -24,5 +24,7 @@
 ## 退回
 Actions → [rollback](https://github.com/sunososobro-hub/tin-apocalypse/actions/workflows/rollback.yml) → Run workflow，留空就是上一版。會停掉正在跑的部署，換版只要幾秒（機器都在忙時要先排隊）。**接著要開 PR 退掉弄壞的那張**，不然下一次合併又會上線。
 
+零件庫（partmoor）換版不經過這裡，上面那顆退不到它：用 partmoor 的 [rollback](https://github.com/sunososobro-hub/partmoor/actions/workflows/rollback.yml)，留空就是上一版，約 5 分鐘內生效。
+
 ## 每天的比較
 `daily.yml` 每天 04:23 拿正式站跟前一天比（`docs/perf-gate.md`）。連兩次都量到變差才開單，列出這段時間合進來的 PR；沒變差不出聲。

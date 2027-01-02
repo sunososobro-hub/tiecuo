@@ -65,6 +65,8 @@ describe('what one can do on the island', () => {
 		expect(play.steles).toHaveLength(18);
 		expect(play.scopes).toHaveLength(2);
 		play.seats.forEach(({kind}) => expect(play.seatKinds[kind]).toBeDefined());
+		// where one eats, each place is seven numbers: nothing else belongs in that list
+		play.spots.flatMap(({deeds}) => deeds.flatMap(({seats = []}) => seats)).forEach(seat => expect(seat).toHaveLength(7));
 	});
 
 	test('a whole reading for each lot', () => {

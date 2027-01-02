@@ -4,7 +4,7 @@ import * as path from 'path';
 // One key does one thing in every way of playing (#1260). A new key gets its line here.
 
 /** `cover`: the garden's loading cover, which takes its keys from everyone else */
-type Mode = 'survival' | 'relax' | 'infect' | 'swim' | 'drive' | 'fly' | 'map' | 'cover';
+type Mode = 'survival' | 'relax' | 'infect' | 'swim' | 'drive' | 'fly' | 'map' | 'cover' | 'run';
 
 const Foot: Mode[] = ['survival', 'relax', 'infect'];
 const Alive: Mode[] = ['survival', 'relax'];
@@ -28,6 +28,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyC', 'crouch', [...Foot, 'fly'], ['controls/FreeControlsNavigator.ts', 'systems/PhoneHudSystem.ts']],
 	['KeyR', 'tilt the map', ['map'], ['controls/GroundControlsNavigator.ts']],
 	['KeyR', 'reload', Story, ['world/story/StoryView.ts']],
+	['KeyR', 'from the start again', ['run'], ['world/run/RunPlay.ts']],
 	['KeyR', 'hunter eye', Dead, ['world/infection/HunterEye.ts']],
 	['KeyV', 'tilt the map', ['map'], ['controls/GroundControlsNavigator.ts']],
 	['KeyV', 'change view', [...Foot, 'swim', 'drive', 'fly'], ['controls/FreeControlsNavigator.ts', 'systems/RideSystem.ts']],
@@ -44,6 +45,7 @@ const Keys: [string, string, Mode[], string[]][] = [
 	['KeyX', 'change weapon', Story, ['world/story/StoryView.ts']],
 	['KeyG', 'eat', Story, ['world/story/StoryView.ts']],
 	['KeyG', 'go to a place of the island', ['relax'], ['three/islandPlay.ts']],
+	['KeyG', 'choose another way', ['run'], ['world/run/RunPlay.ts']],
 	['KeyG', 'climb', Dead, ['world/infection/ZombieMoves.ts']],
 	['KeyH', 'go home', Story, ['world/story/StoryView.ts']],
 	['KeyH', 'leap', Dead, ['world/infection/Leap.ts']],

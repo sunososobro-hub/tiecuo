@@ -1,5 +1,7 @@
 import Tile from "../objects/Tile";
+import isMiddleIn from "./isMiddleIn";
 
+/** A building near the edge of a tile is in the next one too. The tile with its middle draws it, whichever came first (#1447) */
 export default class TileBuilding {
 	public readonly id: number;
 	public readonly parents: Tile[] = [];
@@ -10,12 +12,18 @@ export default class TileBuilding {
 	}
 
 	public addParent(tile: Tile): void {
-		if(this.holder && this.holder.isBuildingVisible(this.id)) {
+		this.parents.push(tile);
+
+		if (this.holder && this.isHome(this.holder) && !this.isHome(tile)) {
+			tile.hideBuilding(this.id);
+			return;
+		}
+
+		if (this.holder && this.holder.isBuildingVisible(this.id)) {
 			this.holder.hideBuilding(this.id);
 		}
 
 		this.holder = tile;
-		this.parents.push(this.holder);
 	}
 
 	public removeParent(tile: Tile): void {
@@ -40,7 +48,13 @@ export default class TileBuilding {
 		}
 	}
 
+	private isHome(tile: Tile): boolean {
+		return isMiddleIn(tile, this.id);
+	}
+
 	private getPotentialHolder(): Tile {
-		return this.parents[this.parents.length - 1];
+		const last = this.parents[this.parents.length - 1];
+
+		return [...this.parents].reverse().find(tile => this.isHome(tile)) ?? last;
 	}
 }

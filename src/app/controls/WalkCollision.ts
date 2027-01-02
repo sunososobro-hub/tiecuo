@@ -18,6 +18,7 @@ import {
 import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
+import isMiddleIn, {isInTile} from "~/app/world/isMiddleIn";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
@@ -534,9 +535,13 @@ export default class WalkCollision {
 		this.onDecks.set(one, {x, z, height});
 	}
 
-	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
+	/**
+	 * @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them
+	 * @param isGrowing tiles that are not there yet may still come. Without it `getTiles` has all there are
+	 */
 	public constructor(
-		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false
+		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false,
+		private readonly isGrowing: boolean = false
 	) {
 	}
 
@@ -922,13 +927,32 @@ export default class WalkCollision {
 				const distance = Math.max(0, Math.hypot(building.x - localX, building.z - localZ) - building.reach);
 
 				// A building drawn by the next tile is hidden in this one, and is opened there
-				if (!building.done && distance <= OpenRadius && tile.isBuildingVisible(building.id)) {
+				if (!building.done && distance <= OpenRadius && tile.isBuildingVisible(building.id) && this.isOpenedIn(tile, building)) {
 					offer(distance, tile, () => this.openMapBuilding(tile, building, getGround));
 				}
 			}
 		});
 
 		return next;
+	}
+
+	/**
+	 * Two tiles may have the same building, each with other walls, other neighbors and in other numbers: rooms come out
+	 * different. So it is always opened as the tile with its middle has it, and waits for that one (#1447)
+	 */
+	private isOpenedIn(tile: CollisionTile, {id, x, z}: MapBuilding): boolean {
+		if (isInTile(x, z, this.tileSize)) {
+			return true;
+		}
+
+		for (const other of this.getTiles()) {
+			if (isInTile(x + tile.position.x - other.position.x, z + tile.position.z - other.position.z, this.tileSize)) {
+				// the map may have a row of houses there instead, or call another one by this number
+				return !!other.extrudedMesh && !(other.buildingOffsetMap?.has(id) && isMiddleIn(other, id));
+			}
+		}
+
+		return !this.isGrowing;
 	}
 
 	private *listBuildings(tile: CollisionTile): Generator<void> {

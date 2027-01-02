@@ -64,7 +64,8 @@ export default function createBank(context: ThreeContext): ThreePart {
 		return false;
 	};
 	const growth = new BankGrowth(land, height, isWood);
-	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0), getIslandSteep);
+	const faces = new BankFaces(land, height, (x, z) => occupied.mayStand('bankStone', x, z, 0), getIslandSteep,
+		config.rockFaces?.tooSteep);
 	const groves: {grove: AroundForest; turn: PlantTurn; isSolid: boolean; highest: number}[] = [];
 	/** Asked of every square around the camera with every pass, and each answer reads the height dozens of times (#598) */
 	const steep: Map<string, {isSteep: boolean; at: number}> = new Map();

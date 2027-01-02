@@ -276,6 +276,7 @@
 		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
 		"conifer": {"toHouse": 12, "height": [6, 10], "crown": 0.23, "lowest": 5},
 		"shrub": {"largest": 1500, "toHouse": 20}},
+	"rockFaces": {"tooSteep": [1.5, 2]},
 	"yards": {"mountain": 400,
 		"trees": {"apart": 9, "share": 0.3, "fromHouse": 9, "fromRoad": 4.5, "steepest": 0.35, "kinds": {
 			"garden/tree_round": {"share": 0.4, "mountain": 0.15, "height": [3.4, 5], "crown": 0.5},

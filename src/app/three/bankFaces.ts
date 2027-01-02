@@ -8,6 +8,11 @@ type Height = (x: number, z: number) => number;
 const Spacing = 5.2;
 /** Rock looks out of the ground from the first slope on, and is all there is from the second. Rise per meter */
 const Steep = [0.92, 1.3];
+/**
+ * From the first slope on patches get rarer, from the second there are none and the wall of steepGround.ts is all there is (#1542).
+ * A patch is made for a slope of 1.4 and is as much higher as the land is steeper: on a wall it is a long pointed leaf. Rise per meter
+ */
+const TooSteep = [1.5, 2];
 /** Half the width of a patch, how far it goes up and down the slope, and how deep its rim lies under the slope, at scale 1. Meters */
 const Wide = 6.6;
 const Up = 5;
@@ -49,7 +54,8 @@ export default class BankFaces {
 	public constructor(
 		private readonly land: LandCover, private readonly getHeight: Height,
 		private readonly isFree: (x: number, z: number) => boolean = (): boolean => true,
-		private readonly getSteep: (x: number, z: number) => number[] | undefined = (): undefined => undefined
+		private readonly getSteep: (x: number, z: number) => number[] | undefined = (): undefined => undefined,
+		private readonly tooSteep: number[] = TooSteep
 	) {
 	}
 
@@ -99,7 +105,7 @@ export default class BankFaces {
 
 		const [from, to] = this.getSteep(x, z) ?? Steep;
 
-		if (slope < from || random(3) >= smooth(from, to, ragged)) {
+		if (slope < from || random(3) >= smooth(from, to, ragged) || random(9) < smooth(this.tooSteep[0], this.tooSteep[1], ragged)) {
 			return null;
 		}
 

@@ -10,6 +10,9 @@ export interface Probe {
 	src: string;
 }
 
+/** Where a picture may be, in the order to try: for one that nobody waits for (#1404) */
+export const artAddresses = (file: string): string[] => [ArtHost + file, `reserved/${file}`];
+
 // calls use() once, with the address to draw; returns what gives up waiting
 // `shipped` is what is used when the bucket has none; null when there is no copy with the site (#427)
 export const findArt = (

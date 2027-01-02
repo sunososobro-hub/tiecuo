@@ -8,6 +8,7 @@ import '../../../partmoor/smooth/keepshaders.js';
 import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import restBehind from "~/app/three/restBehind";
 import weather from "~/app/world/weather/Weather";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
@@ -229,6 +230,8 @@ export default class ThreeRenderSystem extends System {
 	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
+	/** The shadow maps were given back while the page was behind (#1249) */
+	private areShadowsGone: boolean = false;
 	public heights: GroundHeights;
 	public snow: SnowCover;
 	public builtUp: BuiltUpLand;
@@ -390,6 +393,14 @@ export default class ThreeRenderSystem extends System {
 
 		timing.renderer = this.renderer;
 		lossRecord.watch(this.renderer);
+		restBehind({
+			getRenderer: () => this.isReady ? this.renderer : null,
+			getTarget: () => this.light.target,
+			getShadows: () => this.light.getShadows(),
+			redrawShadows: () => {
+				this.areShadowsGone = true;
+			}
+		});
 		this.gpuClock = new GpuClock(this.renderer);
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
@@ -809,6 +820,7 @@ export default class ThreeRenderSystem extends System {
 			// the home page covers the town: no need to draw it yet
 		} else if (this.mapShare < 1) {
 			this.light.draw();
+			this.areShadowsGone = false;
 		} else {
 			this.renderer.clear();
 		}
@@ -920,7 +932,7 @@ export default class ThreeRenderSystem extends System {
 			prepareShadowCamera(shadow.camera, i);
 			shadow.autoUpdate = shadow.map === null;
 			// never two of them in one frame, but for the nearest
-			shadow.needsUpdate = isResized || this.frame % every === every >> 1;
+			shadow.needsUpdate = isResized || this.areShadowsGone || this.frame % every === every >> 1;
 		});
 	}
 

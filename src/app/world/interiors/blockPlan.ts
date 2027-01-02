@@ -3,14 +3,21 @@ import {createRandom} from "../../../street/interior";
 import {getHomeType} from "~/lib/game/households";
 import {countFlatRooms} from "./roomPlan";
 import {
-	crossRoom, divide, divideFloor, DoorClearance, Flat, FlatAttempts, Flight, FloorShape, Gap, getCorners, getEntrance, getSignedArea,
-	getStairHole, getStrip, House, HouseRequest, InnerDoorHeight, InnerDoorWidth, isBesideFlight, isFree, isInRing, JambWidth,
-	Landing, lengthOf, Lift, overlaps, Partition, PartitionThickness, Point, Side, SideRoom, StairRun, StairWidth, Storey
+	DoorClearance, Flat, FlatAttempts, Flight, FloorShape, Gap, getCorners, getEntrance, getSignedArea,
+	getStairHole, getStrip, House, HouseRequest, InnerDoorHeight, InnerDoorWidth, isBesideFlight, isFree, isInRing,
+	Landing, lengthOf, overlaps, Partition, PartitionThickness, Point, Side, StairRun, StairWidth, Storey
 } from "./housePlan";
+import {
+	canConnect, DoorPlace, dot, findDoorPlaces, Found, getRange, getTaken, Half, join, Layout, LeastFlat, LiftStoreys, Scale, Slack, split,
+	splitNear, straighten, WantedFlat
+} from "./blockParts";
+import findWings from "./blockWings";
+import cutFlat from "./flatBath";
 
 // The floors of a block of flats (#1189): the front door leads into a hall with the stairs, from there a corridor goes
 // along the house with the flats on both sides, or on one side of a house that is not deep enough. The stairs and the
-// corridor are in the same place on every floor. What is inside a flat is cut like a home (housePlan.ts).
+// corridor are in the same place on every floor. A house of a shape that no straight corridor goes with has one that turns
+// (blockWings.ts). What is inside a flat is cut like a home (housePlan.ts).
 // Pure rules over the outlines, as in housePlan.ts. Where nothing fits there is no plan, and the house keeps that one
 
 /** Storeys and square meters of the ground floor: a smaller one is a house or stays what it was, a larger one is no house of flats */
@@ -29,23 +36,15 @@ const LeastStore = 2.4;
 const StoreAt = StairRun + Landing + 0.5;
 /** A flat is no narrower and no less deep than this */
 const [LeastWidth, LeastDepth] = [3.6, 4.2];
-/** Square meters: as large as a flat is wanted, and the least */
-const [WantedFlat, LeastFlat] = [72, 15];
 /** Deeper than this a flat would be a tunnel */
 const MostDepth = 16;
 /** Of the hall behind a front door */
 const LobbyWidth = 3.2;
-/** A wall between two flats may step aside this far for a window */
-const Slack = 0.9;
-const Nudge = 0.15;
 /** Places for the stairs, from the best one on */
 const CoreShifts = [0, 1, -1, 2, -2, 3, -3, 4.5, -4.5, 6, -6, 8, -8];
 const BandShifts = [0, 0.3, -0.3, 0.6];
-/** With so many storeys there is a lift */
-const LiftStoreys = 6;
 /** So many places that will do are compared where some part of the house is cut off from the hall */
 const Compared = 40;
-const Half = PartitionThickness / 2;
 
 /** Is this a house of flats, by the book of households and by its size? */
 export const isBlock = (storeys: number, groundArea: number, noHome: boolean = false): boolean => (
@@ -72,135 +71,6 @@ interface Core {
 	isMirrored: boolean;
 	/** The front door is at the low end of u, not in a long side */
 	isAtEnd: boolean;
-}
-
-interface Layout {
-	hall: Side[];
-	flats: Side[][];
-	store: Side[] | null;
-	shaft: Side[] | null;
-}
-
-const dot = (x: number, z: number, [nx, nz]: Point): number => x * nx + z * nz;
-
-function getRange(sides: Side[], n: Point): [number, number] {
-	const values = sides.map(({ax, az}) => dot(ax, az, n));
-
-	return [Math.min(...values), Math.max(...values)];
-}
-
-const getMiddle = (sides: Side[], n: Point): number => {
-	const [low, high] = getRange(sides, n);
-
-	return (low + high) / 2;
-};
-
-/**
- * Cuts a room along p · n = c: the low part first. Null where that cuts through a doorway or a slanting wall, or in more than two
- * @param isStrict a window in the way is left out, it is only on the outside then as those along steps are. Otherwise that is null too
- */
-function split(room: Side[], n: Point, c: number, unit: number, isStrict: boolean = true): [Side[], Side[]] | null {
-	const cut = crossRoom(room, n[0], n[1], c);
-
-	if (!cut) {
-		return null;
-	}
-
-	const {a, b} = cut;
-	const width = Math.hypot(b.x - a.x, b.z - a.z);
-	const [dx, dz] = [(b.x - a.x) / width, (b.z - a.z) / width];
-	const isHit = (i: number, {from, to}: Gap): boolean => [a, b].some(({side, s}) => (
-		side === i && s > from - Half * 3 * unit && s < to + Half * 3 * unit
-	));
-
-	if ([a, b].some(({side}) => Math.abs(room[side].inX * dx + room[side].inZ * dz) < 0.9) ||
-		room.some(({gaps}, i) => gaps.some(gap => isHit(i, gap) && (!isStrict || gap.kind === 'door')))) {
-		return null;
-	}
-
-	const sides = room.map((side, i) => ({...side, gaps: side.gaps.filter(gap => !isHit(i, gap))}));
-	const parts = divide(sides, cut, null, Half * unit);
-
-	return getMiddle(parts[0], n) < getMiddle(parts[1], n) ? parts : [parts[1], parts[0]];
-}
-
-/** The same, near to `c` where a window is in the way */
-function splitNear(sides: Side[], n: Point, c: number, unit: number, slack: number = Slack): [Side[], Side[]] | null {
-	for (let off = 0; off <= slack + 1e-6; off += Nudge) {
-		const parts = split(sides, n, c + off * unit, unit, false) ?? (off ? split(sides, n, c - off * unit, unit, false) : null);
-
-		if (parts) {
-			return parts;
-		}
-	}
-
-	return split(sides, n, c, unit);
-}
-
-/** Two sides that lie on each other from both rooms: how far along the first one the second one starts and ends */
-function getShared(s: Side, t: Side): [number, number] | null {
-	if (!s.isPartition || !t.isPartition || s.inX * t.inX + s.inZ * t.inZ > -0.999) {
-		return null;
-	}
-
-	const l = lengthOf(s);
-	const [dx, dz] = [(s.bx - s.ax) / l, (s.bz - s.az) / l];
-
-	if (Math.abs((t.ax - s.ax) * dz - (t.az - s.az) * dx) > 0.01) {
-		return null;
-	}
-
-	const [from, to] = [(t.bx - s.ax) * dx + (t.bz - s.az) * dz, (t.ax - s.ax) * dx + (t.az - s.az) * dz];
-
-	return to > 0.01 && from < l - 0.01 ? [from, to] : null;
-}
-
-/** Sides in one line become one, with what is in them */
-function straighten(sides: Side[]): Side[] {
-	const left = [...sides];
-
-	for (let i = 0; i < left.length && left.length > 3;) {
-		const k = (i + 1) % left.length;
-		const [a, b] = [left[i], left[k]];
-
-		if (a.isPartition === b.isPartition && Math.abs(a.inset - b.inset) < 1e-6 && a.inX * b.inX + a.inZ * b.inZ > 0.99999) {
-			const l = lengthOf(a);
-
-			left[i] = {...a, bx: b.bx, bz: b.bz, gaps: [...a.gaps, ...b.gaps.map(g => ({...g, from: g.from + l, to: g.to + l}))]};
-			left.splice(k, 1);
-			i = 0;
-		} else {
-			i++;
-		}
-	}
-
-	return left;
-}
-
-/** Takes away the wall between two rooms. Null where neither of them has it whole */
-function join(one: Side[], other: Side[]): Side[] | null {
-	for (const [room, cell] of [[one, other], [other, one]]) {
-		for (const [i, s] of room.entries()) {
-			for (const [k, t] of cell.entries()) {
-				const shared = getShared(s, t);
-
-				if (!shared || shared[0] < -0.01 || shared[1] > lengthOf(s) + 0.01) {
-					continue;
-				}
-
-				const rest = Array.from({length: cell.length - 1}, (_, n) => cell[(k + 1 + n) % cell.length]);
-				const before = {...s, bx: t.bx, bz: t.bz, gaps: s.gaps.filter(g => g.to <= shared[0] + 0.01)};
-				const after = {
-					...s, ax: t.ax, az: t.az,
-					gaps: s.gaps.filter(g => g.from >= shared[1] - 0.01).map(g => ({...g, from: g.from - shared[1], to: g.to - shared[1]}))
-				};
-
-				return straighten([...room.slice(0, i), before, ...rest, after, ...room.slice(i + 1)].filter(side => lengthOf(side) > 0.02));
-			}
-		}
-	}
-
-	return null;
 }
 
 /** The flight along the wall of its cell, its foot at the corridor */
@@ -420,54 +290,8 @@ function layOut(sides: Side[], core: Core, unit: number, meter: number, door: Ho
 
 	const large = (room: Side[]): boolean => Math.abs(getSignedArea(getCorners(room))) >= LeastFlat * meter ** 2;
 
-	return hall && flats.every(large) ? {hall, flats: flats.map(straighten), store, shaft: lift} : null;
+	return hall && flats.every(large) ? {hall, flats: flats.map(straighten), stores: store ? [store] : [], shaft: lift} : null;
 }
-
-/** A place for a doorway between two rooms: how far along one of the sides of the first it starts */
-interface DoorPlace {
-	side: Side;
-	facing: Side;
-	from: number;
-	middle: Point;
-	/** To the nearer end of the wall */
-	aside: number;
-}
-
-/** All places for a doorway. `taken`: what it may not open on */
-function *findDoorPlaces(room: Side[], hall: Side[], unit: number, taken: Point[][]): Generator<DoorPlace> {
-	const width = InnerDoorWidth * unit;
-	const clear = DoorClearance * unit;
-	const near = (Half + 0.005) * unit;
-
-	for (const side of room) {
-		for (const facing of hall) {
-			const shared = getShared(side, facing);
-
-			if (!shared) {
-				continue;
-			}
-
-			const l = lengthOf(side);
-			const [dx, dz] = [(side.bx - side.ax) / l, (side.bz - side.az) / l];
-			const post = (Half + JambWidth) * unit;
-			const at = (s: number, out: number): Point => [side.ax + dx * s + side.inX * out, side.az + dz * s + side.inZ * out];
-			const [low, high] = [Math.max(0, shared[0]) + post, Math.min(l, shared[1]) - post - width];
-
-			for (let s = low; s <= high + 1e-6; s += Math.max(0.2 * unit, 1e-3)) {
-				const middle = at(s + width / 2, 0);
-				const front = [at(s, -clear), at(s + width, -clear), at(s + width, clear), at(s, clear)];
-				const inside = [at(s, near), at(s + width, near), front[2], front[3]];
-				const outside = [front[0], front[1], at(s + width, -near), at(s, -near)];
-
-				if (isFree(inside, room) && isFree(outside, hall) && !taken.some(o => overlaps(o, front))) {
-					yield {side, facing, from: s, middle, aside: Math.min(s - low, high - s) / unit};
-				}
-			}
-		}
-	}
-}
-
-const canConnect = (...rooms: Parameters<typeof findDoorPlaces>): boolean => !findDoorPlaces(...rooms).next().done;
 
 /** Puts a doorway between two rooms into the sides of both */
 function connect(
@@ -617,20 +441,18 @@ const clearFlight = (sides: Side[], flight: Flight): Side[] => (
 	sides.map(side => ({...side, gaps: side.gaps.filter(gap => !isBesideFlight(side, gap, flight))}))
 );
 
-type Scale = Required<Pick<House, 'unit' | 'meter'>>;
+/** What a floor is cut with again when somebody comes near. Apart from the search, or it would hold on to all that was at hand there */
+const createCutter = (core: Core, unit: number, meter: number): Found['cut'] => (
+	// eslint-disable-next-line require-yield
+	function *(sides, door): Generator<void, Layout | null> {
+		return layOut(sides, core, unit, meter, door);
+	}
+);
 
-/** Where no door may open on: the steps, and on the ground floor the front door */
-const getTaken = (flight: Flight, unit: number, entrance: Point[] | null): Point[][] => [
-	getStrip(flight, 0, flight.run, -flight.width / 2, (StairWidth / 2 + SideRoom) * unit), ...entrance ? [entrance] : []
-];
+function getLift({frame: {u, v}, to, shaft}: Core): Found['lift'] {
+	const at = (shaft[0] + shaft[1]) / 2;
 
-interface Found {
-	core: Core;
-	flight: Flight;
-	/** Of the floors from the lowest one on that go with this core */
-	layouts: Layout[];
-	sides: Side[][];
-	closed: number;
+	return {x: u[0] * at + v[0] * to, z: u[1] * at + v[1] * to, inX: -v[0], inZ: -v[1]};
 }
 
 /**
@@ -639,7 +461,7 @@ interface Found {
  */
 function *findCore({floors, door}: HouseRequest, {unit, meter}: Scale, least: number): Generator<void, Found | null> {
 	const entrance = getEntrance(door, unit);
-	let found: Found = null;
+	let found: Omit<Found, 'lift' | 'cut'> & {core: Core} = null;
 	let compared = 0;
 
 	for (const core of findCores(floors, door, unit)) {
@@ -699,12 +521,12 @@ function *findCore({floors, door}: HouseRequest, {unit, meter}: Scale, least: nu
 		}
 	}
 
-	return found;
+	return found && {...found, lift: getLift(found.core), cut: createCutter(found.core, unit, meter)};
 }
 
 /** Doors, flats and their rooms on one floor */
 function *planStorey(
-	{core: {frame: {u, v}, to, shaft}, flight}: Pick<Found, 'core' | 'flight'>, layout: Layout, sides: Side[],
+	{lift, flight}: Pick<Found, 'lift' | 'flight'>, layout: Layout, sides: Side[],
 	{floorHeight, ceilingHeight}: Pick<FloorShape, 'floorHeight' | 'ceilingHeight'>, {unit, meter}: Scale,
 	entrance: Point[] | null, storeys: number, random: () => number
 ): Generator<void, Storey> {
@@ -718,7 +540,7 @@ function *planStorey(
 	const inner: Partition[] = [];
 	const closed: Side[][] = layout.shaft ? [layout.shaft] : [];
 
-	for (const shape of [...layout.flats, ...layout.store ? [layout.store] : []]) {
+	for (const shape of [...layout.flats, ...layout.stores]) {
 		yield;
 
 		const room = copy(shape);
@@ -734,7 +556,7 @@ function *planStorey(
 		doorways.push(way.partition);
 		doors.push(way.middle);
 
-		if (shape === layout.store) {
+		if (layout.stores.includes(shape)) {
 			rooms.push(room);
 			continue;
 		}
@@ -745,17 +567,13 @@ function *planStorey(
 			{...flight, x, z, upX: inX, upZ: inZ, openX: -inZ, openZ: inX}, 0, DoorClearance * unit,
 			-InnerDoorWidth / 2 * unit, InnerDoorWidth / 2 * unit
 		);
-		const cut = yield* divideFloor(
-			{sides: room, floorHeight, ceilingHeight}, unit, random, [threshold], [threshold], {
-				rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2),
-				reached: [[x + inX * 0.5 * unit, z + inZ * 0.5 * unit]], entrance: {x, z, nx: inX, nz: inZ}, attempts: FlatAttempts
-			}, meter
-		);
-		const first = cut.rooms.findIndex(sides => isInRing(x + inX * 0.3 * unit, z + inZ * 0.3 * unit, getCorners(sides)));
-		const ordered = [cut.rooms[first], ...cut.rooms.filter((_, i) => i !== first)];
+		const cut = yield* cutFlat({
+			floor: {sides: room, floorHeight, ceilingHeight}, unit, meter, threshold, entrance: {x, z, nx: inX, nz: inZ},
+			rooms: countFlatRooms(Math.abs(getSignedArea(getCorners(room))) / meter ** 2)
+		}, FlatAttempts, random);
 
-		flats.push({rooms: ordered.map((_, i) => rooms.length + i)});
-		rooms.push(...ordered);
+		flats.push({rooms: cut.rooms.map((_, i) => rooms.length + i)});
+		rooms.push(...cut.rooms);
 		inner.push(...cut.partitions);
 	}
 
@@ -771,13 +589,11 @@ function *planStorey(
 			return Math.hypot(gx - x, gz - z) < 0.05 * unit && Math.abs(g.bottom - gap.bottom) < 1e-3;
 		})));
 	})}));
-	const at = (shaft[0] + shaft[1]) / 2;
-	const lift: Lift = {x: u[0] * at + v[0] * to, z: u[1] * at + v[1] * to, inX: -v[0], inZ: -v[1]};
 
 	return {
 		sides: outline, floorHeight, ceilingHeight, rooms, flats,
-		partitions: [...getSolidWalls([...layout.flats, ...layout.store ? [layout.store] : [], ...closed], doorways, lintel), ...inner],
-		hole: entrance ? null : getStairHole(flight), ...storeys >= LiftStoreys ? {lift} : {}
+		partitions: [...getSolidWalls([...layout.flats, ...layout.stores, ...closed], doorways, lintel), ...inner],
+		hole: entrance ? null : getStairHole(flight), ...lift && storeys >= LiftStoreys ? {lift} : {}
 	};
 }
 
@@ -800,7 +616,8 @@ function createHouse(planned: Storey[], flight: Flight, outlines: Side[][], {uni
 export default function *planBlockInSteps(request: HouseRequest, storeys: number): Generator<void, House | null> {
 	const {floors, unit, meter = unit, seed, door} = request;
 	const scale = {unit, meter};
-	const found = floors.length < 2 ? null : yield* findCore(request, scale, floors.length);
+	const found = floors.length < 2 ? null :
+		(yield* findCore(request, scale, floors.length)) ?? (yield* findWings(request, scale, storeys, floors.length));
 
 	if (!found) {
 		return null;
@@ -823,25 +640,25 @@ const createFloorRandom = (seed: number, level: number): (() => number) => creat
 
 /** Apart from `planTowerInSteps`, or the house would hold on to all that was at hand there */
 function createFloorPlanner(
-	found: Pick<Found, 'core' | 'flight'>, planned: Storey[], storeys: number,
+	found: Pick<Found, 'lift' | 'cut' | 'flight'>, planned: Storey[], storeys: number,
 	addWindows: (floor: FloorShape) => Side[], scale: Scale, seed: number
 ): House['planFloor'] {
 	return function *(level: number): Generator<void> {
 		const storey = planned[level];
 		const {floorHeight, ceilingHeight, bare} = storey;
-		const {core, flight} = found;
+		const {cut, flight} = found;
 		const withWindows = clearFlight(addWindows({sides: bare, floorHeight, ceilingHeight}), flight);
 
 		yield;
 
 		// walls step aside for windows: should that leave no room for a flat, the windows are only on the outside
-		const layout = layOut(withWindows, core, scale.unit, scale.meter, null);
+		const layout = yield* cut(withWindows, null);
 		const plain = layout ? null : clearFlight(bare, flight);
 
 		yield;
 
 		const rooms = yield* planStorey(
-			found, layout ?? layOut(plain, core, scale.unit, scale.meter, null), plain ?? withWindows, storey, scale, null, storeys,
+			found, layout ?? (yield* cut(plain, null)), plain ?? withWindows, storey, scale, null, storeys,
 			createFloorRandom(seed, level)
 		);
 
@@ -864,13 +681,15 @@ export function *planTowerInSteps(
 	const {floors, unit, meter = unit, seed, door} = request;
 	const scale = {unit, meter};
 	const different = floors.filter(({sides}, i) => floors.findIndex(o => o.sides === sides) === i);
-	const found = different.length < 2 ? null : yield* findCore({...request, floors: different}, scale, 2);
+	const shapes = {...request, floors: different};
+	const found = different.length < 2 ? null :
+		(yield* findCore(shapes, scale, 2)) ?? (yield* findWings(shapes, scale, storeys, 2));
 
 	if (!found) {
 		return null;
 	}
 
-	const {core, flight, layouts} = found;
+	const {lift, cut, flight, layouts} = found;
 	const fitting = different.slice(0, layouts.length).map(({sides}) => sides);
 	const end = floors.findIndex(({sides}) => !fitting.includes(sides));
 	const used = end < 0 ? floors : floors.slice(0, end);
@@ -883,6 +702,6 @@ export function *planTowerInSteps(
 
 	return {
 		...createHouse(planned, flight, fitting, scale, seed),
-		planFloor: createFloorPlanner({core, flight}, planned, storeys, addWindows, scale, seed)
+		planFloor: createFloorPlanner({lift, cut, flight}, planned, storeys, addWindows, scale, seed)
 	};
 }

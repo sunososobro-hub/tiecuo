@@ -27,7 +27,8 @@ describe('a tower', () => {
 		place = await loadPlace('54894_28055');
 	}, 60000);
 
-	it.each([[253, 5], [10, 16]])('is walked through from the street to every room and back: building %i, %i floors', (id, floors) => {
+	// the last one has a corridor that turns (blockWings.ts)
+	it.each([[253, 5], [10, 16], [24, 8]])('is walked through from the street to every room and back: building %i, %i floors', (id, floors) => {
 		const tower = openTower(place, id);
 		const {failures, most, way, ...counts} = walkTower(tower);
 

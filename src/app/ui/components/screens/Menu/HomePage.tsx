@@ -4,6 +4,7 @@
 import React, {useImperativeHandle, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import classes from './Menu.scss';
+import {artAddresses} from './reservedArt';
 import TitleSign from './TitleSign';
 import useArt from './useArt';
 import sideways from '~/app/sideways';
@@ -21,14 +22,22 @@ interface Props {
 	boxes: Record<string, React.ReactNode>;
 }
 
-const Layout = config.home as PartmoorHomeLayout;
+/** The pictures of the modes (#1404): file names in the config, addresses for partmoor, which fetches them once the first one is there */
+const withArt = (modes: PartmoorHomeMode[]): PartmoorHomeMode[] => modes.map(({background, items, ...mode}) => ({
+	...mode,
+	...(items && {items: withArt(items)}),
+	...(background && {background: background === 'keep' ? background : {...background, image: artAddresses(background.image as string)}})
+}));
+
+const Config = config.home as PartmoorHomeLayout;
+const Layout: PartmoorHomeLayout = {...Config, modes: withArt(Config.modes)};
 
 const HomePage = React.forwardRef<HomeKeys, Props>(({actions, boxes}, ref) => {
 	const box = useRef<HTMLDivElement>(null);
 	const page = useRef<PartmoorHomePage>(null);
 	const [slots, setSlots] = useState<Record<string, HTMLElement>>({});
 	// the key visual is reserved, not MIT: src/resources/reserved (#328, #424)
-	const image = useArt(Layout.background.image);
+	const image = useArt(Layout.background.image as string);
 	const {background, title, colors} = Layout;
 	const next = {
 		layout: {

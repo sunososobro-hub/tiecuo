@@ -54,7 +54,7 @@
 
 ## 國道（#1440）
 
-國道和匝道的平順橋面、路肩、護欄線由 Mapmoor 算（`getMotorways`、`getMotorwayEdgesInSteps`，那邊的 `docs/motorways.md`），要改規則改那邊。遊戲端全台同一套，數值在 `config.json` 的 `highways`；網址 `?highways=0` 整組關掉，橋變回一般的橋。圖 `docs/shots/1440-highways.jpg`
+國道和匝道的平順橋面、路肩、護欄線由 Mapmoor 算（`getMotorways`、`getMotorwayEdgesInSteps`，那邊的 `docs/motorways.md`），要改規則改那邊。遊戲端全台同一套，數值在 `config.json` 的 `highways`，高架照沿線地面走的平滑長度在 `bridges.motorways.follow`（公尺，mapmoor#201；拿掉就照兩端的直線）；網址 `?highways=0` 整組關掉，橋變回一般的橋。圖 `docs/shots/1440-highways.jpg`
 
 - `three/bridges.ts` 接起圖磚、畫橋面和路肩（`highwayShoulders.ts`）、把護欄做成牆（人和車過不去，匝道口是開的），結果放在 `context.highways`。國道的橋不畫細鐵欄杆
 - `three/highwayThings.ts` 畫護欄、門架、牌、高桿燈：meshmoor 的 `highway/`，同一種合批、三級遠近，國道附近才下載。擺在哪在 `lib/scenery/highwayStands.ts`：平面路段外側鋼板、中央和橋上混凝土；出口前 1 公里（路太寬就改懸臂）是跨路門架，2 公里和 500 公尺是懸臂，出口牌在分流的尖端，里程和速限在右護欄外。上面有橋、或找不到路邊的就不放

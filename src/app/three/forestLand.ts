@@ -68,9 +68,11 @@ export interface ForestLand {
  * @param ground the place with the origin of the patterns
  * @param position from the pivot, with the height
  * @param up normal of the land, in the world
+ * @param needles how many of the trees far away have needles, 0 to 1, out of what the height alone says
  */
 export function getForestLand(
-	{land, room, ground, position, up, sun, cover = float(1)}: {land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any; cover?: any}
+	{land, room, ground, position, up, sun, cover = float(1), needles = (byHeight: any): any => byHeight}:
+	{land: any; room: any; ground: GroundPlace; position: any; up: any; sun: any; cover?: any; needles?: (byHeight: any) => any}
 ): ForestLand {
 	const {at, pixel} = ground;
 	const amount = smoothstep(-0.2, 2.5, room).mul(cover).toVar();
@@ -103,8 +105,8 @@ export function getForestLand(
 			// Whole hillsides differ too: cedars planted on one, old broadleaved wood on the next
 			const stands = groundNoise(at.div(260).add(7)).mul(0.6).add(groundNoise(at.div(90).add(31)).mul(0.4));
 			const leafy = mix(vec3(1.55, 1.75, 1.15), vec3(2.7, 2.3, 1.25), smoothstep(0.25, 0.75, stands));
-			// From where cedars are planted (partmoor's `forest`: 500 to 1,200 m) the wood is darker
-			const tint = mix(leafy, leafy.mul(vec3(0.56, 0.72, 0.85)), smoothstep(500, 1200, position.y).mul(0.85));
+			// A wood of cedars is darker. Where nobody says what it is they begin at 500 to 1,200 m (partmoor's `forest`)
+			const tint = mix(leafy, leafy.mul(vec3(0.56, 0.72, 0.85)), needles(smoothstep(500, 1200, position.y)).mul(0.85));
 
 			color.assign(mix(color, crowns.colour.mul(tint).mul(mix(float(0.4), float(1), crowns.lit)), crowned));
 			normal.assign(mix(up, crowns.normal, crowned).normalize());

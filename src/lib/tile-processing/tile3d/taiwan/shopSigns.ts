@@ -29,3 +29,8 @@ export const ShopSigns: ShopSign[] = [
 ];
 
 export const ShopSignCount = ShopSigns.length;
+
+/** The sign that sticks out beside the board: its lower end, the height of a letter and what is left around them, meters above the foot of the model */
+export const BladeSign = {bottom: 4, char: 0.78, margin: 0.2};
+/** The highest point of each model: more letters, a longer blade. The map code keeps it under the top of the wall (mapmoor#143) */
+export const ShopSignTops = ShopSigns.map(({short}) => BladeSign.bottom + short.length * BladeSign.char + BladeSign.margin);

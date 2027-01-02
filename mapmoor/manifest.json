@@ -1,6 +1,6 @@
 {
-  "version": "0.8.0",
-  "build": "045c97a6e9e76983",
+  "version": "0.9.0",
+  "build": "fae8fe8b124bc1e5",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -95,6 +95,7 @@
     "getForestTypes",
     "getGroundGrid",
     "getGroundMaterials",
+    "getHarbourLight",
     "getHungDecks",
     "getKeptGround",
     "getLandForm",
@@ -122,7 +123,9 @@
     "getSurroundingRules",
     "getSurroundings",
     "getTilesToAsk",
+    "getToneSources",
     "getWaterMap",
+    "getYearlyRain",
     "harbourRoadRule",
     "harbourRule",
     "harbourSideRule",
@@ -173,14 +176,14 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 651250,
-      "gzip": 226426,
-      "sha256": "3a336d4897cf3eb97fc800a3625952bf942925a23d5c90883b141ea1ec11ca1a"
+      "bytes": 674658,
+      "gzip": 241703,
+      "sha256": "6c6e6e5d7ba81673dbb80e36be7a6fc4662b77086a8429a8ddad8c4e723853cd"
     },
     "loader.js": {
       "bytes": 8946,
       "gzip": 3108,
-      "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
+      "sha256": "ef9071afaa8f68de112e9bd549b626ed8ae9afeaebb0f7bd2f139d5cce7b1757"
     },
     "vector.d.ts": {
       "bytes": 9764,
@@ -198,9 +201,9 @@
       "sha256": "a43380aaa14353d6cdf45b5f06f20c750e7a780d56bf1ce7ca3df50335055a4f"
     },
     "roads.d.ts": {
-      "bytes": 19822,
-      "gzip": 6762,
-      "sha256": "e38fba32bbbad15909600c63472e37d5ebd7c3276be4f8c799e27687d7d3815f"
+      "bytes": 21456,
+      "gzip": 7295,
+      "sha256": "088fca937812c81ef815de4a8d31bde5a4f845dd522001ea28cf4c9f70b364e8"
     },
     "buildings.d.ts": {
       "bytes": 20082,
@@ -223,9 +226,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 747,
-      "gzip": 301,
-      "sha256": "ac6d12d6d3c430fa8e50e1c8fac1f7459bee1d2161cabc0b6182fbd4f6016826"
+      "bytes": 772,
+      "gzip": 306,
+      "sha256": "c6242a67a6039fdd7ef958b04c152b5fb750dc44d56f0ebae544f8fa3fd50fdb"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -271,6 +274,11 @@
       "bytes": 3223,
       "gzip": 1249,
       "sha256": "1447796e98140f05a978282af58128360a4e3e2e21e7de659fd56bc97e4d937d"
+    },
+    "tones.d.ts": {
+      "bytes": 903,
+      "gzip": 445,
+      "sha256": "d85f31940278eceb7af93842e18dff1b7c451fcbb4d346ccb2865afc05f79a2f"
     }
   }
 }

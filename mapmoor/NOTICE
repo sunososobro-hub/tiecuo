@@ -10,6 +10,10 @@ The files the tools in tools/map and tools/dem make also hold, and have to name 
   Open Government Data License, version 1.0, https://data.gov.tw/dataset/178729
   (test/fixtures/yushan.heights.gz and docs/shots/107/yushan.jpg come from it too)
 
+src/tones.ts and src/tones/harbours.ts hold, and have to name wherever they are used (docs/tones.md):
+- How light the ground of harbours is: contains modified Copernicus Sentinel data 2025-2026, processed by ESA
+- Rain of an average year: Central Weather Administration (中央氣象署), Open Government Data of its website, https://www.cwa.gov.tw/V8/C/information.html
+
 Code moved into this repository (src/materials.ts and what follows) derives from streets.gl
 (https://github.com/StrandedKitty/streets-gl), under the following license:
 

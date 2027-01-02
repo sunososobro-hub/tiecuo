@@ -1,6 +1,6 @@
 import * as fs from "fs";
 import WalkCollision from "./WalkCollision";
-import addTownGround from "./townGround";
+import addTownGround, {buildWalls} from "./townGround";
 import {IslandRise, toIsland, toMap} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig} from "~/lib/scenery/temple";
 import {Area, AreaNames, LandFiles, readLands, setPaving} from "~/lib/scenery/town";
@@ -149,6 +149,30 @@ describe('walking in the town', () => {
 		// the rock holds
 		expect(walk([170, -889], ...cave.slice(0, 8).map(([x, z]): [number, number] => [x, z]), [90, -970]).x).toBeGreaterThan(103);
 		expect(walk([100, -960], [112, -975]).height).toBeGreaterThan(600);
+	});
+
+	it('goes in to the eating place beside the road and to the big room next to it', () => {
+		const eating = walk([-37, 171], [-39.9, 164], [-40.9, 161.9]);
+
+		expect(Math.hypot(eating.x + 40.9, eating.z - 161.9)).toBeLessThan(0.5);
+		expect(eating.height).toBeCloseTo(4.34, 1);
+
+		const room = walk([-30, 168], [-31.2, 161.5], [-32.5, 157.6]);
+
+		expect(Math.hypot(room.x + 32.5, room.z - 157.6)).toBeLessThan(0.5);
+
+		// by day the shutter is down: three/town.ts puts it there and takes it away
+		const night = Areas[AreaNames.indexOf('night')];
+		const walls = buildWalls({box: night.box, solids: night.timed.find(({solids}) => solids).solids}, 611.5);
+
+		collision.solids.push(walls);
+		expect(walk([-30, 168], [-31.2, 161.5], [-32.5, 157.6]).z).toBeGreaterThan(159);
+		collision.solids.splice(collision.solids.indexOf(walls), 1);
+	});
+
+	it('goes up to the booths of the night market and is stopped by them', () => {
+		expect(walk([-14.6, 142.6], [-8, 142.6]).x).toBeLessThan(-10.4);
+		expect(walk([-14.6, 145.8], [-8, 145.8]).x).toBeLessThan(-10.4);
 	});
 
 	it('goes through the bamboo, and crosses the mouth of the river', () => {

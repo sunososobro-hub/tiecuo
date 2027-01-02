@@ -17,7 +17,7 @@ export interface Folk {
 	start?: number;
 	/** Seconds ahead in the round of `do`: of two who talk one begins when the other is done */
 	shift?: number;
-	/** Of the day, from and to; past midnight if the second is less. Without it always */
+	/** Of the day, from and to; past midnight if the second is less. Four numbers: twice a day. Without it always */
 	hours?: number[];
 	/** One of `FolkPoses` */
 	do?: string;
@@ -85,13 +85,11 @@ const WalkingPace = 1.1;
 
 /** Whether somebody is out at this hour, 0 to 24 */
 export function isOut({hours}: Pick<Folk, 'hours'>, hour: number): boolean {
-	if (!hours) {
-		return true;
-	}
+	return !hours || hours.some((from, i) => {
+		const to = hours[i + 1];
 
-	const [from, to] = hours;
-
-	return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
+		return i % 2 === 0 && (from <= to ? hour >= from && hour < to : hour >= from || hour < to);
+	});
 }
 
 /** The hour of the day in Taiwan, 0 to 24. `time`: milliseconds since 1970 */

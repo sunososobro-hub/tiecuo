@@ -4,7 +4,7 @@ export interface FrontCam {
 	readonly live: boolean;
 	readonly opening: boolean;
 	readonly video: HTMLVideoElement | null;
-	open(options?: {width?: number; facing?: string}): Promise<{ok: boolean; why?: CameraTrouble}>;
+	open(options?: {width?: number; height?: number; facing?: string}): Promise<{ok: boolean; why?: CameraTrouble}>;
 	close(): void;
 	destroy(): void;
 }

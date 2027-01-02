@@ -133,3 +133,12 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 首頁招牌的字：Yuji Boku（SIL OFL 1.1，Copyright 2021 The Yuji Project Authors），打包時由 `tools/title.js` 抽出 `title` 用到的字的外框。
 
 招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。
+
+### 自拍的去背（#1405）
+
+[@mediapipe/selfie_segmentation](https://www.npmjs.com/package/@mediapipe/selfie_segmentation) 0.1.1675465747，Google 官方套件，Apache-2.0，可商用。
+
+- 程式、執行檔（wasm）和模型（`selfie_segmentation.tflite`，249 KB）都在同一個套件，授權寫在它的 `package.json`；用到的函式庫有 TensorFlow Lite、XNNPACK 等，沒有查到 GPL。
+- **不隨網站打包**：玩家按了自拍、同意開鏡頭後，瀏覽器才從 jsDelivr（備援 unpkg）抓這個固定版本，傳輸約 2 MB。每個檔比對雜湊（partmoor `cutout` 的 `CUTOUT_FILES`），不對就不執行。
+- 沒有用較新的 `@mediapipe/tasks-vision`：它要另外抓模型檔，1.x 版的說明寫會把使用數據送回 Google。
+- 測試用的假鏡頭影片是 meshmoor 的人物模型（CC0）算出來的，不是真人。

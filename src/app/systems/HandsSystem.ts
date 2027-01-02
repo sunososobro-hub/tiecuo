@@ -174,7 +174,8 @@ export default class HandsSystem extends System {
 		const people = this.systemManager.getSystem(PeopleSystem);
 		// on an ordinary day nobody walks down the street with their fists up (#1148)
 		const isAtRest = people.survival !== null && !people.held && people.swings === 0;
-		const isShown = controls.isFirstPerson && !this.isAway && !isAtRest;
+		// nor in a picture that is taken (#1405)
+		const isShown = controls.isFirstPerson && !this.isAway && !controls.navigator.lens && !isAtRest;
 
 		if (!isShown) {
 			// the body seen from behind holds the same gun (#592)

@@ -1,6 +1,6 @@
 // Types of the areas of a tile: buildings, houses made of the game's parts, building sites, fields, woods and all kinds of ground.
 // Places, `map` and `scale` are those of roads.d.ts. Sizes are meters, if nothing else is said.
-import type {GetHeights, GroundPoint, Pad} from './earthworks.js';
+import type {KeptLine, GetHeights, GroundPoint, Pad} from './earthworks.js';
 import type {Box, GroundMask, GroundPiece, GroundSettings, MapObjects, StreetLot, Thing, TilePart} from './roads.js';
 import type {VectorArea, VectorFeatureCollection, VectorPolyline} from './vector.js';
 
@@ -68,6 +68,12 @@ export interface ShopSignShape {
 	/** Above the foot of the model */
 	boardBottom: number;
 	boardTop: number;
+	/**
+	 * The highest point of each model, above its foot, with all that stands over the board (a blade sign): one for each of `count`.
+	 * When given, no sign ends higher than its wall or hangs over a shutter: a shop takes the next one in the list that fits there, or none.
+	 * Left out: as before, only the board is kept under the top of the wall (#143)
+	 */
+	tops?: readonly number[];
 }
 export interface BuildingSettings {
 	materialNumbers: BuildingMaterialNumbers;
@@ -90,7 +96,8 @@ export interface BuildingSettings {
 	floorToRoad?: boolean;
 	/**
 	 * With `floorToRoad`, where `createEarthworks` got `houses`: the ground under the houses is cut level, so the hill behind one never lifts its
-	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut
+	 * floor off the street (#120). What is still higher at the back is the edge of a road, which is not cut: a house the map knows no height of
+	 * gets more storeys where that road is higher than its roof, up to the most of `houseLevels`
 	 */
 	isGroundCut?: boolean;
 }
@@ -227,6 +234,11 @@ export declare function getBuildingPads(options: {
 	/** Needed with `lots` */
 	houseSize?: PartHouseSize;
 }): Pad[];
+/**
+ * What keeps its height beside those houses, for `createEarthworks({houses: {kept}})`: every road and path, and along each road its sidewalk
+ * or shoulder, as wide as its class has it in town (#120). The same `polylines` as above
+ */
+export declare function getKeptGround(options: {polylines: VectorPolyline[]; scale: number}): KeptLine[];
 
 /** What can be in a front. The rule for them: docs/d3.md, tile3d/openings.ts */
 export type OpeningKind = 'door' | 'shutter' | 'window';
@@ -318,13 +330,63 @@ export interface RoofRoom {
 	/** Index into `rooms` */
 	room: number;
 }
+export interface BalconyPlace {
+	piece: number;
+	/** Index into `windows`: the one it is in front of */
+	window: number;
+	/** The middle of the foot of the storey under that window, on the wall */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From this floor to the next, meters */
+	storey: number;
+	/** The floor over the ground in front */
+	lift: number;
+}
+export interface WallStrip {
+	piece: number;
+	/** On the wall, where it meets the ground */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From there to the top of the wall, meters */
+	height: number;
+}
+/** A rolling shutter painted on a front: a model as large may take its place */
+export interface ShutterPlace {
+	piece: number;
+	/** The middle of its foot, on the panel, which stands 4 cm off the wall. Of a slanted foot the lower end counts */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	width: number;
+	/** From the lower end of the foot to the top, meters */
+	height: number;
+	/** So much higher the other end of the foot is, meters: it follows the ground */
+	rise: number;
+	/** 0xRRGGBB */
+	color: number;
+	/** Free air in front, no more than `reach` */
+	out: number;
+	/** The lower end of the foot over the lowest ground in front. Painted ones start 8 cm over it */
+	lift: number;
+	/** A sign, a painted window or another shutter reaches over it */
+	isCrossed: boolean;
+}
 /**
  * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
  * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
  * 0.3 m. Doors a game cuts later it has to keep clear itself. Houses of tiles around are not known. Roofs: flat ones of buildings with windows
  */
 export declare function findWallPlaces(options: {
-	pieces: readonly Pick<BuildingPiece, 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer' | 'idBuffer'>[];
+	pieces: readonly (Pick<BuildingPiece, 'positionBuffer' | 'normalBuffer' | 'uvBuffer' | 'textureIdBuffer' | 'idBuffer'> &
+		Partial<Pick<BuildingPiece, 'colorBuffer'>>)[];
 	scale: number;
 	/** The pictures with a window in them, by their numbers in `textureIdBuffer` */
 	isWindow: (textureId: number) => boolean;
@@ -348,4 +410,26 @@ export declare function findWallPlaces(options: {
 	rooms?: readonly {width: number; depth: number}[];
 	/** From such a thing to the edge of the roof at least, meters. 0.4 when left out */
 	roomClear?: number;
-}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]}>;
+	/**
+	 * Something in front of a window that is wider than it, like a balcony: `half` its width, `bottom` and `top` over the floor of that storey,
+	 * and the free air it needs in front, meters. Given for every window with room for it, so those of two windows side by side may overlap.
+	 * Without it `balconies` is empty
+	 */
+	balcony?: {
+		half: number; bottom: number; top: number; out: number;
+		/** Only for these windows, by their building and the x, z of the middle of their foot: with few of them most of the work is saved */
+		isWanted?: (piece: number, x: number, z: number) => boolean;
+	};
+	/**
+	 * Something from the ground to the top of a wall at either end of it, like a rain pipe: bare wall to the left and right of its place as seen
+	 * from the street, and the free air it needs in front, meters. No windows, shutters or signs there. Without it `strips` is empty
+	 */
+	strip?: {left: number; right: number; out: number};
+	/**
+	 * What is a rolling shutter, by its number in `textureIdBuffer` and its color, 0xRRGGBB. Gives every one that is painted, whatever is in its
+	 * way: `isCrossed`, `out`, `lift` and `rise` tell. `pieces` need their `colorBuffer` then. Without it `shutters` is empty
+	 */
+	isShutter?: (textureId: number, color: number) => boolean;
+}): Promise<{
+	windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]; balconies: BalconyPlace[]; strips: WallStrip[]; shutters: ShutterPlace[];
+}>;

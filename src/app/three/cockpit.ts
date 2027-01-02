@@ -5,6 +5,9 @@ import RideSystem from "~/app/systems/RideSystem";
 import CarShell from "~/app/three/carShell";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBImage, GLBPart, GLBGeometry} from "~/app/objects/models/parseGLB";
+import weather from "~/app/world/weather/Weather";
+import {getWiperReach, turnWipers} from "~/lib/game/wipers";
+import {poseWheel, WheelMiddle} from "~/app/three/steeringWheel";
 
 // The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes,
 // and the car's own body around it
@@ -13,9 +16,13 @@ const File = 'styles/modern/realistic/vehicles/offroad_cockpit.glb';
 /** Where the driver's eyes are in the model, metres: left, up, forward. Far enough back and low enough that the dials and the wheel
  * are in view at the usual 40° (#569) */
 const Eye = new THREE.Vector3(0.36, 1.43, -0.65);
-/** The middle of the steering wheel in the model, and how far it turns at full lock, radians */
-const Wheel = new THREE.Vector3(0.36, 1.115, 0.075);
-const WheelTurn = 2.2;
+/** Where the two wipers are hung in the model, how far they sweep up from rest, radians, and about what: out of the windshield */
+const Wipers: Record<string, InstanceType<typeof THREE.Vector3>> = {
+	wiper_l: new THREE.Vector3(0.431, 1.189, 0.624),
+	wiper_r: new THREE.Vector3(-0.194, 1.189, 0.624)
+};
+const WiperSweep = 1.5;
+const Glass = new THREE.Vector3(0, 0.39, 0.92).normalize();
 /** The model is this wide in the car it was made for, metres */
 const MadeFor = 1.85;
 /** `eye.left` of the cars that have this inside; trucks and buses sit otherwise */
@@ -34,7 +41,23 @@ export async function createPicture(image: GLBImage, isColor: boolean): Promise<
 	return picture;
 }
 
-export async function createMesh(model: GLBGeometry, {start, count, image, material, node}: GLBPart): Promise<any> {
+/** The pictures of one file, by where they are in it: several parts have the same ones, and the graphics card needs each once */
+export type KnownPictures = Map<string, Promise<any>>;
+
+/** @param known left out: every part gets its own pictures */
+export async function createMesh(
+	model: GLBGeometry, {start, count, image, material, node}: GLBPart, known: KnownPictures = new Map()
+): Promise<any> {
+	const open = (picture: GLBImage, isColor: boolean): Promise<any> => {
+		const key = `${picture.bytes.byteOffset} ${isColor}`;
+
+		if (!known.has(key)) {
+			known.set(key, createPicture(picture, isColor));
+		}
+
+		return known.get(key);
+	};
+
 	const geometry = new THREE.BufferGeometry();
 	const indices = model.indices.slice(start, start + count);
 
@@ -50,15 +73,15 @@ export async function createMesh(model: GLBGeometry, {start, count, image, mater
 	});
 
 	if (image) {
-		look.map = await createPicture(image, true);
+		look.map = await open(image, true);
 	}
 
 	if (material.surface) {
-		look.roughnessMap = look.metalnessMap = await createPicture(material.surface, false);
+		look.roughnessMap = look.metalnessMap = await open(material.surface, false);
 	}
 
 	if (material.normal) {
-		look.normalMap = await createPicture(material.normal, false);
+		look.normalMap = await open(material.normal, false);
 		// glTF counts up the picture the other way
 		look.normalScale.set(1, -1);
 	}
@@ -82,6 +105,8 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const inside = new THREE.Group();
 	const wheel = new THREE.Group();
 	const shell = new CarShell();
+	const wipers: any[] = [];
+	let wiping = 0;
 	let isAsked = false;
 	// its own picture over the town's, as the hands have: nearer than the town's camera sees, and nothing goes through it
 	const scene = new THREE.Scene();
@@ -89,10 +114,7 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const sun = new THREE.DirectionalLight();
 	const skyLight = new THREE.HemisphereLight();
 
-	// the wheel turns about its own middle
-	wheel.position.copy(Wheel);
-	inside.add(wheel);
-	holder.add(inside, shell.group);
+	holder.add(inside, wheel, shell.group);
 	holder.visible = false;
 	scene.add(sun, sun.target, skyLight, holder);
 
@@ -104,15 +126,24 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 			const isWheel = part.node === 'steering_wheel';
 
 			if (isWheel) {
-				mesh.position.copy(Wheel).negate();
-			}
+				mesh.position.copy(WheelMiddle).negate();
+				wheel.add(mesh);
+			} else if (Wipers[part.node]) {
+				const arm = new THREE.Group();
 
-			(isWheel ? wheel : inside).add(mesh);
+				arm.position.copy(Wipers[part.node]);
+				mesh.position.copy(Wipers[part.node]).negate();
+				arm.add(mesh);
+				wipers.push(arm);
+				inside.add(arm);
+			} else {
+				inside.add(mesh);
+			}
 		}
 	};
 
 	return {
-		update(): void {
+		update(deltaTime: number): void {
 			const controls = context.systemManager.getSystem(ControlsSystem);
 			const {ride} = controls;
 
@@ -141,7 +172,12 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 			holder.rotation.y = state.heading;
 			inside.scale.x = across;
 			inside.position.set(-Eye.x * across, -Eye.y, -Eye.z);
-			wheel.rotation.z = state.steer * WheelTurn;
+			poseWheel(wheel, state.steer, across, Eye);
+			wiping = turnWipers(wiping, weather.state.rain, deltaTime);
+
+			for (const arm of wipers) {
+				arm.quaternion.setFromAxisAngle(Glass, -WiperSweep * getWiperReach(wiping));
+			}
 		},
 
 		draw(): void {

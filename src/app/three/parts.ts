@@ -11,6 +11,7 @@ import createGlass from "~/app/three/glass";
 import createTongue from "~/app/three/tongue";
 import createWoodChips from "~/app/three/woodChips";
 import createTiltedScooters from "~/app/three/tiltedScooters";
+import createMotorcycles from "~/app/three/motorcycles";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
@@ -25,7 +26,10 @@ import createFlashlight from "~/app/three/flashlight";
 import createCarFires from "~/app/three/carFires";
 import createHomeLamp from "~/app/three/homeLamp";
 import createLandmarks from "~/app/three/landmarks";
+import createLineLandmarks from "~/app/three/lineLandmarks";
 import createTemple from "~/app/three/temple";
+import createFolkThings from "~/app/three/folkThings";
+import createIslandPlay from "~/app/three/islandPlay";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
@@ -36,6 +40,7 @@ import createTrain from "~/app/three/train";
 import createBodycam from "~/app/three/bodycam";
 import createMist from "~/app/three/mist";
 import createSnow from "~/app/three/snow";
+import createGroundMarks from "~/app/three/groundMarks";
 import type SnowCover from "~/app/three/SnowCover";
 import createRain from "~/app/three/rain";
 import Tile from "~/app/objects/Tile";
@@ -55,6 +60,8 @@ export interface SkyUniforms {
 	ground: any;
 	/** Height of the land around the camera */
 	base: any;
+	/** What light from sunlit ground makes of something in the open, for materials with `fog: false`: 1 while the whole picture gets it afterwards (#1411) */
+	bounced?: any;
 }
 
 /** What a part of the picture gets to work with */
@@ -94,6 +101,10 @@ export interface ThreeContext {
 	/** For what comes in the middle of the game: `await warmup.prepare(mesh)`, then into the scene. What `addTile` adds is prepared with the tile */
 	warmup: PartmoorWarmup;
 	systemManager: SystemManager;
+	/** Another material for the pages of areas (fields, sand, paving) within reach of a place, Mercator meters; null: all have their own again */
+	wearSurface(material: any, x?: number, z?: number, reach?: number): void;
+	/** Snow or sand that takes the track of a tyre itself (groundMarks.ts): no rubber stays on it. Mercator meters */
+	isSoft?: (x: number, z: number) => boolean;
 	/** What bridges have to clear, once something runs below them: the scenery train (#1163). `version` counts up when it moved */
 	underpass?: {version: () => number; road: Underpass; foot: Underpass};
 }
@@ -126,6 +137,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['車內', createCockpit],
 	['機車龍頭', createScooterCockpit],
 	['倒車', createTiltedScooters],
+	['重機', createMotorcycles],
 	['房間', createInteriors],
 	['鐵捲門', createShutters],
 	['路燈', createStreetLights],
@@ -133,10 +145,15 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['燒車', createCarFires],
 	['家裡的燈', createHomeLamp],
 	['地標', createLandmarks],
+	['沿線地標', createLineLandmarks],
 	['街區', createTown],
 	['廟', createTemple],
+	['島上的東西', createFolkThings],
+	['島上的玩法', createIslandPlay],
 	['橋', createBridges],
 	['水溝', createTrenches],
+	// after the ditches, which choose the material of the land too
+	['踩痕', createGroundMarks],
 	['海浪', createSeaWaves],
 	['海底', createSeabed],
 	['水下世界', createGarden],

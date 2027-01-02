@@ -9,13 +9,21 @@ import {
 import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 
-/** Metres from the camera. A grove has over a thousand plants to the hectare, so the finer model is for the nearest ones only */
-const BananaNearDistance = 40;
-const BananaFarDistance = 700;
-
+/** Metres from the camera to the last ones, as in objects/models/plantPlacing.ts */
+const BananaDistance = 700;
+const RiceDistance = 180;
 /** Groves reach far. From where on they are flat depends on the picture (objects/models/flatPlants.ts), here they are nowhere */
 const BetelPalmDistance = 1500;
 const AcaciaDistance = 900;
+/** From the middle of a tile to its farthest corner, and some more */
+const TileRadius = 455;
+
+const getWholeTile = (distance: number): LODConfig => ({
+	structure: InstanceStructure.Generic,
+	LOD0MaxDistance: distance + TileRadius,
+	LOD1MaxDistance: 0,
+	LOD1Fraction: 0
+});
 
 const getLevel = (source: Tile3DInstanceType, from: number, to: number): LODConfig => ({
 	structure: InstanceStructure.Generic,
@@ -38,9 +46,9 @@ const ScooterFarDistance = 600;
 export type RoadsideType = 'streetLamp' | 'transformerBox' | 'mailboxPair' | 'trafficCone'
 	| 'litter_bricks' | 'litter_glass' | 'litter_paper' | 'trash_bags';
 
-export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'wire' | 'hydrant'
+export type Tile3DInstanceType = 'tree' | 'adColumn' | 'transmissionTower' | 'utilityPole' | 'plainPole' | 'plainPoleTransformer' | 'wire' | 'hydrant'
 	| 'trackedCrane' | 'towerCrane' | 'bench' | 'picnicTable' | 'busStop' | 'windTurbine' | 'shrubbery'
-	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'bananaFar' | 'rice' | 'riceFar' | 'acacia' | 'acaciaFar' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'flowerPot' | 'trafficLight' | RoadsideType
+	| 'memorial' | 'statueSmall' | 'statueBig' | 'sculpture' | 'betelPalm' | 'betelPalmFlat' | 'banana' | 'rice' | 'acacia' | 'acaciaFlat' | 'riverRocks' | 'riverRocksFar' | 'giantTaro' | 'townShrub' | 'flowerPot' | 'trafficLight' | RoadsideType
 	| 'steelFloorNet' | 'steelFloorSlab' | 'steelFloorFrame' | 'steelTop' | 'siteFence' | 'bollard' | 'tyreFender' | 'tetrapod' | 'seaRock' | 'seaRockFar' | ScooterInstanceType | ShopSignInstanceType | HouseInstanceType;
 
 /** A parked scooter in one of the `ScooterColors`. The tile only stores `scooter<color>`, `Far` is how it is drawn from a distance */
@@ -174,6 +182,19 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
+	// The plain ones of villages (mapmoor#162)
+	plainPole: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	plainPoleTransformer: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 1500,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
 	wire: {
 		structure: InstanceStructure.Advanced,
 		LOD0MaxDistance: 900,
@@ -276,29 +297,14 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},
-	betelPalm: getLevel('betelPalm', 0, BetelPalmDistance),
+	// What is grown goes by its own distances, like the taro (Plants.ts)
+	betelPalm: getWholeTile(BetelPalmDistance),
 	betelPalmFlat: getLevel('betelPalm', BetelPalmDistance, BetelPalmDistance),
-	// The tile only stores `banana`: each plant is drawn in one of the two by its own distance
-	banana: {
-		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: BananaFarDistance,
-		LOD1MaxDistance: 0,
-		LOD1Fraction: 0,
-		source: 'banana',
-		range: [0, BananaNearDistance]
-	},
-	bananaFar: {
-		structure: InstanceStructure.Generic,
-		LOD0MaxDistance: BananaFarDistance,
-		LOD1MaxDistance: 0,
-		LOD1Fraction: 0,
-		source: 'banana',
-		range: [BananaNearDistance, BananaFarDistance]
-	},
-	// Like the banana: the tile stores the first of each pair, and each one is drawn in one of the two by its distance
-	...inTwoLevels('rice', 'riceFar', 25, 90),
-	...inTwoLevels('acacia', 'acaciaFar', 80, AcaciaDistance),
+	banana: getWholeTile(BananaDistance),
+	rice: getWholeTile(RiceDistance),
+	acacia: getWholeTile(AcaciaDistance),
 	acaciaFlat: getLevel('acacia', AcaciaDistance, AcaciaDistance),
+	// The tile stores the first of each pair, and each one is drawn in one of the two by its distance
 	...inTwoLevels('riverRocks', 'riverRocksFar', 60, 350),
 	// The armour of breakwaters (armourOnTile.ts). A tetrapod has 192 triangles and no farther model
 	tetrapod: getLevel('tetrapod', 0, 600),
@@ -307,6 +313,12 @@ export const Tile3DInstanceLODConfig: Record<Tile3DInstanceType, LODConfig> = {
 	giantTaro: {
 		structure: InstanceStructure.Generic,
 		LOD0MaxDistance: 400,
+		LOD1MaxDistance: 0,
+		LOD1Fraction: 0,
+	},
+	townShrub: {
+		structure: InstanceStructure.Generic,
+		LOD0MaxDistance: 800,
 		LOD1MaxDistance: 0,
 		LOD1Fraction: 0,
 	},

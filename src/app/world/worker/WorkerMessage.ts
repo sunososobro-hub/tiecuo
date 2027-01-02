@@ -2,7 +2,9 @@ import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import type {StairRules} from "../../../../mapmoor/roads";
 
 export namespace WorkerMessage {
 	export enum ToWorkerType {
@@ -30,7 +32,10 @@ export namespace WorkerMessage {
 		roadBridges?: BridgeRules;
 		footbridges?: FootbridgeRules;
 		streetTrees?: StreetTreeRules;
+		villageRoads?: VillageRoadRules | null;
+		stairs?: Partial<StairRules> | null;
 		filledWoods?: boolean;
+		forestTypes?: boolean;
 		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}
@@ -38,7 +43,9 @@ export namespace WorkerMessage {
 	export enum FromWorkerType {
 		Success,
 		Error,
-		RequestHeight
+		RequestHeight,
+		/** What hangs on its blocks, after the tile itself: null for nothing (#1330) */
+		Fittings
 	}
 
 	export interface FromWorker {
@@ -47,5 +54,7 @@ export namespace WorkerMessage {
 		payload?: any;
 		/** Of a request for heights: the finer ones of the island, NaN where there are none */
 		isFine?: boolean;
+		/** Of a tile: what hangs on its blocks follows */
+		hasFittings?: boolean;
 	}
 }

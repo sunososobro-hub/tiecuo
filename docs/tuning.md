@@ -197,6 +197,8 @@
 | `townSpacing` | 市區（平地）每條車道幾公尺一輛 | 32 | 15～5000 |
 | `mountainSpacing` | 山路每條車道幾公尺一輛 | 300 | 15～5000 |
 | `scooterShare` | 車子裡機車佔幾成 | 0.55 | 0～1 |
+| `motoShare` | 機車裡大型重機佔幾成，市區（#1335） | 0.05 | 0～1 |
+| `motoMountainShare` | 同上，山路 | 0.3 | 0～1 |
 | `parkedShare` | 停車場的格子幾成有車（#1324） | 0.45 | 0～1 |
 
 ## 光影 `tuning.light`
@@ -263,6 +265,43 @@
 }
 ```
 
+## 水泥色調 `tones`（#1395）
+
+在 `config.json` 最外層，跟著網站打包，改了要部署。水泥的顏色分三層，每層只有一份，最後相乘：
+
+| 層 | 是什麼 | 在哪改 |
+|---|---|---|
+| 1 基底 | 水泥本來的顏色 | `materials.quay`、`quayWall`、`seaWall`（上面「港口的舊水泥」） |
+| 2 環境 | 背光、離水近、多雨的牆深而偏橄欖，向陽的淺而偏暖；這個港的地從衛星看有多亮。全自動 | `tones.walls`、`rain`、`shore`、`seen` |
+| 3 地區 | 自動算不像的地方才加一行 | `tones.regions` |
+
+### 要改某一區的色調，改哪一行
+在 `regions` 加一行（或改那一行），一區一行：
+
+```json
+{"name": "綠島", "places": [[22.66, 121.49, 5]], "fade": 2, "concrete": {"light": 0.95, "warm": 0.2, "damp": 1.1}}
+```
+
+- `places`：一個或好幾個圓，`[緯度, 經度, 半徑公里]`；不寫就是全台。`fade`：圓外幾公里內漸漸變回沒有（至少 0.5），所以看不到一條線。
+- `concrete`：三個都是倍率或偏移，不寫就不變。`light` 亮暗（1 不變）；`warm` 冷暖（0 不變，1 偏紅黃、-1 偏藍，各 15%）；`damp` 牆多潮（1 不變，越大越深越橄欖）。
+- 重疊的區會相乘。第一行「全台預設」是 1、0、1，改它就是全台一起改。
+- 別種地面（柏油、磚、土）以後也寫在同一行，例如加 `"asphalt": {…}`：在 `src/lib/game/groundTones.ts` 的 `ToneKinds` 加名字，在畫那種地面的地方乘上 `tones.read('asphalt', 位置)`，不另外做表。
+
+### 其他數字
+
+| 名字 | 做什麼 | 現在 |
+|---|---|---|
+| `on` | 總開關。`false`：畫面跟沒有這一層時一樣 | `true` |
+| `walls.on` | 牆的潮濕舊色（partmoor `concreteWall` 的 `damp`） | `true` |
+| `walls.sunSide` | 太陽大多在哪一邊，[北, 東] | `[-1, 0]`，南邊 |
+| `walls.sea` `quay` `retaining` `ditch` | 海堤、碼頭牆、擋土牆、水溝壁。`damp` 多潮（0～1）、`strength` 看得出幾成（0～1，0 不進著色器）、`light` 乾淨時的亮度倍率 | 見設定檔 |
+| `rain` | 多雨的地方更潮：（年雨量 ÷ `usual` 毫米）的 `strength` 次方，限在 `least`～`most` | 2000、0.5、0.8～1.15 |
+| `shore` | 海邊更潮：貼著海多 `add` 成，到 `reach` 公尺外沒有 | 0.15、600 |
+| `seen` | 港區的地照衛星量到的深淺：`strength` 1 是照實，限在 `least`～`most` | 0.8、0.82～1.1 |
+
+- 四個小節都有自己的 `on`。雨量和衛星的數字在 mapmoor（`docs/tones.md`），這裡只調強弱。衛星只有港區、只有深淺；太小的港量不到，就是預設。
+- 接線在 `src/app/three/GroundTones.ts`：鏡頭附近約 4 公里一張 64×64 的小圖，走遠了重算；同一個地點的值不會變。改 `regions` 不會多編著色器。
+
 ## 高山的雪和裸岩 `highGround`（#1292）
 
 和 `tuning` 同一份 `config.json`，但是最外層的另一塊；跟著網站打包，改了要部署。`regions` 分台灣、富士山兩區，高度都是海拔公尺。
@@ -282,6 +321,62 @@
 - 台灣的雪：雪季是 1 到 3 月、3000 公尺以上（[玉山國家公園公告](https://hike.taiwan.gov.tw/en/news_0_HISmain.aspx?id=4746)、[國家公園署](https://news.ltn.com.tw/news/politics/breakingnews/5687643)）；12 月是入冬的頭幾場，抬高 200 公尺。`snowLine` 是平地「開始有」的高度，向陽坡和稜線還要再高，所以設 2800，3000 公尺以上的向陽坡才看得到。
 - 台灣的樹：臺灣冷杉長在 3000～3600 公尺，3700 公尺以上幾乎沒有樹（[雪山的研究](https://bg.copernicus.org/articles/23/623/2026/)）。
 - 富士山的樹：森林限界 2400～2500 公尺（[1978–2018 的研究](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7696691/)）；數字沿用 #722，沒動。雪全年都在，也沿用原本的樣子：真的富士山夏天沒有雪，要改就把 7 到 9 月填 `null`。
+
+## 踩雪、踩沙的痕跡 `groundMarks`（#1337）
+
+和 `tuning` 同一份 `config.json`，但是最外層的另一塊；跟著網站打包，改了要部署。怎麼接的看 `engine-three.md`「踩痕」。
+
+| 名字 | 做什麼 | 雪 | 沙 |
+|---|---|---|---|
+| `surfaces.depth`、`most` | 走路踩多深、最深多少，公尺（跑的時候深一半） | 0.14、0.3 | 0.045、0.12 |
+| `surfaces.rise` | 旁邊隆起多少，佔深度幾成 | 0.3 | 0.5 |
+| `surfaces.packed`、`rough` | 壓多實、邊緣多碎，0～1 | 0.8、1 | 0.5、0.6 |
+| `surfaces.heal`、`soften` | 幾秒後剩一半、這段時間邊緣糊掉幾公尺 | 900、0.05 | 180、0.07 |
+| `looks.packed`、`pit` | 壓實的地方、坑底的顏色，乘在地面上 | 暗一成多、偏藍灰 | 暗一成、偏褐 |
+| `looks.wall`、`rim`、`relief` | 坑壁暗多少、隆起每公尺亮多少、向光背光差多少 | 0.12、1.5、0.16 | 0.24、4、0.35 |
+
+`pictures` 是痕跡圖：`size` 幾公尺見方、`texels` 每邊幾點（2 的次方）；記憶體是 `texels² × 16` 位元組。
+
+## 地面貼圖留多大 `groundPictures`（#1464）
+
+和 `tuning` 同一份 `config.json`，最外層的另一塊。每個數字是**一張圖的邊長（像素）**，只收 128、256、512、1024，其他當沒寫。隨程式打包，改了要部署才生效。
+
+| 名字 | 是什麼 | `weak` | `medium` | `computer` |
+|---|---|---|---|---|
+| `land` | 底層地面那組 9 張（土、草、水泥、碎石、岩石） | 256 | 512 | 512 |
+| `paving` | 鋪在上面的九十幾張（路磚、柏油、球場、農田、碼頭） | 256 | 256 | 512 |
+
+- 三欄是 `src/app/device.ts` 的裝置等級：`weak` 是記憶體少或不說的手機（**iPhone 都算**），`medium` 是記憶體 6 GB 以上、8 核以上的手機。上次沒能進場、用省電模式重開的手機也照 `weak`。
+- 邊長加倍，顯示卡記憶體就四倍：`land` 從 256 到 512 多 9.4 MB，主程式另外多 7 MB。素材原檔多半是 512，寫 1024 現在只會多占記憶體。
+- `land` 比 `paving` 大時，屋前鋪的水泥地改讀 `land` 裡同一張水泥，不多占記憶體。
+- 什麼時候看得出來：手機橫拿、畫質「低」只畫 838×342，平視最近的地面一個像素就約 1 公分，跟 256 的一格一樣大，**看不出差別**；低頭看腳邊才看得到多出來的碎土。平視要更清楚得靠近景（#1420）或解析度。圖 `shots/1464-land.jpg`。
+
+## 地面近景 `closeGround`（#1420）
+
+和 `tuning` 同一份 `config.json`，但是最外層的另一塊；跟著網站打包，改了要部署。鏡頭附近幾公尺的地面有高低：土塊、石子、裂縫（partmoor `concrete`），走遠淡回平的。哪種地面用哪一份寫在 `groundCatalog.ts` 的 `close`，怎麼接的看 `engine-three.md`「地面近景」。
+
+| 名字 | 做什麼 |
+|---|---|
+| `<配方>.on` | 這一類地面開不開。關掉時它不在任何著色器裡。網址 `?closeground=0` 全關、`?closeground=soil` 只開土，拿來比前後 |
+| `<配方>.all` | 這一類每塊地都一樣的數字 |
+| `<配方>.looks` | 一塊地一行：`natural` 底層土、`dirtRoad` 泥土路、`site` 工地土。寫成 `[a, b]` 的是沒人走的地方 a、踩實的地方 b |
+| `<配方>.phone` | 手機（和記憶體少、省電模式）蓋過上面的數字。**一塊地最多兩種土**，三種一起開會慢超過一成 |
+
+土（`soil`）的數字，沒寫的用 partmoor 的 `SOIL`：
+
+| 名字 | 是什麼 | 底層土 | 泥土路 | 工地土 |
+|---|---|---|---|---|
+| `packed` | 踩實的皮：剝落和石子多強，0～1 | 1 | 1 | 1 |
+| `clods` | 幾成地是鬆土塊，0～1 | 0.42，踩實處 0.15 | 0 | 0.65 |
+| `cracked` | 幾成地是乾裂的泥片，0～1（手機 0） | 0.25 | 0.15 | 0 |
+| `stones` | 踩實的地方露出幾成石子，0～1（手機 0.35） | 0.5 | 0.5 | 0.5 |
+| `skinColor` `bareColor` | 踩實的皮、剝落處的顏色倍率；手機沒有影子，反差大會像迷彩，所以只有手機另給小一點的 | － | － | － |
+| `craze` | 踩實的地方的細裂，0～1（手機沒有） | 0.7 | 0.6 | 0.55 |
+| `clodColor` `clodTop` | 土塊縫裡、頂上的顏色倍率；反差比 partmoor 的小，不然像鋪石板 | 小 | － | 大一點 |
+| `clodDepth` | 土塊頂到縫底，公尺。腳看起來懸空就改小 | 0.034 | － | 0.04 |
+
+- 長草的地方起伏變小，草密到看不見土就收掉；鋪面、樹林、陡坡、雪蓋到六成以上也完全收掉，不花時間算。
+- 下雨時水先積在土塊之間和裂縫裡，吃同一個 `view.wetness`。
 
 ## 材質倍率 `materials`
 
@@ -307,6 +402,11 @@
 | `hands` | 第一人稱的手和手上的東西 | `roughness` | 程式裡每件各給一個數 |
 | `wallGrime` | 牆上髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `footHeight` `footRagged` `foot` `streak` `stain` `footPatchy` | partmoor `grime` |
 | `groundGrime` | 鋪面髒污的樣子（不是倍率，見下面） | `red` `green` `blue` `size` `patch` `spot` | partmoor `grime` |
+| `quay` | 碼頭和港區的舊水泥地（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `stain` `stainSize` `stainShare` `ring` `salt` `worn` `patch` `seam` `seamX` `seamZ` `turn` `standing` `stainEdge` `stainStretch` `seamShade` `openShade` `gap` `grain` `bare` `chip` `crack` `corner` `gapDepth` `step` `cornerDrop` `grassEdge` `grassSeam` | partmoor `concrete` |
+| `breakwater` | 防波堤的堤頂：乘在 `quay` 上的倍率 | `shade` `stain` `worn` `bare` | 照 `quay` |
+| `quayWall` | 碼頭邊到水面的直牆（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `seaWall` | 海堤（不是倍率，見下面） | `red` `green` `blue` `tone` `streak` `streakShare` `streakLength` `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` `form` `formHeight` | partmoor `concrete` |
+| `trainConcrete` | 列車場景的水泥：高架橋、橋墩、柱子、月台側面、隧道（不是倍率，見下面） | `red` `green` `blue` `normal` `tone` `streak` `streakShare` `streakLength` | partmoor `concrete` |
 
 ### 髒污長什麼樣 `materials.wallGrime`、`materials.groundGrime`（partmoor `grime`，#522）
 
@@ -321,6 +421,34 @@
 | `foot` `streak` `stain` | 牆腳泥、雨痕、污漬的強度 | 0.9 0.5 0.3 | － | 0～3 |
 | `footPatchy` | 牆腳泥濺沿牆忽高忽低：最淡的那幾段少掉幾成、濺到的那幾段高一點，0 是等高一條 | 0.7 | － | 0～0.95 |
 | `patch` `spot` | 地面大片、小點的強度 | － | 0.7 0.45 | 0～3 |
+
+### 港口的舊水泥 `materials.quay`、`breakwater`、`quayWall`、`seaWall`（partmoor `concrete`，#1334）
+
+`breakwater` 是乘在 `quay` 上的倍率；另外三塊**不是倍率**，填的就是那個數字。缺漏或超出範圍用預設，`looks` 也能改。屋前水泥地不看這裡。預設值只寫在 `config.json` 和 `tuning.ts`。
+
+| 名字 | 做什麼 | 範圍 |
+|---|---|---|
+| `red` `green` `blue` | 乘在貼圖上的顏色；貼圖偏藍，靠這三個拉回中性冷灰 | 0～2 |
+| `normal` | 貼圖凹凸（骨材、裂縫）的強度，牆也用 `quay` 的 | 0～3 |
+| `tone` | 大片深淺 | 0～2 |
+| `stain` `stainSize` `stainShare` | 乾掉的水漬：多深、多大（公尺）、占幾成地 | 0～1、0.5～20、0～1 |
+| `stainEdge` `stainStretch` | 水漬的邊多軟（0.035 一條清楚的線，0.3 沒有線）；順著 `turn` 的方向拉長幾倍 | 0.001～1、1～10 |
+| `ring` `salt` | 水漬邊線、白色鹽漬；手機不畫 | 0～1 |
+| `worn` `patch` | 磨白的長痕、後來補的水泥塊；手機不畫 | 0～1 |
+| `seam` `seamX` `seamZ` `turn` | 填過的縫：多明顯（手機不畫）、兩個方向每幾公尺一條、轉幾弧度 | 0～1、1～50、±3.15 |
+| `seamShade` `openShade` `gap` | 縫的顏色：填料多深、沒填料的地方積的土多深（越小越黑）；沒填料的縫半寬（公尺）。遠近兩層吃同一組，縫才對得上 | 0～2、0～2、0～0.1 |
+| `standing` | 晴天低處剩多少積水；下雨照濕路面的濕度變多（#1298） | 0～1 |
+| `grain` `bare` | 近景（#1375，只有電腦）：石子和砂的起伏；石子露出幾成（堤頂再乘 `breakwater.bare`） | 0～3、0～1 |
+| `chip` `crack` `corner` | 近景：板邊崩多少、裂縫開多少、幾成的板缺一角 | 0～2、0～1、0～1 |
+| `gapDepth` `step` `cornerDrop` | 近景，公尺：沒填料的縫多深、板和板最多差多高、缺角陷多深。地面網格是平的，東西的腳底最多比看到的板面高 `step` 加 `cornerDrop` | 0.001～0.1、0～0.05、0～0.05 |
+| `grassEdge` `grassSeam` | 雜草：牆腳、柱子、路邊長多少，縫裡長多少；其他地方一律不長 | 0～1 |
+| `streak` `streakShare` `streakLength` | 從牆頂往下的黑水痕：多黑、占幾成、多長（公尺） | 0～1、0～1、0.1～20 |
+| `moss` `mossHeight` `mossRed` `mossGreen` `mossBlue` | 青苔：多濃、多高（公尺，碼頭從水面、海堤從牆腳算）、顏色；海堤只有幾段潮濕的牆腳有 | 0～1、0.05～10、0～1 |
+| `form` `formHeight` | 模板留下的水平線：多明顯（手機不畫）、每幾公尺一條 | 0～1、0.2～10 |
+
+### 列車場景的水泥 `materials.trainConcrete`（partmoor `concrete`，#1392）
+
+也是數字本身，意思跟上面同名的一樣；港口的數值改了不影響它。模板接縫和螺桿孔在貼圖裡，所以沒有 `form`；橋墩在陸上，沒有青苔。黑水痕只在直立的面，從每個面的上緣往下。手機只有顏色圖和 `red` `green` `blue`：加上深淺和水痕，柱子佔滿畫面時一格多三成。
 
 沒有倍率的：森林（partmoor `forest`，非 PBR 材質，法線彎曲 0.42 寫在零件裡）、房間內裝、路燈光暈、平面地圖（不受光的材質）。
 
@@ -387,6 +515,18 @@
 | `selected` | 一開始亮哪一列；它在的那組先展開 |
 | `background`、`title`、`tagline`、`foot`、`corners`、`colors` | 背景圖（保留素材的檔名，橫的、直的各看哪裡）、招牌、直拿手機的標語、左下、角落、顏色；整段拿掉就不顯示 |
 
+- **選到哪一列就換哪張背景**（#1404）：列或組多寫一個 `background`，格式同整頁的。用這一列的，沒有就用那組的，再沒有就用整頁的；`"keep"` 是沿用目前那張（設定、繼續）。滑鼠移過去、上下鍵、點組名都會換，手機靠點組名。
+
+  | 選到 | 圖 |
+  |---|---|
+  | 殭屍模式整組 | `home-bg.jpg` |
+  | 放鬆模式整組、浮潛 | `home-dive.jpg`（水下世界：海龜、珊瑚、魚） |
+  | 看點猜點 | `home-guess.jpg`（台 7 乙線的山路；入口關著時不下載） |
+  | 設定、繼續 | 沿用目前那張 |
+
+  - 換圖：遠端 `tiecuo-art` 上傳同名檔（先讀遠端，沒有就用隨站的 `src/resources/reserved/`）；換檔名就改 `image`。圖要 1838×856 上下、400 KB 內，左邊三分之一會被選單蓋住，主體放右邊；手機直拿只看得到寬度的四成多，`upright` 第一個數字對準主體。
+  - 其他列的圖等首頁那張出來、瀏覽器閒下來才載，載好才淡入。
+  - 圖：`docs/shots/1404-home-art.jpg`。
 - 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
 - 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
 - 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。

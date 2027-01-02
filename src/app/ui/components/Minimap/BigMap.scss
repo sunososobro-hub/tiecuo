@@ -1,0 +1,79 @@
+.big {
+	position: fixed;
+	z-index: 60;
+	inset: 0;
+	background: #2b2f2a;
+	color: #f3ead8;
+	font: 600 15px/1.5 system-ui, sans-serif;
+	pointer-events: auto;
+
+	canvas {
+		display: block;
+		width: 100%;
+		height: 100%;
+		cursor: grab;
+		touch-action: none;
+	}
+
+	button,
+	.foot > a {
+		box-sizing: border-box;
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 14px;
+		border: 1px solid rgba(255, 255, 255, 0.35);
+		border-radius: 12px;
+		background: rgba(20, 20, 22, 0.88);
+		color: #fff;
+		font: 600 16px/46px system-ui, sans-serif;
+		text-decoration: none;
+		cursor: pointer;
+		touch-action: manipulation;
+	}
+}
+
+.place {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	left: calc(12px + env(safe-area-inset-left, 0px));
+	padding: 6px 14px;
+	border-radius: 12px;
+	background: rgba(20, 20, 22, 0.88);
+	pointer-events: none;
+
+	&:empty {
+		display: none;
+	}
+}
+
+.tools {
+	position: absolute;
+	top: calc(12px + env(safe-area-inset-top, 0px));
+	right: calc(12px + env(safe-area-inset-right, 0px));
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 8px;
+}
+
+.foot {
+	position: absolute;
+	right: calc(12px + env(safe-area-inset-right, 0px));
+	bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 4px;
+
+	small {
+		padding: 0 6px;
+		border-radius: 6px;
+		background: rgba(20, 20, 22, 0.7);
+		font-weight: 400;
+		font-size: 11px;
+
+		a {
+			color: inherit;
+		}
+	}
+}

@@ -71,7 +71,8 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 		roughness: mix(mix(float(0.92), 0.55, wet), mix(mix(float(0.8), 0.35, stain), 0.85, top), isTown),
 		cover: mix(tufts, step(dry, WallWidth), isTown),
 		bed,
-		bare: isDitch.mul(mix(trickle.mul(0.45).oneMinus(), trickle.mul(0.15).add(0.4), isTrench))
+		// Over a meter from the walls of a channel one sees no bed: the water there is deep (mapmoor#171)
+		bare: isDitch.mul(mix(trickle.mul(0.45).oneMinus(), trickle.mul(0.15).add(0.4), isTrench)).mul(smoothstep(0.7, 1.3, line).oneMinus())
 	};
 }
 

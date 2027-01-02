@@ -2,11 +2,13 @@
 // A key that is added or changed in the game is changed here too.
 import {Moves} from "~/app/world/infection/InfectKeys";
 import type {GameMode} from "~/lib/game/mode";
+import {canCall} from "~/lib/game/ownRide";
+import {isDebugMode} from "~/app/debug";
 
 type Key = [cap: string, what: string];
 
 const Walk: Key[] = [['WASD', '走'], ['Shift', '跑']];
-const Look: Key[] = [['C', '蹲'], ['V', '換視角'], ['M', '靜音']];
+const Look: Key[] = [['C', '蹲'], ['V', '換視角'], ['.', '小地圖'], [',', '大地圖'], ['M', '靜音']];
 const Back: Key = ['Esc', '回遊戲'];
 
 /** Only with ?fly and ?debug: the live site is walked */
@@ -27,5 +29,9 @@ export function getKeys(mode: GameMode, isWalking: boolean, canFly: boolean): Ke
 
 	const fight: Key[] = mode === 'zombie' ? [['K', '推'], ['R', '換彈']] : [];
 
-	return [...Walk, ['E', '開門、上下車'], ...fight, ...Look, Back];
+	// only on the island of the temples there is anywhere to go
+	const go: Key[] = mode === 'relax' ? [['G', '雲蓮島傳送']] : [];
+	const ride: Key[] = canCall(mode, isDebugMode) ? [['B', '叫車']] : [];
+
+	return [...Walk, ['E', '開門、上下車'], ...ride, ...fight, ...go, ...Look, Back];
 }

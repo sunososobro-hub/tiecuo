@@ -66,11 +66,16 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 }
 
 export const ScooterKinds = 6;
+/** Fairings of the motorcycles, sRGB (#1335). The first is as the library has it */
+export const MotoPaints = [0x62686e, 0x1c448f, 0x191b1e, 0xd9dad8, 0x8a7f6c, 0x24502f];
+/** The stripes of all of them: farther off they are in the picture of the model and cannot be painted over */
+export const MotoAccent = 0xc14a19;
 /** 估：公尺每秒 */
 export const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */
 export const StopGap = 3;
 const ScooterLength = 1.9;
+const MotoLength = 2.1;
 /** 估：和別條路線上的車至少留這麼多，公尺 */
 export const CrossGap = 1;
 /** 估：走到車旁這麼近（離車中線，公尺），車就停下來等 */
@@ -79,9 +84,9 @@ const HoldAside = 3;
 const LeftShare = 0.4;
 
 export interface Vehicle {
-	/** A `moto` is a motorcycle (#1335): it rides as one, and looks like the scooter of its `kind` until its model is there */
+	/** A `moto` is a motorcycle (#1335) */
 	type: 'car' | 'scooter' | 'moto';
-	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds` */
+	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds`. A motorcycle: which of `MotoPaints`, going round */
 	kind: number;
 	/** Of a car: which of the paints of its kind */
 	paint: number;
@@ -147,12 +152,16 @@ export function isMountainRoad(
 
 /** One that a road like this has */
 export function createVehicle(rank: RoadRank, isMountain: boolean, random: () => number, rider: number, forward: boolean = true): Vehicle {
-	const scooter = random() < Tuning.traffic.scooterShare;
+	const {scooterShare, motoShare, motoMountainShare} = Tuning.traffic;
+	const roll = random();
+	const scooter = roll < scooterShare;
+	// out of the same number, and with the room of a scooter: everything else on the road stays as it was
+	const moto = roll < scooterShare * (isMountain ? motoMountainShare : motoShare);
 	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain);
 	const length = scooter ? ScooterLength : CarKinds[kind].length;
 
 	return {
-		type: scooter ? 'scooter' : 'car',
+		type: moto ? 'moto' : scooter ? 'scooter' : 'car',
 		kind,
 		paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
 		rider, length, s: 0, forward,
@@ -216,6 +225,20 @@ export function createOwnCar(number: number): Vehicle {
 	const {length, paints} = CarKinds[kind];
 
 	return {type: 'car', kind, paint: number * 7 % paints.length, rider: number, length, s: 0, forward: true, left: true, askew: 0};
+}
+
+/** A motorcycle that stands there. The same number always has the same paint */
+export function createMoto(number: number = 0): Vehicle {
+	return {
+		type: 'moto', kind: number % ScooterKinds, paint: 0, rider: number, length: MotoLength, s: 0, forward: true, left: true, askew: 0
+	};
+}
+
+/** A scooter that stands there */
+export function createScooter(number: number = 0): Vehicle {
+	return {
+		type: 'scooter', kind: number % ScooterKinds, paint: 0, rider: 0, length: ScooterLength, s: 0, forward: true, left: true, askew: 0
+	};
 }
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */

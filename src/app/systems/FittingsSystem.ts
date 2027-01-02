@@ -4,10 +4,14 @@ import TileSystem from "./TileSystem";
 import Tile from "../objects/Tile";
 import StretchedInstancedObject from "../objects/StretchedInstancedObject";
 import isInDoorway from "../world/fittings/isInDoorway";
+import isOnCutWall from "../world/fittings/isOnCutWall";
+import isBehindHouse, {HouseBox, isNearHouse, readHouseBoxes} from "../world/fittings/isBehindHouse";
+import type {Vertex} from "../world/interiors/openBuilding";
 import getFittingRules, {FittingSettings} from "../world/fittings/fittingRules";
-import loadFitting, {createShadowBox, getShadowPlace, hasShadow, isFine} from "../world/fittings/fittingModels";
+import loadFitting, {getShadowBounds, hasShadow, isFine} from "../world/fittings/fittingModels";
+import {createShadowBox, getShadowPlace} from "../objects/models/shadowBox";
 import {device} from "../device";
-import {FittingKind, FittingKinds, FittingNumbers} from "~/lib/tile-processing/tile3d/fittings";
+import {FittingKind, FittingKinds, FittingNumbers, isOnRoof} from "~/lib/tile-processing/tile3d/fittings";
 import MathUtils from "~/lib/math/MathUtils";
 
 /** Meters the camera moves before the nearest ones are looked for again */
@@ -20,12 +24,15 @@ const ShadowName = 'fitting_shadow';
 /** Of each in the instances: x, y, z, scale, turn, wider, higher, deeper */
 const PlaceNumbers = 8;
 
-/** Hangs windows, cages, air conditioners and water tanks on the plain blocks near the camera (#1330). What goes where comes with the tile */
+/** Hangs windows, cages, air conditioners and rolling shutters on the plain blocks near the camera, and puts tanks and rooms on their roofs (#1330). What goes where comes with the tile */
 export default class FittingsSystem extends System {
 	private readonly rules: FittingSettings | null = getFittingRules(location.search);
 	/** Empty while loading, or when it could not be loaded: then the painted window is all there is */
 	private readonly objects: Map<FittingKind, StretchedInstancedObject> = new Map();
 	private shadows: StretchedInstancedObject = null;
+	private readonly houses: WeakMap<Tile, HouseBox[]> = new WeakMap();
+	/** By what is left of a building: does the wall behind a thing still stand */
+	private readonly onCutWalls: WeakMap<Vertex[], Map<number, boolean>> = new WeakMap();
 	private chosen: {x: number; y: number; z: number; time: number; collected: number; key: string} =
 		{x: Infinity, y: 0, z: 0, time: 0, collected: 0, key: ''};
 
@@ -66,7 +73,33 @@ export default class FittingsSystem extends System {
 		return `${this.share}|${tiles.map(({localId, interiors, cutBuildings}) => `${localId}.${interiors.length}.${cutBuildings.size}`).join()}`;
 	}
 
-	private collect(tile: Tile, places: Map<FittingKind, number[]>, originX: number, originZ: number): void {
+	/** Worked out once for each thing, as long as the building is not cut anew */
+	private isLeft(left: Vertex[], index: number, ask: () => boolean): boolean {
+		const known = this.onCutWalls.get(left) ?? new Map<number, boolean>();
+
+		if (!known.has(index)) {
+			known.set(index, ask());
+			this.onCutWalls.set(left, known);
+		}
+
+		return known.get(index);
+	}
+
+	/** The townhouses of all tiles so near that something may hang behind their walls */
+	private getHouses(): HouseBox[] {
+		const {x, z} = this.chosen;
+
+		return [...this.systemManager.getSystem(TileSystem).tiles.values()].flatMap(tile => {
+			// Those of the map do not move: read once, also when a shop takes one away and it is drawn in another way
+			if (!this.houses.has(tile) && tile.instanceBuffers.size) {
+				this.houses.set(tile, readHouseBoxes(tile));
+			}
+
+			return (this.houses.get(tile) ?? []).filter(house => isNearHouse(house, x, z, this.rules.far * 1.3));
+		});
+	}
+
+	private collect(tile: Tile, houses: HouseBox[], places: Map<FittingKind, number[]>, originX: number, originZ: number): void {
 		const {fittings: {places: all, buildings}, position} = tile;
 		const {x: cameraX, y: cameraY, z: cameraZ} = this.chosen;
 		const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(position.x, position.z).lat);
@@ -93,8 +126,20 @@ export default class FittingsSystem extends System {
 			const building = Tile.getPackedId(buildings[at], buildings[at + 1]);
 			const wider = all[i + 5];
 
-			// Another tile draws it, it was taken away, or its ground floor is a shop now with a front of its own
-			if (!tile.isDrawnHere(building) || tile.cutBuildings.has(building) && !kind.startsWith('tank')) {
+			// Another tile draws it, or it was taken away
+			if (!tile.isDrawnHere(building)) {
+				continue;
+			}
+
+			const left = isOnRoof(kind) ? null : tile.cutBuildings.get(building);
+
+			// Its ground floor is a shop now with a front of its own: only what still has a wall behind it
+			if (left && !this.isLeft(left, i, () => isOnCutWall({kind, x, y, z, rotation: all[i + 4], wider, higher: all[i + 6]}, left, scale))) {
+				continue;
+			}
+
+			// A house on the edge of two tiles may be a townhouse in the one and a plain block in the other
+			if (isBehindHouse({kind, x: position.x + x, y, z: position.z + z, rotation: all[i + 4], wider}, houses, scale)) {
 				continue;
 			}
 
@@ -140,7 +185,9 @@ export default class FittingsSystem extends System {
 		const places: Map<FittingKind, number[]> = new Map();
 		const shadows: number[] = [];
 
-		tiles.forEach(tile => this.collect(tile, places, originX, originZ));
+		const houses = this.getHouses();
+
+		tiles.forEach(tile => this.collect(tile, houses, places, originX, originZ));
 
 		for (const kind of FittingKinds) {
 			const list = places.get(kind) ?? [];
@@ -153,7 +200,7 @@ export default class FittingsSystem extends System {
 			this.place(object, list, originX, originZ);
 
 			for (let i = 0; i < list.length && hasShadow(kind); i += PlaceNumbers) {
-				shadows.push(...getShadowPlace(object.model.boundingBox, list.slice(i, i + PlaceNumbers)));
+				shadows.push(...getShadowPlace(getShadowBounds(kind, object.model.boundingBox), list.slice(i, i + PlaceNumbers)));
 			}
 		}
 

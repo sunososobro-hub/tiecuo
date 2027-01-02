@@ -11,6 +11,7 @@ import ResourceLoader from "./world/ResourceLoader";
 import gameHud from "./gameHud";
 import Menu from "./menu/menuState";
 import {describeGame} from "./perfStates";
+import lossRecord from "./lossRecord";
 import {giveUp} from "./three/engineChoice";
 import startRecord, {AskAfter} from "./startRecord";
 import {showLightNotice, showStop} from "./startNotice";
@@ -40,6 +41,7 @@ function start(): void {
 	const frames = new FrameLoop(systemManager);
 
 	describeGame(systemManager, () => frames.engine);
+	lossRecord.begin();
 	FirstSystems.forEach(type => systemManager.addSystems(type));
 
 	if (isPaced) {

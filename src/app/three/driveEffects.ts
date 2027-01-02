@@ -137,6 +137,11 @@ class Marks {
 		this.edges.set(wheel, edge);
 	}
 
+	/** Its stripe ends there: the next one of this wheel starts anew */
+	public lift(wheel: number): void {
+		this.edges.delete(wheel);
+	}
+
 	public update(seconds: number): void {
 		this.time += seconds;
 		this.wait -= seconds;
@@ -292,7 +297,11 @@ export default function createDriveEffects(context: ThreeContext): ThreePart {
 
 			for (const effect of systemManager.getSystem(RideSystem).effects.splice(0)) {
 				if (effect.kind === 'mark') {
-					marks.add(effect);
+					if (context.isSoft?.(effect.x, effect.z)) {
+						marks.lift(effect.wheel);
+					} else {
+						marks.add(effect);
+					}
 				} else if (effect.kind === 'smoke') {
 					puffs.push({
 						...effect, y: effect.y + 0.15 * effect.scale, vx: spread(0.5), vy: 0.5 + Math.random() * 0.4, vz: spread(0.5),

@@ -148,12 +148,19 @@ export default class UISystem extends System {
 					return null;
 				}
 
-				return {...controls.getLatLon(), heading: MathUtils.toDeg(controls.northDirection)};
+				// the person, not the camera some metres behind (#1401)
+				const {x, z} = controls.personPosition;
+
+				return {...MathUtils.meters2degrees(x, z), heading: MathUtils.toDeg(controls.northDirection)};
 			},
 			getStreetViewpoint: () => {
 				const controls = this.systemManager.getSystem(ControlsSystem);
 
 				return controls?.isTilesVisible ? controls.getStreetViewpoint() : null;
+			},
+			openPhoto: nameOf => {
+				import('../photo/PhotoMode').then(({openPhoto}) => openPhoto(this.systemManager, nameOf))
+					.catch(error => console.error('photo:', error));
 			}
 		}
 

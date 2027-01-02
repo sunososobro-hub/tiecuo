@@ -30,10 +30,13 @@
 - 遊戲自己有房子的地方、交給引擎種的樹林，從 `drawnAreas` 和 `lots` 濾掉再畫；留在 `map` 裡的照樣算房子。
 - 牆上、屋頂上哪裡可以掛東西（#1330）：`findWallPlaces` 在 `Tile3DFromVectorProvider` 建物做好之後問，掛什麼在 `tile3d/fittings.ts`（`map-rules.md`「方塊房子掛立體的窗」）。
 - 坡地的一樓（mapmoor#69）：`floorToRoad` 開著，每棟的 `floorHeight` 進 `Tile3DBuffersExtruded.floorBuffer`（沒說的是 NaN）。`openBuilding.ts` 有這個值就把室內一樓放在這裡，不再取屋內最高的地面；屋內地面比一樓高時標 `landAbove`，`three/trenches.ts` 用水溝那套「地面開洞」把地板範圍的地形藏起來（只有開著的房子、只在鏡頭附近）。
+- 坡地房子腳下整平（mapmoor#120）：`getEarthworks` 把 `getBuildingPads` 的房子和 `getKeptGround` 的路、步道（連人行道、路肩）交給 `createEarthworks` 的 `houses`，房子腳下切到跟正面一樣高，屋後是一道擋土面；`isGroundCut` 讓一樓不再跟著屋後的地抬高。`isFace` 交給 `createStreet`，切面上不擺電線杆、機車。規則在 mapmoor `docs/ground.md`「坡地的房子」。`isTaken`、`isCrossed` 要在整地之前濾，不然沒蓋的房子也會被整平。
 
 ## 看周圍判定（mapmoor#43、#78、#87）
 小溪／水溝、山徑／鋪面步道、堤上的路、沒標示的地（整塊或一片）由 mapmoor 的 `typeLines`、`typeGround` 判（規則和怎麼加在那邊的 `docs/neighbours.md`）。Tin 的 `tile3d/judgedLines.ts` 抓需要的鄰居圖磚、挑要用哪幾條（`RuleNames`）、改數字（`RuleNumbers`），要在切房子、鋪碼頭之前呼叫。
+- 路邊水溝（mapmoor#171）要看地勢：`judgeTile` 先用 `measureLand` 問原始高度（不含路和房子挖填的），再交給 `typeLines`。
 - 沒開 `yard`（房子之間鋪水泥）和 `woodside`（樹林邊）：房子四周和樹林的地面這裡已經有定案的畫法（`map-rules.md`「地面」）。要試就把名字加進 `RuleNames`。
+- 水泥和馬路之間剩的楔形空白（`quayScrap`，mapmoor#152）由 `layQuays` 併進水泥，用的是同一份 `RuleNames`、`RuleNumbers`。`createShoreGround` 有傳 `coast`，碼頭頂上才不會留一塊塊河岸的面。
 - 海邊礫石（`shore`）要知道高度和哪裡是海，所以等 `coast` 算好才問，條件在 `tile3d/shoreGravel.ts`。
 
 ## 橋（mapmoor#67）

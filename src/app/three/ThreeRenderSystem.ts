@@ -1,3 +1,4 @@
+import {photoFrame} from "~/app/screenshot";
 import {getRiderTilt} from "~/app/three/scooterCockpit";
 import '../../../partmoor/budget.js';
 import {StreetPower} from "~/app/three/streetLights";
@@ -7,6 +8,7 @@ import '../../../partmoor/smooth/keepshaders.js';
 import {spreadShaders} from '../../../partmoor/spread/perf/keepshaders.js';
 import * as THREE from 'three/webgpu';
 import letGo from "~/app/three/letGo";
+import restBehind from "~/app/three/restBehind";
 import weather from "~/app/world/weather/Weather";
 import {CSMShadowNode} from 'three/addons/csm/CSMShadowNode.js';
 import Menu from "~/app/menu/menuState";
@@ -29,6 +31,7 @@ import {addSurface} from "~/app/three/surfaceKit";
 import ModelPalette from "~/app/objects/models/ModelPalette";
 import ResourceLoader from "~/app/world/ResourceLoader";
 import {ExtrudedLayers, ProjectedLayers, TreePictures} from "~/app/surfaces/pictureLayers";
+import {GroundPictures} from "~/app/surfaces/groundPictures";
 import {
 	InstanceStructure, InstanceStructureSchemas, Tile3DInstanceLODConfig, Tile3DInstanceType
 } from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
@@ -45,9 +48,11 @@ import MapLight from "~/app/three/light";
 import loadOutdoor from "~/app/three/outdoor";
 import {getShadowFar, getShadowSize, setShadowBias} from "~/app/three/shadowTuning";
 import BuiltUpLand from "~/app/three/BuiltUpLand";
+import GroundTones from "~/app/three/GroundTones";
 import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
+import {toHarbourPattern} from "~/app/three/harbourPattern";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
 import {createWaterPicture} from "~/app/three/waterSurface";
 import {setWaterQuality, setWaterRenderer} from "~/app/three/waterExtras";
@@ -124,7 +129,7 @@ const CornerReach = 1.4;
 /** A shadow reaches this far out of the thing that throws it, at the most. Meters */
 const ShadowLength = 120;
 /** Lie on the ground or are thinner than a pixel of the shadow map: nobody misses their shadows, and each cascade draws them again */
-const WithoutShadow = ['shrubbery', 'flowerPot', 'wire', 'rice', 'riceFar'];
+const WithoutShadow = ['shrubbery', 'flowerPot', 'wire'];
 
 /** Meters. White lines and fences are thinner than a pixel from there on, whatever way they lie */
 const PaintReach = 1200;
@@ -136,7 +141,7 @@ const LeastPixels = 0.75;
 const LeastHousePixels = 2;
 const RoofDepth = 12;
 
-/** Phones with a lighter picture (#843): plants in groves that have no simpler model for the distance stand farther apart there, unless they are flat (#994). Meters */
+/** Phones with a lighter picture (#843): plants in groves stand farther apart from there on, until they are flat (#994). Meters */
 const SparseFrom: Record<string, number> = {betelPalm: 100};
 
 /** Cars and scooters, and who rides them: they lean with the road */
@@ -230,9 +235,12 @@ export default class ThreeRenderSystem extends System {
 	public shadows: any = null;
 	private lensKey: string = '';
 	private frame: number = 0;
+	/** The shadow maps were given back while the page was behind (#1249) */
+	private areShadowsGone: boolean = false;
 	public heights: GroundHeights;
 	public snow: SnowCover;
 	public builtUp: BuiltUpLand;
+	private tones: GroundTones;
 	public readonly occupied: OccupiedGround = new OccupiedGround((tile, x, z) => this.isFloor(tile, x, z), work => this.work.add(function *() {
 		work();
 	}, {order: 0}));
@@ -268,6 +276,8 @@ export default class ThreeRenderSystem extends System {
 	private readonly viewMatrix: any = new THREE.Matrix4();
 	/** Pixels of the page, kept from the last `resize` */
 	private screenHeight: number = window.innerHeight;
+	/** For a photo (#1405) */
+	private isSharp: boolean = false;
 	private pixelsPerRadian: number = 1;
 	/** `PictureLevel.coarse` on a phone */
 	private coarse: number = 1;
@@ -388,6 +398,14 @@ export default class ThreeRenderSystem extends System {
 
 		timing.renderer = this.renderer;
 		lossRecord.watch(this.renderer);
+		restBehind({
+			getRenderer: () => this.isReady ? this.renderer : null,
+			getTarget: () => this.light.target,
+			getShadows: () => this.light.getShadows(),
+			redrawShadows: () => {
+				this.areShadowsGone = true;
+			}
+		});
 		this.gpuClock = new GpuClock(this.renderer);
 
 		console.log(`three.js r${THREE.REVISION}, ${this.backendName}`);
@@ -516,8 +534,11 @@ export default class ThreeRenderSystem extends System {
 		const anisotropy = phone ? 4 : 8;
 		const houses = new PictureArray(ExtrudedLayers, 4, size, anisotropy, true, this.work, true);
 		const nearHouses = new PictureArray(NearPictures, 3, phone ? 512 : 1024, anisotropy, true, this.work);
-		const ground = new PictureArray(ProjectedLayers, 3, size, anisotropy, true, this.work, true);
-		const land = new PictureArray(LandPictures, 1, size, 4, false, this.work);
+		// Seen from nearer than any other picture. After a start that failed as little as possible (#1464)
+		const kept = phone && startRecord.isLight ? 'weak' : device;
+		const paving = GroundPictures.paving[kept];
+		const ground = new PictureArray(ProjectedLayers, 3, paving, anisotropy, true, this.work, true);
+		const land = new PictureArray(LandPictures, 1, GroundPictures.land[kept], 4, false, this.work);
 		const grass = new PictureArray(['genericTerrainColor', 'genericTerrainNormal'], 1, size * 2, 4, false, this.work);
 		const trees = new PictureArray(TreePictures, 1, size, anisotropy, false, this.work);
 		const water = createWaterPicture();
@@ -536,8 +557,9 @@ export default class ThreeRenderSystem extends System {
 
 		this.snow = new SnowCover(this.systemManager.getSystem(TerrainSystem), this.work);
 		this.builtUp = new BuiltUpLand();
+		this.tones = new GroundTones(this.work);
 		this.materials = new MapMaterials(
-			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.palette, () => this.sky
+			this.view, {houses, nearHouses, ground, land, grass, trees, water}, this.heights, this.builtUp, this.snow, this.tones, this.palette, () => this.sky
 		);
 	}
 
@@ -728,7 +750,8 @@ export default class ThreeRenderSystem extends System {
 
 	private resize(): void {
 		// A phone has three, half of them is a fair middle
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * this.quality.level.pixels);
+		this.isSharp = photoFrame.isSharp;
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * (this.isSharp ? 1 : this.quality.level.pixels));
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
 	}
@@ -747,6 +770,10 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private draw(deltaTime: number): void {
+		if (photoFrame.isSharp !== this.isSharp) {
+			this.resize();
+		}
+
 		const now = performance.now();
 
 		// Behind the home page nothing is drawn: at its few frames there is nothing to learn (#843)
@@ -766,6 +793,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
+		this.view.sunlit.value = this.light.sunlit;
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		this.view.windowGlow.value = Tuning.light.windowGlow;
 		// The power is cut: no window is lit and no town glows on the walls (#584)
@@ -808,6 +836,7 @@ export default class ThreeRenderSystem extends System {
 			// the home page covers the town: no need to draw it yet
 		} else if (this.mapShare < 1) {
 			this.light.draw();
+			this.areShadowsGone = false;
 		} else {
 			this.renderer.clear();
 		}
@@ -849,6 +878,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.pivot.set(Math.round(x / Config.TileSize) * Config.TileSize, Math.round(z / Config.TileSize) * Config.TileSize);
 		this.view.patternOffset.value.set(this.pivot.x % PatternSize, this.pivot.y % PatternSize);
+		this.view.harbourOffset.value.set(toHarbourPattern(this.view.patternOffset.value.x), toHarbourPattern(this.view.patternOffset.value.y));
 		this.world.position.set(-this.pivot.x, 0, -this.pivot.y);
 		this.chosen.x = Infinity;
 
@@ -918,7 +948,7 @@ export default class ThreeRenderSystem extends System {
 			prepareShadowCamera(shadow.camera, i);
 			shadow.autoUpdate = shadow.map === null;
 			// never two of them in one frame, but for the nearest
-			shadow.needsUpdate = isResized || this.frame % every === every >> 1;
+			shadow.needsUpdate = isResized || this.areShadowsGone || this.frame % every === every >> 1;
 		});
 	}
 
@@ -935,6 +965,7 @@ export default class ThreeRenderSystem extends System {
 		this.view.mapCorner.value.set(corner.x - this.pivot.x, corner.y - this.pivot.y);
 		this.view.time.value = now / 1000 % 3600;
 		this.builtUp.updateMap(maskOrigin.x, maskOrigin.y);
+		this.tones.update(camera.position, this.pivot, now);
 	}
 
 	private placeTile(tile: Tile, group: any): void {
@@ -1125,6 +1156,15 @@ export default class ThreeRenderSystem extends System {
 		return this.groundPages.get(key);
 	}
 
+	public wearSurface(material: any, x?: number, z?: number, reach?: number): void {
+		for (const [key, pages] of this.groundPages) {
+			// those far away are simpler, and never under anybody's feet
+			if (key.startsWith(`${GroundKind.Surface},`) && !key.endsWith(',far')) {
+				pages.wear(material, x, z, reach);
+			}
+		}
+	}
+
 	private getHousePages(): TilePages {
 		if (!this.housePages) {
 			this.housePages = new TilePages(this.scene, {
@@ -1217,6 +1257,7 @@ export default class ThreeRenderSystem extends System {
 		tile.projectedMesh.release();
 		tile.huggingMesh.release();
 		yield* this.builtUp.add(tile);
+		this.tones.add(tile);
 		yield;
 
 		this.occupied.add(tile, ground);
@@ -1296,6 +1337,7 @@ export default class ThreeRenderSystem extends System {
 
 	private freeTile(tile: Tile, {houses, ground}: TileMeshes): void {
 		this.builtUp.remove(tile);
+		this.tones.remove(tile);
 
 		if (houses) {
 			this.getHousePages().remove(houses);
@@ -1554,6 +1596,7 @@ export default class ThreeRenderSystem extends System {
 		const isStretched = structure === InstanceStructure.Advanced;
 		// wires have three scales and no shadow
 		const own = object instanceof GenericInstancedObject ? object.smallestSeen : 0;
+		const plant = object instanceof GenericInstancedObject && object.standsFor || name;
 		const smallest = isStretched ? 0 : own ? own + this.quality.level.smallestThing : this.quality.level.smallestThing;
 
 		if (!this.hasParts) {
@@ -1576,7 +1619,7 @@ export default class ThreeRenderSystem extends System {
 			]),
 			step: ChooseMeters,
 			turn: ChooseTurn,
-			sparseFrom: this.coarse > 1 && name in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(name) ? SparseFrom[name] : 0,
+			sparseFrom: this.coarse > 1 && plant in SparseFrom && !this.systemManager.getSystem(SceneSystem).flat?.isShown(plant) ? SparseFrom[plant] : 0,
 			texels: this.shadowViews.maps.map(({texel}) => texel),
 			getMaps: (px, py, pz, r) => this.shadowViews.getMaps(px + left, py + position.y, pz + top, r, ChooseTurn)
 		});
@@ -1590,7 +1633,8 @@ export default class ThreeRenderSystem extends System {
 		const {picture = null, foliage = 0} = object instanceof GenericInstancedObject ? object : {};
 
 		// leaves are sRGB for the graphics card, as in the woods, which have the same pictures
-		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace);
+		// and bark goes on up the trunk
+		return picture && getBitmapTexture(picture, foliage > 0 ? THREE.SRGBColorSpace : THREE.NoColorSpace, foliage === 1);
 	}
 
 	/** One material more for houses and one for the rest, whatever the number of models with a surface */

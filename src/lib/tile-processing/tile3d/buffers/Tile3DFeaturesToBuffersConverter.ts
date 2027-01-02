@@ -50,12 +50,15 @@ export class Tile3DFeaturesToBuffersConverter {
 			parking: collection.parking ?? null,
 			earthworks: collection.earthworks ?? null,
 			forestRoom: collection.forestRoom ?? null,
+			forestTypes: collection.forestTypes ?? null,
 			trenches: collection.trenches ?? null,
+			trenchDepths: collection.trenchDepths ?? null,
 			water: collection.water ?? null,
 			sea: collection.sea ?? null,
 			seaWalls: collection.seaWalls ?? null,
-			bridges: collection.bridges ?? null,
-			fittings: collection.fittings ?? null
+			ledges: collection.ledges ?? null,
+			stairs: collection.stairs ?? null,
+			bridges: collection.bridges ?? null
 		};
 	}
 

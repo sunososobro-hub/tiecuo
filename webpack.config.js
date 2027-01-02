@@ -26,6 +26,17 @@ const withTitle = (content, from) => /\.(html|js|webmanifest)$/.test(from)
 // the same file, a smaller download: the repository keeps it as the library has it
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
+// three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
+const smaller = async (content, from) => {
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module: true});
+
+	if (!code) {
+		throw new Error(`${from}: ${errors}`);
+	}
+
+	return code;
+};
+
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
 	version: `${COMMIT_DAY} · ${COMMIT_SHA.slice(0, 7)}`,
 	changes: require('./src/changes.json').slice(0, 5)
@@ -93,6 +104,8 @@ module.exports = (env, argv) => ([{
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				// the line of the scenery train (#1163): only asked for when there is a train
 				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
+				// landmarks beside it (#1356): only asked for near them; index.json is in the program
+				{from: './src/resources/landmarks', to: path.resolve(__dirname, 'build/landmarks'), filter: file => file.endsWith('.gz')},
 				// the town borders of 「猜地點」 (#1100): only asked for in that mode
 				{from: './src/resources/taiwanTowns.json', to: path.resolve(__dirname, 'build/guess/taiwanTowns.json')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
@@ -101,6 +114,8 @@ module.exports = (env, argv) => ([{
 				// the world under water, a page of its own (#1118); asked for as one comes down to the water
 				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => makeGardenPage()},
 				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
+				// part of partmoor's concrete is rewritten from GroundsJS (#1375): its licence goes with the game
+				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
 				// encrypted (#462); nothing asks for them without the key
 				{from: './src/resources/landmarks-enc', to: path.resolve(__dirname, 'build/landmarks-enc')},
 				{from: './src/street', to: path.resolve(__dirname, 'build/street'), transform: withTitle},
@@ -112,13 +127,14 @@ module.exports = (env, argv) => ([{
 				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
 				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
 				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
+				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: withTitle},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)
 				{from: './package.json', to: path.resolve(__dirname, 'build/version.json'), transform: () => JSON.stringify({commit: COMMIT_SHA, date: BUILD_DATE})},
 				{from: './node_modules/three/build/three.module.min.js', to: path.resolve(__dirname, 'build/street/three')},
 				...['loaders/GLTFLoader.js', 'objects/Sky.js', 'utils/BufferGeometryUtils.js'].map(file => ({
-					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`)
+					from: `./node_modules/three/examples/jsm/${file}`, to: path.resolve(__dirname, `build/street/three/addons/${file}`), transform: smaller
 				}))
 			]
 		}),

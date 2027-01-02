@@ -140,17 +140,24 @@ export default class Tile extends Object3D {
 	public earthworks: EarthworksBuffers = null;
 	/** Where the wood stands, see `forestRoom.ts`; null without one */
 	public forestRoom: Uint8Array = null;
+	/** What kind of wood it is, see mapmoor's `readForestType`; null where nobody says */
+	public forestTypes: Uint8Array = null;
 	/** Where a ditch opens the land, see `tile3d/trenches.ts`; null without any */
 	public trenches: Float32Array = null;
+	/** How deep, for each triangle of it. Meters */
+	public trenchDepths: Float32Array = null;
 	/** Where water is seen, see mapmoor's `getWaterMap`; null without any */
 	public water: Uint8Array = null;
 	/** Which of it is the sea, see `lib/scenery/sea.ts` */
 	public sea: Uint8Array = null;
 	/** The walls against the sea that nobody gets through (`solidWalls.ts`) */
 	public seaWalls: Float32Array = null;
+	public ledges: Float32Array = null;
+	/** Where one stands on the outdoor stairs (mapmoor's `createStairs`); null without any */
+	public stairs: Float32Array = null;
 	/** See mapmoor's bridges.d.ts */
 	public bridges: Float32Array = null;
-	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does */
+	/** What hangs on the plain blocks, see `tile3d/fittings.ts`; null where nothing does, and until it is worked out */
 	public fittings: TileFittings = null;
 	public readonly buildingVisibilityMap: Map<number, boolean> = new Map();
 
@@ -208,12 +215,16 @@ export default class Tile extends Object3D {
 		this.parking = buffers.parking ?? null;
 		this.earthworks = buffers.earthworks;
 		this.forestRoom = buffers.forestRoom;
+		this.forestTypes = buffers.forestTypes ?? null;
 		this.trenches = buffers.trenches;
+		this.trenchDepths = buffers.trenchDepths ?? null;
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;
 		this.seaWalls = buffers.seaWalls ?? null;
+		this.ledges = buffers.ledges ?? null;
+		this.stairs = buffers.stairs ?? null;
 		this.bridges = buffers.bridges;
-		this.fittings = buffers.fittings ?? null;
+		buffers.fittings?.then(fittings => this.fittings = fittings);
 
 		this.extrudedMesh = new TileExtrudedMesh(buffers.extruded);
 		this.projectedMesh = new TileProjectedMesh(buffers.projected);

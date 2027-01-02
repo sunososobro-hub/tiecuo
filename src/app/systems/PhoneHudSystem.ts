@@ -175,7 +175,7 @@ export default class PhoneHudSystem extends System {
 		let hasMore = false;
 
 		for (const key of dock.shown) {
-			const own = (ride && key === 'X' ? null : getOwnPlace(key, isDead, isSearching)) ?? (isSearching && key === 'J' ? 'search' : null);
+			const own = getOwnPlace(key, isDead, isSearching, !!ride) ?? (isSearching && key === 'J' ? 'search' : null);
 			const place = own ?? (ride?.seat && key === 'V' ? 'near' : key === near ? (ride ? 'leave' : 'near') : ride && key === 'E' ? 'none' : 'more');
 			hasMore ||= place === 'more';
 			dock.place(key, place,

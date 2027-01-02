@@ -7,6 +7,7 @@ import {readGame, SaveKey, Spot} from "../../lib/game/save";
 import {asHome, Place} from "../../lib/game/home";
 import Config from "../Config";
 import Menu, {getWaitingPlace} from "../menu/menuState";
+import {beginsInOwnEyes} from "../../lib/game/mode";
 import {canFly} from "../firstVersion";
 import {getGameStorage} from "../debug";
 import findLanding from "../../lib/game/landing";
@@ -37,6 +38,7 @@ const MaxStreetLinkDistance = 100;
 import GardenWalls from "~/app/controls/gardenWalls";
 import WalkCollision from "~/app/controls/WalkCollision";
 import TileSystem from "~/app/systems/TileSystem";
+import createLedges from "~/app/controls/ledges";
 import WalkSounds from "~/app/controls/WalkSounds";
 import {VoiceCall} from "~/lib/game/deadVoices";
 import {Strain} from "~/lib/game/breathing";
@@ -95,6 +97,11 @@ export default class ControlsSystem extends System {
 	private snorkel: Snorkel = null;
 	private freeNavigator: FreeControlsNavigator;
 
+	/** For photo mode (#1405) */
+	public get navigator(): FreeControlsNavigator {
+		return this.freeNavigator;
+	}
+
 	/** How far the camera is behind the person on foot, 0 through their own eyes */
 	public get cameraDistance(): number {
 		return this.freeNavigator?.cameraDistance ?? 0;
@@ -142,7 +149,8 @@ export default class ControlsSystem extends System {
 		this.groundNavigator = new GroundControlsNavigator(this.element, this.camera, cursorStyleSystem, terrainHeightProvider);
 		const tileSystem = this.systemManager.getSystem(TileSystem);
 		const tileSize = MathUtils.getTileSizeInMeters(16);
-		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true);
+		this.collision = new WalkCollision(() => tileSystem.tiles.values(), tileSize, true, true);
+		this.collision.decks.push(createLedges(() => tileSystem.tiles.values(), tileSize));
 		this.freeNavigator = new FreeControlsNavigator(this.element, this.camera, terrainHeightProvider, this.collision,
 			new GardenWalls(() => tileSystem.tiles.values(), tileSize));
 		this.snorkel = createSnorkel(this.collision, (x, z) => terrainHeightProvider.getHeightGlobalInterpolated(x, z, true));
@@ -162,6 +170,8 @@ export default class ControlsSystem extends System {
 		const [newState] = this.urlHandler.getStateFromHash();
 
 		if (newState) {
+			// only here: an address changed in the middle of a game leaves the view as the player has it
+			this.freeNavigator.beginView(!beginsInOwnEyes(Menu.mode, true));
 			this.openLink(newState);
 		} else {
 			const {lat, lon, pitch, yaw, distance} = Config.StartPosition;
@@ -210,8 +220,7 @@ export default class ControlsSystem extends System {
 		if (start.who) {
 			this.preferFlight = true;
 			this.activateNavigator(NavigationMode.Free);
-			// shooting is done through one's own eyes (#532); V still steps back
-			this.freeNavigator.isThirdPerson = Menu.mode !== 'zombie' && Menu.mode !== 'guess';
+			this.freeNavigator.beginView(!beginsInOwnEyes(Menu.mode, false));
 			// waits as long for the map as a link does
 			this.freeNavigator.walkToLink(town.x, town.y, MathUtils.toRad(yaw));
 			return;
@@ -361,6 +370,11 @@ export default class ControlsSystem extends System {
 		return this.walkState === 'walking' ? this.freeNavigator.feetHeight : null;
 	}
 
+	/** A foot of the walking person came down in this frame */
+	public get isFootfall(): boolean {
+		return this.freeNavigator?.isFootfall ?? false;
+	}
+
 	/** What is needed to draw the person from behind, or null when looking through their eyes or not on foot */
 	public get body(): {x: number; y: number; z: number; yaw: number; cameraDistance: number} | null {
 		if (this.thrown) {
@@ -434,6 +448,13 @@ export default class ControlsSystem extends System {
 	public setHeld(isHeld: boolean): void {
 		if (this.freeNavigator) {
 			this.freeNavigator.isHeld = isHeld;
+		}
+	}
+
+	/** Through a telescope, 1 without one */
+	public magnify(times: number): void {
+		if (this.freeNavigator) {
+			this.freeNavigator.magnified = times;
 		}
 	}
 

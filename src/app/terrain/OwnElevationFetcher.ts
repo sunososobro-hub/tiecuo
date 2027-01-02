@@ -4,7 +4,7 @@ import type {FetchHeights} from "../../../mapmoor/terrain";
 
 export type {FetchHeights} from "../../../mapmoor/terrain";
 
-// Heights of Taiwan from the government's 20 m DTM, cut by tools/dem/build.py and kept in our R2.
+// Heights of Taiwan from the government's 20 m DTM, cut by tools/dem/build.py of mapmoor and kept in our R2.
 // Where it has no data (sea, small islands, restricted mountains, anywhere else in the world) Terrain Tiles fill in.
 // The reading is mapmoor's
 export default class OwnElevationFetcher {

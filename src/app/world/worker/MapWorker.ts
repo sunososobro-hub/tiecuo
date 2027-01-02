@@ -4,8 +4,10 @@ import Tile3DBuffers from "~/lib/tile-processing/tile3d/buffers/Tile3DBuffers";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import type {Outbreak} from "~/lib/game/story/scenario";
 import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
-import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {FittingRules, TileFittings} from "~/lib/tile-processing/tile3d/fittings";
+import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
+import type {StairRules} from "../../../../mapmoor/roads";
 
 export interface TileRequestParams {
 	overpassEndpoint: string;
@@ -29,8 +31,14 @@ export interface TileRequestParams {
 	roadBridges: BridgeRules | null;
 	footbridges: FootbridgeRules | null;
 	streetTrees: StreetTreeRules;
+	/** Null: every road is one of a town (`villageRoads.ts`) */
+	villageRoads: VillageRoadRules | null;
+	/** Null where outdoor stairs are a path on the slope (`stairRules.ts`) */
+	stairs: Partial<StairRules> | null;
 	/** Woods where the map has nothing and a map of land cover has trees (`filledWoods.ts`) */
 	filledWoods: boolean;
+	/** What kind of wood grows where (`filledWoods.ts`) */
+	forestTypes: boolean;
 	/** Null for plain blocks (#1330) */
 	fittings: FittingRules | null;
 }
@@ -46,6 +54,8 @@ export default class MapWorker {
 		resolve: (value: Tile3DBuffers) => void;
 		reject: (reason?: any) => void;
 	}> = new Map();
+	/** Of the tiles that were sent already */
+	private readonly fittingsInProgress: Map<string, (fittings: TileFittings | null) => void> = new Map();
 	private readonly terrainHeightCallback: GetHeights;
 
 	public constructor(terrainHeightCallback: GetHeights) {
@@ -86,7 +96,13 @@ export default class MapWorker {
 		switch (data.type) {
 			case WorkerMessage.FromWorkerType.Success:
 				this.queueLength--;
-				tileInProgress.resolve(data.payload);
+				tileInProgress.resolve(data.hasFittings ? {
+					...data.payload, fittings: new Promise(resolve => this.fittingsInProgress.set(data.tile.join(), resolve))
+				} : data.payload);
+				break;
+			case WorkerMessage.FromWorkerType.Fittings:
+				this.fittingsInProgress.get(data.tile.join())?.(data.payload);
+				this.fittingsInProgress.delete(data.tile.join());
 				break;
 			case WorkerMessage.FromWorkerType.Error:
 				this.queueLength--;

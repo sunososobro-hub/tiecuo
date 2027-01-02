@@ -1,53 +1,33 @@
-import * as THREE from 'three/webgpu';
-import ModelLibrary from "~/app/world/ModelLibrary";
 import ControlsSystem from "~/app/systems/ControlsSystem";
-import HandsSystem from "~/app/systems/HandsSystem";
 import offerInteraction from "~/app/world/story/Interact";
-import WorshipPanel, {Choice} from "~/app/world/temple/WorshipPanel";
 import createSmoke, {Smoke} from "~/app/three/templeSmoke";
+import getRite, {engaged, RitePlace} from "~/app/three/rite";
 import type {ThreeContext} from "~/app/three/parts";
+import {IslandRise} from "~/lib/scenery/island";
 import {fromTemple, TempleConfig, TemplePose, toTemple} from "~/lib/scenery/temple";
-import {Deity, drawLot, getNearDeity, getTurn, JiaoWords, throwJiao} from "~/lib/scenery/worship";
+import {Deity, getNearDeity} from "~/lib/scenery/worship";
 
-// Worshipping at the temple of the island (#1033): incense, bowing, moon blocks and lots, before any of the four
+// Worshipping at the great hall of the island (#1033): before any of the four, with incense that burns for a while. What is done is
+// in rite.ts, which the small temples have too
 
 /** Meters in front of the cushion's middle where one stands */
 const StandBack = 2;
-/** Radians: looking up at the statue, down at the blocks, and down while bowing */
+/** Radians: looking up at the statue */
 const LookAtStatue = -0.34;
-const LookDown = 0.62;
-const Bow = 0.55;
-/** One bow: seconds down, and up again */
-const BowDown = 0.9;
-const BowUp = 0.6;
-const TossSeconds = 1;
-const ShakeSeconds = 1.6;
-/** Moon blocks are drawn a little larger than they are, to be read on a phone */
-const BlockScale = 1.6;
 
-type Act = (seconds: number) => boolean;
-
-export default function createWorship(
-	context: ThreeContext, group: any, getModel: (name: string) => Promise<any>
-): {update(deltaTime: number): void} {
+export default function createWorship(context: ThreeContext, group: any): {update(deltaTime: number): void} {
 	const {systemManager} = context;
 	const {worship, floor, files} = TempleConfig;
+	const rite = getRite(context);
 	const controls = (): ControlsSystem => systemManager.getSystem(ControlsSystem);
-	const buffers: Map<string, AudioBuffer> = new Map();
+	const burning: Map<Deity, number> = new Map();
 	let smoke: Smoke = null;
 	let incense: Map<Deity, Smoke> = null;
-	const burning: Map<Deity, number> = new Map();
-	let blocks: any[] = null;
-	let tube: any = null;
-	let poems: string[][] = null;
-	let at: {deity: Deity; x: number; z: number} = null;
-	let act: Act = null;
-	let actTime = 0;
+	let place: RitePlace = null;
 	let time = 0;
-	let pitch = LookAtStatue;
-	let wasThirdPerson = false;
 	let inHall = false;
 	let asked = false;
+	let isReady = false;
 
 	const load = async (): Promise<void> => {
 		const names = Object.keys(worship.deities) as Deity[];
@@ -69,210 +49,25 @@ export default function createWorship(
 			made.setStrength(0);
 		}
 
-		const block = await getModel('jiaoBlock');
-
-		blocks = [block.clone(), block.clone()];
-		tube = (await getModel('lotTube')).clone();
-
-		for (const object of [...blocks, tube]) {
-			object.scale.setScalar(object === tube ? 1 : BlockScale);
-			object.visible = false;
-			group.add(object);
-		}
-
-		const response = await fetch('./reserved/temple/fortunes.json');
-
-		poems = (await response.json()).poems;
+		await rite.prepare();
+		isReady = true;
 	};
 
-	/** Sounds of the library; silent until the first tap, and nothing waits for them */
-	const ring = (name: keyof typeof worship.sounds, after: number = 0): void => {
-		const graph = controls().soundGraph;
-		const {path, volume, rate} = worship.sounds[name];
-
-		if (!graph) {
-			return;
-		}
-
-		const play = (buffer: AudioBuffer): void => {
-			const source = graph.context.createBufferSource();
-			const gain = graph.context.createGain();
-
-			source.buffer = buffer;
-			source.playbackRate.value = rate;
-			gain.gain.value = volume;
-			source.connect(gain).connect(graph.out);
-			source.start(graph.context.currentTime + after);
-		};
-
-		if (buffers.has(path)) {
-			play(buffers.get(path));
-			return;
-		}
-
-		ModelLibrary.loadRemote(path)
-			.then(bytes => graph.context.decodeAudioData(bytes.slice(0)))
-			.then(buffer => {
-				buffers.set(path, buffer);
-				play(buffer);
-			})
-			.catch(e => console.error(`No sound ${path}`, e));
-	};
-
-	const stopAct = (): void => {
-		act = null;
-		actTime = 0;
-		controls().setCrouchToggled(false);
-		tube.visible = false;
-		panel.setBusy(false);
-	};
-
-	const leave = (): void => {
-		if (!at) {
-			return;
-		}
-
-		stopAct();
-		blocks.forEach(block => block.visible = false);
-		panel.close();
-		controls().setHeld(false);
-		systemManager.getSystem(HandsSystem).isAway = false;
-
-		if (wasThirdPerson && !controls().isThirdPerson) {
-			controls().toggleThirdPerson();
-		}
-
-		at = null;
-	};
-
-	const toss = (): Act => {
-		const {result, flatUp} = throwJiao(Math.random);
-		const thickness = files.jiaoBlock.size[1] * BlockScale;
-		const cushion = files.cushion.size[1];
-		const lands = blocks.map((block, i) => ({
-			x: at.x + (i ? 0.22 : -0.22),
-			z: at.z + (Math.random() - 0.5) * 0.15,
-			// the flat side of the model is underneath
-			y: floor.y + cushion + (flatUp[i] ? thickness : 0),
-			flip: flatUp[i] ? Math.PI : 0,
-			turn: (Math.random() - 0.5) * 0.9 + (i ? -0.3 : 0.3)
-		}));
-		let said = false;
-
-		blocks.forEach(block => block.visible = true);
-		pitch = LookDown;
-		ring('jiao', TossSeconds);
-		ring('jiao', TossSeconds + 0.12);
-
-		return seconds => {
-			const share = Math.min(1, seconds / TossSeconds);
-
-			blocks.forEach((block, i) => {
-				const land = lands[i];
-				const from = {x: at.x + (i ? 0.1 : -0.1), y: floor.y + 1.2, z: at.z + StandBack - 0.45};
-
-				block.position.set(
-					from.x + (land.x - from.x) * share,
-					from.y + (land.y - from.y) * share * share + Math.sin(share * Math.PI) * 0.45,
-					from.z + (land.z - from.z) * share
-				);
-				block.rotation.set(land.flip + (1 - share) * Math.PI * (4 + i), land.turn, 0);
-			});
-
-			if (share === 1 && !said) {
-				said = true;
-				panel.say(JiaoWords[result]);
-			}
-
-			return seconds < TossSeconds + 0.3;
-		};
-	};
-
-	const shake = (): Act => {
-		const number = drawLot(Math.random, poems.length);
-
-		tube.visible = true;
-		pitch = 0.35;
-
-		for (let i = 0; i < 6; i++) {
-			ring('lot', 0.2 + i * 0.22);
-		}
-
-		return seconds => {
-			const swing = Math.sin(seconds * 26) * 0.22 * Math.sin(Math.min(1, seconds / ShakeSeconds) * Math.PI);
-
-			tube.position.set(at.x + swing * 0.3, floor.y + 1.05, at.z + StandBack - 0.9);
-			tube.rotation.z = swing;
-
-			if (seconds < ShakeSeconds) {
-				return true;
-			}
-
-			tube.visible = false;
-			panel.showPoem(number, poems[number - 1]);
-			return false;
-		};
-	};
-
-	const bow = (): Act => (seconds => {
-		const one = BowDown + BowUp;
-
-		if (seconds >= one * 3) {
-			controls().setCrouchToggled(false);
-			pitch = LookAtStatue;
-			panel.say('拜了三拜');
-			return false;
-		}
-
-		const isDown = seconds % one < BowDown;
-
-		controls().setCrouchToggled(isDown);
-		pitch = isDown ? Bow : LookAtStatue;
-		return true;
-	});
-
-	const choose = (choice: Choice): void => {
-		if (choice === 'leave') {
-			leave();
-			return;
-		}
-
-		stopAct();
-		panel.hidePoem();
-		panel.say('');
-		blocks.forEach(block => block.visible = false);
-		pitch = LookAtStatue;
-
-		if (choice === 'incense') {
-			burning.set(at.deity, worship.incenseSeconds);
-			ring('bell');
-			panel.say('香插好了');
-			return;
-		}
-
-		act = choice === 'kneel' ? bow() : choice === 'jiao' ? toss() : shake();
-		panel.setBusy(true);
-	};
-	const panel = new WorshipPanel(choose);
-
-	const enter = (near: typeof at): void => {
-		at = near;
-		wasThirdPerson = controls().isThirdPerson;
-
-		if (wasThirdPerson) {
-			controls().toggleThirdPerson();
-		}
-
-		controls().setHeld(true);
-		systemManager.getSystem(HandsSystem).isAway = true;
-		pitch = LookAtStatue;
+	const enter = ({deity, x, z}: {deity: Deity; x: number; z: number}): void => {
 		offerInteraction('temple', null, {x: 0, z: 0, yaw: 0});
-
-		if (document.pointerLockElement) {
-			document.exitPointerLock();
-		}
-
-		panel.open(worship.deities[near.deity]);
+		place = {
+			name: worship.deities[deity],
+			...fromTemple(x, z + StandBack), y: TemplePose.y + floor.y * IslandRise, yaw: 0, pitch: LookAtStatue,
+			ahead: StandBack, cushion: files.cushion.size[1], lot: 'guanyin',
+			choices: [['incense', '上香'], ['kneel', '跪拜'], ['jiao', '擲筊'], ['lot', '抽籤']],
+			run(): null {
+				burning.set(deity, worship.incenseSeconds);
+				rite.sound('bell');
+				rite.panel.say('香插好了');
+				return null;
+			}
+		};
+		rite.enter(place);
 	};
 
 	return {
@@ -291,7 +86,7 @@ export default function createWorship(
 				load().catch(e => console.error('Could not set up the worship', e));
 			}
 
-			if (!poems) {
+			if (!isReady) {
 				return;
 			}
 
@@ -308,47 +103,18 @@ export default function createWorship(
 			}
 
 			if (isAbout && !inHall) {
-				ring('bell');
+				rite.sound('bell');
 			}
 
 			inHall = isAbout;
 
-			const yawOf = system.walkYaw;
-			const me = {x: person.x, z: person.z, yaw: yawOf};
+			const near = isAbout && !engaged.by ? getNearDeity(x, z) : null;
 
-			if (!at) {
-				const near = isAbout ? getNearDeity(x, z) : null;
-
-				offerInteraction('temple', near && {
-					...fromTemple(near.x, near.z - 4),
-					label: `參拜${worship.deities[near.deity]}`,
-					run: () => enter(near)
-				}, me);
-				return;
-			}
-
-			// pushing the stick or a walking key is leaving, as is being somewhere else all at once
-			if (!isAbout || system.isPushing || Math.hypot(x - at.x, z - at.z - StandBack) > 4) {
-				leave();
-				return;
-			}
-
-			const share = 1 - Math.exp(-6 * deltaTime);
-			const stand = fromTemple(at.x, at.z + StandBack);
-
-			system.nudgeTo(person.x + (stand.x - person.x) * share, person.z + (stand.z - person.z) * share);
-			// straight ahead is to the north
-			system.turnView(getTurn(yawOf, 0) * share, (pitch - system.walkPitch) * share);
-
-			if (act) {
-				actTime += deltaTime;
-
-				if (!act(actTime)) {
-					act = null;
-					actTime = 0;
-					panel.setBusy(false);
-				}
-			}
+			offerInteraction('temple', near && {
+				...fromTemple(near.x, near.z - 4),
+				label: `參拜${worship.deities[near.deity]}`,
+				run: () => enter(near)
+			}, {x: person.x, z: person.z, yaw: system.walkYaw});
 		}
 	};
 }

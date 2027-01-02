@@ -7,15 +7,17 @@ import PeopleSystem from "./PeopleSystem";
 import RideSystem, {Owned} from "./RideSystem";
 import GenericInstancedObject from "../objects/GenericInstancedObject";
 import ModelManager, {ModelSourceBuffers} from "../objects/models/ModelManager";
-import loadRiders, {Riders} from "../world/street/riders";
+import loadRiders, {loadMotorcyclists, MotorcyclistCount, MotorcyclistModels, Riders} from "../world/street/riders";
+import getStance from "../world/street/stance";
 import ModelLibrary from "../world/ModelLibrary";
 import {isPhone} from "../three/engineChoice";
 import MathUtils from "~/lib/math/MathUtils";
 import getMapmoor from "~/lib/mapmoor";
 import {
-	createLane, createOwnCar, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
+	createLane, drive, getFootprint, isMountainRoad, isOnRoad, Lane, place, placeCar, Placed, RoadLine, ScooterKinds, Shown,
 	unpackRoads, Vehicle
 } from "../../lib/game/traffic";
+import {createKept, KeptRide} from "../../lib/game/ownRide";
 import LaneTraffic, {LaneTile} from "../../lib/game/laneTraffic";
 import {createParked, MostParked, MostParkedOnPhone, pickParked} from "../../lib/game/parking";
 import {isOverlapping, isSameWay} from "../../lib/game/footprint";
@@ -58,6 +60,21 @@ export interface CarView {
 	isInLot?: boolean;
 }
 
+/** A motorcycle as it stands on the road (#1335). `three/motorcycles.ts` draws it, and with it the ones somebody has been on */
+export interface MotorcycleView {
+	vehicle: Vehicle;
+	x: number;
+	y: number;
+	z: number;
+	heading: number;
+	/** The slope it stands on, radians: nose down, as three.js turns about x */
+	pitch: number;
+	/** Map units in a meter */
+	scale: number;
+	/** Nobody is on it: it leans on its stand */
+	isParked: boolean;
+}
+
 export default class StreetSystem extends System {
 	private objects: Map<string, GenericInstancedObject> = null;
 	private roads: RoadLine[] = [];
@@ -77,12 +94,18 @@ export default class StreetSystem extends System {
 	private isTuned: boolean = false;
 	/** The cars around the player in this frame. `three/cars.ts` draws them */
 	public cars: CarView[] = [];
+	/** And the motorcycles, without the ones of RideSystem */
+	public motorcycles: MotorcycleView[] = [];
+	/** Who rides those, once asked for. Null until they are made */
+	public motorcyclists: MotorcyclistModels = null;
+	private isMotorcyclistsAsked: boolean = false;
 	/** Somebody sits in them: until the outbreak */
 	public isTraffic: boolean = true;
 	/** Bags, barriers and the like in the survival story (#1148) */
 	private props: StreetProps = null;
 	/** The player's, at the door */
-	private ownCar: Vehicle = null;
+	private ownVehicle: Vehicle = null;
+	private ownOf: KeptRide = null;
 	/** The vehicles of the last frame: no other one is drawn into them */
 	private shown: Shown[] = [];
 	private shownUp: Shown[] = [];
@@ -151,16 +174,18 @@ export default class StreetSystem extends System {
 			this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 	}
 
-	private load(): void {
-		const scene = this.systemManager.getSystem(SceneSystem);
-		this.objects = new Map();
-		const add = (name: string, model: ModelSourceBuffers): GenericInstancedObject => {
-			const object = new GenericInstancedObject(model);
-			this.objects.set(name, object);
-			scene.addInstancedObject(`street_${name}`, object);
+	private addObject(name: string, model: ModelSourceBuffers): GenericInstancedObject {
+		const object = new GenericInstancedObject(model);
 
-			return object;
-		};
+		this.objects.set(name, object);
+		this.systemManager.getSystem(SceneSystem).addInstancedObject(`street_${name}`, object);
+
+		return object;
+	}
+
+	private load(): void {
+		this.objects = new Map();
+		const add = (name: string, model: ModelSourceBuffers): GenericInstancedObject => this.addObject(name, model);
 
 		const bag = add('bag', ModelManager.getEmptyModel('shoppingBag'));
 		ModelManager.loadExactColors('shoppingBag').then(model => bag.setModel(model)).catch(e => console.error(e));
@@ -182,6 +207,22 @@ export default class StreetSystem extends System {
 				this.ridersReady = true;
 			})
 			.catch(e => console.warn('No riders: the model library is not available', e));
+	}
+
+	/** Who rides the motorcycles is made when the first one is near. True once they are there */
+	public askMotorcyclists(): boolean {
+		if (!this.isMotorcyclistsAsked) {
+			this.isMotorcyclistsAsked = true;
+			loadMotorcyclists()
+				.then(models => {
+					models.near.forEach((model, i) => this.addObject(`riderMoto${i}`, model).picture = models.picture);
+					models.far.forEach((model, i) => this.addObject(`riderMotoFar${i}`, model).picture = models.picture);
+					this.motorcyclists = models;
+				})
+				.catch(e => console.warn('Nobody for the motorcycles: the model library is not available', e));
+		}
+
+		return this.motorcyclists !== null;
 	}
 
 	/** The roads of the loaded tiles that come near the point, and their traffic */
@@ -338,6 +379,7 @@ export default class StreetSystem extends System {
 		};
 
 		this.cars = [];
+		this.motorcycles = [];
 		this.isTraffic = !broken;
 
 		const [before, beforeUp] = [this.shown, this.shownUp];
@@ -348,14 +390,15 @@ export default class StreetSystem extends System {
 		this.shown = ride.owned.map(({vehicle, pose}) => ({vehicle, ...getFootprint(vehicle, pose)}));
 
 		if (people.parked) {
-			const {kind, color} = people.parked;
+			const {kind} = people.parked;
 
-			if (kind === 'car' && this.ownCar?.rider !== color) {
-				this.ownCar = createOwnCar(color);
+			if (kind !== 'scooter' && this.ownOf !== people.parked) {
+				this.ownOf = people.parked;
+				this.ownVehicle = createKept(people.parked);
 			}
 
 			if (kind === 'car') {
-				this.shown.push({vehicle: this.ownCar, ...getFootprint(this.ownCar, people.parked)});
+				this.shown.push({vehicle: this.ownVehicle, ...getFootprint(this.ownVehicle, people.parked)});
 			}
 		}
 
@@ -481,7 +524,16 @@ export default class StreetSystem extends System {
 				const isNear = Math.hypot(at.x - camera.position.x, ground - camera.position.y, at.z - camera.position.z) <
 					RiderNearDistance * scale;
 
-				if (broken) {
+				if (vehicle.type === 'moto') {
+					// it does not go by itself
+					if (broken || this.askMotorcyclists()) {
+						this.addMotorcycle(vehicle, at, scale, broken, lift);
+					}
+
+					if (!broken && this.motorcyclists) {
+						put(`${isNear ? 'riderMoto' : 'riderMotoFar'}${vehicle.rider % MotorcyclistCount}`, at.x, at.z, at.heading, lift);
+					}
+				} else if (broken) {
 					put(`${isNear ? 'parked' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading, lift);
 				} else if (this.ridersReady) {
 					put(`${isNear ? 'ridden' : 'far'}${vehicle.kind}`, at.x, at.z, at.heading, lift);
@@ -503,7 +555,7 @@ export default class StreetSystem extends System {
 				if (ride.driven !== owned || this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
 					this.addCar(vehicle, pose, scale, ride.driven !== owned, pose.pitch, pose.roll, pose);
 				}
-			} else {
+			} else if (vehicle.type === 'scooter') {
 				this.putOwnScooter(put, owned, ride.driven === owned);
 			}
 		}
@@ -513,7 +565,9 @@ export default class StreetSystem extends System {
 			const {kind, color, x: px, z: pz, heading} = people.parked;
 
 			if (kind === 'car') {
-				this.addCar(this.ownCar, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
+				this.addCar(this.ownVehicle, {x: px, z: pz, heading}, scale, true, 0, 0, people.parked);
+			} else if (kind === 'moto') {
+				this.addMotorcycle(this.ownVehicle, {x: px, z: pz, heading}, scale, true, this.getDeckLift(people.parked, px, pz));
 			} else {
 				put(`parked${color % ScooterKinds}`, px, pz, heading, this.getDeckLift(people.parked, px, pz));
 			}
@@ -562,6 +616,18 @@ export default class StreetSystem extends System {
 
 		if (isRidden && this.ridersReady && this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
 			put('rider0', pose.x, pose.z, pose.heading, lift);
+		}
+	}
+
+	private addMotorcycle(vehicle: Vehicle, {x, z, heading}: Placed, scale: number, isParked: boolean, lift: number): void {
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		// flat on a bridge: the ground far below says nothing
+		const stance = getStance(
+			(px, pz) => heights.getHeightGlobalInterpolated(...lift > 0 ? [x, z] as const : [px, pz] as const, true), {x, z, heading}, vehicle.length, scale
+		);
+
+		if (stance) {
+			this.motorcycles.push({vehicle, x, z, heading, scale, isParked, pitch: stance.pitch, y: stance.y + lift});
 		}
 	}
 

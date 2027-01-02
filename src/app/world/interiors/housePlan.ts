@@ -96,6 +96,18 @@ export interface Storey extends FloorShape {
 	hole: Point[] | null;
 	/** Above the ground floor: put in when somebody comes near (houseRooms.ts) */
 	furniture?: Furniture[];
+	/** Of a floor that is only worked out while somebody is near it (`House.planFloor`): its outline without any windows */
+	bare?: Side[];
+}
+
+/** Whether the rooms of this floor are there. What one stands on is there always: the outline, the heights and the hole of the stairs */
+export const isPlanned = ({rooms}: Pick<Storey, 'rooms'>): boolean => rooms.length > 0;
+
+/** Forgets the rooms of a floor that nobody is near to any more. `House.planFloor` gives the same ones again */
+export function forgetFloor(storey: Storey): void {
+	if (storey.bare) {
+		Object.assign(storey, {sides: storey.bare, rooms: [], partitions: [], flats: [], lift: undefined, furniture: undefined});
+	}
 }
 
 export interface House {
@@ -112,6 +124,8 @@ export interface House {
 	frame?: {x: number; z: number; turn: number; halfWidth: number; back: number; ground: number; upper: number};
 	/** The least and the greatest x, then z */
 	bounds: [number, number, number, number];
+	/** Only of a high block of flats (#1189): puts the rooms into the floor of this number, 1 or higher */
+	planFloor?: (level: number) => Generator<void>;
 }
 
 export interface HouseRequest {
@@ -301,12 +315,20 @@ const getBand = ({ax, az, bx, bz, inX, inZ, inset}: Side): Point[] => (
 export function isFree(shape: Point[], sides: Side[]): boolean {
 	const ring = getCorners(sides);
 	const middle: Point = [0, 1].map(k => shape.reduce((sum, p) => sum + p[k], 0) / shape.length) as Point;
+	const [low, high] = [Math.min, Math.max].map(pick => [0, 1].map(k => shape.reduce((best, p) => pick(best, p[k]), shape[0][k])));
+	/** Most walls are nowhere near, and need no closer look (#1189) */
+	const isFar = ({ax, az, bx, bz, inset}: Side): boolean => {
+		const reach = inset + 0.01;
+
+		return (ax < bx ? ax : bx) > high[0] + reach || (ax < bx ? bx : ax) < low[0] - reach ||
+			(az < bz ? az : bz) > high[1] + reach || (az < bz ? bz : az) < low[1] - reach;
+	};
 
 	return [...shape, middle].every(([x, z]) => (
 		// a corner may lie on the wall itself
 		isInRing(x + (middle[0] - x) * 1e-4, z + (middle[1] - z) * 1e-4, ring)
 	)) && sides.every(side => (
-		side.inset > 1e-3 ? !overlaps(shape, getBand(side)) : !cutsThrough(shape, side)
+		isFar(side) || (side.inset > 1e-3 ? !overlaps(shape, getBand(side)) : !cutsThrough(shape, side))
 	));
 }
 
@@ -467,6 +489,19 @@ export interface Passage {
 	nz: number;
 }
 
+interface HomeRequest {
+	/** So many besides the bathroom */
+	rooms: number;
+	/** What a bathroom may not take in */
+	reached: Point[];
+	entrance: Passage | null;
+	attempts?: number;
+	/** Will this do as the bathroom, its doorway included. Without it any will */
+	isBath?: (room: Side[]) => boolean;
+	/** A wall may end at a window, which is left out then: it is only on the outside */
+	isOverWindows?: boolean;
+}
+
 interface Division {
 	rooms: Side[][];
 	partitions: Partition[];
@@ -482,7 +517,7 @@ interface Division {
  */
 function *divideOnce(
 	{sides, floorHeight, ceilingHeight}: FloorShape, unit: number, random: () => number, keep: Point[][], solid: Point[][],
-	home: {rooms: number; reached: Point[]; entrance: Passage | null; attempts?: number} | null = null, meter: number = unit
+	home: HomeRequest | null = null, meter: number = unit
 ): Generator<void, Division> {
 	const half = PartitionThickness / 2 * unit;
 	const doorWidth = InnerDoorWidth * unit;
@@ -560,7 +595,9 @@ function *divideOnce(
 			const [dx, dz] = [(b.x - a.x) / width, (b.z - a.z) / width];
 			const at = (s: number, out: number): Point => [a.x + dx * s - dz * out, a.z + dz * s + dx * out];
 			const band = [at(0, -half), at(width, -half), at(width, half), at(0, half)];
-			const hitsGap = [a, b].some(({side, s}) => room[side].gaps.some(g => s > g.from - half * 3 && s < g.to + half * 3));
+			const isHit = (i: number, g: Gap): boolean => [a, b].some(({side, s}) => side === i && s > g.from - half * 3 && s < g.to + half * 3);
+			const isKept = ({kind}: Gap): boolean => !home?.isOverWindows || kind === 'door';
+			const hitsGap = room.some(({gaps}, i) => gaps.some(g => isKept(g) && isHit(i, g)));
 
 			// It has to meet the walls squarely enough for a corner
 			const isSquare = [a, b].every(({side}) => Math.abs(room[side].inX * dx + room[side].inZ * dz) > 0.7);
@@ -600,9 +637,19 @@ function *divideOnce(
 			const aside = home ? places.filter(s => !isInLine(passageAt(s))) : [];
 			const choice = aside.length ? aside : places;
 			// in a home a doorway is near a corner, which leaves the rest of the wall to stand things and walls against
-			const from = home ? choice[random() < 0.5 ? 0 : choice.length - 1] : choice[Math.floor(random() * choice.length)];
-			const gap: Gap = {from, to: from + doorWidth, bottom: floorHeight, top: lintel, kind: 'door'};
-			const parts = divide(room, cut, gap, half);
+			const usual = home ? choice[random() < 0.5 ? 0 : choice.length - 1] : choice[Math.floor(random() * choice.length)];
+			const shape = home?.isOverWindows ? room.map((side, i) => ({...side, gaps: side.gaps.filter(g => isKept(g) || !isHit(i, g))})) : room;
+			const divideAt = (s: number): [Side[], Side[]] => (
+				divide(shape, cut, {from: s, to: s + doorWidth, bottom: floorHeight, top: lintel, kind: 'door'}, half)
+			);
+			const from = !rules?.bath || !home.isBath ? usual :
+				Array.from(new Set([usual, ...[choice, places].flatMap(list => [list[0], list[list.length - 1]])])).find(s => home.isBath(divideAt(s).sort((p, q) => areaOf(p) - areaOf(q))[0]));
+
+			if (from === undefined) {
+				continue;
+			}
+
+			const parts = divideAt(from);
 			const clear = DoorClearance * unit;
 
 			partitions.push({ax: a.x, az: a.z, bx: b.x, bz: b.z, from, to: from + doorWidth, lintel});

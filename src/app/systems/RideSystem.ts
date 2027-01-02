@@ -13,14 +13,25 @@ import DriveSounds from "../controls/DriveSounds";
 import CarRadio from "../radio/CarRadio";
 import getVehicleSpec, {getVehicleEngineKind} from "../vehicles/specs";
 import {
-	createDriveState, DriveInput, DriveState, findVehicle, getDistanceToVehicle, getExitSpot, getFootprint, getVehiclePoint, Pose, VehicleSpec
+	createDriveState, DriveInput, DriveState, Fallen, findVehicle, getDistanceToVehicle, getExitSpot, getFootprint, getVehiclePoint, Pose, stepFallen, VehicleSpec
 } from "../vehicles/drive";
 import {CrashPace, getThrow, GrazeHit, HeavyHit, isThrown} from "../vehicles/driveFeel";
 import {Ride} from "../controls/FreeControlsNavigator";
 import type {TrainHandle} from "../world/train/TrainHandle";
 import MathUtils from "~/lib/math/MathUtils";
 import type {KeptCar} from "../../lib/game/story/trunk";
-import {createOwnCar, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
+import {createMoto, createOwnCar, createScooter, Lane, place, placeCar, ScooterKinds, Vehicle} from "../../lib/game/traffic";
+import {
+	askedKind, canCall, createKept, createSlideRule, findRoadside, getOffRoad, getRideKey, keepRide, nextKind, OwnRide, parseRide, pointTo, RideKind,
+	RideNames
+} from "../../lib/game/ownRide";
+import {addTrack, setOwnSpot} from "../../lib/game/whereabouts";
+import {HuntKey} from "../../lib/game/island";
+import FindRide from "../world/story/FindRide";
+import SceneSystem from "./SceneSystem";
+import Vec3 from "~/lib/math/Vec3";
+import {getGameStorage, isDebugMode} from "../debug";
+import {isHudHidden} from "../firstVersion";
 import {ScooterColors} from "~/lib/tile-processing/tile3d/taiwan/scooterColors";
 import {Tile3DInstanceType} from "~/lib/tile-processing/tile3d/features/Tile3DInstance";
 
@@ -49,9 +60,12 @@ const KnockSpeed = 2.5;
 const Takeable: Tile3DInstanceType[] = [...ScooterColors.map((_, i): Tile3DInstanceType => `scooter${i}`), ...LightThings];
 /** 估：sliding sideways faster than this the tyres leave marks, smoke and are heard, m/s */
 const MarkSlide = 1.1;
-/** A scooter that lost its rider: seconds until it lies flat, and how fast it stops sliding, m/s² */
-const TipSeconds = 0.45;
-const TipDrag = 6;
+/** 估：a called vehicle keeps this far from the others, metres */
+const CallGap = 0.8;
+/** 估：this near the own one another call is for another kind, metres */
+const Beside = 6;
+/** Where it is goes into the browser every so many seconds, and when the page is left */
+const KeepEvery = 5;
 const MaxEffects = 60;
 /** 估：how hard the grass beside the road shakes a motorcycle, a share of a crash, and from which speed, m/s (#1335) */
 const Rumble = 0.28;
@@ -73,7 +87,7 @@ export interface Owned {
 	pose: DriveState;
 	spec: VehicleSpec;
 	/** On its side after a crash: 0 upright to 1 flat, to which side, and how it still slides, m/s */
-	tip?: {share: number; side: 1 | -1; vx: number; vz: number};
+	tip?: Fallen & {side: 1 | -1; canLie: (x: number, z: number) => boolean};
 }
 
 interface Candidate {
@@ -90,6 +104,14 @@ export default class RideSystem extends System {
 	/** Drawn by StreetSystem, the one being driven included */
 	public readonly owned: Owned[] = [];
 	private current: Owned = null;
+	/** The last one the player was in, or called: what is pointed out and what comes when it is called (#1401) */
+	public mine: Owned = null;
+	private finder: FindRide = null;
+	private callWait: number = 0;
+	private keepWait: number = KeepEvery;
+	private isRestored: boolean = false;
+	/** One left in deep water is no use to anybody */
+	private isMineSunk: boolean = false;
 	private ride: Ride = null;
 	/** The scenery train (#1163), once it has come */
 	public train: TrainHandle = null;
@@ -104,7 +126,7 @@ export default class RideSystem extends System {
 	private hasStarted: boolean = false;
 	private roadWait: number = RoadWait;
 	/** ?debug asked for one, and how long the road may still take */
-	private asked: {type: 'car' | 'moto'; wait: number} = null;
+	private asked: {type: RideKind; wait: number} = null;
 	private readout: HTMLElement = null;
 	/** Taken by whoever draws them */
 	public readonly effects: DriveEffect[] = [];
@@ -112,6 +134,8 @@ export default class RideSystem extends System {
 	public readonly pace: CrashPace = new CrashPace();
 	private hitWait: number = 0;
 	private isMarking: boolean = false;
+	/** The one being driven is slowed down: its light says so */
+	public isBraking: boolean = false;
 	private readonly lastMark: {x: number; z: number} = {x: 0, z: 0};
 	private readonly sounds: DriveSounds = new DriveSounds(() => this.systemManager.getSystem(ControlsSystem).soundGraph);
 	private readonly radio: CarRadio = new CarRadio(() => {
@@ -121,11 +145,22 @@ export default class RideSystem extends System {
 	});
 
 	public postInit(): void {
+		window.addEventListener('pagehide', () => this.keepMine());
+		document.addEventListener('visibilitychange', () => {
+			if (document.visibilityState === 'hidden') {
+				this.keepMine();
+			}
+		});
 	}
 
 	/** The one being driven, or null */
 	public get driven(): Owned | null {
 		return this.current;
+	}
+
+	/** How fast the engine of the one being driven turns, 0 to 1 */
+	public get revs(): number {
+		return this.sounds.revs;
 	}
 
 	/** Map units in a metre, where the last vehicle was got into */
@@ -140,8 +175,8 @@ export default class RideSystem extends System {
 
 		if (this.owned.length > MaxOwned) {
 			const survival = this.systemManager.getSystem(PeopleSystem)?.survival;
-			// the oldest, unless there is something in it in the survival story (#1148)
-			const oldest = survival ? this.owned.findIndex(one => one !== this.current && one !== owned && !survival.mustKeep(one)) : 0;
+			// never the one the player looks for, nor one with something in it in the survival story (#1148)
+			const oldest = this.owned.findIndex(one => one !== this.mine && one !== this.current && one !== owned && !survival?.mustKeep(one));
 
 			this.owned.splice(Math.max(0, oldest), 1);
 		}
@@ -151,8 +186,7 @@ export default class RideSystem extends System {
 
 	/** A vehicle put there to be got into (#768) */
 	public leave(type: Vehicle['type'], pose: Pose, car: number = 1): Owned {
-		const vehicle: Vehicle = type === 'car' ? createOwnCar(car) :
-			{type, kind: 0, paint: 0, rider: 0, length: getVehicleSpec(type, 0).length, s: 0, forward: true, left: true, askew: 0};
+		const vehicle = type === 'car' ? createOwnCar(car) : type === 'moto' ? createMoto() : createScooter();
 
 		return this.keep(vehicle, pose, getVehicleSpec(vehicle.type, vehicle.kind));
 	}
@@ -224,10 +258,7 @@ export default class RideSystem extends System {
 			return;
 		}
 
-		const vehicle: Vehicle = parked.kind === 'car' ? createOwnCar(parked.color) : {
-			type: 'scooter', kind: parked.color % ScooterKinds, paint: 0, rider: 0, length: getVehicleSpec('scooter', 0).length,
-			s: 0, forward: true, left: true, askew: 0
-		};
+		const vehicle = createKept(parked);
 		const spec = getVehicleSpec(vehicle.type, vehicle.kind);
 
 		yield {
@@ -336,10 +367,7 @@ export default class RideSystem extends System {
 							this.taken.add(getThingKey(name, pose.x, pose.z));
 							tile.setInstanceScale(name, i, 0);
 
-							return this.keep({
-								type: 'scooter', kind: color, paint: 0, rider: 0, length: spec.length, s: 0, forward: true,
-								left: true, askew: 0
-							}, pose, spec);
+							return this.keep(createScooter(color), pose, spec);
 						}
 					};
 				}
@@ -371,13 +399,16 @@ export default class RideSystem extends System {
 
 		delete owned.tip;
 		this.isMarking = false;
-		this.current = owned;
+		this.current = this.mine = owned;
+		this.isMineSunk = false;
 		this.ride = {
 			state: owned.pose,
 			spec: owned.spec,
 			scale: getScale(owned.pose.x, owned.pose.z),
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
 			onDrive: (input, hit, seconds): void => {
+				this.isBraking = input.handbrake || input.throttle * owned.pose.speed < 0;
+
 				if (this.ride.isStalled) {
 					return;
 				}
@@ -459,7 +490,7 @@ export default class RideSystem extends System {
 			}
 
 			if (isThrown(spec, hit)) {
-				owned.tip = {share: 0, side: slide > 0 ? -1 : 1, vx, vz};
+				owned.tip = {share: 0, side: slide > 0 ? -1 : 1, vx, vz, canLie: this.createSlide(owned)};
 				this.sounds.slide(false);
 				this.systemManager.getSystem(ControlsSystem).throwOff(getThrow(pose, hit), hit);
 
@@ -555,18 +586,33 @@ export default class RideSystem extends System {
 				continue;
 			}
 
-			tip.share = Math.min(1, tip.share + seconds / TipSeconds);
-			const speed = Math.hypot(tip.vx, tip.vz);
-
-			if (speed > 0) {
-				const scale = getScale(pose.x, pose.z);
-				const left = Math.max(0, speed - TipDrag * seconds) / speed;
-				tip.vx *= left;
-				tip.vz *= left;
-				pose.x += tip.vx * scale * seconds;
-				pose.z += tip.vz * scale * seconds;
-			}
+			stepFallen(pose, tip, seconds, getScale(pose.x, pose.z), tip.canLie);
 		}
+	}
+
+	/** Where one that lost its rider may slide: not into rails, trunks and walls, not down the slope beside the road (#1401) */
+	private createSlide({pose, spec}: Owned): (x: number, z: number) => boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const street = this.systemManager.getSystem(StreetSystem);
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const scale = getScale(pose.x, pose.z);
+		const under = this.getHeight(pose, pose.x, pose.z);
+		const height = (x: number, z: number): number | null => {
+			const land = heights.getHeightGlobalInterpolated(x, z, true);
+
+			return land === null ? null : collision.getDeckHeight(x, z, under) ?? land;
+		};
+
+		return createSlideRule({
+			scale, height,
+			depth: (x, z) => getFootprint({x, z, heading: pose.heading}, spec, scale).reduce((sum, one) => {
+				const pushed = collision.push(one.x, one.z, height(one.x, one.z) ?? under, one.radius);
+
+				return sum + Math.hypot(pushed.x - one.x, pushed.z - one.z) + this.getObstacleDepth(one.x, one.z, one.radius);
+			}, 0),
+			isWater: (x, z) => collision.isDeep(x, z) && collision.getDeckHeight(x, z, under) === null,
+			offRoad: (x, z) => getOffRoad(street.nearLanes, x, z, scale)
+		}, pose.x, pose.z);
 	}
 
 	private getOut(): void {
@@ -596,7 +642,7 @@ export default class RideSystem extends System {
 	}
 
 	/** ?debug: into a car or onto a motorcycle on the nearest road, the way one looks, or where one stands */
-	public driveNow(type: 'car' | 'moto' = 'car'): void {
+	public driveNow(type: RideKind = 'car'): void {
 		if (!this.current) {
 			this.asked = {type, wait: RoadWait};
 		}
@@ -620,7 +666,196 @@ export default class RideSystem extends System {
 
 		const {type} = this.asked;
 		this.asked = null;
+		this.forgetMine();
 		this.getIn(this.leave(type, road ?? {x, z, heading: facing}, 0));
+	}
+
+	/** The one from before is not needed any more: there is another */
+	private forgetMine(): void {
+		if (this.mine && this.mine !== this.current) {
+			this.owned.splice(this.owned.indexOf(this.mine), 1);
+			this.mine = null;
+		}
+	}
+
+	/** Where the ways of playing without a save of their own have it: the survival game keeps it in its save */
+	private keepMine(): void {
+		const {mode} = Menu;
+
+		if (!this.isRestored || !this.mine || mode !== 'relax' && mode !== 'infect') {
+			return;
+		}
+
+		try {
+			getGameStorage().setItem(getRideKey(mode), JSON.stringify(keepRide(this.mine.vehicle, this.mine.pose)));
+		} catch (e) {
+			// storage is full or not allowed: it is gone with the page, as it was before
+		}
+	}
+
+	/** Once, as soon as one stands there: the vehicle of the last visit, unless it is too far off to walk to */
+	private restoreMine(x: number, z: number): void {
+		const {mode} = Menu;
+
+		if (this.isRestored) {
+			return;
+		}
+
+		this.isRestored = true;
+
+		if (mode === 'relax') {
+			const type = askedKind(location.search);
+			this.asked = type && {type, wait: RoadWait};
+		}
+
+		if (mode !== 'relax' && mode !== 'infect') {
+			return;
+		}
+
+		try {
+			const storage = getGameStorage();
+			// a hunt that begins anew has nothing left behind
+			const kept = mode === 'infect' && !storage.getItem(HuntKey) ? null : parseRide(storage.getItem(getRideKey(mode)));
+
+			if (kept && Math.hypot(kept.x - x, kept.z - z) < OwnRide.findTo * getScale(x, z)) {
+				const vehicle = createKept(kept);
+
+				this.mine = this.keep(vehicle, kept, getVehicleSpec(vehicle.type, vehicle.kind));
+			} else {
+				storage.removeItem(getRideKey(mode));
+			}
+		} catch (e) {
+			console.warn('The vehicle cannot be kept in this browser', e);
+		}
+	}
+
+	/** Room for a vehicle that comes: on loaded, dry ground, clear of walls and of everybody else's */
+	private isRoomFor(pose: Pose, spec: VehicleSpec, scale: number): boolean {
+		const {collision} = this.systemManager.getSystem(ControlsSystem);
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(pose.x, pose.z, true);
+
+		if (ground === null || !collision.isLoaded(pose.x, pose.z) || collision.isDeep(pose.x, pose.z)) {
+			return false;
+		}
+
+		const own = getFootprint(pose, spec, scale);
+
+		if (own.some(({x, z, radius}) => {
+			const pushed = collision.push(x, z, ground, radius);
+
+			return Math.hypot(pushed.x - x, pushed.z - z) > 0.01;
+		})) {
+			return false;
+		}
+
+		for (const other of this.getAround(pose.x, pose.z, scale)) {
+			if (other.pose !== this.mine?.pose && getFootprint(other.pose, other.spec, scale).some(({x, z, radius}) =>
+				own.some(one => Math.hypot(one.x - x, one.z - z) < one.radius + radius + CallGap * scale))) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/** Near enough that another call is for another kind */
+	private isBesideMine(x: number, z: number): boolean {
+		return this.mine !== null && !this.isMineSunk &&
+			Math.hypot(this.mine.pose.x - x, this.mine.pose.z - z) < Beside * getScale(x, z);
+	}
+
+	/** In the survival story one has the car one has, and what is in it (#1148) */
+	private get canCallOne(): boolean {
+		return canCall(Menu.mode, isDebugMode) && !this.systemManager.getSystem(PeopleSystem).survival;
+	}
+
+	/** It comes to the nearest road, upright, along it: the last one driven, or beside that one the next kind */
+	private call(): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+
+		if (this.callWait > 0 || this.current || this.asked || !this.canCallOne) {
+			return;
+		}
+
+		const {x, z} = controls.personPosition;
+		const scale = getScale(x, z);
+		const {mine} = this;
+		const isNew = !mine || this.isBesideMine(x, z);
+		const kind = mine ? isNew ? nextKind(mine.vehicle.type) : mine.vehicle.type : OwnRide.kinds[0];
+		const vehicle = isNew ? kind === 'car' ? createOwnCar(0) : kind === 'moto' ? createMoto() : createScooter() : mine.vehicle;
+		const spec = isNew ? getVehicleSpec(vehicle.type, vehicle.kind) : mine.spec;
+		const place = findRoadside(this.systemManager.getSystem(StreetSystem).nearLanes, x, z, scale, Math.PI / 2 - controls.walkYaw, spec.width,
+			pose => this.isRoomFor(pose, spec, scale));
+
+		if (!place) {
+			this.finder.say('附近沒有路，走近馬路再叫車');
+
+			return;
+		}
+
+		this.callWait = OwnRide.rest;
+		this.forgetMine();
+		// a new pose: what it stood on before, a bridge or the ground, is forgotten with the old one
+		this.mine = this.keep(vehicle, place, spec);
+		this.isMineSunk = false;
+		this.keepMine();
+		this.finder.say(`${RideNames[kind]}來了`);
+	}
+
+	/** The button for calling, and the way to the vehicle one is not in */
+	private updateMine(seconds: number): void {
+		const controls = this.systemManager.getSystem(ControlsSystem);
+		const people = this.systemManager.getSystem(PeopleSystem);
+		const isOnFoot = !Menu.open && !this.current && !this.aboard && controls.walkState === 'walking';
+		// nothing comes while a picture is taken (#1405)
+		const isFree = isOnFoot && !controls.thrown && !controls.isSwimming && !document.documentElement.classList.contains('photo-on');
+		const isCalling = this.canCallOne;
+		const {x, z} = controls.personPosition;
+		const scale = getScale(x, z);
+		const name = isFree && !this.asked ? this.isBesideMine(x, z) ? `換成${RideNames[nextKind(this.mine.vehicle.type)]}` : '叫車' : null;
+
+		this.callWait -= seconds;
+		this.keepWait -= seconds;
+
+		if (this.keepWait <= 0) {
+			this.keepWait = KeepEvery;
+			this.keepMine();
+		}
+
+		// B is somebody else's where no vehicle can be called, and buys medicine at a shop (?debug)
+		if (isCalling && !people.isAtShop) {
+			getActionDock().show('B', name, () => this.call());
+			getActionDock().rest('B', this.callWait > 0);
+		}
+
+		if (controls.walkState === 'walking' && !Menu.open) {
+			addTrack(x, z, scale);
+		}
+
+		const lost = this.mine && !this.isMineSunk ? {...this.mine.pose, kind: this.mine.vehicle.type} : this.mine ? null : people.left;
+		setOwnSpot(lost && {x: lost.x, z: lost.z}, this.current !== null || this.aboard !== null);
+
+		const pointer = isOnFoot && lost ? pointTo({x, z, yaw: controls.walkYaw}, lost, scale) : null;
+
+		this.finder ??= new FindRide();
+		this.finder.show(lost ? RideNames[lost.kind] : '', pointer,
+			// one that has just come is marked however near
+			isOnFoot && lost && (pointer || this.finder.isSaying) ? this.project(lost.x, lost.z, scale) : null,
+			isCalling && isHudHidden && name ? `B ${name}` : null, seconds);
+	}
+
+	/** Where the top of the vehicle is in the picture, pixels; null behind the eyes */
+	private project(x: number, z: number, scale: number): {x: number; y: number} | null {
+		const ground = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
+		const {camera, wrapper} = this.systemManager.getSystem(SceneSystem).objects;
+
+		if (ground === null) {
+			return null;
+		}
+
+		const at = Vec3.project(new Vec3(x + wrapper.position.x, ground + 1.5 * scale, z + wrapper.position.z), camera);
+
+		return at.z > 1 ? null : {x: (at.x * 0.5 + 0.5) * window.innerWidth, y: (0.5 - at.y * 0.5) * window.innerHeight};
 	}
 
 	private startDrive(seconds: number): void {
@@ -776,6 +1011,10 @@ export default class RideSystem extends System {
 			this.restoreWait = RestoreEvery;
 			this.takeAwayAgain();
 			this.liftOnDecks();
+
+			if (controls.collision && this.mine && this.mine !== this.current) {
+				this.isMineSunk = this.isInWater(this.mine);
+			}
 		}
 
 		this.updateReadout();
@@ -786,6 +1025,12 @@ export default class RideSystem extends System {
 		if (!controls.collision) {
 			return;
 		}
+
+		if (controls.walkState === 'walking' && !Menu.open) {
+			this.restoreMine(controls.personPosition.x, controls.personPosition.z);
+		}
+
+		this.updateMine(deltaTime || 0);
 
 		if (this.updateAboard()) {
 			return;
@@ -809,7 +1054,7 @@ export default class RideSystem extends System {
 			this.knockLightThings(deltaTime || 0);
 			const {x, z} = this.current.pose;
 			// there is nothing else to do from a seat
-			offerInteraction('ride', {label: '下車', x, z, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
+			offerInteraction('ride', {label: '下車', x, z, isAside: true, run: (): void => this.getOut()}, {x, z, yaw: controls.walkYaw});
 
 			return;
 		}

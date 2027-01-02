@@ -1,10 +1,13 @@
 import * as config from "~/resources/config.json";
 
-// Which sea there is (#1293): `sea` of src/resources/config.json has the numbers of a few, `state` names the one of the game.
+// Which sea there is (#1293): the one that really is there now (world/weather/seaReport.ts), and as long as nothing is known of that
+// one of src/resources/config.json: `sea` has the numbers of a few, `state` names the one of the game.
 // Winds and swell as a weather report has them: m/s, km, meters, seconds, and the degrees they come from
 
 export interface SeaSettings {
 	on: boolean;
+	/** Ask for the wind and the waves of today. Not for a game that earns money: docs/weather.md */
+	live: boolean;
 	state: string;
 	/** Meters: no sea is higher than this (its highest third), or nobody could go into it */
 	most: number;
@@ -13,13 +16,30 @@ export interface SeaSettings {
 
 export const SeaConfig = (config as unknown as {sea: SeaSettings}).sea;
 
-/** `?sea=calm` and `?sea=big` ask for another sea, `?sea=off` for a flat one, `?sea=big,light` for the waves a phone has. Null: flat */
-export function chooseSea(search: string, {on, state, states, most}: SeaSettings): {state: PartmoorSeaState; isLight: boolean} | null {
+interface SeaChoice {
+	state: PartmoorSeaState;
+	/** `state` only until there is a report of the real one */
+	isLive: boolean;
+	/** The waves a phone has */
+	isLight: boolean;
+}
+
+/**
+ * `?sea=calm` and `?sea=big` ask for another sea, which then stays, `?sea=off` for a flat one, `?sea=big,light` for the waves a phone has.
+ * Null: flat
+ * @param isDriven a script has the browser. What it measures and takes pictures of must be the same every day: it gets the real sea
+ * only with `?sea=live`
+ */
+export function chooseSea(search: string, {on, live, state, states, most}: SeaSettings, isDriven: boolean = false): SeaChoice | null {
 	const asked = new URLSearchParams(search).get('sea')?.split(',') ?? [];
 
 	if (!on || asked.includes('off')) {
 		return null;
 	}
 
-	return {state: {...states[asked.find(name => name in states) ?? state], most}, isLight: asked.includes('light')};
+	const named = asked.find(name => name in states);
+
+	return {
+		state: {...states[named ?? state], most}, isLive: live && !named && (!isDriven || asked.includes('live')), isLight: asked.includes('light')
+	};
 }

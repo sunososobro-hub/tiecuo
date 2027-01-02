@@ -22,6 +22,7 @@ pre{white-space:pre-wrap;background:#1d2529;border-radius:10px;padding:16px;font
 <li><strong>Streets GL</strong>（本專案 fork 的地圖引擎，含移到 mapmoor 的部分）— MIT License，Copyright (c) 2020-2023 StrandedKitty。完整條文見下方。</li>
 <li><strong>Cozywater</strong>（水面畫法，經 partmoor 移植）— MIT License，Copyright (c) 2026 Ohad Barzilay (Civax)。</li>
 <li><strong><a href="https://github.com/Noniv/abyssal-garden">Abyssal Garden</a></strong>（雲蓮島的水下世界，整包使用，載入方式有修改）— MIT License，Copyright (c) 2026 Maksymilian Dendura。全文：<a href="/garden/LICENSE.txt">LICENSE</a>。</li>
+<li><strong><a href="https://github.com/maxliebscher/GroundsJS">GroundsJS</a></strong>（碼頭水泥近看的板縫、崩邊和石子，泥土近看的土塊和裂縫，改寫後經 partmoor 使用，有修改）— Apache License 2.0，Copyright 2026 Max Liebscher。This product includes GroundsJS by Max Liebscher。全文：<a href="/licenses/groundsjs.txt">LICENSE</a>。</li>
 <li><strong>React、ReactDOM、Recoil、RBush、Dagre、Dagre-D3、Astronomy Bundle、React Icons、React Loading Skeleton、PolyBoolJS、Three.js、nipplejs</strong>（經 partmoor 內含）— MIT License。</li>
 <li><strong>@proc-geo/core</strong>（算屋頂的形狀）— MIT License，Copyright (c) 2026 Shipborn Software Solutions LTD；<strong>loglevel</strong> — MIT License，Copyright (c) 2013 Tim Perry。</li>
 <li><strong>PBF、D3 部分模組、Simplify-JS、SunCalc、PMTiles</strong> — BSD 授權（PMTiles 為 BSD-3-Clause）。</li>
@@ -32,6 +33,7 @@ pre{white-space:pre-wrap;background:#1d2529;border-radius:10px;padding:16px;font
 
 <h2>圖示</h2>
 <ul>
+<li>自拍的去背用 <strong>MediaPipe Selfie Segmentation</strong>（Google），Apache License 2.0；按了自拍才從官方套件下載，影像不離開你的裝置。按快門那一張用 <strong>MODNet</strong>（Zhanghan Ke 等），Apache License 2.0，以 <strong>ONNX Runtime Web</strong>（Microsoft，MIT License）執行，同樣在你的裝置上。</li>
 <li>介面圖示經 <strong>React Icons</strong> 使用：Ant Design、Ionicons、Feather 圖示為 MIT；Material、Grommet 圖示為 Apache License 2.0。</li>
 <li><strong>Font Awesome</strong> 圖示 — <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a>，出處：Font Awesome（fontawesome.com）。</li>
 <li><strong>IcoMoon</strong> 圖示 — <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a>，出處：IcoMoon（icomoon.io）。</li>
@@ -65,7 +67,15 @@ pre{white-space:pre-wrap;background:#1d2529;border-radius:10px;padding:16px;font
 <li>© <a href="https://data.gov.tw/dataset/7441">內政部國土測繪中心鄉鎮市區界線</a> — 政府資料開放授權條款第 1 版；經 <a href="https://github.com/dkaoster/taiwan-atlas">taiwan-atlas</a>（MIT，© Daniel Kao）轉檔。</li>
 <li>© <a href="https://data.gov.tw/dataset/178729">內政部 2026 年版 20 公尺 DTM</a> — 政府資料開放授權條款第 1 版。</li>
 <li>© <a href="https://worldcover2021.esa.int/">ESA WorldCover project</a> / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium — <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a>。圖上沒標樹林、分類是樹木覆蓋的地方用它補；挑出樹木、修過邊緣，並扣掉 OpenStreetMap 已標的地。</li>
+<li>© <a href="https://data.gov.tw/dataset/57873">農業部 第四次森林資源調查全島森林林型分布圖</a>（2025 年 2 月上架版）— 此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。政府資料開放授權條款：<a href="https://data.gov.tw/license">https://data.gov.tw/license</a>。用來決定樹林種哪一種樹；林型合併過、修過邊緣，樹種是照海拔推的。</li>
+<li>Contains modified <a href="https://www.copernicus.eu/">Copernicus Sentinel</a> data 2025–2026 — 港口水泥地的深淺照 Sentinel-2 衛星影像量（取中位數，只用每塊約 100 公尺的一個亮度）。</li>
+<li><a href="https://www.cwa.gov.tw/V8/E/C/Statistics/MonthlyMean/MOD/Taiwan_precp.html">中央氣象署</a> 測站年平均雨量（1991～2020；金門 2004～2013）— 政府網站資料開放宣告。多雨的地方，舊水泥牆畫得深一點。</li>
 <li>DTM 缺的地方用 <a href="https://registry.opendata.aws/terrain-tiles">Terrain Tiles</a> — 各來源授權不同，出處清單見 <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">這裡</a>。</li>
+</ul>
+
+<h2>天氣資料</h2>
+<ul>
+<li><a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>（海的風和浪）— <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant">CC BY 4.0</a>。數值取整、平滑過，浪高有上限，不能拿來判斷海上安全。用的是限<a href="https://open-meteo.com/en/terms">非商業用途</a>的免費服務。</li>
 </ul>
 
 <h2>MIT License（Streets GL）</h2>

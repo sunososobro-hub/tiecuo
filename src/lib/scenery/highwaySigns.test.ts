@@ -61,3 +61,11 @@ it('says what is on a plate', () => {
 	// two plates that look the same share one place
 	expect(getPlates(data, ahead).faces[1].key).toBe(faces[1].key);
 });
+
+it('is in the build: without the two files there are barriers only, and no error stops anything', () => {
+	const build = fs.readFileSync(path.join(__dirname, '../../../webpack.config.js'), 'utf8');
+
+	for (const file of ['highways.json', 'highwayGlyphs.json']) {
+		expect(build).toContain(`'build/${file}'`);
+	}
+});

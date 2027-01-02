@@ -315,12 +315,20 @@ const getBand = ({ax, az, bx, bz, inX, inZ, inset}: Side): Point[] => (
 export function isFree(shape: Point[], sides: Side[]): boolean {
 	const ring = getCorners(sides);
 	const middle: Point = [0, 1].map(k => shape.reduce((sum, p) => sum + p[k], 0) / shape.length) as Point;
+	const [low, high] = [Math.min, Math.max].map(pick => [0, 1].map(k => shape.reduce((best, p) => pick(best, p[k]), shape[0][k])));
+	/** Most walls are nowhere near, and need no closer look (#1189) */
+	const isFar = ({ax, az, bx, bz, inset}: Side): boolean => {
+		const reach = inset + 0.01;
+
+		return (ax < bx ? ax : bx) > high[0] + reach || (ax < bx ? bx : ax) < low[0] - reach ||
+			(az < bz ? az : bz) > high[1] + reach || (az < bz ? bz : az) < low[1] - reach;
+	};
 
 	return [...shape, middle].every(([x, z]) => (
 		// a corner may lie on the wall itself
 		isInRing(x + (middle[0] - x) * 1e-4, z + (middle[1] - z) * 1e-4, ring)
 	)) && sides.every(side => (
-		side.inset > 1e-3 ? !overlaps(shape, getBand(side)) : !cutsThrough(shape, side)
+		isFar(side) || (side.inset > 1e-3 ? !overlaps(shape, getBand(side)) : !cutsThrough(shape, side))
 	));
 }
 

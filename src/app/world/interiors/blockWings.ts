@@ -21,26 +21,36 @@ const AcrossDepth = 1.9 + Landing + StairWidth + 0.2;
 const MostAcross = 8.5;
 /** And the other kind is a corridor by itself up to this depth */
 const MostThrough = 18;
+/** Square meters of the hall: more is a waste, as beside a slanting wall */
+const MostHall = 48;
 /** What is left beside the hall is no narrower than this, or the hall takes it in, up to so much */
 const [LeastRest, MostTaken] = [3.1, 4.6];
 /** From the middle of the front door to a wall of the hall */
 const DoorSide = 1.05;
 /** A corridor, between the middles of its walls */
 const CorridorWidth = 1.7;
+/** What is left beside a corridor is this deep, or no larger than so many square meters */
+const [LeastBeside, MostScrap] = [3.2, 6];
 /** Of the walls that a doorway goes into */
 const LeastFront = InnerDoorWidth + 2 * (Half + JambWidth) + 0.05;
 /** A flat has room for a circle of this radius somewhere, and is no larger than this many squares around that circle */
 const [LeastRadius, MostSquares] = [1.4, 5.5];
 /** Nobody has farther from the hall to the far end of a flat */
 const MostDepth = 17;
+/** And no corridor goes into what is less deep than this */
+const LeastDeep = 9;
 /** Square meters: a flat where nothing smaller can be had */
 const MostFlat = 170;
 /** The shaft of a lift, both ways */
 const ShaftSize = 1.7;
 /** So many ways of cutting are tried for a part of a floor, for a whole floor, and so many halls that will do are compared */
-const [TriedCuts, TriedInAll, Compared] = [7, 160, 5];
-/** Steps between places that are tried */
+const [TriedCuts, TriedInAll, Compared] = [5, 60, 4];
+/** Between places that are tried along a front, and no more than so many of them */
 const Step = 0.6;
+const MostSteps = 14;
+
+/** A wall meets another one no more askew than this: the cosine of 60 degrees */
+const LeastSquare = 0.5;
 
 interface Hall {
 	/** The way in, and across it */
@@ -92,7 +102,7 @@ function chop(room: Side[], n: Point, c: number, [x, z]: Point, unit: number): C
 	const reach = 3 * Half * unit;
 
 	// it meets both walls squarely enough for a corner
-	if (b.t - a.t < unit || [a, b].some(({side}) => Math.abs(room[side].inX * t[0] + room[side].inZ * t[1]) < 0.7)) {
+	if (b.t - a.t < unit || [a, b].some(({side}) => Math.abs(room[side].inX * t[0] + room[side].inZ * t[1]) < LeastSquare)) {
 		return null;
 	}
 
@@ -139,36 +149,38 @@ function getReach(sides: Side[], [x, z]: Point, way: Point): number {
 	}, Infinity);
 }
 
-/** The radius of about the largest circle that fits in */
-function getRadius(sides: Side[], unit: number): number {
+/** Is there room for a circle this large? Asked for every part of a floor that is tried, so it stops at the first place */
+function hasRoom(sides: Side[], radius: number, unit: number): boolean {
 	const ring = getCorners(sides);
 	const [xs, zs] = [ring.map(p => p[0]), ring.map(p => p[1])];
-	const [left, top] = [Math.min(...xs), Math.min(...zs)];
-	const [width, height] = [Math.max(...xs) - left, Math.max(...zs) - top];
-	const [columns, rows] = [width, height].map(l => Math.min(24, Math.ceil(l / (0.5 * unit))));
-	let most = 0;
+	const [left, top] = [Math.min(...xs) + radius, Math.min(...zs) + radius];
+	const [width, height] = [Math.max(...xs) - radius - left, Math.max(...zs) - radius - top];
 
-	for (let i = 0; i < columns; i++) {
-		for (let k = 0; k < rows; k++) {
-			const [x, z] = [left + (i + 0.5) * width / columns, top + (k + 0.5) * height / rows];
-			let least = Infinity;
+	if (width < 0 || height < 0) {
+		return false;
+	}
 
-			for (const {ax, az, bx, bz} of sides) {
-				const [dx, dz] = [bx - ax, bz - az];
-				const share = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+	const lines = sides.map(({ax, az, bx, bz}) => ({ax, az, dx: bx - ax, dz: bz - az, square: (bx - ax) ** 2 + (bz - az) ** 2}));
+	const [columns, rows] = [width, height].map(l => Math.min(20, Math.ceil(l / (0.6 * unit))));
+	const isClear = (x: number, z: number): boolean => lines.every(({ax, az, dx, dz, square}) => {
+		const share = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / square));
 
-				least = Math.min(least, Math.hypot(x - ax - dx * share, z - az - dz * share));
+		return (x - ax - dx * share) ** 2 + (z - az - dz * share) ** 2 >= radius * radius;
+	});
 
-				if (least <= most) {
-					break;
-				}
+	for (let i = 0; i <= columns; i++) {
+		for (let k = 0; k <= rows; k++) {
+			// from the middle on
+			const [a, b] = [[i, columns], [k, rows]].map(([n, all]) => all ? 0.5 + (n % 2 ? 1 : -1) * Math.ceil(n / 2) / all : 0.5);
+			const [x, z] = [left + Math.min(1, Math.max(0, a)) * width, top + Math.min(1, Math.max(0, b)) * height];
+
+			if (isClear(x, z) && isInRing(x, z, ring)) {
+				return true;
 			}
-
-			most = least > most && isInRing(x, z, ring) ? least : most;
 		}
 	}
 
-	return most / unit;
+	return false;
 }
 
 /** A stretch of wall between a part of the floor and the hall */
@@ -235,27 +247,32 @@ class Cutter {
 	private *serve(part: Side[], hall: Side[]): Generator<void, Served | null> {
 		const {unit, meter} = this.scale;
 		const area = getArea(part, meter);
-		const radius = getRadius(part, unit);
 
 		yield;
 
-		if (area < LeastFlat || radius < 1 && area < 2 * LeastFlat) {
+		if (area < LeastFlat || area < 2 * LeastFlat && !hasRoom(part, unit, unit)) {
 			return {hall, flats: [], stores: [part]};
 		}
 
 		const fronts = getFronts(part, hall);
-		const depth = Math.max(0, ...getCorners(part).map(([x, z]) => Math.min(...fronts.map(({from, to}) => (
-			Math.hypot(x - (from[0] + to[0]) / 2, z - (from[1] + to[1]) / 2)
-		)))));
-		const isFlat = radius >= LeastRadius && area * meter ** 2 <= MostSquares * (2 * radius * unit) ** 2 &&
-			depth <= MostDepth * unit && canConnect(part, hall, unit, this.taken);
+		const depth = Math.max(0, ...getCorners(part).map(([x, z]) => Math.min(...fronts.map(({from, along, length}) => {
+			const s = Math.max(0, Math.min(length, dot(x - from[0], z - from[1], along)));
+
+			return Math.hypot(x - from[0] - along[0] * s, z - from[1] - along[1] * s);
+		}))));
+		const isFlat = area < MostFlat && depth <= MostDepth * unit && fronts.some(({length}) => length >= LeastFront * unit - 0.1) &&
+			hasRoom(part, Math.max(LeastRadius * unit, Math.sqrt(area / MostSquares) * meter / 2), unit) &&
+			canConnect(part, hall, unit, this.taken);
 		const flat: Served = {hall, flats: [part], stores: []};
 
 		if (isFlat && area < WantedFlat * 1.5) {
 			return flat;
 		}
 
-		const ways = [...this.findCuts(part, fronts, area), ...this.findCorridors(part, hall, fronts, area)].sort((a, b) => a.score - b.score);
+		const cuts = this.findCuts(part, fronts, area);
+		// where the hall goes all along it already, one more corridor would only make that wider
+		const corridors = cuts.length && depth < LeastDeep * unit ? [] : this.findCorridors(part, fronts, area, depth / unit);
+		const ways = [...cuts, ...corridors].sort((a, b) => a.score - b.score);
 
 		yield;
 
@@ -272,7 +289,7 @@ class Cutter {
 			}
 		}
 
-		return isFlat && area < MostFlat ? flat : null;
+		return isFlat ? flat : null;
 	}
 
 	/** One wall away from the hall, with a front on both sides of it */
@@ -283,7 +300,7 @@ class Cutter {
 
 		for (const front of fronts.filter(({length}) => length >= 2 * LeastFront * unit)) {
 			for (const away of this.getWays(part, front)) {
-				for (let s = LeastFront * unit; s <= front.length - LeastFront * unit; s += Step * unit) {
+				for (let s = LeastFront * unit; s <= front.length - LeastFront * unit; s += Math.max(Step * unit, front.length / MostSteps)) {
 					const cut = this.chopAt(part, front, away, s);
 
 					if (!cut) {
@@ -306,7 +323,7 @@ class Cutter {
 	}
 
 	/** Two walls away from the hall with a corridor between them, or one along an outer wall */
-	private findCorridors(part: Side[], hall: Side[], fronts: Front[], area: number): Way[] {
+	private findCorridors(part: Side[], fronts: Front[], area: number, depth: number): Way[] {
 		const {unit, meter} = this.scale;
 		const width = CorridorWidth * unit;
 		const ways: Way[] = [];
@@ -320,11 +337,10 @@ class Cutter {
 				const e = 0.15 * unit;
 				const mouth = [at(s + e, 0.01), at(s + width - e, 0.01), at(s + width - e, DoorClearance * unit), at(s + e, DoorClearance * unit)];
 
-				return !this.taken.some(o => overlaps(o, mouth)) && isFree(mouth.slice(0, 4).map(([x, z]): Point => (
-					[x - front.away[0] * 0.02, z - front.away[1] * 0.02]
-				)), hall.map(side => ({...side, inset: 0})));
+				return !this.taken.some(o => overlaps(o, mouth));
 			};
-			const places = Array.from({length: Math.floor((length - width) / (Step * unit)) + 1}, (_, i) => i * Step * unit);
+			const step = Math.max(Step * unit, length / MostSteps);
+			const places = Array.from({length: Math.floor((length - width) / step) + 1}, (_, i) => i * step);
 
 			if (length - width - places[places.length - 1] > 0.05 * unit) {
 				places.push(length - width);
@@ -348,14 +364,20 @@ class Cutter {
 						continue;
 					}
 
-					const parts = [...before ? [before.low] : [], ...after ? [after.high] : []];
+					const beside = [...before ? [{part: before.low, length: before.length}] : [], ...after ? [{part: after.high, length: after.length}] : []];
+
+					// what is left beside it is deep enough for a flat, or next to nothing
+					if (beside.some(({part: o, length: l}) => getArea(o, 1) < LeastBeside * unit * l && getArea(o, meter) > MostScrap)) {
+						continue;
+					}
+
+					const parts = beside.map(o => o.part);
 					const areas = parts.map(o => getArea(o, meter));
 					const scraps = areas.filter(a => a < LeastFlat).reduce((sum, a) => sum + a, 0);
-					// deep parts need it, and it is best in the middle of them
-					const depth = long / unit;
 
 					ways.push({
 						corridor, parts,
+						// deep parts need it, and it is best in the middle of them
 						score: 0.55 - Math.min(0.6, Math.max(0, depth - 11) * 0.12) + scraps / area * 3 +
 							(areas.length > 1 ? Math.abs(areas[0] - areas[1]) / area : 0.25) * 0.5 +
 							((before?.windows ?? 0) + (after?.windows ?? 0)) * 0.05
@@ -513,7 +535,7 @@ function findLifts(hall: Side[], {flight}: Hall, unit: number, taken: Point[][])
 
 			return !taken.some(t => overlaps(t, front));
 		});
-	}).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 4);
+	}).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 2);
 }
 
 /** Places for the hall and the steps behind the front door */
@@ -530,8 +552,8 @@ function *findHalls(ground: Side[], door: HouseRequest['door'], unit: number): G
 	)));
 	const place = (pu: number, pv: number): Point => [u[0] * pu + v[0] * pv, u[1] * pu + v[1] * pv];
 	const shapes = [
-		...HallWidths.flatMap(width => [{width, depth: HallDepth, isAcross: false, isThrough: true}, {width, depth: HallDepth, isAcross: false, isThrough: false}]),
-		{width: AcrossWidth, depth: AcrossDepth, isAcross: true, isThrough: true}, {width: AcrossWidth, depth: AcrossDepth, isAcross: true, isThrough: false}
+		...HallWidths.flatMap(width => [0, null, 0.8, 1.6].map(more => ({width, depth: HallDepth + (more ?? 0), isAcross: false, isThrough: more === null}))),
+		...[null, 0, 0.8].map(more => ({width: AcrossWidth, depth: AcrossDepth + (more ?? 0), isAcross: true, isThrough: more === null}))
 	];
 
 	for (const shape of shapes) {
@@ -581,8 +603,13 @@ function *findHalls(ground: Side[], door: HouseRequest['door'], unit: number): G
 			for (const side of [0, 1]) {
 				const way = side ? -1 : 1;
 				const flat = {width: StairWidth * unit, run: StairRun * unit, bottom: 0, top: 0};
-				const wall = isThrough ? atV + deep - outer : atV + depth - Half * unit;
-				const [x, z] = isAcross ? place(edges[side] + way * (insets[side] + (Landing + 0.1) * unit), wall - half) :
+				const foot = edges[side] + way * (insets[side] + (Landing + 0.1) * unit);
+				// a wall that is not quite square to the door is nearer at one end of the steps
+				const wall = !isAcross ? 0 : isThrough ?
+					Math.min(...[-Landing, 0, StairRun, StairRun + Landing].map(s => atV + unit + getReach(ground, place(foot + way * s * unit, atV + unit), v))) -
+						outer - 0.03 * unit :
+					atV + depth - Half * unit;
+				const [x, z] = isAcross ? place(foot, wall - half) :
 					place(edges[side] + way * (insets[side] + half), atV + FootAt * unit);
 				const flight: Flight = isAcross ?
 					{...flat, x, z, upX: u[0] * way, upZ: u[1] * way, openX: -v[0], openZ: -v[1]} :
@@ -593,6 +620,12 @@ function *findHalls(ground: Side[], door: HouseRequest['door'], unit: number): G
 		}
 	}
 }
+
+/** Square meters that nobody lives in, or that make flats larger than they should be */
+const getLoss = (layouts: Layout[], meter: number): number => layouts.reduce((sum, {hall, flats, stores}) => (
+	sum + getArea(hall, meter) + 2 * stores.reduce((all, o) => all + getArea(o, meter), 0) +
+	flats.reduce((all, o) => all + Math.max(0, getArea(o, meter) - 1.5 * WantedFlat), 0)
+), 0);
 
 /** Apart from the search, or it would hold on to all that was at hand there */
 const createCutter = (hall: Hall, scale: Scale): Found['cut'] => (sides, door) => cutFloor(sides, hall, scale, door);
@@ -606,8 +639,7 @@ export default function *findWings(
 	{floors, door}: HouseRequest, scale: Scale, storeys: number, least: number
 ): Generator<void, Found | null> {
 	const {unit, meter} = scale;
-	let best: {found: Found; score: number} = null;
-	let compared = 0;
+	const known: {hall: Hall; outlines: Side[][]; layouts: Layout[]; score: number}[] = [];
 
 	for (const place of findHalls(floors[0].sides, door, unit)) {
 		yield;
@@ -617,7 +649,7 @@ export default function *findWings(
 		));
 		const shell = cutHall(outlines[0], place, unit, door);
 
-		if (!shell) {
+		if (!shell || getArea(shell.hall, unit) > MostHall) {
 			continue;
 		}
 
@@ -627,8 +659,9 @@ export default function *findWings(
 			const hall = {...place, lift};
 			const layouts: Layout[] = [];
 
-			for (const [level, sides] of outlines.entries()) {
-				const layout = yield* cutFloor(sides, hall, scale, level ? null : door);
+			// two floors tell the better places from the others
+			for (const level of [0, 1]) {
+				const layout = yield* cutFloor(outlines[level], hall, scale, level ? null : door);
 
 				if (!layout) {
 					break;
@@ -637,30 +670,40 @@ export default function *findWings(
 				layouts.push(layout);
 			}
 
-			if (layouts.length < least) {
-				continue;
+			if (layouts.length === 2) {
+				known.push({hall, outlines, layouts, score: getLoss(layouts, meter) + (lifts.length && !lift ? 40 : 0)});
+				break;
 			}
-
-			compared++;
-
-			const areas = layouts.flatMap(({flats}) => flats.map(o => getArea(o, meter)));
-			const lost = layouts.reduce((sum, o) => sum + getArea(o.hall, meter) + 2 * o.stores.reduce((all, s) => all + getArea(s, meter), 0), 0);
-			const score = lost + areas.reduce((sum, a) => sum + Math.max(0, a - 1.5 * WantedFlat), 0) + (lifts.length && !lift ? 20 * layouts.length : 0) -
-				1e4 * layouts.length;
-
-			if (!best || score < best.score) {
-				best = {score, found: {
-					flight: hall.flight, lift, layouts, sides: outlines.slice(0, layouts.length), closed: 0, cut: createCutter(hall, scale)
-				}};
-			}
-
-			break;
 		}
 
-		if (compared >= Compared) {
+		if (known.length >= Compared) {
 			break;
 		}
 	}
 
-	return best?.found ?? null;
+	let best: Found | null = null;
+
+	for (const {hall, outlines, layouts} of known.sort((a, b) => a.score - b.score)) {
+		for (const sides of outlines.slice(2)) {
+			const layout = yield* cutFloor(sides, hall, scale, null);
+
+			if (!layout) {
+				break;
+			}
+
+			layouts.push(layout);
+		}
+
+		if (layouts.length >= least && layouts.length > (best?.layouts.length ?? 0)) {
+			best = {
+				flight: hall.flight, lift: hall.lift, layouts, sides: outlines.slice(0, layouts.length), closed: 0, cut: createCutter(hall, scale)
+			};
+		}
+
+		if (layouts.length === floors.length) {
+			break;
+		}
+	}
+
+	return best;
 }

@@ -2,8 +2,9 @@
 // and z to the east from its south-west corner; `scale` is how many of them a meter has there. Sizes are meters, if nothing else is said.
 //
 // `map` is a tile as a `VectorReader` gives it, but with its nodes moved to such places: x = size - y, y = x. In it `y` is what is z here.
-import type {BuildingPiece} from './buildings.js';
+import type {BuildingPiece, PartHouseSize} from './buildings.js';
 import type {ChoiceName} from './materials.js';
+import type {SettlementMap} from './settlement.js';
 import type {Earthworks, GetHeights, GroundPoint} from './earthworks.js';
 import type {OMBBResult, VectorFeatureCollection, VectorNode, VectorPolyline} from './vector.js';
 
@@ -140,6 +141,8 @@ export interface RoadSurface extends TilePart<GroundPiece | StandingPiece | Grou
 	 * paint there is then. `createStreet` calls it when it is asked for heights: ask all parts for heights before any for features. Meters
 	 */
 	clearEdges(isTaken: (outline: GroundPoint[]) => boolean): {points: GroundPoint[]; width: number | null}[];
+	/** No kerb where `isWanted` says no. `createStreet` calls it with a `settlement`, for the stretches that are no town. Meters */
+	keepKerbs(isWanted: (x: number, z: number) => boolean): void;
 }
 
 /** A house at a street: the middle of its front and the way that faces, in meters */
@@ -165,12 +168,96 @@ export interface StreetOptions {
 	houseWidth: number;
 	lots?: StreetLot[];
 	/** Nothing stands on it. With `clearEdges` its stop lines make room for the drains, and the red lines stop at its paint */
-	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> & Partial<Pick<RoadSurface, 'clearEdges'>> | null;
+	roadSurface?: Pick<RoadSurface, 'shape' | 'getKerbLines'> & Partial<Pick<RoadSurface, 'clearEdges' | 'keepKerbs'>> | null;
 	/** Water and harbours, for the scooters along them; in the units of the tile */
 	shore?: {water: Outlines; basins: Outlines; ports: Outlines} | null;
 	/** Of the units of the tile: nothing is stood there. `isFace` of the earthworks keeps poles, pots and scooters off the faces cut behind houses (#120) */
 	isFace?: ((x: number, z: number) => boolean) | null;
+	/**
+	 * What kind of place this is, from `getSettlement` (#162). Where it is no town there are no sidewalks, red lines and drain covers, and the poles are
+	 * 'plainPole' and 'plainPoleTransformer', which the game needs models for. Left out: everything is a town, as it always was
+	 */
+	settlement?: SettlementMap | null;
+	/** What is left out stays as in `getVillageDefaults` */
+	village?: Partial<VillageRules>;
 }
+
+/** How a road through a village looks. Meters */
+export interface VillageRules {
+	/** A change from town to village or back along a road that is over again after so many meters is none (60) */
+	steady: number;
+	/** Concrete along the edge of the road where a town would have its sidewalk (0.5). 0: bare earth */
+	shoulder: number;
+	/** Concrete before a house up to this far from the road (8) */
+	yardReach: number;
+	/** From pole to pole (34), and how much of that is more or less by chance (0.2) */
+	poleSpacing: number;
+	poleJitter: number;
+	/** How much higher or lower a pole may be, as a share (0.04). Its wires go along */
+	poleSize: number;
+	/** The share of the poles with a transformer (0.12) */
+	transformers: number;
+	/** The share of the lamps of a town that a village has (0.5) */
+	lamps: number;
+}
+export declare function getVillageDefaults(): VillageRules;
+
+/** Where a road through a village runs along a hill. Meters */
+export interface RoadWallRules {
+	/** It is a hill from so much rise per meter on (0.3), over so many meters from the edge of the road (10) */
+	slope: number;
+	over: number;
+	/** From the edge of the road to the wall (0.95) */
+	room: number;
+	/** How high a wall is (0.8 to 3): as high as the bank is where the ledge on top of it ends */
+	lowest: number;
+	highest: number;
+	/** How far back that ledge goes at most (6), and how much it rises for each meter (0.05) */
+	deepest: number;
+	rise: number;
+	thickness: number;
+	/** Shorter ones are not built (6) */
+	leastLength: number;
+	/** None before a house so near behind it (12), and none through a thing so near to its face (1) */
+	houseRoom: number;
+	thingRoom: number;
+	/** The share of the places along the top with a clump of grass (0.55) */
+	plants: number;
+}
+export declare function getRoadWallDefaults(): RoadWallRules;
+
+export interface RoadWalls {
+	/** Upright walls and the ledges on top of them. U and V of a side as in `SeaWalls.walls` */
+	walls: StandingPiece;
+	/** What is in the way: lines along the foot, six numbers each, as in `SeaWalls.faces` */
+	faces: Float32Array;
+	/** What one can stand on: triangles, x, height and z of each corner in map units; the heights are those of the map */
+	ledges: Float32Array;
+	/** 'shrubbery' along the top */
+	plants: Thing[];
+}
+
+/**
+ * Upright walls that hold the hill beside a road through a village, with a ledge of grass on top (#162); null where there are none. The land stays as it is:
+ * they stand before the bank. Not at junctions and ways, before houses, in water or through what the map or the game has there
+ */
+export declare function createRoadWalls(options: {
+	/** With only the roads that lie on the ground */
+	map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>;
+	settlement: SettlementMap;
+	scale: number;
+	/** In meters, of the ground as it is drawn: after all that changes it */
+	getHeights: GetHeights;
+	materialNumbers: GroundMaterialNumbers;
+	/** `concrete_wall` and `grass` when left out */
+	material?: GroundMaterial | FinerMaterial;
+	ledgeMaterial?: GroundMaterial;
+	rules?: Partial<RoadWallRules>;
+	/** What stands beside the roads already; map units */
+	things?: {x: number; z: number}[];
+	/** As `village.steady` of `createStreet` */
+	steady?: number;
+}): Promise<RoadWalls | null>;
 
 /** Where the carriageways are, for everything that stands on the ground. In meters */
 export interface RoadSpace {
@@ -361,9 +448,91 @@ export declare function createMapObjects(options: {
 	markMotorways?: boolean;
 }): MapObjects;
 /** Poles, towers and the wires between them, from the map */
-export declare function createPowerlines(options: {map: VectorFeatureCollection; scale: number}): TilePart<Thing>;
+export declare function createPowerlines(options: {
+	map: VectorFeatureCollection; scale: number;
+	/** As for `createStreet`: poles of the map stay where they are, and where it is no town they are plain ones */
+	settlement?: SettlementMap | null;
+	village?: Partial<VillageRules>;
+}): TilePart<Thing>;
 /** Boulders and giant taro along the waterways, clear of houses */
 export declare function createBanks(options: {map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>; scale: number}): TilePart<Thing>;
+/** How the stairs of the map are built (#174). Meters, slopes in meters up for each meter along */
+export interface StairRules {
+	/** Of one step; what there is to climb is shared out evenly, so each is a little more or less */
+	rise: number;
+	/** The same where the land is steeper than stairs */
+	steepRise: number;
+	/** What is walked on between the curbs, where the map gives no width */
+	width: number;
+	/** Of the curb on either side, and how far it stands out above the edges of the steps */
+	curb: number;
+	curbHeight: number;
+	/** From one edge to the next where the land is steep */
+	tread: number;
+	/** The same where the steps would be higher than `leastOver` above the land otherwise, and the least of all, where there is no room */
+	steepTread: number;
+	leastOver: number;
+	leastTread: number;
+	/** Where one step would be longer than this, a few of them come together with a landing behind */
+	longTread: number;
+	/** So many, `tread` apart */
+	group: number;
+	/** Land that climbs less than this for `flatLength` stays a path */
+	leastSlope: number;
+	flatLength: number;
+	/** It goes up and down again by less than this: no stairs of their own on the way back */
+	dip: number;
+	/** What climbs less than this in all stays a path */
+	leastClimb: number;
+	/** The steps are at least so far above the highest land under them */
+	lift: number;
+	/** Where the land beside the middle is higher than that by more than this, the stairs end at it: they are narrower, down to `leastWidth` */
+	bank: number;
+	/** Foot of the sides, below the land */
+	foot: number;
+	/** Kept between the stairs and a wall; where less than `leastWidth` is left there are none */
+	toHouse: number;
+	leastWidth: number;
+	/** Kept from the edge of a road without a sidewalk */
+	toRoad: number;
+	/** In a built-up place the steps are concrete: so near to a house */
+	townReach: number;
+}
+
+export interface Stairs {
+	/** To be drawn with the fences; null where there are none. Its `far` is empty: in the distance the path below is all there is */
+	steps: StandingPiece | null;
+	/** Where one stands on them, for `createStairFinder`. Nine numbers each: x, z of four corners and the height above the sea, all in map units */
+	stands: Float32Array;
+	/** Of the ways with `highway=steps` on this tile: how many have a step anywhere, and how many stay a path because the land is level there */
+	built: number;
+	left: number;
+}
+
+/**
+ * The stairs of the map step by step (#174, docs/geometry.md). The land is not changed: each tread lies over the highest land below it and the
+ * sides go down into the slope. Nobody has to call it: the paths of `createMapObjects` stay as they are, below the steps.
+ * `map`: `polylines` without those that are up on a bridge, `areas` with the houses that are drawn. `getHeights`: on the land as it is changed
+ */
+export declare function createStairs(options: {
+	map: Pick<VectorFeatureCollection, 'polylines' | 'areas'>;
+	scale: number;
+	ground: GroundSettings;
+	getHeights: GetHeights;
+	/**
+	 * Map units in a meter of height, for `stands`, where the game takes another one for the height of its land than `scale`: on a hill of 300 m
+	 * the scale of a tile four levels up is some centimeters off. Left out: `scale`
+	 */
+	heightScale?: number;
+	/** Where houses made of parts stand, and what one measures: with one, the other is needed */
+	lots?: StreetLot[];
+	houseSize?: PartHouseSize;
+	rules?: Partial<StairRules>;
+}): Promise<Stairs>;
+export declare function getStairDefaults(): StairRules;
+/** How high one stands on the stairs of a tile at a place in it, null beside them. Of two over each other the higher one */
+export declare function createStairFinder(stands: Float32Array): (x: number, z: number) => number | null;
+
 /** Corners, junctions, painted lines, dividers and kerbs of the roads of a town */
 export declare function createRoadSurface(options: {map: VectorFeatureCollection; scale: number; materialNumbers: GroundMaterialNumbers}): RoadSurface;
 /** What a town in Taiwan has along its roads: sidewalks, red lines, drains, poles, lights, trees, pots, weeds and parked scooters */

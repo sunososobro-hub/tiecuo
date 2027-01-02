@@ -88,12 +88,17 @@ export default interface Tile3DBuffers {
 	forestTypes?: Uint8Array | null;
 	/** See `trenches.ts` */
 	trenches: Float32Array | null;
+	trenchDepths?: Float32Array | null;
 	/** See mapmoor's `getWaterMap` */
 	water: Uint8Array | null;
 	/** See `lib/scenery/sea.ts` */
 	sea?: Uint8Array | null;
 	/** See `solidWalls.ts` */
 	seaWalls?: Float32Array | null;
+	/** On top of the walls beside roads (mapmoor#162), see `app/controls/ledges.ts` */
+	ledges?: Float32Array | null;
+	/** `stands` of mapmoor's `createStairs` */
+	stairs?: Float32Array | null;
 	/** See mapmoor's bridges.d.ts */
 	bridges: Float32Array | null;
 	/** See mapmoor's motorways.d.ts */

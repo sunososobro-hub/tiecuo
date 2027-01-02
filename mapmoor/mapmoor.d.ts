@@ -1,5 +1,6 @@
 export * from './materials';
 export * from './neighbours';
+export * from './settlement';
 export * from './placement';
 export * from './snow';
 export * from './forestTypes';

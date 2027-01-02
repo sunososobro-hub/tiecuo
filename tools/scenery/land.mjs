@@ -86,6 +86,13 @@ function getRiver(x, z) {
 	return found;
 }
 
+const pads = areas.flatMap(area => area.pads ?? []);
+/** A house on a slope has its ground made flat */
+const level = (land, x, z) => pads.reduce((land, {at, turn, half, y, ease}) => {
+	const [dx, dz] = [x - at[0], z - at[1]], [u, v] = [dx * Math.cos(turn) - dz * Math.sin(turn), dx * Math.sin(turn) + dz * Math.cos(turn)];
+	return land + (y - land) * (1 - smooth(Math.hypot(Math.max(0, Math.abs(u) - half[0]), Math.max(0, Math.abs(v) - half[1])) / ease));
+}, land);
+
 /** Where a road crosses a river on a bridge the land goes on, under the deck: the cars of the map drive on the ground. Null elsewhere */
 const getDam = (x, z) => waters.flatMap(({dams = []}) => dams).reduce((found, {x0, x1, z0, z1, y0, y1}) => (
 	x < x0 || x > x1 || z < z0 || z > z1 ? found : y0 + (y1 - y0) * (z - z0) / (z1 - z0)), null);
@@ -105,7 +112,7 @@ for (let j = 0, at = 0; j < Hill.rows; j++) for (let i = 0; i < Hill.columns; i+
 const land = new Float64Array(Out.columns * Out.rows);
 for (let j = 0, at = 0; j < Out.rows; j++) for (let i = 0; i < Out.columns; i++, at++) {
 	const [x, z] = [Out.x0 + i, Out.z0 + j], now = getAround(x, z);
-	land[at] = dig(now + (getGiven(x, z) - now) * getShare(x, z), x, z, getIsland(x, z) > 0.05 || x < 60);
+	land[at] = dig(level(now + (getGiven(x, z) - now) * getShare(x, z), x, z), x, z, getIsland(x, z) > 0.05 || x < 60);
 }
 const out = Int16Array.from(land, height => Math.round(height * 100));
 

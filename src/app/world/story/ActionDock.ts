@@ -158,6 +158,13 @@ export class ActionDock {
 		}
 	}
 
+	/** What is written on a button, null while it is away */
+	public getLabel(key: string): string | null {
+		const action = this.actions.get(key);
+
+		return action?.isShown ? action.label.data : null;
+	}
+
 	/** The keys of the buttons that are there now */
 	public get shown(): string[] {
 		return [...this.actions].filter(([, action]) => action.isShown).map(([key]) => key);

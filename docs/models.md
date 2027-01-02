@@ -98,6 +98,9 @@
 | `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
 | `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |
 | `dolphin` | 海豚 | `styles/taiwan/lowpoly/animals/dolphin.glb` |
+| `puppetHero` | 布袋戲偶：少俠（廟埕戲台，#1194） | `styles/taiwan/lowpoly/festival/puppet_hero_far.glb` |
+| `puppetRival` | 布袋戲偶：紅袍對手 | `styles/taiwan/lowpoly/festival/puppet_rival_far.glb` |
+| `puppetElder` | 布袋戲偶：丑角 | `styles/taiwan/lowpoly/festival/puppet_elder_far.glb` |
 | `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
 | `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
 | `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |

@@ -35,7 +35,17 @@ export interface Deed {
 	hours?: number[];
 	/** Instead of it at other hours */
 	shut?: string[];
+	/** What is eaten: one of `things`, for so many seconds; `seats`: one sits down to it at the nearest free one */
+	thing?: string;
+	seconds?: number;
+	seats?: EatingSeat[];
+	/** A booth of the night market, and what is won there, the best first: for so many points at least */
+	booth?: 'balloon' | 'pachinko';
+	prizes?: [least: number, name: string][];
 }
+
+/** x, height of the ground, z, where to, and where the bowl stands: x, y, z */
+export type EatingSeat = [x: number, y: number, z: number, turn: number, bowlX: number, bowlY: number, bowlZ: number];
 
 /** Somewhere to stand and do something */
 export interface Spot {
@@ -53,6 +63,8 @@ export interface Spot {
 	stand?: number[];
 	/** Of moon blocks: how far ahead they land, meters */
 	ahead?: number;
+	/** And how high over the floor, where there is no cushion. Meters */
+	rest?: number;
 	/** Which lots are drawn here: a name in lots.json */
 	lot?: string;
 	deeds: Deed[];

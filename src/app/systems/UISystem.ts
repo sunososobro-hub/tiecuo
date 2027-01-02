@@ -1,7 +1,7 @@
 import Config from "~/app/Config";
 import {isDebugAddress, skyStart} from "~/lib/game/debug";
 import {isIslandShown} from "~/lib/scenery/island";
-import {ScenerySky} from "~/lib/scenery/start";
+import {getSceneryTime, ScenerySky} from "~/lib/scenery/start";
 import System from "../System";
 import MathUtils from "~/lib/math/MathUtils";
 import UI from "../ui/UI";
@@ -61,6 +61,12 @@ export default class UISystem extends System {
 				}
 			});
 		});
+
+		if (this.isScenery) {
+			this.systemManager.getSystem(SettingsSystem).settings.onChange('sceneryHour', ({statusValue}) => {
+				this.ui.setStateFieldValue('mapTime', getSceneryTime(statusValue));
+			}, true);
+		}
 
 		this.systemManager.onSystemReady(PickingSystem, system => {
 			this.ui.addStateFieldListener('activeFeature', value => {

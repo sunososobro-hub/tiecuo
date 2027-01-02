@@ -35,6 +35,17 @@ export interface TownWater {
 	still?: boolean;
 }
 
+/** A sign that is lit, a shutter, chairs that are put out: a small file of its own for the hours it is there */
+export interface Timed {
+	file: string;
+	/** As those of people: from and to, and maybe from and to again */
+	hours: number[];
+	solids?: number[][];
+	/** Nobody is shut in: whoever is in this room (x, z of its four corners) as it comes is taken out to x, z */
+	room?: number[];
+	out?: number[];
+}
+
 export interface Area {
 	/** What it takes up: x0, z0, x1, z1 */
 	box: number[];
@@ -75,6 +86,8 @@ export interface Area {
 	ways?: Way[];
 	/** They run through the mountain: the land over them is higher than they are */
 	under?: boolean;
+	/** What is there at some hours only: a file each, and what is in the way then, as `solids` */
+	timed?: Timed[];
 	/**
 	 * What is in the way, upright, each one from a height (second to last) to another (last): x0, z0, x1, z1; or for a round one
 	 * x, z, radius; or for a turned one its four corners
@@ -84,7 +97,7 @@ export interface Area {
 
 /** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
 export const AreaNames = [
-	'summit', 'street', 'river', 'harbor', 'altars',
+	'summit', 'street', 'river', 'harbor', 'altars', 'night',
 	// the trail up the mountain, and the two great figures in its cliffs
 	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs'
 ];
@@ -347,8 +360,19 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 		!!area.big?.some(slot => area.props[slot].some(([px, , pz]) => Math.hypot(x - px, z - pz) < HouseReach));
 }
 
+/** Whether a place is between four corners, x and z one after another */
+export function isWithin(corners: number[], x: number, z: number): boolean {
+	const sides = [0, 2, 4, 6].map(i => {
+		const [ax, az, bx, bz] = [0, 1, 2, 3].map(k => corners[(i + k) % 8]);
+
+		return (bx - ax) * (z - az) - (bz - az) * (x - ax);
+	});
+
+	return sides.every(side => side >= 0) || sides.every(side => side <= 0);
+}
+
 /** Upright walls around all solids of an area, as triangles in Mercator meters around `center` of the map */
-export function getWalls(area: Area, center: {x: number; z: number}): number[] {
+export function getWalls(area: Pick<Area, 'solids'>, center: {x: number; z: number}): number[] {
 	const positions: number[] = [];
 
 	for (const solid of area.solids) {

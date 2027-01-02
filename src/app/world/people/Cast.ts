@@ -4,13 +4,17 @@ import '../../../../partmoor/drive/ragdoll.js';
 import {Fine, PersonBody, PeopleBodies, HeroBody} from "./PeopleLoader";
 import {armBone, OnArm, seenOnArm, wearOnArm} from "./armWear";
 import sitOnScooter, {sitAsRider} from "./riderSeat";
-import {getRidingPose, closeHands} from "../street/riderPose";
+import {closeHands, getMotorcyclePose, getRidingPose} from "../street/riderPose";
 import {Hurt} from "~/lib/game/inspect";
 import {SickColor} from "~/lib/game/dead";
 import deadPose from "./deadPose";
 import holdGun, {GunInHands, GunPose} from "./holdGun";
 import scaredPose from "./scaredPose";
 import windedPose from "./windedPose";
+import folkPose, {folkMotion} from "../folk/folkPose";
+import wearRobe from "../folk/robe";
+import type {Opened} from "./neighbour";
+import {isIslandShown} from "~/lib/scenery/island";
 import {FitFace, fitFaceAway, scaredFaceOf} from "./scaredFace";
 import {measure} from "~/app/three/timing";
 
@@ -35,6 +39,15 @@ export interface ArmLook {
 export interface Saddle extends Place {
 	pitch: number;
 	lean: number;
+	/** On a motorcycle (#1335): how far the rider hangs into the bend, 1 to the right, -1 to the left */
+	over?: number;
+}
+
+/** Over the clothes of one of the island */
+export interface FolkDress {
+	/** The colors of a robe (`folk/robe.ts`) */
+	wear?: string[];
+	isBald: boolean;
 }
 
 /** Where somebody is right now. Map units; `turn` as atan2(dx, dz) */
@@ -55,6 +68,8 @@ interface Role extends PartmoorRole {
 	hits?: number;
 	/** Which pose of the game of the first of the dead it holds */
 	posed?: SurvivorPose;
+	/** What one of the island is at (#1194) */
+	doing?: string | null;
 	/** When one of the dead jerks again, ms */
 	jerk?: number;
 }
@@ -156,7 +171,9 @@ export default class Cast {
 		getHeight: (x: number, z: number) => number | null,
 		depth?: (x: number, z: number, radius: number, y: number) => number
 	) {
-		const motions = windedPose(scaredPose(deadPose(people.motions)));
+		const posed = windedPose(scaredPose(deadPose(people.motions)));
+		// nobody else sits or kneels, and every body keeps the tracks of all motions
+		const motions = isIslandShown() ? folkPose(posed) : posed;
 		this.motions = motions;
 		// asphalt; nobody lies on a roof, so the ground is the ground
 		this.dolls = Partmoor.createRagdolls({ground: (x, z) => getHeight(x, z), depth, friction: 0.85});
@@ -190,6 +207,18 @@ export default class Cast {
 	/** Everybody of this frame */
 	public get shown(): Role[] {
 		return this.actors.shown;
+	}
+
+	/** The player's own body is in the picture: its feet are seen */
+	public get showsPlayer(): boolean {
+		return this.player !== null && this.shown.includes(this.player);
+	}
+
+	/** Everybody of this frame who stands or walks by themselves: nobody on a saddle and nobody who tumbles */
+	public get onFeet(): PartmoorMan[] {
+		const others = new Set([...this.riders, ...this.run].map(({role}) => role));
+
+		return this.shown.filter(role => !others.has(role) && !(this.doll && role === this.player)).map(({man}) => man);
 	}
 
 	/** Starts a new frame: who is not asked for again is not there */
@@ -234,6 +263,94 @@ export default class Cast {
 		}
 
 		this.actors.hold(role, pose !== null, this.motions[motion] ? motion : null, {hold: true, fade: 0.25, ...part}, 0.3);
+	}
+
+	private readonly lighter: WeakMap<Costume, Costume> = new WeakMap();
+	/** Once somebody is near who wears it (#1194) */
+	public robe: Opened | null = null;
+
+	/** Sex and age of each look */
+	public get bodies(): {sex: string; age: number}[] {
+		return this.people.models;
+	}
+
+	public getBones(look: number): PartmoorPerson['bones'] {
+		return this.people.models[look].bones;
+	}
+
+	/**
+	 * One of the people of the island (#1194)
+	 * @param pose one of `FolkPoses`, over and over, or null. `isWalking`: only the arms do it
+	 * @param start where in its round it begins, 0 to 1. `shift`: seconds into it
+	 */
+	public putFolk(who: object, look: number, dress: FolkDress, place: Place, pose: string | null, isWalking: boolean, start: number, shift: number): PartmoorMan {
+		const role = this.put(who, 'living', this.people.models[look], 'plain', look, place);
+		const {man} = role;
+
+		if (dress.wear && this.robe && this.people.models[look].undress) {
+			this.wearRobe(role, look, dress);
+		} else {
+			role.costume = this.lighten(role.costume);
+		}
+
+		this.keepPose(role, pose, isWalking, start, shift);
+
+		return man;
+	}
+
+	/** One of `FolkPoses` over and over, or what the legs say */
+	private keepPose(role: Role, pose: string | null, isWalking: boolean, start: number, shift: number): void {
+		const {man} = role;
+		const motion = pose && this.motions[folkMotion(pose)];
+		const doing = motion ? `${pose} ${isWalking}` : null;
+		// what it plays and how far it is; the part has no round of its own
+		const playing = man as PartmoorMan & {once?: {t: number}};
+
+		if (role.doing !== doing) {
+			// whoever comes into sight is at it already
+			const fade = role.doing === undefined ? 0.01 : 0.6;
+
+			role.doing = doing;
+
+			if (motion) {
+				man.play(motion.name, {hold: true, fade, legs: !isWalking});
+				playing.once.t = (start * motion.seconds + shift) % motion.seconds;
+			} else {
+				man.stop(fade);
+			}
+		} else if (motion && playing.once) {
+			playing.once.t %= motion.seconds;
+		}
+	}
+
+	/** Without its finest body: where fifty stand around, the next one does for those close by, and the last for everybody else */
+	private lighten(costume: Costume): Costume {
+		if (!costume.farther || costume.farther.length < 2) {
+			return costume;
+		}
+
+		if (!this.lighter.has(costume)) {
+			this.lighter.set(costume, {...costume, mesh: costume.farther[0], farther: costume.farther.slice(1)});
+		}
+
+		return this.lighter.get(costume);
+	}
+
+	/** Instead of the clothes: what shows of the body, and the robe with the same bones */
+	private wearRobe(role: Role, look: number, {wear, isBald}: FolkDress): void {
+		const person = this.people.models[look];
+		const [body, robe] = [`robed ${isBald} ${look}`, `robe ${wear} ${look}`];
+
+		if (!this.costumes.has(body)) {
+			this.costumes.set(body, this.lighten(person.undress(isBald)));
+		}
+
+		if (!this.costumes.has(robe)) {
+			this.costumes.set(robe, wearRobe(this.robe, person.bones, wear));
+		}
+
+		role.costume = this.costumes.get(body);
+		role.worn = this.costumes.get(robe);
 	}
 
 	/** Laying the face on the skin takes long, too long for a frame: made for every look before the game starts (#970), by `fit` away from the frames (#1052) */
@@ -330,7 +447,7 @@ export default class Cast {
 	}
 
 	/** The player's own body */
-	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place): void {
+	public putPlayer(who: object, hero: HeroBody | null, look: number, place: Place, pose: string | null = null): void {
 		// the fall says where the body is, until it stands again
 		const at = this.doll ? {...place, x: this.doll.man.x, y: this.doll.man.y, z: this.doll.man.z, turn: this.doll.man.turn} : place;
 		const role = this.put(who, 'hero', hero ?? this.people.models[look], hero ? 'hero' : 'plain', look, at);
@@ -339,6 +456,11 @@ export default class Cast {
 		this.playerBones = (hero ?? this.people.models[look]).bones;
 
 		role.worn = hero?.outfit;
+
+		// sat down on the island (#1194), or up again from there
+		if (pose || role.doing) {
+			this.keepPose(role, pose, false, 0, 0);
+		}
 	}
 
 	/**
@@ -437,7 +559,8 @@ export default class Cast {
 			}
 
 			const person = this.people.models[look];
-			let pose = this.ridingPoses.get(look);
+			// a few dozen sums: no need to keep one for every lean
+			let pose = place.over === undefined ? this.ridingPoses.get(look) : getMotorcyclePose(person, place.over);
 
 			if (!pose) {
 				pose = getRidingPose(person);

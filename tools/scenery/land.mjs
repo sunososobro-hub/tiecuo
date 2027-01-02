@@ -18,7 +18,8 @@ const given = readNumbers(new URL('heights.bin', import.meta.url));
 const names = fs.readdirSync(town).filter(name => name.endsWith('.json') && name !== 'land.json');
 const areas = names.map(name => JSON.parse(fs.readFileSync(new URL(name, town), 'utf8')));
 const floors = areas.flatMap(area => area.floors);
-const ways = areas.flatMap(area => area.ways ?? []);
+// a way through the mountain has the land over it
+const ways = areas.flatMap(area => area.under ? [] : area.ways ?? []);
 const pavings = areas.filter(area => area.paved).map(({paved}) => ({...paved, base: paved.base ?? 0, heights: readNumbers(new URL(paved.file, town))}));
 const waters = areas.filter(area => area.water).map(area => area.water);
 

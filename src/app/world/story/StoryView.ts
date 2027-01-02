@@ -241,7 +241,7 @@ export default class StoryView {
 		this.canAim = isAlive && canAim;
 
 		this.aim.style.display = isAlive && isGun && isAiming ? 'block' : 'none';
-		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : isStoryMode && !isNear ? '　WASD 走　Shift 跑　E 互動　C 蹲　V 視角　1 手機　2 今天' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
+		const keys = window.matchMedia('(pointer: coarse)').matches ? '' : isStoryMode && !isNear ? '　WASD 走　Shift 跑　E 互動　C 蹲　V 視角　1 手機　2 今天　逗號 地圖' : `　WASD 走　Shift 跑　左鍵 ${canAim ? '射　右鍵 瞄準　R 換彈' : '打'}　K 推　E 互動　C 蹲　V 視角${hasChoice ? '　X 換' : ''}`;
 		// empty hands on a phone, on a day like any other: nothing to tell
 		this.ammo.style.display = isAlive && !(isStoryMode && !isNear && !isGun && !keys) ? 'block' : 'none';
 		StoryView.write(this.ammo, isAlive ? held + keys : '');

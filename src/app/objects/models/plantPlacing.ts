@@ -1,19 +1,43 @@
 import plants from "~/app/objects/models/plantList";
-import {getTreeTextureScaling, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
+import {ConiferPicture, getTreeTextureScaling, RoundStreetTreePicture, StreetTreePicture} from "~/lib/tile-processing/tile3d/utils";
 
 // Which plant of objects/models/plantList.ts stands for an instance of the map tiles, how large, and in how much detail
 
-export type PlantSource = 'tree' | 'shrubbery' | 'flowerPot' | 'giantTaro';
-export type PlantGroup = 'tree' | 'bush' | 'pot';
+export type FarmSource = keyof typeof plants.farm;
+export type PlantSource = 'tree' | 'shrubbery' | 'flowerPot' | 'giantTaro' | 'townShrub' | FarmSource;
+export type PlantGroup = 'tree' | 'bush' | 'pot' | FarmSource;
 
-export const PlantSources: readonly string[] = ['tree', 'shrubbery', 'flowerPot', 'giantTaro'];
+/** The plants of each are downloaded together, when the first one is there to be seen */
+export const PlantSets: readonly (readonly PlantSource[])[] = [
+	['tree', 'shrubbery', 'flowerPot', 'giantTaro'], ['townShrub'], ['betelPalm'], ['rice'], ['acacia'], ['banana']
+];
+export const PlantSources: readonly string[] = PlantSets.flat();
 
-/** How far each level of detail is drawn, in metres: near, middle, far (pots have no far one). Trees become flat pictures beyond the last */
+/** Metres across and high, for the box of a tile before the models are there. Each is as large as the simple model of before */
+export const FarmSizes: Record<FarmSource, [width: number, height: number]> = {
+	betelPalm: [4.4, 9.9],
+	rice: [3.1, 0.7],
+	acacia: [6.5, 7.4],
+	banana: [3.9, 3.3]
+};
+
+/**
+ * How far each level of detail is drawn, in metres: near, middle, far (pots have no far one). Trees become flat pictures beyond the last,
+ * betel palms and acacias much sooner (flatPlants.ts): the last of theirs is for when those pictures do not come
+ */
 export const PlantDistances: Record<PlantGroup, number[]> = {
 	tree: [30, 130, 500],
 	bush: [20, 60, 350],
-	pot: [18, 100]
+	pot: [18, 100],
+	// a grove has five hundred to the hectare, a paddy a patch every two metres
+	betelPalm: [25, 110, 1500],
+	rice: [10, 50, 180],
+	acacia: [25, 90, 900],
+	banana: [20, 60, 700]
 };
+
+/** Makes the far pictures as bright as the models they take the place of, which have dark feet and blades in each other's shade */
+export const FarTints: Partial<Record<PlantGroup, number>> = {rice: 0.68};
 
 /** Below this the shrubbery instances are the weeds between houses, above it the plants of a mapped shrubbery */
 const WeedScale = 0.5;
@@ -25,13 +49,26 @@ const PotScale = 0.9;
 /** Metres high: the taro which the sizes of the tiles are meant for */
 const TaroHeight = 1.64;
 
-const trees = [...plants.trees.flat(), ...plants.streetTrees];
+/** The trees that have a picture number of their own (`streetTrees.ts`) */
+const TreesOfPicture: Record<number, string[]> = {
+	[StreetTreePicture]: plants.streetTrees, [RoundStreetTreePicture]: plants.roundStreetTrees, [ConiferPicture]: plants.conifers
+};
+const trees = [...plants.trees.flat(), ...Object.values(TreesOfPicture).flat()];
 
-export const getPlantGroup = (kind: string): PlantGroup =>
-	kind.startsWith('pots/') ? 'pot' : (trees.includes(kind) ? 'tree' : 'bush');
+export const isFarmSource = (source: string): source is FarmSource => source in plants.farm;
 
-export const getPlantKinds = (): string[] =>
-	Array.from(new Set([...trees, ...plants.shrubs, ...plants.taros, ...plants.weeds, ...plants.pots]));
+/** The plants that may stand for a source */
+export function getPlantKinds(source: PlantSource): string[] {
+	const kinds = {tree: trees, shrubbery: [...plants.shrubs, ...plants.weeds], flowerPot: plants.pots, giantTaro: plants.taros, townShrub: plants.townShrubs, ...plants.farm};
+
+	return Array.from(new Set(kinds[source]));
+}
+
+export function getPlantGroup(kind: string): PlantGroup {
+	const farm = (Object.keys(plants.farm) as FarmSource[]).find(source => plants.farm[source].includes(kind));
+
+	return farm ?? (kind.startsWith('pots/') ? 'pot' : (trees.includes(kind) ? 'tree' : 'bush'));
+}
 
 function pick<T>(list: T[], x: number, z: number): T {
 	return list[Math.abs(Math.round(x * 7.3) * 31 + Math.round(z * 5.1) * 17) % list.length];
@@ -54,7 +91,7 @@ export function placePlant(
 
 	if (source === 'tree') {
 		const textureId = instance[5];
-		const kind = pick(textureId === StreetTreePicture ? plants.streetTrees : plants.trees[textureId] ?? plants.trees[0], rawX, rawZ);
+		const kind = pick(TreesOfPicture[textureId] ?? plants.trees[textureId] ?? plants.trees[0], rawX, rawZ);
 		const height = scale / (getTreeTextureScaling(textureId) ?? 1);
 
 		out(kind).push(x, y, z, height / size(kind).height, rotation);
@@ -70,6 +107,18 @@ export function placePlant(
 		const kind = pick(plants.taros, rawX, rawZ);
 
 		out(kind).push(x, y, z, scale * TaroHeight / size(kind).height, rotation);
+		return;
+	}
+
+	if (source === 'townShrub') {
+		const kind = pick(plants.townShrubs, rawX, rawZ);
+
+		out(kind).push(x, y, z, scale * ClusterWidth / size(kind).width, rotation);
+		return;
+	}
+
+	if (isFarmSource(source)) {
+		out(pick(plants.farm[source], rawX, rawZ)).push(x, y, z, scale, rotation);
 		return;
 	}
 

@@ -1,0 +1,375 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark">
+<title>__GAME_NAME__ 進度</title>
+<style>
+:root{--page:#f6f8fa;--panel:#fff;--text:#1f2328;--dim:#59636e;--line:#6e7781;
+--green:#1a7f37;--red:#cf222e;--blue:#0969da;--white:#fff;--ink:#24292f;--edge:#57606a}
+@media (prefers-color-scheme:dark){:root{--page:#0d1117;--panel:#161b22;--text:#e6edf3;--dim:#9aa4af;--line:#8b949e;--white:#e6eaef;--edge:#8b949e}}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--page);color:var(--text);font:15px/1.35 system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#boards{display:flex;flex-direction:column;gap:16px;max-width:1100px;margin:auto}
+.board{background:var(--panel);border:3px solid var(--edge);border-radius:12px;overflow:hidden}
+.head{display:flex;align-items:center;gap:8px;margin:-1px -1px 0;padding:10px 12px;background:var(--white);color:var(--ink);font-weight:600}
+.head a{flex:1;min-width:0;color:inherit;text-decoration:none;overflow-wrap:anywhere}.head a:hover{text-decoration:underline}
+.head .left{margin-left:auto;text-align:right;white-space:nowrap;font-size:17px}.head .left small{margin-left:10px;font-size:13px;font-weight:400}
+@media (max-width:600px){.head .left small{display:block;margin:0}}
+.note{margin:0;padding:8px 12px 0;color:var(--dim);font-size:13px}
+.lanes{position:relative;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,280px));gap:10px 32px;padding:12px}
+.lanes.steps{grid-template-columns:repeat(calc(var(--columns) - 1),24px) minmax(0,1fr);column-gap:0}
+.lanes svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.lanes path{fill:none;stroke:var(--line);stroke-width:2}.lanes marker path{fill:var(--line);stroke:none}
+.cell{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 10px;border:2px solid var(--edge);border-radius:8px;background:var(--white);color:var(--ink);text-decoration:none}
+.cell .text{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px}
+.cell b{font-weight:600;overflow-wrap:anywhere}.cell small{font-size:12px;word-break:keep-all}.cell small span{display:inline-block}
+.mark{flex:none;width:1.2em;text-align:center;font-weight:700}
+a.cell:hover{filter:brightness(.93)}a:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+.green{--fill:var(--green)}.red{--fill:var(--red)}.blue{--fill:var(--blue)}
+.cell:is(.green,.red,.blue),.board:is(.green,.red,.blue)>.head{background:var(--fill);color:#fff}
+.cell:is(.green,.red,.blue),.board:is(.green,.red,.blue){border-color:var(--fill)}
+.cell.waiting{border-style:dashed}
+</style>
+<main id="boards"></main>
+<script type="module">
+// How far the small issues of an umbrella issue are (#1390): /board.html?t=partmoor/227, several with commas between.
+// Only reads GitHub's public API, without a login: 60 requests an hour for one address. Nothing is stored.
+
+// pure: helpers (board.test.ts runs what is between these two marks)
+const Owner = 'sunososobro-hub', Default = 'partmoor/227';
+const Minute = 60e3, Hour = 60 * Minute;
+const StuckAfter = 25 * Minute; // claimed, and nobody wrote or changed anything for longer than this
+const ListEvery = 2 * Minute, WaitsEvery = 10 * Minute;
+const Hourly = 50; // of the 60: some are left for opening the page again
+const NameLength = 14;
+const FewestDone = 3; // with fewer done than this, the time one takes says little
+const Dropped = ['not_planned', 'duplicate'];
+const Marks = {green: '✓', red: '!', blue: '▶', waiting: '⋯', ready: '○'};
+const Says = {green: '做完', red: '卡住，要看', blue: '有人在做', waiting: '在等別張', ready: '還沒開始'};
+
+/** 'partmoor/227,mapmoor/8' → [{repo, number}]. Other owners and anything that is not a repository and a number are left out */
+function parseBoards(text) {
+	const found = new Map();
+	for (const part of (text || Default).split(',')) {
+		const match = part.trim().match(/^([A-Za-z0-9_][A-Za-z0-9._-]*)\/([1-9]\d{0,8})$/);
+		if (match) found.set(match[1].toLowerCase() + '/' + match[2], {repo: match[1], number: +match[2]});
+	}
+	return [...found.values()];
+}
+
+/** What the page needs of an issue as the API gives it. `readAt`: an issue is judged as it was when it was read, also once that is a while ago */
+function toIssue(raw, readAt) {
+	const path = String(raw.repository_url || '').split('/repos/')[1] || '';
+	const {blocked_by: waits = 0, total_blocked_by: waitsAll = 0} = raw.issue_dependencies_summary || {};
+	return {
+		key: path + '#' + raw.number, path, number: raw.number, title: String(raw.title), isOpen: raw.state !== 'closed',
+		labels: (raw.labels || []).map(label => (typeof label === 'string' ? label : label.name)),
+		quiet: Math.max(0, readAt - Date.parse(raw.updated_at)),
+		createdAt: timeOf(raw.created_at), updatedAt: timeOf(raw.updated_at), closedAt: timeOf(raw.closed_at), isDropped: Dropped.includes(raw.state_reason), url: safeUrl(raw.html_url), waits, waitsAll
+	};
+}
+const timeOf = text => Date.parse(text) || null;
+const safeUrl = url => (typeof url === 'string' && url.startsWith(`https://github.com/${Owner}/`) ? url : null);
+
+/** The first line that fits counts */
+function cellState({isOpen, labels, quiet, waits}) {
+	if (!isOpen) return 'green';
+	const isClaimed = labels.includes('claimed');
+	if (labels.includes('needs-owner') || (isClaimed && quiet > StuckAfter)) return 'red';
+	if (isClaimed) return 'blue';
+	return waits > 0 ? 'waiting' : 'ready';
+}
+
+/** Of the small issues of this umbrella alone, not of what they wait for elsewhere */
+function boardState(states) {
+	if (states.includes('red')) return 'red';
+	if (states.length && states.every(state => state === 'green')) return 'green';
+	return states.some(state => state === 'blue' || state === 'green') ? 'blue' : 'ready';
+}
+
+/** 「【improve】裝置分級改用 partmoor 的 device」 → 「裝置分級」 */
+function shortName(title) {
+	const plain = title.replace(/【[^】]*】/g, '').trim();
+	const head = plain.split(/[：:]/)[0].trim();
+	let name = [...head].length > 2 ? head : plain;
+	name = name.replace(/\s*[（(][^（()）]*[)）]\s*$/, '');
+	name = name.replace(/(.{2,}?)[，、\s]*(改用|換成|改成|搬進|搬到|接回|抽進|抽到)\s*(partmoor|meshmoor|mapmoor|tin)\b.*$/i, '$1').trim() || title;
+	const letters = [...name];
+	return letters.length > NameLength ? letters.slice(0, NameLength - 1).join('') + '…' : name;
+}
+
+/** 80 minutes → 「1 小時 20 分」 */
+function span(ms) {
+	const minutes = Math.max(0, Math.floor(ms / Minute)), hours = Math.floor(minutes / 60);
+	if (hours < 1) return `${minutes} 分`;
+	if (hours >= 48) return `${Math.floor(hours / 24)} 天`;
+	return `${hours} 小時` + (minutes % 60 ? ` ${minutes % 60} 分` : '');
+}
+
+/** From opened to closed: an issue is closed once it is on the live site. null while it is open, and for one that was dropped */
+const spentOn = ({isOpen, isDropped, createdAt, closedAt}) => (isOpen || isDropped || !createdAt || !closedAt ? null : closedAt - createdAt);
+
+/** The small line of a cell */
+function timeText(issue, now) {
+	const state = cellState(issue), {isDropped, createdAt, updatedAt} = issue;
+	if (state === 'green') {
+		const spent = spentOn(issue);
+		return isDropped ? '不做' : spent === null ? '做完' : `花 ${span(spent)}`;
+	}
+	if (state === 'red') return `已 ${span(now - createdAt)}，停 ${span(now - updatedAt)}`;
+	return `${state === 'blue' ? '已' : '開單'} ${span(now - createdAt)}`;
+}
+
+/** How long one takes: the median of those that are done, empty for too few */
+function usualText(issues) {
+	const all = issues.map(spentOn).filter(spent => spent !== null).sort((a, b) => a - b), middle = all.length >> 1;
+	return all.length < FewestDone ? '' : `一張約 ${span(all.length % 2 ? all[middle] : (all[middle - 1] + all[middle]) / 2)}`;
+}
+
+/** What the mouse shows: the whole title, opened and closed in Taipei time */
+function hoverText({title, isOpen, createdAt, closedAt}) {
+	const clock = at => new Date(at + 8 * Hour).toISOString().slice(0, 16).replace('T', ' ');
+	return [title, createdAt && `開單 ${clock(createdAt)}`, !isOpen && closedAt && `關單 ${clock(closedAt)}`].filter(Boolean).join('\n');
+}
+
+/**
+ * Where each cell goes: one right of, and never above, the last one it waits for. One that waits for nothing starts a row.
+ * @param issues the small issues, in the order of the umbrella
+ * @param waitsFor key → the issues it waits for; those of other umbrellas get a cell too. A key without an entry has no arrow
+ * @param isSteps for a narrow screen: every cell in a row of its own, further in for each one it comes after
+ */
+function layout(issues, waitsFor, isSteps = false) {
+	const all = new Map();
+	for (const issue of issues) for (const one of waitsFor[issue.key] || []) if (!issues.some(({key}) => key === one.key)) all.set(one.key, one);
+	for (const issue of issues) all.set(issue.key, issue);
+	const before = key => (waitsFor[key] || []).map(one => one.key).filter(one => one !== key);
+	const columns = new Map();
+	const columnOf = (key, path = []) => {
+		if (path.includes(key)) return 0; // two that wait for each other still get a cell
+		if (!columns.has(key)) columns.set(key, Math.max(-1, ...before(key).map(one => columnOf(one, [...path, key]))) + 1);
+		return columns.get(key);
+	};
+	for (const key of all.keys()) columnOf(key);
+	const reaches = (from, to, seen = new Set()) => before(to).some(one => one === from || (!seen.has(one) && reaches(from, one, seen.add(one))));
+	const arrows = [];
+	for (const to of all.keys()) for (const from of before(to)) {
+		// no arrow for what another arrow already says
+		if (columns.get(from) < columns.get(to) && !before(to).some(one => one !== from && reaches(from, one))) arrows.push({from, to});
+	}
+	const cells = new Map();
+	let rows = 0;
+	const place = (key, row) => {
+		cells.set(key, {issue: all.get(key), column: columns.get(key), row});
+		rows = Math.max(rows, row + 1);
+		let isFirst = !isSteps;
+		for (const arrow of arrows) {
+			// one that waits for several comes after the last of them
+			if (arrow.from !== key || cells.has(arrow.to) || arrows.some(({from, to}) => to === arrow.to && !cells.has(from))) continue;
+			place(arrow.to, isFirst ? row : rows);
+			isFirst = false;
+		}
+	};
+	const start = key => {
+		if (cells.has(key)) return;
+		for (const {from, to} of arrows) if (to === key) start(from);
+		if (!cells.has(key)) place(key, rows);
+	};
+	for (const {key} of issues) start(key);
+	for (const key of all.keys()) start(key);
+	return {cells: [...cells.values()], arrows, columns: Math.max(1, ...[...columns.values()].map(column => column + 1)), rows};
+}
+
+/**
+ * How long to wait between two readings, so that the requests of an hour are enough.
+ * @param boards umbrellas on the page, one request each
+ * @param waiting issues that wait for others, one request each
+ * @param limit what GitHub said last: requests left, and when they are given back
+ */
+function pace(boards, waiting, {left, reset}, now) {
+	const hourly = boards * Hour / ListEvery + waiting * Hour / WaitsEvery;
+	const isKnown = left !== null && reset > now;
+	if (isKnown && left === 0) return {list: ListEvery, waits: WaitsEvery, until: reset};
+	const steady = Math.max(1, hourly / Hourly), needed = isKnown ? hourly * (reset - now) / Hour / left : 0;
+	// slower for as long as few are left, but not past the time there are new ones
+	const wait = every => (needed > steady ? Math.max(every * steady, Math.min(every * needed, reset - now)) : every * steady);
+	return {list: wait(ListEvery), waits: wait(WaitsEvery), until: 0};
+}
+
+/** What an answer says about the limit. A short ban comes as retry-after, with requests left */
+function limitOf(status, header, now, old) {
+	const left = header('x-ratelimit-remaining'), reset = header('x-ratelimit-reset'), retry = header('retry-after');
+	if ((status === 403 || status === 429) && retry) return {left: 0, reset: now + retry * 1000};
+	if (left === null || reset === null) return old;
+	return {left: +left, reset: reset * 1000};
+}
+
+/** The line over a board: empty while the picture is fresh */
+function noteOf({readAt, error}, until, now) {
+	const wait = Math.max(1, Math.ceil((until - now) / Minute));
+	if (readAt) return error || until || now - readAt > 5 * Minute ? `${Math.max(1, Math.floor((now - readAt) / Minute))} 分鐘前的資料` : '';
+	if (error === 404) return '找不到這張單';
+	return until ? `GitHub 的次數用完了，${wait} 分鐘後再讀` : error ? '讀不到 GitHub，等一下再試' : '讀取中…';
+}
+// pure: end
+
+const Api = 'https://api.github.com/repos/';
+const root = document.getElementById('boards');
+const boards = parseBoards(new URLSearchParams(location.search).get('t'))
+	.map(board => ({...board, path: `${Owner}/${board.repo}`, title: '', issues: [], readAt: 0, triedAt: 0, error: 0}));
+const waits = new Map(); // key → {of: the counts it was read for, triedAt, failed, issues}
+let limit = {left: null, reset: 0}, timer = 0, isReading = false;
+
+async function read(path) {
+	const response = await fetch(Api + path, {headers: {accept: 'application/vnd.github+json'}});
+	limit = limitOf(response.status, name => response.headers.get(name), Date.now(), limit);
+	if (!response.ok) throw Object.assign(new Error(path), {status: response.status});
+	return response.json();
+}
+
+const waitingIssues = () => [...new Map(boards.flatMap(board => board.issues).filter(issue => issue.waitsAll > 0 && safeUrl(`https://github.com/${issue.path}`))
+	.map(issue => [issue.key, issue])).values()];
+const currentPace = () => pace(boards.length, waitingIssues().length, limit, Date.now());
+
+async function readBoard(board) {
+	board.triedAt = Date.now();
+	try {
+		const list = await read(`${board.path}/issues/${board.number}/sub_issues?per_page=100`);
+		board.readAt = Date.now();
+		board.issues = list.map(raw => toIssue(raw, board.readAt));
+		board.error = 0;
+	} catch (error) {
+		board.error = error.status || -1;
+	}
+	if (!board.title && !board.error) {
+		await read(`${board.path}/issues/${board.number}`).then(raw => { board.title = String(raw.title); }, () => {});
+	}
+}
+
+const countsOf = issue => `${issue.waits}/${issue.waitsAll}`;
+const waitsDue = (issue, every) => {
+	const known = waits.get(issue.key);
+	// read again at once when the list says that something changed
+	return !known || known.of !== countsOf(issue) ? 0 : known.triedAt + (known.failed ? every.list : every.waits);
+};
+async function readWaits(issue) {
+	const old = waits.get(issue.key), now = Date.now();
+	try {
+		const list = await read(`${issue.path}/issues/${issue.number}/dependencies/blocked_by?per_page=100`);
+		waits.set(issue.key, {of: countsOf(issue), triedAt: now, failed: false, issues: list.map(raw => toIssue(raw, now))});
+	} catch {
+		waits.set(issue.key, {of: countsOf(issue), triedAt: now, failed: true, issues: old ? old.issues : []});
+	}
+}
+
+async function update(isNow = false) {
+	clearTimeout(timer);
+	if (isReading || document.hidden) return;
+	isReading = true;
+	const due = at => at <= Date.now();
+	let every = currentPace();
+	if (!every.until) {
+		await Promise.all(boards.filter(board => isNow || due(board.triedAt + every.list)).map(readBoard));
+		draw();
+		every = currentPace();
+		if (!every.until) await Promise.all(waitingIssues().filter(issue => due(waitsDue(issue, every))).map(readWaits));
+		every = currentPace();
+	}
+	isReading = false;
+	draw();
+	const next = Math.min(...boards.map(board => board.triedAt + every.list), ...waitingIssues().map(issue => waitsDue(issue, every)));
+	if (!document.hidden) timer = setTimeout(update, Math.max(5e3, (every.until ? every.until + 2e3 : next) - Date.now()));
+}
+
+// titles are text from outside: only ever as textContent
+const make = (tag, className = '', text = '') => Object.assign(document.createElement(tag), {className, textContent: text});
+function makeLink(url, className) {
+	const link = make(url ? 'a' : 'div', className);
+	if (url) Object.assign(link, {href: url, target: '_blank', rel: 'noopener'});
+	return link;
+}
+
+function makeCell({issue, column, row, time}, isSteps) {
+	const state = cellState(issue), cell = makeLink(issue.url, `cell ${state}`);
+	cell.title = hoverText(issue);
+	cell.setAttribute('aria-label', `${Says[state]}：${issue.title}`);
+	cell.style.gridArea = `${row + 1} / ${column + 1} / auto / ${isSteps ? -1 : 'auto'}`;
+	const text = make('span', 'text');
+	const small = make('small');
+	// a narrow cell breaks the line after the 「，」 first, then between 「1 小時」 and 「20 分」, never inside them
+	small.append(...time.replace(/(\d) /g, '$1\u00a0').match(/[^，]+，?/g).map(part => make('span', '', part)));
+	text.append(make('b', '', shortName(issue.title)), small);
+	cell.append(make('span', 'mark', Marks[state]), text);
+	return cell;
+}
+
+const Svg = 'http://www.w3.org/2000/svg';
+function makeSvg(tag, attributes) {
+	const node = document.createElementNS(Svg, tag);
+	for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+	return node;
+}
+function drawArrows({svg, arrows, nodes, isSteps}) {
+	svg.replaceChildren(makeSvg('defs', {}));
+	const marker = makeSvg('marker', {id: 'tip', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 5, markerHeight: 5, orient: 'auto'});
+	marker.append(makeSvg('path', {d: 'M0 0L8 4L0 8z'}));
+	svg.firstChild.append(marker);
+	for (const {from, to} of arrows) {
+		const a = nodes.get(from), b = nodes.get(to);
+		const y = b.offsetTop + b.offsetHeight / 2, x = b.offsetLeft - 2, turn = isSteps ? a.offsetLeft + 12 : b.offsetLeft - 20;
+		const start = isSteps ? `M${turn} ${a.offsetTop + a.offsetHeight}` : `M${a.offsetLeft + a.offsetWidth} ${a.offsetTop + a.offsetHeight / 2}H${turn}`;
+		svg.append(makeSvg('path', {d: `${start}V${y}H${x}`, 'marker-end': 'url(#tip)'}));
+	}
+}
+
+let drawn = '', pictures = [];
+function draw() {
+	const now = Date.now(), {until} = currentPace(), width = root.clientWidth - 30;
+	const waitsFor = Object.fromEntries(waitingIssues().map(issue => [issue.key, waits.get(issue.key)?.issues || []]));
+	const fresh = new Map(boards.flatMap(board => board.issues).map(issue => [issue.key, issue]));
+	// the same issue on another board of this page was read more often
+	for (const key of Object.keys(waitsFor)) waitsFor[key] = waitsFor[key].map(issue => fresh.get(issue.key) || issue);
+	const plans = boards.map(board => {
+		const wide = layout(board.issues, waitsFor), isSteps = wide.columns > 2 && (width - 32 * (wide.columns - 1)) / wide.columns < 96;
+		const plan = isSteps ? layout(board.issues, waitsFor, true) : wide;
+		for (const cell of plan.cells) cell.time = timeText(cell.issue, now);
+		return {board, isSteps, plan, note: noteOf(board, until, now)};
+	});
+	// nothing to draw when no cell shows another minute and nothing was read
+	const picture = JSON.stringify(plans.map(({board, isSteps, plan, note}) => [board.title, isSteps, note, board.readAt, plan.arrows, plan.cells]));
+	if (picture === drawn) return;
+	drawn = picture;
+	const focused = document.activeElement?.href;
+	pictures = [];
+	root.replaceChildren(...plans.map(({board, isSteps, plan, note}) => {
+		const states = board.issues.map(cellState), state = boardState(states), box = make('section', `board ${state}`);
+		const head = make('div', 'head'), name = makeLink(`https://github.com/${board.path}/issues/${board.number}`);
+		name.textContent = board.title ? shortName(board.title) : `${board.repo} #${board.number}`;
+		name.title = board.title;
+		head.append(make('span', 'mark', Marks[state]), name);
+		if (board.issues.length) {
+			const left = make('span', 'left', `還差 ${states.filter(one => one !== 'green').length}（共 ${states.length}）`), usual = usualText(board.issues);
+			if (usual) left.append(make('small', '', usual));
+			head.append(left);
+		}
+		box.append(head);
+		if (note || !board.issues.length) box.append(make('p', 'note', note || '還沒有小單'));
+		const lanes = make('div', isSteps ? 'lanes steps' : 'lanes'), svg = makeSvg('svg', {'aria-hidden': 'true'});
+		lanes.style.setProperty('--columns', plan.columns);
+		const nodes = new Map(plan.cells.map(cell => [cell.issue.key, makeCell(cell, isSteps)]));
+		lanes.append(svg, ...nodes.values());
+		box.append(lanes);
+		pictures.push({svg, arrows: plan.arrows, nodes, isSteps});
+		return box;
+	}));
+	pictures.forEach(drawArrows);
+	if (focused) [...root.querySelectorAll('a')].find(link => link.href === focused)?.focus({preventScroll: true});
+}
+
+if (boards.length) {
+	document.addEventListener('visibilitychange', () => (document.hidden ? clearTimeout(timer) : update(true)));
+	addEventListener('online', () => update(true));
+	new ResizeObserver(() => { draw(); pictures.forEach(drawArrows); }).observe(root);
+	setInterval(() => document.hidden || draw(), 30e3);
+	draw();
+	update(true);
+} else {
+	root.append(make('p', 'note', '網址要像 ?t=partmoor/227'));
+}
+</script>

@@ -1,6 +1,7 @@
 // Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
 import {CarKinds, getAxleReach, pickCarKind, RoadRank} from './cars';
 import {Footprint, isInTheWay, ScooterWidth} from './footprint';
+import {giveWay, Plea} from './giveWay';
 import {Tuning} from './tuning';
 
 /** Cars keep off footways, service lanes and tracks */
@@ -66,11 +67,16 @@ export function isOnRoad(roads: RoadLine[], x: number, z: number): boolean {
 }
 
 export const ScooterKinds = 6;
+/** Fairings of the motorcycles, sRGB (#1335). The first is as the library has it */
+export const MotoPaints = [0x62686e, 0x1c448f, 0x191b1e, 0xd9dad8, 0x8a7f6c, 0x24502f];
+/** The stripes of all of them: farther off they are in the picture of the model and cannot be painted over */
+export const MotoAccent = 0xc14a19;
 /** 估：公尺每秒 */
 export const Speed = 8;
 /** 車頭前面這麼近有人或車就停，公尺 */
 export const StopGap = 3;
 const ScooterLength = 1.9;
+const MotoLength = 2.1;
 /** 估：和別條路線上的車至少留這麼多，公尺 */
 export const CrossGap = 1;
 /** 估：走到車旁這麼近（離車中線，公尺），車就停下來等 */
@@ -79,9 +85,9 @@ const HoldAside = 3;
 const LeftShare = 0.4;
 
 export interface Vehicle {
-	/** A `moto` is a motorcycle (#1335): it rides as one, and looks like the scooter of its `kind` until its model is there */
+	/** A `moto` is a motorcycle (#1335) */
 	type: 'car' | 'scooter' | 'moto';
-	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds` */
+	/** A car: which of `CarKinds`. A scooter: one of `ScooterKinds`. A motorcycle: which of `MotoPaints`, going round */
 	kind: number;
 	/** Of a car: which of the paints of its kind */
 	paint: number;
@@ -97,6 +103,10 @@ export interface Vehicle {
 	askew: number;
 	/** Would stand in another one: not shown, not to be got into (#541) */
 	hidden?: boolean;
+	/** Metres over to its right, while it lets somebody through (giveWay.ts) */
+	aside?: number;
+	/** Not there in the survival story, where fewer drive from day to day: nobody waits for it, and it does not drive (#1148) */
+	isAway?: boolean;
 	/** Where it goes from its lane and where it came from, the nearest first (laneTraffic.ts) */
 	route?: {ahead: Lane[]; behind: Lane[]};
 }
@@ -147,12 +157,16 @@ export function isMountainRoad(
 
 /** One that a road like this has */
 export function createVehicle(rank: RoadRank, isMountain: boolean, random: () => number, rider: number, forward: boolean = true): Vehicle {
-	const scooter = random() < Tuning.traffic.scooterShare;
+	const {scooterShare, motoShare, motoMountainShare} = Tuning.traffic;
+	const roll = random();
+	const scooter = roll < scooterShare;
+	// out of the same number, and with the room of a scooter: everything else on the road stays as it was
+	const moto = roll < scooterShare * (isMountain ? motoMountainShare : motoShare);
 	const kind = scooter ? Math.floor(random() * ScooterKinds) : pickCarKind(rank, random(), isMountain);
 	const length = scooter ? ScooterLength : CarKinds[kind].length;
 
 	return {
-		type: scooter ? 'scooter' : 'car',
+		type: moto ? 'moto' : scooter ? 'scooter' : 'car',
 		kind,
 		paint: scooter ? 0 : Math.floor(random() * CarKinds[kind].paints.length),
 		rider, length, s: 0, forward,
@@ -218,8 +232,22 @@ export function createOwnCar(number: number): Vehicle {
 	return {type: 'car', kind, paint: number * 7 % paints.length, rider: number, length, s: 0, forward: true, left: true, askew: 0};
 }
 
+/** A motorcycle that stands there. The same number always has the same paint */
+export function createMoto(number: number = 0): Vehicle {
+	return {
+		type: 'moto', kind: number % ScooterKinds, paint: 0, rider: number, length: MotoLength, s: 0, forward: true, left: true, askew: 0
+	};
+}
+
+/** A scooter that stands there */
+export function createScooter(number: number = 0): Vehicle {
+	return {
+		type: 'scooter', kind: number % ScooterKinds, paint: 0, rider: 0, length: ScooterLength, s: 0, forward: true, left: true, askew: 0
+	};
+}
+
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
-export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
+export function place({road, length}: Lane, {s, forward, askew, type, kind, aside: over = 0}: Vehicle, scale: number, parked: boolean): Placed {
 	const {points, half, isBridge, kerb} = road;
 	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
 	// between the railings of a bridge, also where it is hardly as wide as the car
@@ -240,7 +268,7 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
 		const usual = kerb === undefined ? half / 2 : 0;
-		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual);
+		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual + over * scale);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {
@@ -326,9 +354,13 @@ export function isHeldUp(
 /** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
 export function drive(
 	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false,
-	others: readonly Shown[] = []
+	others: readonly Shown[] = [], plea: Plea | null = null
 ): void {
 	for (const vehicle of lane.vehicles) {
+		if (vehicle.isAway) {
+			continue;
+		}
+
 		// its model may have come since it was made, and says how long it is (#525)
 		if (vehicle.type === 'car') {
 			vehicle.length = CarKinds[vehicle.kind].length;
@@ -336,8 +368,13 @@ export function drive(
 
 		const at = place(lane, vehicle, scale, false);
 		const own = getFootprint(vehicle, at);
+
+		if ((plea || vehicle.aside) && giveWay(vehicle, own, plea, others, () => 0, seconds, scale)) {
+			continue;
+		}
+
 		const blocked = isHeldUp(own, scale, person, isOnFoot) ||
-			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+			lane.vehicles.some(other => other !== vehicle && !other.isAway && other.forward === vehicle.forward &&
 				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap) ||
 			others.some(other => other.vehicle !== vehicle && !lane.vehicles.includes(other.vehicle) &&
 				isInTheWay(own, other, scale, CrossGap));
@@ -347,7 +384,7 @@ export function drive(
 
 			if (s < lane.length) {
 				vehicle.s = s;
-			} else if (!lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+			} else if (!lane.vehicles.some(other => other !== vehicle && !other.isAway && other.forward === vehicle.forward &&
 				other.s - (s - lane.length) < (vehicle.length + other.length) / 2 + StopGap)) {
 				// back to the start of the road only when there is room: it waits at the end
 				vehicle.s = s - lane.length;

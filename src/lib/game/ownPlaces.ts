@@ -3,8 +3,10 @@ import {distanceAndBearing, parsePlaces, Place, toPlaces} from "./survival";
 import type {ShopType} from "./supplies";
 import {getShopKind, ShopKindName} from "./shopKinds";
 import type {CellKind} from "./ledger";
+import type {Facility, FacilityKind} from "./mapGuide";
+import MathUtils from "../math/MathUtils";
 
-// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py, #80), and those with a
+// The places with supplies from the `supply` layer of our own map tiles (tools/map/profile.py of mapmoor, #80), and those with a
 // building of their own (#243): from `supply` too, and from `shops`, which holds the kinds that have no supplies
 
 import getMapmoor from "~/lib/mapmoor";
@@ -89,6 +91,41 @@ export default async function readPlaces(lat: number, lon: number, radius: numbe
 		.slice(0, MaxPlaces);
 
 	return parsePlaces({elements});
+}
+
+/** All the places of some kind within the radius (metres), in map units. Throws 連不上 when our own map can't be reached */
+export async function readFacilities(
+	lat: number, lon: number, radius: number, kindOf: (tags: Record<string, unknown>) => FacilityKind | null
+): Promise<Facility[]> {
+	if (!await getOwnMapInfo()) {
+		throw new Error('連不上');
+	}
+
+	const north = radius / MetresPerDegree;
+	const east = north / Math.cos(lat * Math.PI / 180);
+	const found = new Map<string, Facility>();
+	const columns = Array.from({length: tileX(lon + east) - tileX(lon - east) + 1}, (_, i) => tileX(lon - east) + i);
+	const rows = Array.from({length: tileY(lat - north) - tileY(lat + north) + 1}, (_, i) => tileY(lat + north) + i);
+
+	// a column of the map at a time: each tile is read twice, and only so many are remembered
+	for (const x of columns) {
+		if ((await Promise.all(rows.map(y => readLayers(x, y)))).some(layers => !layers)) {
+			throw new Error('連不上');
+		}
+
+		// some are in both
+		for (const {id, tags, ...at} of (await Promise.all(rows.flatMap(y => ['supply', 'shops'].map(name => readTile(x, y, name))))).flat()) {
+			const kind = kindOf(tags);
+
+			if (kind && distanceAndBearing(lat, lon, at.lat, at.lon).distance <= radius) {
+				const spot = MathUtils.degrees2meters(at.lat, at.lon);
+
+				found.set(String(id), {id: String(id), kind, x: spot.x, z: spot.y});
+			}
+		}
+	}
+
+	return [...found.values()];
 }
 
 /** 估：格子中心多遠內算數，公尺；幾間店以下算鄉下 */

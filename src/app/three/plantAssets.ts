@@ -7,20 +7,15 @@ import openLibraryPicture from "~/app/world/libraryPicture";
 import getBitmapTexture from "~/app/three/bitmapTexture";
 
 const Folder = 'styles/modern/realistic/nature/';
+/** partmoor writes the size of a picture into the shader: as large as that of the stones on banks, plants of yards need no shaders of their own (#1301) */
+const GardenPicture = 1024;
 
 /** Each picture is sent to the graphics card once, whoever draws with it: the trees of the map too (Plants.ts) */
 async function getPicture(path: string, isColor: boolean): Promise<any> {
-	const picture = getBitmapTexture(
-		await openLibraryPicture(path, Limits[device].leafPicture), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
-	);
+	// repeated: rock on steep slopes goes on and on
+	const size = path.endsWith('/garden_c.webp') ? Math.min(GardenPicture, Limits[device].leafPicture) : Limits[device].leafPicture;
 
-	// rock on steep slopes goes on and on
-	if (picture.wrapS !== THREE.RepeatWrapping) {
-		picture.wrapS = picture.wrapT = THREE.RepeatWrapping;
-		picture.needsUpdate = true;
-	}
-
-	return picture;
+	return getBitmapTexture(await openLibraryPicture(path, size), isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace, true);
 }
 
 /**

@@ -17,7 +17,9 @@ import {Bought, readBought} from "./story/shopping";
 import {readStreet, StreetKept} from "./story/streetDead";
 import {readRoadblock, Roadblock} from "./story/roadblock";
 import {KeptCar, readCars} from "./story/trunk";
+import {Known, readKnown} from "./story/guide";
 import {PatrolKept, readPatrol} from "./story/patrol";
+import {KeptRide, readRide} from "./ownRide";
 
 /** Raise this when an old game can no longer be read: it is then left out and a new one starts */
 const Version = 1;
@@ -33,14 +35,8 @@ export interface Spot {
 	in?: boolean;
 }
 
-/** The vehicle one was driving when the page was left (#612): it stands there again */
-export interface LeftCar {
-	kind: 'scooter' | 'car';
-	color: number;
-	x: number;
-	z: number;
-	heading: number;
-}
+/** The vehicle one was driving when the page was left (#612), or had got out of (#1401): it stands there again */
+export type LeftCar = KeptRide;
 
 export interface Game {
 	survivor: Survivor;
@@ -75,6 +71,8 @@ export interface Game {
 		progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks; street?: StreetKept; water?: number; roadblock?: Roadblock; goals?: string[];
 		/** Every vehicle somebody has been in, where it was left, with what is in it; what the neighbourhood watch was told; and the day on which it was won */
 		cars?: KeptCar[]; patrol?: PatrolKept; won?: number;
+		/** What the player knows against the shops and filling stations on the map (W9) */
+		known?: Known;
 	};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
@@ -128,12 +126,6 @@ function readSpot(value: any): Spot | null {
 		{x: value.x, z: value.z, yaw: value.yaw, ...(value.in === true ? {in: true} : {})} : null;
 }
 
-function readCar(value: any): LeftCar | null {
-	return ['scooter', 'car'].includes(value?.kind) && isAmount(value.color) &&
-		isOnMap(value.x) && isOnMap(value.z) && Number.isFinite(value.heading) ?
-		{kind: value.kind, color: value.color, x: value.x, z: value.z, heading: value.heading} : null;
-}
-
 /** null when the text is missing, damaged or from an older version */
 export function readGame(text: string | null): Game | null {
 	let raw: any = null;
@@ -181,7 +173,7 @@ export function readGame(text: string | null): Game | null {
 			{body: {hp: Math.min(1, raw.body.hp), coat: Math.min(Tuning.game.coatBlocks, Math.floor(raw.body.coat))}} : {}),
 		home: {x: home.x, z: home.z},
 		...(readSpot(raw.at) ? {at: readSpot(raw.at)} : {}),
-		...(readCar(raw.car) ? {car: readCar(raw.car)} : {}),
+		...(readRide(raw.car) ? {car: readRide(raw.car)} : {}),
 		...(readWho(raw.who) ? {who: readWho(raw.who)} : {}),
 		...(isAmount(raw.familyOwed) ? {familyOwed: raw.familyOwed} : {}),
 		...(raw.boarded === true ? {boarded: true} : {}),
@@ -196,6 +188,7 @@ export function readGame(text: string | null): Game | null {
 			...(Array.isArray(raw.survival.goals) ? {goals: raw.survival.goals.filter((id: unknown) => typeof id === 'string')} : {}),
 			...(Array.isArray(raw.survival.cars) ? {cars: readCars(raw.survival.cars)} : {}),
 			...(raw.survival.patrol ? {patrol: readPatrol(raw.survival.patrol)} : {}),
+			...(raw.survival.known ? {known: readKnown(raw.survival.known)} : {}),
 			...(isAmount(raw.survival.won) ? {won: raw.survival.won} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {}),
 			...(isAmount(raw.survival.water) ? {water: Math.min(1, raw.survival.water)} : {})

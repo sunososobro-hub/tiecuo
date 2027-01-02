@@ -1,11 +1,17 @@
 import * as THREE from 'three/webgpu';
-import {attribute} from 'three/tsl';
+import {attribute, renderGroup, uniform} from 'three/tsl';
+import parseGLB from "~/app/objects/models/parseGLB";
 import type {GLBGeometry, GLBImage, GLBPart} from "~/app/objects/models/parseGLB";
 
 // Models of the island (#1033, #1194) as meshes, one for each material
 
 /** What lights itself a little (`glow…`): this share of its color */
 const Glow = 0.35;
+/** And so much more of it at night */
+const NightGlow = 1.1;
+
+/** 1 when the lanterns of the island burn, 0 by day (#1194). town.ts sets it */
+export const lanternLight = uniform(0).setGroup(renderGroup);
 
 export async function toTexture(image: GLBImage): Promise<any> {
 	const bitmap = await createImageBitmap(new Blob([image.bytes as BlobPart], {type: image.type}));
@@ -146,6 +152,9 @@ export function mergePlaced(things: Placed[]): GLBGeometry {
 	};
 }
 
+/** A small model of this site */
+export const parseReserved = async (folder: string, file: string): Promise<any> => buildModel(joinPlain(parseGLB(await fetchReserved(folder, file))));
+
 /** @param isConverted made by tools/scenery: the names of its materials say how they are drawn */
 export async function buildModel(glb: GLBGeometry, isConverted: boolean = false): Promise<any> {
 	const shared: [string, Float32Array, number][] = [
@@ -190,7 +199,7 @@ export async function buildModel(glb: GLBGeometry, isConverted: boolean = false)
 			}
 
 			if (part.name.startsWith('glow')) {
-				material.emissiveNode = attribute('color', 'vec3').mul(Glow);
+				material.emissiveNode = attribute('color', 'vec3').mul(lanternLight.mul(NightGlow).add(Glow));
 			}
 		}
 

@@ -14,7 +14,7 @@ import {getVehiclePoint} from "../vehicles/drive";
 import RideSystem from "./RideSystem";
 import StoreSystem from "./StoreSystem";
 import {Thrown} from "../controls/FreeControlsNavigator";
-import {getCrashDamage} from "../vehicles/driveFeel";
+import {getCrashDamage, getRiderShift} from "../vehicles/driveFeel";
 import StoryView from "../world/story/StoryView";
 import createPacer from "../world/pacer";
 import createFaceMaker from "../world/people/faceMaker";
@@ -31,6 +31,7 @@ import {
 import {findGun, findPost, getLoose, isNearPost, PostFound, PostHerd, Posts, Rounds, takeGun} from "../../lib/game/guns";
 import {gameSupplies, isEmptyHome, setDaysSheltered, ShopType, siteKey, Site} from "../../lib/game/supplies";
 import {Game, LeftCar, readGame, SaveKey, Spot, writeGame} from "../../lib/game/save";
+import {KeptRide, keepRide} from "../../lib/game/ownRide";
 import {asHome} from "../../lib/game/home";
 import {findNearest, readCellKind} from "../../lib/game/ownPlaces";
 import Config from "../Config";
@@ -72,6 +73,7 @@ import {DeadLooks} from "../world/people/PeopleLoader";
 import WalkCollision from "~/app/controls/WalkCollision";
 import {LedgerBuilding} from "../../lib/game/households";
 import {groundExits} from "../world/interiors/windows";
+import groundStairs from "../world/interiors/groundStairs";
 import {isNight} from "../../lib/game/night";
 import {nobodyAlive} from "../../lib/game/tuning";
 import {cellCentre, cellKey, CellKind, daysAway, fateOf, fell, herdSize, Ledger, Page, touch, unhurt} from "../../lib/game/ledger";
@@ -102,6 +104,9 @@ import {Spot as HidingSpot, SpotModels} from "~/lib/game/hiding";
 import {Neighbours} from "../world/people/characters";
 import {PhoneLike} from "../world/people/modelPeople";
 import {armBone} from "../world/people/armWear";
+import IslandFolk from "../world/folk/IslandFolk";
+import UISystem from "./UISystem";
+import {isIslandShown} from "~/lib/scenery/island";
 
 /** People are only shown when the camera is this low above the ground, metres */
 const MaxViewHeight = 120;
@@ -282,7 +287,7 @@ export default class PeopleSystem extends System {
 	public bags: {x: number; z: number; heading: number; y?: number}[] = [];
 
 	/** The player's scooter or car, at the door (#292); drawn by StreetSystem */
-	public parked: {kind: 'scooter' | 'car'; color: number; x: number; z: number; heading: number} = null;
+	public parked: KeptRide = null;
 	private life: Life = null;
 	/** Meals those at home are owed */
 	private readonly table: Table = {owed: 0};
@@ -300,12 +305,14 @@ export default class PeopleSystem extends System {
 		for (const tile of this.systemManager.getSystem(TileSystem).tiles.values()) {
 			for (const {furniture = [], floorHeight, door, walls, house, ceilingHeight} of tile.interiors) {
 				const moved = ({x, z}: {x: number; z: number}): {x: number; z: number} => ({x: x + tile.position.x, z: z + tile.position.z});
+				const stairs = house && groundStairs(house);
 				const home = {
 					walls, x: tile.position.x, z: tile.position.z, floor: floorHeight,
 					top: house?.storeys[house.storeys.length - 1].ceilingHeight ?? ceilingHeight,
 					// only of the floor they are on (#812)
 					exits: house && Math.abs(house.storeys[0].floorHeight - floorHeight) < 0.5 * house.unit ?
-						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : []
+						groundExits(house).map(({inside, outside, sill}) => ({inside: moved(inside), outside: moved(outside), sill})) : [],
+					stairs: stairs && {foot: moved(stairs.foot), head: moved(stairs.head), floor: stairs.floor}
 				};
 				// an inside room has no door of its own: nobody runs in there from the street
 				const way = door && {...door, x: door.x + tile.position.x, z: door.z + tile.position.z};
@@ -322,6 +329,16 @@ export default class PeopleSystem extends System {
 
 		return spots;
 	}
+
+	/** Those who live on the island and come to it (#1194), in the scenery mode only */
+	public readonly folk: IslandFolk | null = isIslandShown() ? new IslandFolk({
+		getHeight: (x, z): number | null => this.systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true),
+		getCollision: (): WalkCollision | null => this.systemManager.getSystem(ControlsSystem).collision,
+		say: (line, name): void => this.view.say(line, name)
+	}) : null;
+
+	/** What the player does instead of standing there, one of `FolkPoses`; map units above the sea, and where to (#1194) */
+	public posing: {pose: string; y: number; turn: number} | null = null;
 
 	/** Seconds into the story; 0 until it has started */
 	public get storyTime(): number {
@@ -544,6 +561,12 @@ export default class PeopleSystem extends System {
 			bringBack: car => this.systemManager.getSystem(RideSystem).bringBack(car),
 			isOnDeck: owned => this.systemManager.getSystem(RideSystem).isOnDeck(owned),
 			getBeds: () => this.findBeds(),
+			getThrottle: () => this.systemManager.getSystem(RideSystem).throttle,
+			isSunk: (x, z, heading): boolean | null => {
+				const {collision} = controls;
+
+				return collision?.isLoaded(x, z) ? collision.isDeep(x, z) && collision.getRoadDeck(x, z, heading) === null : null;
+			},
 			restart: (): void => this.playAgain(),
 			save: (): void => this.save()
 		};
@@ -776,7 +799,7 @@ export default class PeopleSystem extends System {
 	 */
 	private keepPlace(): LeftCar | null {
 		const controls = this.systemManager.getSystem(ControlsSystem);
-		const driven = this.systemManager.getSystem(RideSystem).driven;
+		const {driven, mine} = this.systemManager.getSystem(RideSystem);
 
 		if (controls.walkState === 'walking') {
 			let {x, z}: {x: number; z: number} = controls.thrown ?? controls.personPosition;
@@ -791,22 +814,22 @@ export default class PeopleSystem extends System {
 			this.at = {x, z, yaw: controls.walkYaw, ...(isIndoors ? {in: true} : {})};
 		}
 
-		if (driven && !this.survival) {
-			const {vehicle, pose, spec} = driven;
-			const isScooter = spec.lean > 0;
-
-			return {
-				kind: isScooter ? 'scooter' : 'car', color: isScooter ? vehicle.kind : this.leftCar?.color ?? 0,
-				x: pose.x, z: pose.z, heading: pose.heading
-			};
-		}
-
 		if (this.survival) {
 			// it keeps all of them by itself, with what is in them
 			return null;
 		}
 
-		// still where the page before left it, and nobody has got in since
+		// the one driven, or got out of (#1401)
+		return mine ? keepRide(mine.vehicle, mine.pose) : this.left;
+	}
+
+	/** Something is for sale where one stands: its buttons are the shop's */
+	public get isAtShop(): boolean {
+		return Boolean(this.offer);
+	}
+
+	/** The vehicle the page before left, still there: nobody has got in since */
+	public get left(): LeftCar | null {
 		return this.leftCar && this.parked === this.leftCar ? this.leftCar : null;
 	}
 
@@ -917,7 +940,7 @@ export default class PeopleSystem extends System {
 						const ride = this.systemManager.getSystem(RideSystem);
 						const owned = ride.driven;
 
-						if (owned?.vehicle.type !== 'scooter' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
+						if (!owned || owned.vehicle.type === 'car' || !this.systemManager.getSystem(ControlsSystem).isThirdPerson) {
 							return null;
 						}
 
@@ -929,7 +952,8 @@ export default class PeopleSystem extends System {
 							pose, spec.length, ride.scale
 						);
 
-						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance};
+						return stance && {x: pose.x, z: pose.z, turn: pose.heading, scale: ride.scale, lean: pose.lean ?? 0, ...stance,
+							...(owned.vehicle.type === 'moto' && {over: getRiderShift(pose.lean, spec.lean)})};
 					},
 					getDriven: (): ReturnType<InfectionPlace['getDriven']> => {
 						const owned = this.systemManager.getSystem(RideSystem).driven;
@@ -1049,8 +1073,8 @@ export default class PeopleSystem extends System {
 		}
 
 		const theirs = this.getFeet(one);
-		const isOnBridge = collision.getDeckHeight(x, z, height) !== null ||
-			theirs !== null && collision.getDeckHeight(one.x, one.z, theirs) !== null;
+		const isOnBridge = collision.getBridgeHeight(x, z, height) !== null ||
+			theirs !== null && collision.getBridgeHeight(one.x, one.z, theirs) !== null;
 
 		return isOnBridge && theirs !== null && Math.abs(theirs - height) > 2 * scale;
 	}
@@ -2629,6 +2653,12 @@ export default class PeopleSystem extends System {
 			return;
 		}
 
+		if (this.posing) {
+			this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: this.posing.y, z: body.z, turn: this.posing.turn, scale}, this.posing.pose);
+			this.cast.playerGunPose = null;
+			return;
+		}
+
 		this.cast.putPlayer(this.fighter, this.heroBody, PlayerLook, {x: body.x, y: body.y, z: body.z, turn: heading, scale});
 		this.cast.playerGunPose = isArmed ? {
 			turn: heading, yaw: look, pitch: this.systemManager.getSystem(ControlsSystem).walkPitch - StandPitch,
@@ -2897,6 +2927,7 @@ export default class PeopleSystem extends System {
 			this.duel?.draw(this.cast, scale);
 
 			this.drawKin(x, y, z, scale);
+			this.folk?.update(this.cast, x, z, y, this.systemManager.getSystem(UISystem).mapTime, step);
 			this.cast.update(step, camera.position);
 			this.hangBags();
 

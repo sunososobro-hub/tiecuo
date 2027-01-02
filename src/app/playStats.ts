@@ -29,13 +29,14 @@ export const Buttons = [
 	'setting-bloom', 'setting-ssr', 'setting-ssao', 'setting-bodycam',
 	'setting-radio', 'setting-fire', 'setting-turn', 'settings-reset',
 	'entry-zombie', 'entry-guess', 'guess-start', 'guess-board', 'guess-back',
-	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'dash-fold', 'mute',
+	'flight-mode', 'flight-up', 'flight-down', 'crouch', 'view', 'help-fold', 'minimap', 'map-big', 'map-close', 'map-zoom', 'map-home', 'map-google', 'map-lead', 'dash-fold', 'mute',
 	'shot-report', 'report-send', 'report-copy', 'loss-copy', 'stop-action', 'light-off',
 	'island-close', 'island-restart', 'board-name', 'board-skip', 'board-copy', 'infect-again', 'infect-home', 'coach-skip',
 	'tutorial-skip', 'story-status', 'story-ammo', 'story-struggle', 'story-again',
 	'act-fire', 'act-K', 'act-R', 'act-E', 'act-J', 'act-G', 'act-U', 'act-T', 'act-P', 'act-Y', 'act-B',
 	'act-X', 'act-O', 'act-H', 'act-Z', 'act-I', 'act-L', 'act-N', 'act-Q', 'act-Space', 'act-Rise', 'act-Dive',
 	'phone-view', 'phone-more', 'phone-gas', 'phone-brake',
+	'photo-open', 'photo-shot', 'photo-share', 'photo-save', 'selfie-open', 'selfie-shot', 'selfie-share',
 	// not buttons: how the phone was held on the home page, and whether that visit pressed start (#928)
 	'home-portrait', 'home-landscape', 'press-portrait', 'press-landscape',
 	// not buttons: which game a visit got into, got its first bite in, and played a minute of (#968)

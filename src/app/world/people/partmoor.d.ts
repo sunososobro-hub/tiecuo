@@ -102,6 +102,11 @@ interface PartmoorMan {
 	readonly detail: number;
 	/** How far from the eye, metres */
 	readonly away: number;
+	/** Meters a second, as it really moves */
+	readonly speed?: number;
+	/** Left and right. `down`: it carries weight on a spot that stays, `x`, `z` in meters (map units through `scale`), 0 the heel or 1 the ball (`sole`).
+	 * Only the nearest few have any (`detail`): for the others they are never down */
+	readonly feet?: {down: boolean; x: number; z: number; turn: number; sole: number}[];
 	/** False makes a fresh start: no steps from the last place to this one */
 	ready: boolean;
 	play(name: string, options?: {from?: number; to?: number; hold?: boolean; fade?: number; legs?: boolean; speed?: number}): void;
@@ -167,6 +172,21 @@ interface PartmoorSea {
 	dispose(): void;
 }
 
+/** partmoor's `weather`: what a real place has now, by the names of `fallback` */
+interface PartmoorReport<T> {
+	/** Always the same object, gliding to `target` */
+	readonly values: T;
+	readonly target: T;
+	/** False: the game's own numbers */
+	readonly live: boolean;
+	readonly why: string;
+	readonly missing: string[];
+	/** May be called at any time: asks only for a new square of the map, or when the numbers are old */
+	look(lat: number, lon: number): Promise<boolean>;
+	step(seconds: number): T;
+	jump(): T;
+}
+
 /** partmoor's `sit` */
 interface PartmoorSeat {
 	seatTop: number;
@@ -174,6 +194,21 @@ interface PartmoorSeat {
 	gripRadius: number;
 	floor: number;
 	ankle: number[];
+}
+
+/** How one sits, where it is not as partmoor has it. Radians and metres; `side`, `roll`, `headRoll` and `headYaw` are towards +x */
+interface PartmoorSitHow {
+	hipBack?: number;
+	hipFront?: number;
+	reach?: number;
+	lean?: {root?: number; chest?: number; head?: number};
+	side?: number;
+	roll?: number;
+	headRoll?: number;
+	headYaw?: number;
+	/** How far the knee at +x and the one at -x point outwards */
+	knees?: number[];
+	footPitch?: number;
 }
 
 interface PartmoorSitPose {
@@ -391,6 +426,13 @@ interface PartmoorModeList {
 	destroy(): void;
 }
 
+/** A picture behind the home page: an address, or several tried in order; which place of it is seen on a wide and on an upright screen */
+interface PartmoorHomeBackground {
+	image: string | string[];
+	at?: string;
+	upright?: string;
+}
+
 /** partmoor's `homepage`: the whole home page out of one layout (partmoor#169) */
 interface PartmoorHomeMode {
 	id: string;
@@ -402,13 +444,15 @@ interface PartmoorHomeMode {
 	stat?: string;
 	hidden?: boolean;
 	items?: PartmoorHomeMode[];
+	/** What lies behind while it is the chosen one (partmoor#237); 'keep' leaves the picture that is there */
+	background?: PartmoorHomeBackground | 'keep';
 }
 
 type PartmoorHomeAction = (() => void) | {onPick: () => void; hidden?: boolean; sub?: string};
 type PartmoorHomePiece = {text: string; href?: string; stat?: string} | {badge: string[]; label?: string} | {node: string};
 
 interface PartmoorHomeLayout {
-	background?: {image: string; at?: string; upright?: string};
+	background?: PartmoorHomeBackground;
 	title?: string | PartmoorHomePiece;
 	tagline?: string | {text: string; only?: string};
 	colors?: Partial<Record<'accent' | 'accentText' | 'text' | 'tag' | 'shade' | 'panel' | 'edge' | 'badge', string>>;
@@ -512,13 +556,51 @@ interface PartmoorDrivePad {
 	destroy(): void;
 }
 
+/** Where a file of the model library is, by its path there or its code name (`assets`), see app/world/ModelLibrary.ts */
+interface PartmoorAssets {
+	readonly loaded: {ref: string; date?: string} | null;
+	readonly missing: string[];
+	open(): Promise<PartmoorAssets>;
+	swap(entries: Record<string, any>, table?: Record<string, string>): void;
+	known(name: string, how?: {level?: string; copy?: string}): string[];
+	load<T>(name: string, how: {read: (data: ArrayBuffer) => T | Promise<T>; level?: string; copy?: string}): Promise<T>;
+	shape(name: string): {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>};
+	latest(): Promise<{ref: string; date?: string}>;
+}
+
+/** partmoor's `device`: what the browser tells; what it keeps to itself is undefined */
+interface PartmoorDeviceFacts {
+	/** A finger is the main pointer */
+	isPhone: boolean;
+	/** Gigabytes, at the most 8 */
+	memory?: number;
+	cores?: number;
+	/** Side of the largest picture the graphics card takes */
+	largestPicture?: number;
+}
+
 declare const Partmoor: {
+	createAssets(options: {
+		game: string; newest?: boolean; slots?: Record<string, string>; copies?: Record<string, string>; levelCopyFirst?: boolean;
+		shapes?: Record<string, {min?: number[]; max?: number[]; sockets?: Record<string, number[][]>}>;
+		listMs?: number; pinnedMs?: number; setup?: () => Promise<void>;
+		onMissing?: (path: string) => void; onError?: (message: string, error?: unknown) => void;
+	}): PartmoorAssets;
 	/** How far the last start got (`startlog`), see app/startRecord.ts */
 	createStartLog(game: string, options?: {lastingSeconds?: number; safeAfter?: number; safe?: boolean; mayBeSafe?: boolean; storage?: Storage}): {
 		readonly last: any; readonly fails: number; readonly safe: boolean; readonly seconds: number; readonly note: string;
 		reach(step: string, about?: string): void; play(seconds: number): void; noteError(error: unknown): void;
 		fail(error?: unknown, how?: {safe?: boolean}): void; forget(): void;
 	};
+	/** How often to draw (`pace`), see app/framePace.ts */
+	createPace(options?: {slackMs?: number; under?: number}): {
+		readonly gap: number; take(ms: number, rate?: number | null, how?: {minGapMs?: number} | null): boolean;
+		cover(who: unknown, how: 'part' | 'all' | null): void; wantsPicture(): boolean;
+	};
+	freeTime(gap: number, rate: number, load: {code: number; card: number | null}, options?: {slackMs?: number; lowFps?: number; highFps?: number}): number;
+	/** What this device can take (`device`), see app/device.ts */
+	classifyDevice(facts: PartmoorDeviceFacts, options?: {memory?: number; cores?: number; picture?: number}): 'weak' | 'medium' | 'computer';
+	readDevice(options?: {memory?: number}): PartmoorDeviceFacts;
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -529,6 +611,8 @@ declare const Partmoor: {
 	createMenu(options: PartmoorMenuOptions): PartmoorMenu;
 	/** The list of modes of the home page (partmoor#158) */
 	createModeList(options: PartmoorModeListOptions): PartmoorModeList;
+	/** Which picture lies behind while the row `id` is the chosen one: its own, that of its group, or that of the page */
+	homePicture(modes: PartmoorHomeMode[], page: PartmoorHomeBackground, id: string): PartmoorHomeBackground | 'keep' | null;
 	homeModes(modes: PartmoorHomeMode[], actions: Record<string, PartmoorHomeAction>): PartmoorMode[];
 	createHomePage(options: PartmoorHomeOptions): PartmoorHomePage;
 	createPause(options?: {whenHidden?: () => boolean; onChange?: (paused: boolean) => void}): {
@@ -555,7 +639,24 @@ declare const Partmoor: {
 		groundGrime(at: any, strength: any, look?: Record<string, any>): any;
 	};
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
-	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
+	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
+	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any; close?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		/** The floor near the camera: joints that go down, broken edges, stones. What it gives goes to concreteFloor as `close` */
+		concreteClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any}, look?: Record<string, any>): {at: any; lit: any; [name: string]: any};
+		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
+	};
+	/** The picture concreteClose reads, worked out while it is called (0.15 s): one for the whole game */
+	createConcreteGrit(three: any, options?: {size?: number; quick?: boolean}): any;
+	/** Bare earth near the camera, with the same picture. Forwarded by three/closeGround.ts */
+	soilNodes(tsl: any, noises: {groundHash: any}): {
+		soilClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any; cover?: any; grass?: any; pressed?: any; wetness?: any}, look?: object):
+			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; [name: string]: any};
+	};
+	SOIL: Record<string, any>;
+	/** Where groundSoil has grass, and where its earth is trodden: hand it over as `grown` */
+	groundSoilCover(tsl: any, input: {ground: any}, profile: {cover: number}, kit: {groundNoise: any}): {trodden: any; cover: any};
+	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; grown?: any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},
 		profile: PartmoorAlpineProfile, noise?: (at: any) => any): {amount: any; color: any};
@@ -573,7 +674,7 @@ declare const Partmoor: {
 	readStills(glb: ArrayBuffer, frames: Record<string, number>): Record<string, Map<string, number[]>[]>;
 	bakePose(person: PartmoorPerson, tracks: Map<string, number[]>): {position: Float32Array; normal: Float32Array};
 	shambleTracks(tracks: Map<string, number[]>): Map<string, number[]>;
-	sitPose(person: PartmoorPerson, seat: PartmoorSeat): PartmoorSitPose;
+	sitPose(person: PartmoorPerson, seat: PartmoorSeat, how?: PartmoorSitHow): PartmoorSitPose;
 	closeHands(person: PartmoorPerson, seat: PartmoorSeat): Float32Array;
 	createDriveState(pose: PartmoorPose): PartmoorDriveState;
 	getVehiclePoint(pose: PartmoorPose, left: number, forward: number, scale: number): [number, number];
@@ -585,6 +686,9 @@ declare const Partmoor: {
 	): number;
 	createDriveCamera(pose: {heading: number}): PartmoorDriveCamera;
 	stepDriveCamera(camera: PartmoorDriveCamera, state: PartmoorDriveState, spec: PartmoorVehicleSpec, seconds: number): PartmoorDriveCamera;
+	/** A two-wheeler without its rider falls over and slides until `canLie` says no. True while it slides (0.77.0) */
+	stepFallen(state: {x: number; z: number}, fallen: {share: number; vx: number; vz: number}, seconds: number, scale: number,
+		canLie?: (x: number, z: number) => boolean, options?: {fallSeconds?: number; drag?: number}): boolean;
 	createRagdolls(options: {
 		ground: (x: number, z: number, y: number) => number | null;
 		depth?: (x: number, z: number, radius: number, y: number) => number;
@@ -626,6 +730,7 @@ declare const Partmoor: {
 	addBodyLight(three: any, tsl: any, material: any, options: Record<string, unknown>): any;
 	createOutdoorLight(three: any, tsl: any, options?: Record<string, unknown>): any;
 	createBudget(options?: {ms?: number; onError?: (error: unknown) => void}): PartmoorBudget;
+	createWeather<T>(options: {kind: 'sea' | 'land'; fallback: T; url?: string; online?: unknown; on?: (live: boolean) => void}): PartmoorReport<T>;
 	createWeatherState(options?: Record<string, unknown>): PartmoorWeatherState;
 	createRain(three: any, options?: Record<string, unknown>): PartmoorRain;
 	createWarmup(three: any, options: {renderer: any; scene: any; camera: any; target?: () => any}): PartmoorWarmup;
@@ -696,6 +801,8 @@ declare const Partmoor: {
 		update(): void;
 		destroy(): void;
 	};
+	/** The offer nearest to the way one looks, the first of equals; `yaw` 0 is towards +x */
+	pickInteraction<T extends {x: number; z: number}>(offers: Iterable<T>, me: {x: number; z: number; yaw: number}): T | null;
 	guardTouch(elements: HTMLElement[], options?: {during?: string}): () => void;
 	createCaption(options?: {bottom?: number; width?: number; perSecond?: number; className?: string; paused?(): boolean}): {
 		readonly element: HTMLElement;
@@ -710,6 +817,7 @@ declare const Partmoor: {
 		destroy(): void;
 	};
 	copyText(text: string): Promise<boolean>;
+	shareIt(what: {title?: string; text?: string; url?: string; files?: File[]}, options?: {sheet?: boolean}): Promise<'shared' | 'copied' | 'closed' | 'failed'>;
 	findSpared(load: {code: number; card: number | null}): 'code' | 'card' | null;
 	createPictures(): PartmoorPictures;
 	fitPicture(width: number, height: number, widest: number): {width: number; height: number};

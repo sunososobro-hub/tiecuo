@@ -274,7 +274,7 @@ test.each<[string, string, unknown, string]>([
 	['a mean outside least and most', 'outbreak.incubation.mean', 20, 'least < mean < most'],
 	['shares of the bites not 1', 'outbreak.bites.0.share', 0.5, 'share 加起來要是 1'],
 	['an unknown area', 'outbreak.homeArea', 'moon', '沒有「moon」這一區'],
-	['people who would come through the house', 'outbreak.home.from', [0], '大門那一面'],
+	['people who would come through the house', 'outbreak.home.from', [(getSurvival().outbreak.home.facing + 180) % 360], '大門那一面'],
 	['a place outside Taiwan', 'outbreak.home.lat', 48, 'home.lat']
 ])('caught: %s', (_, path, value, expected) => {
 	expect(broken(path, value)).toContain(expected);
@@ -291,7 +291,7 @@ test('the table of the days', () => {
 	const {homeArea, leadArea, areas} = outbreak;
 	const story = createStory(scenario);
 	const lines = [
-		`| 時間 | 階段 | ${areas[leadArea].name}：相信／秩序／貨架 | ${areas[homeArea].name}（竹南）：相信／秩序／貨架 | 出勤警力 | 全台被咬 | 竹南新發生的事 |`,
+		`| 時間 | 階段 | ${areas[leadArea].name}：相信／秩序／貨架 | ${areas[homeArea].name}（關渡）：相信／秩序／貨架 | 出勤警力 | 全台被咬 | 關渡新發生的事 |`,
 		'|---|---|---|---|---|---|---|'
 	];
 	const light = getLightShare(scenario);

@@ -46,10 +46,14 @@ export const ProjectedTextures = {
 	Concrete: 39,
 	DrainGrate: 40,
 	Manhole: 41,
+	/** Old concrete of harbours (#1334), three names for the same pictures: on quays, on top of breakwaters, and the walls against the sea */
+	QuayConcrete: 42,
+	BreakwaterConcrete: 43,
+	SeaWall: 44,
 	/** No picture: the material draws it */
-	RoadPaint: 42,
+	RoadPaint: 45,
 	/** The same in red, along kerbs */
-	RedPaint: 43,
+	RedPaint: 46,
 	/** Not a picture: water whose U is the distance to the bank in meters, see mapmoor's shores.ts */
 	Shore: 255
 } as const satisfies Record<string, number>;

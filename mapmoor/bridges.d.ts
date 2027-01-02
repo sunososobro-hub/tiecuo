@@ -14,6 +14,42 @@ export interface BridgeRules {
 	slope: number;
 	/** Meters: what is shorter in all, with the bridges it hangs together with, is a culvert and stays flat */
 	minLength: number;
+	/**
+	 * OSM ids of ways, roads and paths, whose decks the game brings itself (`own` of `buildBridgeDecks`), as those of a landmark. They are up
+	 * whatever the map says, a ramp it has on the ground too, and have no piece. Give them to the rules of both kinds of bridges
+	 */
+	own?: readonly number[];
+	/**
+	 * OSM ids of bridges for people that do not go as high as the road beside them, but from one end to the other by themselves, as one that
+	 * comes down from a deck of the game's own beside a ramp. Give them to the rules of both kinds of bridges
+	 */
+	apart?: readonly number[];
+	/**
+	 * Lays the decks of motorways smooth (docs/motorways.md): give the same to `getRoadBridges` and `buildBridgeDecks`, `{}` will do. Left out:
+	 * they go up and down with the map and the ground, as all others do
+	 */
+	motorways?: MotorwayDeckRules;
+}
+
+/** All in meters, and all with a usual value */
+export interface MotorwayDeckRules {
+	/** OSM highway values of the carriageways (motorway) and of their ramps (motorway_link) */
+	main?: readonly string[];
+	links?: readonly string[];
+	/** The roundest a deck may bend up or down, 400: radius of the curve its slope changes along */
+	minRadius?: number;
+	/** The same where the ground below leaves no room for that, 120: never less than this */
+	leastRadius?: number;
+	/** Rise per meter at most, 0.06, where the heights to go over and the ends allow it */
+	steepest?: number;
+	/** Bumps shorter than about six times this, 70, are levelled out */
+	reach?: number;
+	/** Carriageways whose edges are no further apart than this, 14, are equally high */
+	sideBySide?: number;
+	/** Of two decks that are one surface the lesser lies this much lower, 0.02, so that neither shows through the other */
+	under?: number;
+	/** Places this far beside the roadway are below the deck too (`isBelow`), 3: its shoulder */
+	shoulder?: number;
 }
 
 /** What people walk and cycle over. `clearance` is that of a boardwalk */
@@ -60,6 +96,11 @@ export interface BridgeSegment {
 	/** The way to its edge at a and b, one side, where it does not go straight across: at the bends */
 	sideA?: [number, number];
 	sideB?: [number, number];
+	/** It ends straight across at a and b. Without this its round ends reach half a width farther, a step where a steep ramp bends */
+	square?: boolean;
+	/** Of a motorway, from `getMotorwayEdges`: how much pavement there is beside the roadway at a and at b. As high as the roadway */
+	shoulderRight?: [number, number];
+	shoulderLeft?: [number, number];
 }
 
 /** One bridge that hangs from cables, from bank to bank */
@@ -102,6 +143,11 @@ export interface BuildDecksOptions {
 	isLoaded?: (x: number, z: number) => boolean;
 	/** The footbridges instead of the roads, by these rules */
 	foot?: FootbridgeRules | null;
+	/**
+	 * Decks the game brings itself. They come with the others; paths beside them go as high, and a bridge of the map that ends at one goes on
+	 * from there as high. With `foot` they do not come, and a footbridge that ends at one comes straight down from it
+	 */
+	own?: BridgeSegment[];
 }
 
 /** Finds the decks over a place */
@@ -135,17 +181,28 @@ export interface BridgeMarks {
 	landEnd: number;
 	beside: number;
 	hung: number;
+	/** Only with `motorways` of the rules: a carriageway of a motorway, a ramp of one */
+	motorway: number;
+	motorwayLink: number;
 }
 
-/** `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same */
+/**
+ * `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same. `markMotorways`: see `createMapObjects`,
+ * for the U in the paint of the decks
+ */
 export declare function getRoadBridges(options: {
 	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: BridgeRules;
 	materialNumbers: Pick<GroundMaterialNumbers, 'asphalt_road' | 'asphalt_unmarked_road' | 'concrete_road' | 'concrete_unmarked_road'>;
+	markMotorways?: boolean;
 }): RoadBridges;
 /** Stairs and what runs along a bridge for cars are none of these */
 export declare function getFootbridges(options: {
 	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: FootbridgeRules;
 }): Footbridges;
+/** What a deck of the game's own has painted on it: so many lanes, as the roads on the ground have them. The sidewalks are in map units */
+export declare function getLanePaint(options: {
+	lanesForward: number; lanesBackward: number; hasCenterLine?: boolean; walkLeft?: number; walkRight?: number; material: number;
+}): DeckPaint;
 /** Is there an area of water here */
 export declare function isInWater(at: {x: number; y: number}, areas: VectorArea[]): boolean;
 
@@ -164,6 +221,8 @@ export declare function createDeckIndex(options?: {segments?: BridgeSegment[]; s
 export declare function getDeckWalk(segment: BridgeSegment, right: number): number;
 /** From the middle of the deck to its edge on the right (1) or the left (-1), at a and at b. `more`: that much further out */
 export declare function getDeckEdge(segment: BridgeSegment, side: number, more?: number): [number, number][];
+/** As `getDeckEdge`, out to the edge of its sidewalk or its shoulder */
+export declare function getDeckOuterEdge(segment: BridgeSegment, side: number, more?: number): [number, number][];
 /**
  * The stretches of one side of a deck (1 or -1) that get a parapet, each as shares of the way from a to b. None where another deck joins
  * or forks off. `index`: one of `createDeckIndex`

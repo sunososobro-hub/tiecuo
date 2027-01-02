@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import Tile from "~/app/objects/Tile";
 import Config from "~/app/Config";
 import {savesMemory} from "~/app/three/engineChoice";
+import {getNeedles, UnknownNeedles} from "~/app/three/forestKinds";
 import {RoomLowest, RoomReach, RoomSize} from "~/lib/tile-processing/tile3d/forestRoom";
 
 /** Pixels per tile side: 2.4 m each. The built-up land fades out over two of them, 5 m */
@@ -20,7 +21,7 @@ const TrianglesPerFill = 32;
  * slow processor. Reading one pixel every so many fills has it draw those, to the same picture (#285) */
 const FillsPerStep = 16;
 
-/** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer */
+/** Where the land is built up (concrete, soil, gravel; red) and where the wood stands (`forestRoom.ts`; green): one layer per tile and a small map that finds the layer (red) and says how many of its trees have needles (green, `getNeedles`) */
 export default class BuiltUpLand {
 	public readonly texture: any;
 	public readonly map: any;
@@ -29,6 +30,7 @@ export default class BuiltUpLand {
 	public readonly uvOffset: number = Padding / Size;
 	private readonly slots: Tile[] = new Array(Slots).fill(null);
 	private readonly slotOf: Map<Tile, number> = new Map();
+	private readonly needles: WeakMap<Tile, number> = new WeakMap();
 	/** Canvases nobody is drawing on: a tile takes one for itself, since others are drawn between its steps */
 	private readonly spare: CanvasRenderingContext2D[] = [];
 
@@ -39,7 +41,7 @@ export default class BuiltUpLand {
 		this.texture.needsUpdate = true;
 
 		const side = Config.TerrainMaskResolution;
-		this.map = new THREE.DataTexture(new Uint8Array(side * side).fill(Nowhere), side, side, THREE.RedFormat);
+		this.map = new THREE.DataTexture(new Uint8Array(side * side * 2).fill(Nowhere), side, side, THREE.RGFormat);
 		this.map.minFilter = this.map.magFilter = THREE.NearestFilter;
 		this.map.unpackAlignment = 1;
 		this.map.needsUpdate = true;
@@ -67,6 +69,7 @@ export default class BuiltUpLand {
 
 		this.slots[slot] = tile;
 		this.slotOf.set(tile, slot);
+		this.needles.set(tile, getNeedles(tile.forestTypes));
 		this.write(pixels, slot, tile.forestRoom);
 	}
 
@@ -107,14 +110,16 @@ export default class BuiltUpLand {
 	/** @param originX first tile of the map, from `TerrainSystem.maskOrigin` */
 	public updateMap(originX: number, originY: number): void {
 		const side = Config.TerrainMaskResolution;
-		const data = new Uint8Array(side * side).fill(Nowhere);
+		// Nowhere and UnknownNeedles are the same number
+		const data = new Uint8Array(side * side * 2).fill(Nowhere);
 
 		for (const [tile, slot] of this.slotOf) {
 			const x = tile.x - originX;
 			const y = tile.y - originY;
 
 			if (x >= 0 && x < side && y >= 0 && y < side) {
-				data[y * side + x] = slot;
+				data[(y * side + x) * 2] = slot;
+				data[(y * side + x) * 2 + 1] = this.needles.get(tile) ?? UnknownNeedles;
 			}
 		}
 

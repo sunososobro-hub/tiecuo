@@ -51,6 +51,8 @@ export default class MapLight {
 	private readonly table: LightTable;
 	/** The numbers `table` was made with: new ones are a new object */
 	private tuned: object = null;
+	/** How much of the sun gets to the ground, 0 (night, overcast) to 1 (blue sky) */
+	public sunlit: number = 0;
 	/** The colour grade (#520), read by the shader of the picture */
 	private readonly grade = createFilm();
 	private readonly toSun: any = new THREE.Vector3();
@@ -73,7 +75,9 @@ export default class MapLight {
 		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
 			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film, layered: true,
-			naturalStars: params.get('naturalstars') !== '0'
+			naturalStars: params.get('naturalstars') !== '0',
+			// the lighter pictures and phones leave the step `bounce` out: without this all the land turned blue there (#1411)
+			bounceAlways: true
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		const depth = withNightDepth(this.outdoor);
@@ -176,6 +180,7 @@ export default class MapLight {
 			fillPower: Tuning.light.fill
 		});
 
+		this.sunlit = day * (1 - clouds);
 		this.night.value = THREE.MathUtils.smoothstep(-sunHeight, -2, 8);
 		this.whiten(moment, day * Math.min(1, clouds / Overcast.clouds));
 

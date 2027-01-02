@@ -10,6 +10,7 @@ import {CarRoads, packRoads} from "~/lib/game/traffic";
 import {getGroveTrees} from "~/lib/game/story/grove";
 import {createYard, getHomeLots} from "~/lib/game/story/house";
 import type {Outbreak} from "~/lib/game/story/scenario";
+import {getOwnWays, isOnLineLandmark, moveOntoDeck} from "~/lib/scenery/landmarks";
 import {getLineRail, getLineTown, isOnStation, LineData} from "~/lib/scenery/train";
 import getMapmoor from "~/lib/mapmoor";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
@@ -50,15 +51,20 @@ const packLanes: TileHooks['packLanes'] = (graph, roads, scale) => packCarLanes(
  * @param hasLandmarks the buildings with a model of their own are drawn (#462, #466)
  * @param hasTrain the scenery train has stations of its own (#1163)
  * @param line the line it drives, where it is driven: the map's rail along it is left out
+ * @param hasLineLandmarks there are landmarks beside that line, train or not (#1356)
  * @param storyHome the player's house in the survival story (#1148); in no other game is there one
  */
 export function getGameParams(
-	hasLandmarks: boolean, hasTrain: boolean = false, line: LineData = null, storyHome: Outbreak['home'] | null = null
+	hasLandmarks: boolean, hasTrain: boolean = false, line: LineData = null, hasLineLandmarks: boolean = false,
+	storyHome: Outbreak['home'] | null = null
 ): Partial<Tile3DProviderParams> {
 	const sites = [
 		...(hasLandmarks && getLandmarkKey() ? [isOnLandmarkSite] : []),
-		...(hasTrain ? [(x: number, z: number): boolean => isOnStation(x, z)] : [])
+		...(hasTrain ? [(x: number, z: number): boolean => isOnStation(x, z)] : []),
+		...(hasLineLandmarks ? [isOnLineLandmark] : [])
 	];
+	const town = line ? getTown(line) : null;
+	const yard = storyHome ? createYard(storyHome) : null;
 
 	return {
 		smoothNormalsAngle: Config.BuildingSmoothNormalsThreshold,
@@ -73,8 +79,12 @@ export function getGameParams(
 			// Houses of 綠島 are low (#1189)
 			getHouseLevels,
 			isTaken: sites.length ? (x: number, z: number): boolean => sites.some(isThere => isThere(x, z)) : null,
-			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: createYard(storyHome), getTrees: (x: number, y: number) => getGroveTrees(storyHome, x, y)} : {}),
-			...(line ? {isReplacedRail: getRail(line), ...getTown(line)} : {})
+			...(storyHome ? {getLots: (x: number, y: number) => getHomeLots(storyHome, x, y), isBare: yard, getTrees: (x: number, y: number) => getGroveTrees(storyHome, x, y)} : {}),
+			...(line ? {isReplacedRail: getRail(line), ...town} : {}),
+			...(hasLineLandmarks ? {
+				isBare: (x: number, z: number): boolean => isOnLineLandmark(x, z) || !!town?.isBare(x, z) || !!yard?.(x, z),
+				ownDecks: {ways: getOwnWays(''), moveTo: moveOntoDeck}
+			} : {})
 		}
 	};
 }

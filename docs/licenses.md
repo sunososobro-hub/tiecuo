@@ -14,19 +14,21 @@
 | `images/favicon.png` | 本專案換過 | 自己的 | 可 |
 | `colors.json`、其他程式 | Streets GL 與本專案 | MIT（`LICENSE` 保留） | 可，附聲明 |
 | `partmoor/` | 自家；內含 nipplejs 1.0.4；`water` 的 `clearWaterNodes` 移植自 Cozywater（聲明在 `partmoor/NOTICE`） | MIT | 可，附聲明 |
+| `partmoor/look/concrete.js` 的近景立體（水泥 `concreteClose`，#1375；土 `soilClose`，#1420；共用的 `createConcreteGrit`） | 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS) `8313d356eb0eb00d8fe7a4a8529641349895d24f`，只有程式，沒有收它的貼圖、字型、影片、圖片；改了什麼寫在 partmoor 的原始檔開頭。聲明在 `partmoor/look/NOTICE`，全文在 `partmoor/look/groundsjs.LICENSE`，網站上是 `/licenses/groundsjs.txt`。遊戲執行時算出來的顆粒圖也是它的衍生物，**不可以放進 meshmoor**（整庫 CC0） | Apache-2.0，Copyright 2026 Max Liebscher | 可，附聲明和全文 |
 | `abyssal-garden/` | [Noniv/abyssal-garden](https://github.com/Noniv/abyssal-garden) `a596354`，原樣整包（#1118），打包時改它的載入方式（`abyssal-garden/README.md`）；`bridge/` 是自己的 | MIT，Copyright (c) 2026 Maksymilian Dendura | 可，附聲明 |
 | `mapmoor/` | 自家；路面材質規則源自 Streets GL（聲明在 `mapmoor/NOTICE`），沒有別的套件 | MIT | 可，附聲明 |
 | Google Fonts 的 Inter（`src/index.html` 連外） | Google | SIL OFL 1.1 | 可 |
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328）。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328），`tools/train/concrete.py` 把橋墩改成水泥材質（#1392）。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
 - 沒有收對方的任何圖和音檔；貼圖是 meshmoor 的（軌道、碎石、護欄、車站在 `base/textures/railway/`，地磚在 `base/textures/paving/`，CC0）。
 - 不進 meshmoor（那裡是 CC0）。
 - `partmoor/rail/`：partmoor 的 `rail`（MIT），裡面有對方 `web/viewer.js` 的原樣片段。
+- `src/resources/landmarks/`（#1356）：關渡大橋、圓山舊兒童樂園的摩天輪和旋轉木馬。同一個 commit，`tools/train/landmarks.py` 呼叫對方自己的 `scene_parser.py`、`renderer.py` 轉出來；形狀 MIT，平面位置 © OpenStreetMap contributors（ODbL）。一樣沒有收對方的圖：水泥用 meshmoor 的（CC0），其他是純色，木馬、星芒的輪廓是自己寫的。
 
 起站代號（網址 `?train=<代號>` 直接站在那站月台；只寫 `?train` 從關渡開始；清單在 `src/resources/config.json` 的 `train.starts`）：
 
@@ -98,7 +100,11 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | Shi 等人東亞房子 | CC BY 4.0 | 可，已標出處 |
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
 | ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
+| 農業部 第四次森林資源調查全島森林林型分布圖（樹林種哪種樹，mapmoor#141） | 政府資料開放授權條款第 1 版，要用條款附件的標示文字 | 可，已標出處 |
+| Sentinel-2 L2A 2025～2026（港區地面的深淺，#1395；算好的數字在 mapmoor `docs/tones.md`） | Copernicus 免費、可商用、可改作，要標「Contains modified Copernicus Sentinel data」 | 可，已標出處 |
+| 中央氣象署 測站年平均雨量（牆多潮，#1395） | 政府網站資料開放宣告：可重製、改作，要註明出處 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
+| Open-Meteo 風浪（海，#1293） | 資料 CC BY 4.0；免費版只限非商用 | **不可**：有廣告或收費前要換付費版，或把 `config.json` 的 `sea.live` 關掉。已標出處 |
 
 ### Esri Terrain3D（#22 第 1 步）
 
@@ -120,7 +126,7 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 | 服務 | 現在用在哪 | 條款 | 決定 |
 |---|---|---|---|
-| Open-Meteo（只有 `functions/api/weather.js` 去問） | 真實天氣和風浪（#1336），遊戲畫面還沒接 | 免費版只限非商用；資料 CC BY 4.0，用到的畫面要放來源連結：<https://open-meteo.com/>（`docs/weather.md`） | 接上畫面時放來源；有廣告或收費前換付費版或關掉 |
+| Open-Meteo（只有 `functions/api/weather.js` 去問） | 真實天氣（#1336），海的風浪（#1293） | 免費版只限非商用；資料 CC BY 4.0，用到的畫面要放來源連結：<https://open-meteo.com/>（`docs/weather.md`） | 來源放在畫面右下角、關於和授權頁；有廣告或收費前換付費版，或把 `config.json` 的 `sea.live` 關掉 |
 | tiecuo-map、models.jovenven.com | 自己的地圖、模型 | 自己的 | 保留。地圖只用自己的圖資：台灣以外空白、R2 掛了沒有備援（#80 拿掉別人的圖磚備援、時間戳和飛機資料） |
 | nominatim.openstreetmap.org | 搜尋、存地點時查地名 | 全站合計每秒 1 次、禁自動完成、要能不更新程式就關掉、可能隨時停：<https://operations.osmfoundation.org/policies/nominatim/> | **保留**（#80 已改）：按 Enter 才查，不做自動完成；`src/app/Config.ts` 的 `NominatimEnabled` 設 `false` 就不問（搜尋只剩座標、存地點不查地名），不用改程式邏輯 |
 | tile.openstreetmap.org | 2D 地圖 | 商用沒有禁止，但不保證可用、可能直接擋；要有 OSM 標示和 Referer，不能預抓：<https://operations.osmfoundation.org/policies/tiles/> | **保留**：免費、只抓畫面上的。被擋就拿掉 2D 底圖 |
@@ -131,3 +137,17 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 首頁招牌的字：Yuji Boku（SIL OFL 1.1，Copyright 2021 The Yuji Project Authors），打包時由 `tools/title.js` 抽出 `title` 用到的字的外框。
 
 招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。
+
+### 自拍的去背（#1405）
+
+[@mediapipe/selfie_segmentation](https://www.npmjs.com/package/@mediapipe/selfie_segmentation) 0.1.1675465747，Google 官方套件，Apache-2.0，可商用。
+
+- 程式、執行檔（wasm）和模型（`selfie_segmentation.tflite`，249 KB）都在同一個套件，授權寫在它的 `package.json`；用到的函式庫有 TensorFlow Lite、XNNPACK 等，沒有查到 GPL。
+- **不隨網站打包**：玩家按了自拍、同意開鏡頭後，瀏覽器才從 jsDelivr（備援 unpkg）抓這個固定版本，傳輸約 2 MB。每個檔比對雜湊（partmoor `cutout` 的 `CUTOUT_FILES`），不對就不執行。
+- 沒有用較新的 `@mediapipe/tasks-vision`：它要另外抓模型檔，1.x 版的說明寫會把使用數據送回 Google。
+- 測試用的假鏡頭影片是 meshmoor 的人物模型（CC0）算出來的，不是真人。
+
+按快門那一張的去背（#1441，partmoor `portrait`），同樣不隨網站打包、開了自拍才抓、鎖版本、比對雜湊：
+
+- 模型 [MODNet](https://github.com/ZHKKKe/MODNet)，Apache-2.0。ONNX 檔是 [Xenova/modnet](https://huggingface.co/Xenova/modnet) 的 `model_fp16.onnx`（SHA-256 `25f165da9bfd30830a575f1f0490f1acd995975cb349bc02f3d79332e1fe5cf6`，兩邊對過相同），從 npm `@newbiecheng/no996-models-vision` 0.2.0 抓，套件裡附授權全文。
+- 執行 [onnxruntime-web](https://www.npmjs.com/package/onnxruntime-web) 1.22.0（Microsoft），MIT。只用處理器版，不回報使用數據。

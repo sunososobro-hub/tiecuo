@@ -2,9 +2,10 @@
 
 左邊是遊戲裡的代號，右邊是模型庫 meshmoor 裡接的檔。盤點日期 2026-12-26。
 
-- 目前遊戲用到 251 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
+- 目前遊戲用到 253 項；另有 22 款做好了還沒接（`config.json` 的 `notWired`，改它們的檔遊戲看不到；接上時從 `notWired` 拿掉）。
 - **要換模型**：改本倉庫的 `src/resources/config.json`（代號 → 檔案路徑），合進 `dev`、過關自動上線，重開遊戲就換，不用改程式。新檔先推上 meshmoor 的 `main`（約一分半自動到 R2），不要直接改 R2。預覽站自動讀最新素材；正式站要等預覽驗收並更新 meshmoor `games/tiecuo/version.json` 的 `ref`，確認該版本已包含遊戲需要的檔案。
 - 換了主模型，中、遠距離版（同資料夾的 `_mid`／`_far`）自動跟著換；新模型沒有這一級就用新模型本體。
+- 代號找檔、換檔、遠近三級、連不到用備份，算法在 partmoor 的 `assets`，要改去那裡改；這邊 `src/app/world/ModelLibrary.ts` 只有代號表、備份清單和接線（#1388）。換進來的檔素材庫沒有，就用原模型和它的尺寸。
 - 代號兩邊要一致：`config.json` 的 `models` 和 `src/resources/modelSlots.json`。先在 `config.json` 加、遊戲還沒接的，要列進 `notWired`；`library.test.ts` 會查。
 - 模型的中文名、大類、小類寫在 meshmoor `games/tiecuo/config.json` 的 `info`、`groups`（型錄，#453）；音效清單寫在本倉庫 `config.json` 的 `sounds`。改名、換分類改那裡就好。下表的「是什麼」只是給寫程式的人對照。
 - 要換音效：改 `sounds` 裡那一條的 `file`，遊戲重開就換；內建備份仍是原檔。
@@ -28,6 +29,8 @@
 | `adColumn` | 廣告柱 | `styles/taiwan/lowpoly/street/ad_pillar.glb` |
 | `transmissionTower` | 電塔 | `styles/taiwan/lowpoly/street/transmission_tower.glb` |
 | `utilityPole` | 電線杆 | `styles/taiwan/lowpoly/street/utility_pole.glb` |
+| `plainPole` | 素面電線杆，村落和鄉間用（mapmoor#162） | `styles/taiwan/lowpoly/street/plain_pole.glb` |
+| `plainPoleTransformer` | 同上，有一顆變壓器 | `styles/taiwan/lowpoly/street/plain_pole_transformer.glb` |
 | `trafficLight` | 紅綠燈 | `styles/taiwan/lowpoly/street/traffic_light.glb` |
 | `wire` | 電線 | `styles/taiwan/lowpoly/street/wire.glb` |
 | `suspension_tower` | 吊橋橋塔（#1160，照橋寬和高度拉伸） | `styles/modern/realistic/street/suspension_tower.glb` |
@@ -93,6 +96,10 @@
 | `townCedar` | 登山步道的柳杉 | `styles/taiwan/lowpoly/nature/cedar.glb` |
 | `townBroadleaf` | 登山步道的闊葉樹 | `styles/taiwan/lowpoly/nature/broadleaf.glb` |
 | `townFern` | 登山步道的蕨 | `styles/taiwan/lowpoly/nature/fern.glb` |
+| `broom` | 竹掃把 | `styles/taiwan/lowpoly/handheld/broom.glb` |
+| `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
+| `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |
+| `dolphin` | 海豚 | `styles/taiwan/lowpoly/animals/dolphin.glb` |
 | `townArhatStaff` | 羅漢（持杖） | `styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb` |
 | `townArhatBowl` | 羅漢（舉缽） | `styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb` |
 | `townArhatRaft` | 羅漢（渡江） | `styles/taiwan/lowpoly/figures/arhat_stand_raft.glb` |
@@ -120,13 +127,6 @@
 | `statueBig` | 大石獅 | `styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb` |
 | `trackedCrane` | 履帶吊車 | `styles/taiwan/lowpoly/machines/crawler_crane.glb` |
 | `towerCrane` | 塔式吊車 | `styles/taiwan/lowpoly/machines/tower_crane.glb` |
-| `betelPalm` | 檳榔樹 | `styles/taiwan/lowpoly/nature/betel_palm_mid.glb` |
-| `banana` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_mid.glb` |
-| `bananaFar` | 香蕉 | `styles/taiwan/lowpoly/nature/banana_far.glb` |
-| `rice` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_mid.glb` |
-| `riceFar` | 水稻 | `styles/taiwan/lowpoly/nature/rice_patch_far.glb` |
-| `acacia` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_mid.glb` |
-| `acaciaFar` | 相思樹 | `styles/taiwan/lowpoly/nature/acacia_far.glb` |
 | `riverRocks` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_mid.glb` |
 | `riverRocksFar` | 河床卵石 | `styles/taiwan/lowpoly/nature/river_rocks_far.glb` |
 | `tetrapod` | 消波塊 | `styles/taiwan/lowpoly/nature/tetrapod.glb` |
@@ -145,6 +145,7 @@
 | `handsRide` | 騎車的手（第一人稱） | `styles/modern/realistic/characters/hands_glove_ride.glb` |
 | `handsRideZombie` | 騎車的手（當殭屍，第一人稱，#794） | `styles/modern/realistic/characters/hands_zombie_ride.glb` |
 | `cockpitScooter` | 機車車頭（第一人稱） | `styles/modern/realistic/vehicles/moto_cockpit.glb` |
+| `sportbike` | 重機車身（近、中、遠） | `styles/modern/realistic/vehicles/sportbike.glb` |
 | `stoolRed` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red.glb` |
 | `tableWood` | 木桌 | `styles/taiwan/lowpoly/outdoor/table_wood.glb` |
 | `storeFrontPlum` | 便利商店（深紫） | `styles/taiwan/lowpoly/street/store_front_plum.glb` |
@@ -204,7 +205,7 @@
 | `mailboxPair` | 郵筒（一對） | `styles/taiwan/lowpoly/street/mailbox_pair.glb` |
 | `trafficCone` | 交通錐 | `styles/taiwan/lowpoly/street/traffic_cone.glb` |
 
-## 透天厝零件（33）
+## 透天厝零件（37）
 
 | 代號 | 是什麼 | 接哪個檔 |
 |---|---|---|
@@ -241,6 +242,10 @@
 | `stair_rail` | 樓梯扶手（鐵欄杆、木扶手） | `styles/taiwan/lowpoly/house_parts/interior/stair_rail.glb` |
 | `floor_rail` | 樓梯口欄杆（1 公尺） | `styles/taiwan/lowpoly/house_parts/interior/floor_rail.glb` |
 | `rail_post` | 欄杆柱 | `styles/taiwan/lowpoly/house_parts/interior/rail_post.glb` |
+| `balcony` | 陽台（單獨掛，方塊房子用） | `styles/taiwan/lowpoly/house_parts/walls/balcony.glb` |
+| `window_trim_wide` | 窗框凸邊（大窗） | `styles/taiwan/lowpoly/house_parts/windows/window_trim_wide.glb` |
+| `window_trim_half` | 窗框凸邊（小窗） | `styles/taiwan/lowpoly/house_parts/windows/window_trim_half.glb` |
+| `drain_pipe` | 外牆水管（一層樓） | `styles/taiwan/lowpoly/house_parts/utilities/drain_pipe.glb` |
 
 ## 人、動作、手（23）
 
@@ -274,6 +279,7 @@
 | `worker` | 路人・工人（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/worker_v3.glb` |
 | `shopkeeper` | 路人・老闆娘（敞開的外衣、內搭；#1013） | `styles/taiwan/realistic/characters/people/shopkeeper_v3.glb` |
 | `raincoat_rider` | 主角套裝：雨衣、雨鞋、安全帽、口罩（#429，穿在任何身體外面） | `styles/taiwan/realistic/characters/outfits/raincoat_rider.glb` |
+| `monk_robe` | 出家人和誦經的人的長袍，可加袈裟、可換色（#1194，meshmoor#555） | `styles/taiwan/realistic/characters/outfits/monk_robe.glb` |
 | `people_clips` | 人物動作 | `styles/modern/realistic/characters/people_clips.glb` |
 | `people_moves` | 人物日常動作 | `styles/modern/realistic/characters/people_moves.glb` |
 | `hands_human` | 第一人稱的手（活人，右手） | `styles/modern/realistic/characters/hands_human.glb` |
@@ -356,6 +362,18 @@
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
 | `street_tree` | 行道樹（6.9 公尺，最低葉離地 2.55 公尺） | `styles/modern/realistic/nature/forest/street_tree.glb` |
+| `farm_betel_palm` | 檳榔樹 | `styles/modern/realistic/nature/farm/betel_palm.glb` |
+| `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |
+| `farm_acacia` | 相思樹 | `styles/modern/realistic/nature/farm/acacia.glb` |
+| `farm_banana` | 香蕉叢 | `styles/modern/realistic/nature/farm/banana.glb` |
+| `garden_shrub_round` | 矮樹叢（修剪過，一整叢 7.6 公尺） | `styles/modern/realistic/nature/garden/shrub_round.glb` |
+| `garden_cherry_tree` | 櫻花（滿開） | `styles/modern/realistic/nature/garden/cherry_tree.glb` |
+| `garden_pine` | 庭院松樹 | `styles/modern/realistic/nature/garden/pine.glb` |
+| `garden_court_tree` | 柏樹（尖塔形） | `styles/modern/realistic/nature/garden/court_tree.glb` |
+| `garden_tree_round` | 圓樹（矮，遮蔭用） | `styles/modern/realistic/nature/garden/tree_round.glb` |
+| `garden_tree_round_tall` | 圓冠行道樹（修過下枝，5.5 公尺，最低葉離地 2.4 公尺） | `styles/modern/realistic/nature/garden/tree_round_tall.glb` |
+| `garden_shell_ginger` | 月桃 | `styles/modern/realistic/nature/garden/shell_ginger.glb` |
+| `garden_hibiscus` | 朱槿 | `styles/modern/realistic/nature/garden/hibiscus.glb` |
 | `bank_grass_a` | 邊坡長草 | `styles/modern/realistic/nature/bank/bank_grass_a.glb` |
 | `bank_grass_b` | 貼地長草 | `styles/modern/realistic/nature/bank/bank_grass_b.glb` |
 | `bank_grass_c` | 抽穗長草 | `styles/modern/realistic/nature/bank/bank_grass_c.glb` |

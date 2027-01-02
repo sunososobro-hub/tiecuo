@@ -12,6 +12,7 @@ import WalkCollision from "~/app/controls/WalkCollision";
 import HeadBob from "~/app/controls/HeadBob";
 import Breath from "~/app/controls/breath";
 import {getAimSway, getAimTurn, getAimWalk, getAimZoom} from "~/lib/game/aim";
+import type {Aim, Lens} from "~/app/photo/lens";
 import getWalkFov, {FightPushFov, getRunFov, stepFightFov} from "~/app/controls/walkFov";
 import {locksRun} from "~/lib/game/phoneControls";
 import StickRing from "~/app/controls/stickRing";
@@ -236,6 +237,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	/** Out of the way of what stands in the road (#1148): the survival story alone sets it */
 	public goRound: GoRound = null;
 	public swimmer: Swimmer = null;
+	/** What photo mode (#1405) looks through while it is up */
+	public lens: Lens = null;
 	/** Whether the view was from behind when going into the water: it is from one's own eyes in there */
 	private wasThirdPerson: boolean = null;
 	/** Share of the usual speed on foot: the dead are slow (#728) */
@@ -255,6 +258,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	public pitch: number = MathUtils.toRad(45);
 	/** The dead have hold (#543): one looks about, but goes nowhere */
 	public isHeld: boolean = false;
+	/** Through a telescope (#1194): how many times nearer it all is, and as many times slower the eye goes over it */
+	public magnified: number = 1;
 	public yaw: number = 0;
 	/** The little person: 'placing' waits for a click on the ground, 'walking' stands there at eye height */
 	public walkState: WalkState = 'off';
@@ -358,6 +363,12 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		}
 
 		this.isThirdPerson = !this.isThirdPerson;
+	}
+
+	/** The view a game begins with (#1403). At once: gliding there after having stood up would turn the level look to the sky */
+	public beginView(isThirdPerson: boolean): void {
+		this.isThirdPerson = isThirdPerson;
+		this.viewBlend = isThirdPerson ? 1 : 0;
 	}
 
 	/** A blow was swung: push the view in a little, stay in the view the player chose */
@@ -1086,7 +1097,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private clickEvent(e: MouseEvent): void {
 		if (this.walkState !== 'placing') {
 			// ?debug: a click shows the material of the ground (#458), and the mouse stays free for the next one
-			if (!pickMode.isOn) {
+			// nor does a finger take it (#1194): the click that follows one on a button that has gone lands on the picture
+			if (!pickMode.isOn && (e as PointerEvent).pointerType !== 'touch') {
 				this.lockPointer();
 			}
 		} else if (Math.hypot(e.clientX - this.pressPoint.x, e.clientY - this.pressPoint.y) <= ClickSlop) {
@@ -1136,7 +1148,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private lockPointer(): void {
-		if (!this.isEnabled || !this.element.requestPointerLock) {
+		if (!this.isEnabled || this.lens || !this.element.requestPointerLock) {
 			return;
 		}
 
@@ -1176,7 +1188,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	}
 
 	private look(dx: number, dy: number, sensitivity: number): void {
-		const turn = sensitivity * getAimTurn(this.aim);
+		const turn = sensitivity * getAimTurn(this.aim) / this.magnified;
 
 		if (sensitivity === TouchSensitivity) {
 			this.fingerTurned += Math.hypot(dx, dy) * turn;
@@ -1285,7 +1297,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		for (const {identifier: id, clientX: x, clientY: y} of Array.from(e.changedTouches)) {
 			const touch: TouchPoint = {id, startX: x, startY: y, x, y, at: e.timeStamp};
 
-			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads && !this.ride?.seat) {
+			if (x < window.innerWidth / 2 && !this.stickTouch && !this.pads && !this.ride?.seat && !this.lens) {
 				this.stickTouch = touch;
 				this.lockedStick = null;
 			} else if (!this.lookTouch) {
@@ -1568,8 +1580,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.eyeHeight = stepEyeHeight(this.eyeHeight, this.isCrouching(), deltaTime);
-			const isBelow = this.collision.isBed(x, z, floor) || floor !== null && !!this.mover?.isSunk?.(x, z);
-			this.floorLift = stepFloorLift(this.floorLift, height, floor, deltaTime, isBelow);
+			const isBed = this.collision.isBed(x, z, floor);
+			const isBelow = isBed || floor !== null && !!this.mover?.isSunk?.(x, z);
+			// in a cave (#1194) the slope of the mountain above is nothing to the feet
+			this.floorLift = stepFloorLift(isBed ? feet - height : this.floorLift, height, floor, deltaTime, isBelow);
 		}
 
 		this.camera.position.y = this.walkState === 'walking' ?
@@ -1665,7 +1679,7 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private updateFieldOfView(): void {
 		const minFov = this.walkState === 'walking' ? getWalkFov(this.camera.fov, this.camera.aspect) + this.runFov + this.fightFov + this.rideWide : 0;
 
-		const zoom = this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) : 1;
+		const zoom = this.lens ? Math.max(this.camera.fov, minFov) / this.lens.fov : this.walkState === 'walking' ? getAimZoom(this.aim, this.camera.aspect) * this.magnified : 1;
 
 		const isChanged = this.camera.minFov !== minFov || this.camera.zoomFactor !== zoom;
 		this.camera.minFov = minFov;
@@ -1802,11 +1816,30 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 	private finishUpdate(frameTime: number): void {
 		this.updateFieldOfView();
 		this.updateCover(frameTime);
+		const {yaw, pitch} = this.lookThroughLens(frameTime) ?? {yaw: this.yaw, pitch: this.shownPitch};
 
 		// updateMatrix() clears the rotation set by lookAt(), so it has to come first
 		this.camera.updateMatrix();
-		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(this.yaw, -this.shownPitch)));
+		this.camera.lookAt(Vec3.add(this.camera.position, MathUtils.polarToCartesian(yaw, -pitch)));
 		this.camera.updateMatrixWorld();
 		this.camera.updateMatrixWorldInverse();
+	}
+
+	/** The way the camera moves counts as the boom: the eyes stay where they are for everybody who asks, and it is taken back before the next step */
+	private lookThroughLens(seconds: number): Aim | null {
+		const {position, aspect} = this.camera;
+		const aim = this.lens?.aim({
+			eye: this.eye, yaw: this.yaw, pitch: this.shownPitch, camera: position, isSeated: Boolean(this.ride?.seat), aspect, seconds
+		});
+
+		if (!aim) {
+			return null;
+		}
+
+		this.boom.set(this.boom.x + aim.x - position.x, this.boom.y + aim.y - position.y, this.boom.z + aim.z - position.z);
+		position.set(aim.x, aim.y, aim.z);
+		this.boomDistance = aim.distance ?? this.boomDistance;
+
+		return aim;
 	}
 }

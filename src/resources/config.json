@@ -13,20 +13,20 @@
 		},
 		"selected": "infect",
 		"modes": [
-			{"id": "resume", "label": "繼續", "stat": "home-resume"},
+			{"id": "resume", "label": "繼續", "stat": "home-resume", "background": "keep"},
 			{"id": "zombie", "label": "殭屍模式", "items": [
 				{"id": "infect", "label": "當殭屍", "sub": "▶\ufe0e 點這裡開始", "stat": "home-infect"},
 				{"id": "survival", "label": "打殭屍", "sub": "測試中", "stat": "home-survival"},
 				{"id": "duel", "label": "雙人連線", "sub": "測試中", "hidden": true},
 				{"id": "board", "label": "排行榜", "stat": "home-board"}
 			]},
-			{"id": "calm", "label": "放鬆模式", "items": [
+			{"id": "calm", "label": "放鬆模式", "background": {"image": "home-dive.jpg", "at": "70% 50%", "upright": "91% 50%"}, "items": [
 				{"id": "relax", "label": "浮潛", "stat": "home-relax"},
-				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess"},
+				{"id": "guess", "label": "看點猜點", "sub": "開發中", "stat": "entry-guess", "background": {"image": "home-guess.jpg", "at": "70% 50%", "upright": "80% 50%"}},
 				{"id": "guess-board", "label": "排行榜", "stat": "guess-board"}
 			]},
 			{"id": "race", "label": "飆車", "stat": "home-race", "hidden": true},
-			{"id": "settings", "label": "設定", "stat": "home-settings"}
+			{"id": "settings", "label": "設定", "stat": "home-settings", "background": "keep"}
 		],
 		"foot": [{"node": "progress"}, {"node": "credit"}],
 		"corners": {
@@ -36,6 +36,7 @@
 	},
 	"survival": "trial",
 	"guess": {"entry": false, "rounds": 5, "lookSeconds": 10, "canWalk": false, "walkSeconds": 60, "fullKm": 0.5, "halfKm": 10, "spreadKm": 3, "apartKm": 2},
+	"ownRide": {"callIn": ["relax", "race", "debug"], "kinds": ["moto", "scooter", "car"], "rest": 3, "reach": 150, "findFrom": 3, "findTo": 3000, "slideOff": 2, "slideSteep": 0.6},
 	"places": [
 		{"name": "台北 101", "lat": 25.0338, "lon": 121.5645},
 		{"name": "淡水老街", "lat": 25.1697, "lon": 121.4395},
@@ -67,7 +68,7 @@
 		{"name": "金城老街", "lat": 24.4327, "lon": 118.3186}
 	],
 	"sea": {
-		"on": true, "state": "medium", "most": 4.5,
+		"on": true, "live": true, "state": "medium", "most": 4.5,
 		"states": {
 			"calm": {"windSpeed": 3, "windFrom": 30, "fetch": 60, "swellHeight": 0.3, "swellPeriod": 6, "swellFrom": 75},
 			"medium": {"windSpeed": 7, "windFrom": 30, "fetch": 80, "swellHeight": 0.8, "swellPeriod": 7.5, "swellFrom": 75},
@@ -99,6 +100,11 @@
 				}
 			}
 		}
+	},
+	"photo": {"fov": [28, 82], "mark": "tin.jovenven.com", "file": "taiwan-photo.png",
+		"selfie": {"fov": 55, "distance": [1.2, 4.5, 2.4], "height": 1.35, "look": 1.0, "clear": 0.4, "figure": 0.24, "bright": [0.7, 1.4], "size": [0.4, 2.2],
+			"camera": [1280, 960], "calm": 1, "edge": {"trim": 4, "low": 0.4, "high": 0.8, "feather": [1, 1, 1], "inset": [2, 1, 1], "smear": 8},
+			"still": {"size": 448, "timeout": 5000, "memory": 4}}
 	},
 	"train": {
 		"on": false,
@@ -140,11 +146,85 @@
 			"fuji": {"snowLine": [2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500, 2500], "snowEdge": 500, "sun": 180, "rock": [1550, 2600], "summit": [35.3606, 138.7274]}
 		}
 	},
-	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [6.4, 7.4], "crown": 0.36, "lowest": 5.6},
-	"woods": {"filled": true},
+	"tones": {
+		"on": true,
+		"walls": {
+			"on": true, "sunSide": [-1, 0],
+			"sea": {"damp": 0.8, "strength": 1, "light": 1.25},
+			"quay": {"damp": 0.8, "strength": 1, "light": 1.1},
+			"retaining": {"damp": 0.7, "strength": 1, "light": 1},
+			"ditch": {"damp": 0.8, "strength": 0.5, "light": 1}
+		},
+		"rain": {"on": true, "usual": 2000, "strength": 0.5, "least": 0.8, "most": 1.15},
+		"shore": {"on": true, "add": 0.15, "reach": 600},
+		"seen": {"on": true, "strength": 0.8, "least": 0.82, "most": 1.1},
+		"regions": [
+			{"name": "全台預設", "concrete": {"light": 1, "warm": 0, "damp": 1}},
+			{"name": "金門", "places": [[24.45, 118.37, 16]], "fade": 4, "concrete": {"warm": 0.15}}
+		]
+	},
+	"groundMarks": {
+		"pictures": {"high": {"size": 30, "texels": 1024}, "low": {"size": 16, "texels": 512}},
+		"surfaces": {
+			"snow": {"depth": 0.14, "most": 0.3, "rise": 0.3, "packed": 0.8, "heal": 900, "soften": 0.05, "rough": 1},
+			"sand": {"depth": 0.045, "most": 0.12, "rise": 0.5, "packed": 0.5, "heal": 180, "soften": 0.07, "rough": 0.6}
+		},
+		"looks": {
+			"snow": {"packed": [0.84, 0.88, 0.94], "pit": [0.72, 0.78, 0.87], "wall": 0.12, "rim": 1.5, "relief": 0.16},
+			"sand": {"packed": [0.9, 0.88, 0.86], "pit": [0.7, 0.66, 0.62], "wall": 0.24, "rim": 4, "relief": 0.35}
+		}
+	},
+	"groundPictures": {
+		"land": {"weak": 256, "medium": 512, "computer": 512},
+		"paving": {"weak": 256, "medium": 256, "computer": 512}
+	},
+	"closeGround": {
+		"soil": {
+			"on": true,
+			"all": {"packed": 1, "stones": 0.5, "clodColor": [0.74, 0.69, 0.65], "clodTop": [1.34, 1.32, 1.3]},
+			"looks": {
+				"natural": {"clods": [0.42, 0.15], "cracked": 0.25},
+				"dirtRoad": {"clods": 0, "cracked": 0.15, "craze": 0.6},
+				"site": {"clods": 0.65, "cracked": 0, "craze": 0.55, "clodDepth": 0.04, "clodColor": [0.68, 0.62, 0.57], "clodTop": [1.42, 1.4, 1.37]}
+			},
+			"phone": {"cracked": 0, "stones": 0.35, "skinColor": [1.24, 1.22, 1.21], "bareColor": [0.98, 0.94, 0.91]}
+		}
+	},
+	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
+	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
+		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
+		"conifer": {"toHouse": 12, "height": [6, 10], "crown": 0.23, "lowest": 5},
+		"shrub": {"largest": 1500, "toHouse": 20}},
+	"yards": {"mountain": 400,
+		"trees": {"apart": 9, "share": 0.3, "fromHouse": 9, "fromRoad": 4.5, "steepest": 0.35, "kinds": {
+			"garden/tree_round": {"share": 0.4, "mountain": 0.15, "height": [3.4, 5], "crown": 0.5},
+			"garden/cherry_tree": {"share": 0.18, "mountain": 0.5, "height": [4.2, 6], "crown": 0.5},
+			"garden/pine": {"share": 0.22, "mountain": 0.25, "height": [3, 4.6], "crown": 0.43},
+			"garden/court_tree": {"share": 0.2, "mountain": 0.1, "height": [5.5, 9], "crown": 0.23}}},
+		"bushes": {"apart": 3.2, "share": 0.3, "fromHouse": [0.9, 4], "fromRoad": [1.3, 4.5], "steepest": 0.3, "kinds": {
+			"garden/hibiscus": {"share": 0.5, "height": [1.2, 2], "crown": 0.57},
+			"garden/shell_ginger": {"share": 0.28, "height": [1.3, 2.1], "crown": 0.6},
+			"garden/shrub_round": {"share": 0.22, "height": [0.42, 0.62], "crown": 2.6}}},
+		"slopes": {"apart": 2.4, "share": 0.9, "fromRoad": 1.4, "highest": 1500, "kinds": {
+			"garden/shell_ginger": {"share": 0.7, "height": [1.5, 2.4], "crown": 0.6},
+			"garden/hibiscus": {"share": 0.3, "height": [1.3, 2.2], "crown": 0.57}}}},
+	"woods": {"filled": true, "types": true,
+		"stands": {
+			"broadleaved": {"kinds": {"tree_round_a": 1.2, "tree_round_b": 1.1, "tree_slim_a": 0.7, "tree_slim_b": 0.6}},
+			"cedar": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
+			"pine": {"kinds": {"cryptomeria_a": 0.6, "cryptomeria_b": 1.4}},
+			"cypress": {"kinds": {"cryptomeria_a": 1.2, "cryptomeria_b": 0.8}},
+			"hemlock": {"kinds": {"cryptomeria_a": 1, "cryptomeria_b": 1}},
+			"fir": {"kinds": {"cryptomeria_a": 1.4, "cryptomeria_b": 0.6}},
+			"bamboo": {"kinds": {"bamboo_clump": 1, "tree_slim_a": 0.05}},
+			"casuarina": {"kinds": {"tree_slim_a": 1, "tree_slim_b": 1}},
+			"mangrove": {"kinds": {"tree_round_a": 1, "tree_round_b": 1}, "scale": 0.65}
+		}},
 	"fittings": {"on": true, "where": null,
-		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "highest": 30,
+		"cagedHouses": 0.7, "cages": 0.6, "coolers": 0.4, "boxed": 0.3, "tanks": 0.75, "lying": 0.35, "balconyHouses": 0.5, "balconies": 0.5, "pipes": 0.5, "stairHouses": 0.6, "tinRooms": 0.4, "shutters": true, "highest": 30,
 		"far": 70, "fine": 45, "phone": 0.6},
+	"landmarks": {"on": true},
+	"stairs": {"on": true, "rise": 0.16, "width": 1.8},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,
 			"hung": {"inset": 0.03, "sag": 0.09, "leastSag": 3, "low": 1.2, "fall": 0.8, "every": 2.5, "main": 0.12, "hanger": 0.03}}},
@@ -161,9 +241,12 @@
 		"handsRide": "styles/modern/realistic/characters/hands_glove_ride.glb",
 		"handsRideZombie": "styles/modern/realistic/characters/hands_zombie_ride.glb",
 		"cockpitScooter": "styles/modern/realistic/vehicles/moto_cockpit.glb",
+		"sportbike": "styles/modern/realistic/vehicles/sportbike.glb",
 		"adColumn": "styles/taiwan/lowpoly/street/ad_pillar.glb",
 		"transmissionTower": "styles/taiwan/lowpoly/street/transmission_tower.glb",
 		"utilityPole": "styles/taiwan/lowpoly/street/utility_pole.glb",
+		"plainPole": "styles/taiwan/lowpoly/street/plain_pole.glb",
+		"plainPoleTransformer": "styles/taiwan/lowpoly/street/plain_pole_transformer.glb",
 		"trafficLight": "styles/taiwan/lowpoly/street/traffic_light.glb",
 		"wire": "styles/taiwan/lowpoly/street/wire.glb",
 		"hydrant": "styles/taiwan/lowpoly/street/hydrant.glb",
@@ -222,6 +305,10 @@
 		"townCedar": "styles/taiwan/lowpoly/nature/cedar.glb",
 		"townBroadleaf": "styles/taiwan/lowpoly/nature/broadleaf.glb",
 		"townFern": "styles/taiwan/lowpoly/nature/fern.glb",
+		"broom": "styles/taiwan/lowpoly/handheld/broom.glb",
+		"umbrella": "styles/taiwan/lowpoly/handheld/umbrella.glb",
+		"hawk": "styles/taiwan/lowpoly/animals/hawk.glb",
+		"dolphin": "styles/taiwan/lowpoly/animals/dolphin.glb",
 		"townArhatStaff": "styles/taiwan/lowpoly/figures/arhat_stand_staff_broom.glb",
 		"townArhatBowl": "styles/taiwan/lowpoly/figures/arhat_stand_bowl_up.glb",
 		"townArhatRaft": "styles/taiwan/lowpoly/figures/arhat_stand_raft.glb",
@@ -249,13 +336,6 @@
 		"statueBig": "styles/taiwan/lowpoly/temple/stone_lion_large_mid.glb",
 		"trackedCrane": "styles/taiwan/lowpoly/machines/crawler_crane.glb",
 		"towerCrane": "styles/taiwan/lowpoly/machines/tower_crane.glb",
-		"betelPalm": "styles/taiwan/lowpoly/nature/betel_palm_mid.glb",
-		"banana": "styles/taiwan/lowpoly/nature/banana_mid.glb",
-		"bananaFar": "styles/taiwan/lowpoly/nature/banana_far.glb",
-		"rice": "styles/taiwan/lowpoly/nature/rice_patch_mid.glb",
-		"riceFar": "styles/taiwan/lowpoly/nature/rice_patch_far.glb",
-		"acacia": "styles/taiwan/lowpoly/nature/acacia_mid.glb",
-		"acaciaFar": "styles/taiwan/lowpoly/nature/acacia_far.glb",
 		"riverRocks": "styles/taiwan/lowpoly/nature/river_rocks_mid.glb",
 		"riverRocksFar": "styles/taiwan/lowpoly/nature/river_rocks_far.glb",
 		"tetrapod": "styles/taiwan/lowpoly/nature/tetrapod.glb",
@@ -352,6 +432,10 @@
 		"tin_room": "styles/taiwan/lowpoly/house_parts/roofs/tin_room.glb",
 		"water_tank": "styles/taiwan/lowpoly/house_parts/utilities/water_tank.glb",
 		"water_tank_flat": "styles/taiwan/lowpoly/house_parts/utilities/water_tank_flat.glb",
+		"balcony": "styles/taiwan/lowpoly/house_parts/walls/balcony.glb",
+		"window_trim_wide": "styles/taiwan/lowpoly/house_parts/windows/window_trim_wide.glb",
+		"window_trim_half": "styles/taiwan/lowpoly/house_parts/windows/window_trim_half.glb",
+		"drain_pipe": "styles/taiwan/lowpoly/house_parts/utilities/drain_pipe.glb",
 		"skirting": "styles/taiwan/lowpoly/house_parts/interior/skirting.glb",
 		"door_frame": "styles/taiwan/lowpoly/house_parts/interior/door_frame.glb",
 		"shutter_curtain": "styles/taiwan/lowpoly/house_parts/ground_floor/shutter_curtain.glb",
@@ -389,6 +473,7 @@
 		"grandma": "styles/taiwan/realistic/characters/people/grandma_v3.glb",
 		"worker": "styles/taiwan/realistic/characters/people/worker_v3.glb",
 		"shopkeeper": "styles/taiwan/realistic/characters/people/shopkeeper_v3.glb",
+		"monk_robe": "styles/taiwan/realistic/characters/outfits/monk_robe.glb",
 		"raincoat_rider": "styles/taiwan/realistic/characters/outfits/raincoat_rider.glb",
 		"people_clips": "styles/modern/realistic/characters/people_clips.glb",
 		"people_moves": "styles/modern/realistic/characters/people_moves.glb",
@@ -455,6 +540,18 @@
 		"cryptomeria_b": "styles/modern/realistic/nature/forest/cryptomeria_b.glb",
 		"tree_round_b": "styles/modern/realistic/nature/forest/tree_round_b.glb",
 		"street_tree": "styles/modern/realistic/nature/forest/street_tree.glb",
+		"farm_betel_palm": "styles/modern/realistic/nature/farm/betel_palm.glb",
+		"farm_rice_patch": "styles/modern/realistic/nature/farm/rice_patch.glb",
+		"farm_acacia": "styles/modern/realistic/nature/farm/acacia.glb",
+		"farm_banana": "styles/modern/realistic/nature/farm/banana.glb",
+		"garden_shrub_round": "styles/modern/realistic/nature/garden/shrub_round.glb",
+		"garden_cherry_tree": "styles/modern/realistic/nature/garden/cherry_tree.glb",
+		"garden_pine": "styles/modern/realistic/nature/garden/pine.glb",
+		"garden_court_tree": "styles/modern/realistic/nature/garden/court_tree.glb",
+		"garden_tree_round": "styles/modern/realistic/nature/garden/tree_round.glb",
+		"garden_tree_round_tall": "styles/modern/realistic/nature/garden/tree_round_tall.glb",
+		"garden_shell_ginger": "styles/modern/realistic/nature/garden/shell_ginger.glb",
+		"garden_hibiscus": "styles/modern/realistic/nature/garden/hibiscus.glb",
 		"bank_grass_a": "styles/modern/realistic/nature/bank/bank_grass_a.glb",
 		"bank_grass_b": "styles/modern/realistic/nature/bank/bank_grass_b.glb",
 		"bank_grass_c": "styles/modern/realistic/nature/bank/bank_grass_c.glb",
@@ -576,7 +673,7 @@
 		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
 		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 3.2, "leanHeavy": 30, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "steerIn": 2.5, "steerBack": 4, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
-		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "parkedShare": 0.45},
+		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
 		"game": {
@@ -689,7 +786,12 @@
 		"person": {"roughness": 1, "normal": 1, "light": 1},
 		"hands": {"roughness": 1},
 		"wallGrime": {"red": 0.68, "green": 0.64, "blue": 0.57, "size": 1, "footHeight": 0.32, "footRagged": 0.9375, "foot": 0.9, "streak": 0.5, "stain": 0.3, "footPatchy": 0.7},
-		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45}
+		"groundGrime": {"red": 0.74, "green": 0.72, "blue": 0.67, "size": 1, "patch": 0.7, "spot": 0.45},
+		"quay": {"red": 0.825, "green": 0.848, "blue": 0.908, "normal": 1, "tone": 0.5, "stain": 0.42, "stainSize": 3, "stainShare": 0.4, "ring": 0.15, "salt": 0.1, "worn": 0.35, "patch": 0.3, "seam": 0.7, "seamX": 6, "seamZ": 7.5, "turn": 0, "standing": 0.08, "stainEdge": 0.22, "stainStretch": 2.2, "seamShade": 0.62, "openShade": 0.42, "gap": 0.012, "grain": 1.2, "bare": 0.45, "chip": 1, "crack": 1, "corner": 0.25, "gapDepth": 0.018, "step": 0.006, "cornerDrop": 0.008, "grassEdge": 0.5, "grassSeam": 0.08},
+		"breakwater": {"shade": 0.94, "stain": 1.1, "worn": 0.5, "bare": 1.2},
+		"quayWall": {"red": 0.72, "green": 0.725, "blue": 0.735, "tone": 0.6, "streak": 0.7, "streakShare": 0.5, "streakLength": 1.8, "moss": 0.9, "mossHeight": 1, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.35, "formHeight": 1.2},
+		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2},
+		"trainConcrete": {"red": 1, "green": 1, "blue": 1, "normal": 1, "tone": 0.5, "streak": 0.45, "streakShare": 0.4, "streakLength": 1.4}
 	},
 	"sounds": {
 		"rail_roll_loop": {"file": "base/sfx/vehicle/rail_roll_loop.wav", "zh": "電車・滾動", "group": "音效", "sub": "電車"},
@@ -713,6 +815,13 @@
 		"scooter_rev": {"file": "base/sfx/vehicle/scooter_rev.wav", "zh": "機車・催油", "group": "音效", "sub": "開車"},
 		"scooter_drive_loop": {"file": "base/sfx/vehicle/scooter_drive_loop.wav", "zh": "機車・高轉", "group": "音效", "sub": "開車"},
 		"scooter_stop": {"file": "base/sfx/vehicle/scooter_stop.wav", "zh": "機車・收油熄火", "group": "音效", "sub": "開車"},
+		"sportbike_start": {"file": "base/sfx/vehicle/sportbike_start.wav", "zh": "重機・發動", "group": "音效", "sub": "開車"},
+		"sportbike_idle_loop": {"file": "base/sfx/vehicle/sportbike_idle_loop.wav", "zh": "重機・怠速", "group": "音效", "sub": "開車"},
+		"sportbike_low_loop": {"file": "base/sfx/vehicle/sportbike_low_loop.wav", "zh": "重機・低轉", "group": "音效", "sub": "開車"},
+		"sportbike_mid_loop": {"file": "base/sfx/vehicle/sportbike_mid_loop.wav", "zh": "重機・中轉", "group": "音效", "sub": "開車"},
+		"sportbike_high_loop": {"file": "base/sfx/vehicle/sportbike_high_loop.wav", "zh": "重機・高轉", "group": "音效", "sub": "開車"},
+		"sportbike_blip": {"file": "base/sfx/vehicle/sportbike_blip.wav", "zh": "重機・退檔補油", "group": "音效", "sub": "開車"},
+		"sportbike_overrun": {"file": "base/sfx/vehicle/sportbike_overrun.wav", "zh": "重機・收油放炮", "group": "音效", "sub": "開車"},
 		"door_clunk_1": {"file": "base/sfx/vehicle/door_clunk_1.wav", "zh": "車門 1", "group": "音效", "sub": "開車"},
 		"door_clunk_2": {"file": "base/sfx/vehicle/door_clunk_2.wav", "zh": "車門 2", "group": "音效", "sub": "開車"},
 		"tire_screech": {"file": "base/sfx/vehicle/tire_screech.wav", "zh": "急煞", "group": "音效", "sub": "開車"},
@@ -814,6 +923,8 @@
 		"storyVideoHospital": {"file": "styles/taiwan/realistic/footage/attack_plaza.mp4", "zh": "手機影片・追著人跑", "group": "影片", "sub": "生存劇本"},
 		"storyVideoRoad": {"file": "styles/taiwan/realistic/footage/crowd_run_night.mp4", "zh": "手機影片・晚上一群人迎面跑來", "group": "影片", "sub": "生存劇本"},
 		"templeBell": {"file": "base/sfx/battle/gong.mp3", "zh": "廟裡的鐘聲（暫用鑼聲）", "group": "音效", "sub": "環境"},
+		"templeCoins": {"file": "base/sfx/fight/bowl_clatter.wav", "zh": "島上投幣、補財庫的叮噹聲", "group": "音效", "sub": "環境"},
+		"templeWater": {"file": "base/voice/wallman_young/pour_water.mp3", "zh": "島上舀水、餵魚的水聲", "group": "音效", "sub": "環境"},
 		"litterDebrisDiffuse": {"file": "styles/modern/realistic/tex/debris_c.jpg", "zh": "地面雜物・顏色", "group": "貼圖", "sub": "地面"},
 		"roofGeneric1Diffuse": {"file": "base/textures/roof/generic1_c.webp", "zh": "一般一屋頂・顏色", "group": "貼圖", "sub": "屋頂"},
 		"roofGeneric1Normal": {"file": "base/textures/roof/generic1_n.webp", "zh": "一般一屋頂・法線", "group": "貼圖", "sub": "屋頂"},
@@ -1005,6 +1116,10 @@
 		"railParapetDiffuse": {"file": "base/textures/railway/viaduct_parapet_1024_c.webp", "zh": "列車高架護欄・顏色", "group": "貼圖", "sub": "軌道"},
 		"railParapetNormal": {"file": "base/textures/railway/viaduct_parapet_1024_n.webp", "zh": "列車高架護欄・法線", "group": "貼圖", "sub": "軌道"},
 		"railParapetSurface": {"file": "base/textures/railway/viaduct_parapet_1024_orm.webp", "zh": "列車高架護欄・遮蔽粗糙金屬", "group": "貼圖", "sub": "軌道"},
+		"castConcreteDiffuse": {"file": "base/textures/surface/concrete_formed_1024_c.webp", "zh": "列車清水模水泥・顏色", "group": "貼圖", "sub": "軌道"},
+		"castConcreteSmall": {"file": "base/textures/surface/concrete_formed_c.webp", "zh": "列車清水模水泥・顏色（手機）", "group": "貼圖", "sub": "軌道"},
+		"castConcreteNormal": {"file": "base/textures/surface/concrete_formed_n.webp", "zh": "列車清水模水泥・法線", "group": "貼圖", "sub": "軌道"},
+		"castConcreteMask": {"file": "base/textures/surface/concrete_formed_mask.webp", "zh": "列車清水模水泥・粗糙度", "group": "貼圖", "sub": "軌道"},
 		"stationTileDiffuse": {"file": "base/textures/railway/station_wall_tile_1024_c.webp", "zh": "車站牆磚・顏色", "group": "貼圖", "sub": "車站"},
 		"stationTileNormal": {"file": "base/textures/railway/station_wall_tile_1024_n.webp", "zh": "車站牆磚・法線", "group": "貼圖", "sub": "車站"},
 		"stationTileSurface": {"file": "base/textures/railway/station_wall_tile_1024_orm.webp", "zh": "車站牆磚・遮蔽粗糙金屬", "group": "貼圖", "sub": "車站"},
@@ -1042,6 +1157,9 @@
 		"concreteDiffuse": {"file": "base/textures/terrain/concrete_c.webp", "zh": "水泥地面・顏色", "group": "貼圖", "sub": "地面"},
 		"concreteNormal": {"file": "base/textures/terrain/concrete_n.webp", "zh": "水泥地面・法線", "group": "貼圖", "sub": "地面"},
 		"concreteMask": {"file": "base/textures/terrain/concrete_mask.webp", "zh": "水泥地面・遮罩", "group": "貼圖", "sub": "地面"},
+		"quayConcreteDiffuse": {"file": "base/textures/terrain/concrete_aged_c.webp", "zh": "碼頭舊水泥・顏色", "group": "貼圖", "sub": "地面"},
+		"quayConcreteNormal": {"file": "base/textures/terrain/concrete_aged_n.webp", "zh": "碼頭舊水泥・法線", "group": "貼圖", "sub": "地面"},
+		"quayConcreteMask": {"file": "base/textures/terrain/concrete_aged_mask.webp", "zh": "碼頭舊水泥・遮罩", "group": "貼圖", "sub": "地面"},
 		"weedySoilDiffuse": {"file": "base/textures/terrain/weedy_soil_c.webp", "zh": "雜草泥地・顏色", "group": "貼圖", "sub": "地面"},
 		"weedySoilNormal": {"file": "base/textures/terrain/weedy_soil_n.webp", "zh": "雜草泥地・法線", "group": "貼圖", "sub": "地面"},
 		"weedsDiffuse": {"file": "base/textures/terrain/weeds_c.webp", "zh": "雜草・顏色", "group": "貼圖", "sub": "地面"},
@@ -1053,8 +1171,8 @@
 		"treeCedarNormal": {"file": "styles/modern/realistic/billboards/cedar_n.webp", "zh": "遠樹杉木・法線", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanDiffuse": {"file": "styles/modern/realistic/billboards/banyan_c.webp", "zh": "遠樹榕樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"treeBanyanNormal": {"file": "styles/modern/realistic/billboards/banyan_n.webp", "zh": "遠樹榕樹・法線", "group": "貼圖", "sub": "樹與植物"},
-		"acaciaFlatDiffuse": {"file": "styles/modern/realistic/billboards/acacia_c.webp", "zh": "遠樹相思樹・顏色", "group": "貼圖", "sub": "樹與植物"},
-		"betelPalmFlatDiffuse": {"file": "styles/modern/realistic/billboards/betel_palm_c.webp", "zh": "遠樹檳榔樹・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"acaciaFlatDiffuse": {"file": "styles/modern/realistic/billboards/farm_acacia_c.webp", "zh": "遠樹相思樹・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"betelPalmFlatDiffuse": {"file": "styles/modern/realistic/billboards/farm_betel_palm_c.webp", "zh": "遠樹檳榔樹・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peoplePicture": {"file": "styles/taiwan/realistic/characters/people/people.webp", "zh": "路人外觀（共用一張）", "group": "貼圖", "sub": "人物"},
 		"wounds": {"file": "base/textures/skin/wounds.webp", "zh": "傷口（咬、割、抓、繃帶）", "group": "貼圖", "sub": "人物"},
 		"scared": {"file": "base/textures/skin/scared.webp", "zh": "驚恐的臉", "group": "貼圖", "sub": "人物"},
@@ -1098,6 +1216,10 @@
 		"bankStoneSurface": {"file": "styles/modern/realistic/nature/bank/tex/bank_stone_orm.webp", "zh": "邊坡石頭・粗糙", "group": "貼圖", "sub": "樹與植物"},
 		"bankFace": {"file": "styles/modern/realistic/nature/bank/tex/bank_face_c.webp", "zh": "貼坡岩壁・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"forestLeavesFar": {"file": "styles/modern/realistic/nature/forest/tex/forest_far_c.webp", "zh": "森林植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"farmLeaves": {"file": "styles/modern/realistic/nature/farm/tex/farm_c.webp", "zh": "農地植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"farmLeavesFar": {"file": "styles/modern/realistic/nature/farm/tex/farm_far_c.webp", "zh": "農地植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"gardenLeaves": {"file": "styles/modern/realistic/nature/garden/tex/garden_c.webp", "zh": "庭院植物葉片・顏色", "group": "貼圖", "sub": "樹與植物"},
+		"gardenLeavesFar": {"file": "styles/modern/realistic/nature/garden/tex/garden_far_c.webp", "zh": "庭院植物遠景・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"potsPicture": {"file": "styles/modern/realistic/nature/pots/tex/pots_c.webp", "zh": "盆栽・顏色", "group": "貼圖", "sub": "樹與植物"},
 		"peopleMasked": {"file": "styles/taiwan/realistic/characters/people/people_masked.webp", "zh": "路人戴口罩版", "group": "貼圖", "sub": "人物"},
 		"peopleDead": {"file": "styles/taiwan/realistic/characters/people/people_dead.webp", "zh": "路人死亡膚色版", "group": "貼圖", "sub": "人物"},
@@ -1142,6 +1264,8 @@
 		"grandpaDeadNormal": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_normal.webp", "zh": "阿公的死亡模樣・法線", "group": "貼圖", "sub": "人物"},
 		"grandpaDeadSurface": {"file": "styles/taiwan/realistic/characters/people/grandpa_v3_dead_orm.webp", "zh": "阿公的死亡模樣・遮罩", "group": "貼圖", "sub": "人物"},
 		"homeBackground": {"file": "home-bg.jpg", "zh": "首頁主視覺", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeDive": {"file": "home-dive.jpg", "zh": "首頁・放鬆模式背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
+		"homeGuess": {"file": "home-guess.jpg", "zh": "首頁・看點猜點背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"chooseBackground": {"file": "choose-bg.jpg", "zh": "選角頁背景", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"choosePanel": {"file": "choose-panel.webp", "zh": "選角頁面板", "group": "介面與字型", "sub": "保留圖", "at": "art"},
 		"favicon": {"file": "images/favicon.png", "zh": "網頁小圖示", "group": "介面與字型", "sub": "圖示", "at": "site"},

@@ -500,7 +500,13 @@ describe('a night slept through (W8)', () => {
 		expect(asleep.water).toBeLessThan(0.9);
 		expect(asleep.stash).toEqual(awake.stash);
 		expect(asleep.owed).toBeCloseTo(awake.owed, 3);
-		expect(asleep.world.home.knocks).toEqual(awake.world.home.knocks);
+
+		// whoever had to walk here counts as waiting from a tenth of a second sooner or later: that may be the next step of the story
+		const [slept, lay] = [asleep, awake].map(({world: {home: {knocks}}}) => knocks);
+		const timeless = ({guests: all, ...rest}: typeof slept): object => ({...rest, guests: all.map(one => ({...one, since: 0}))});
+
+		expect(timeless(slept)).toEqual(timeless(lay));
+		slept.guests.forEach(({since}, i) => expect(Math.abs(since - lay.guests[i].since)).toBeLessThan(1 / 48 + 1e-6));
 
 		const {door, done, isLampOn, strays} = asleep.world.street.kept;
 		expect({door, done, isLampOn}).toEqual({door: awake.world.street.kept.door, done: awake.world.street.kept.done, isLampOn: false});

@@ -1,4 +1,4 @@
-import {cabinMuffle, crashSound, EngineState, stepEngine, stepScooterMix, stepGearedMix, rideBuzz} from "./engineSound";
+import {cabinMuffle, crashSound, EngineState, stepEngine, stepScooterMix, stepGearedMix, stepMotoMix, rideBuzz, MotoMix} from "./engineSound";
 
 const run = (state: EngineState, speed: number, throttle: number, seconds: number): EngineState => {
 	for (let t = 0; t < seconds; t += 0.1) {
@@ -113,4 +113,44 @@ it('shakes the phone for a motorcycle only, and not when muted', () => {
 	expect(rideBuzz('scooter', 'crash', false)).toEqual([160]);
 	expect(rideBuzz('car', 'crash', false)).toBeNull();
 	expect(rideBuzz('scooter', 'crash', true)).toBeNull();
+});
+
+it('takes a motorcycle through its gears: the revs drop at every change, and only neighbouring loops are heard (#1335)', () => {
+	let state: MotoMix = {rpm: 0, gear: 0, shift: 0, loops: [], shot: null, isOpen: false};
+	let changes = 0;
+	const highest: number[] = [];
+
+	for (let t = 0; t < 8; t += 1 / 60) {
+		const before = state;
+		state = stepMotoMix(state, {speed: Math.min(33, t * 5), throttle: 1, handbrake: false}, 33, 1 / 60);
+		expect(state.loops.filter(({gain}) => gain > 0.001).length).toBeLessThanOrEqual(2);
+		expect(state.shot).toBeNull();
+
+		if (state.gear > before.gear) {
+			changes++;
+			highest.push(before.rpm);
+			expect(state.rpm).toBeLessThan(before.rpm * 0.85);
+		}
+	}
+
+	expect(changes).toBe(5);
+	expect(Math.min(...highest)).toBeGreaterThan(0.7);
+	// at full speed it is the fastest recording that is heard
+	expect(state.loops[3].gain).toBeGreaterThan(state.loops[2].gain);
+});
+
+it('bangs once when the throttle is let go at high revs, and blips going down a gear', () => {
+	let state: MotoMix = {rpm: 0, gear: 0, shift: 0, loops: [], shot: null, isOpen: false};
+	const ride = (speed: number, throttle: number, seconds: number): (string | null)[] => Array.from({length: seconds * 60}, () => {
+		state = stepMotoMix(state, {speed, throttle, handbrake: false}, 33, 1 / 60);
+
+		return state.shot;
+	}).filter(Boolean);
+
+	expect(ride(27, 1, 3)).toEqual([]);
+	expect(ride(26, 0, 1)).toEqual(['overrun']);
+	expect(ride(12, -1, 2).filter(shot => shot === 'blip').length).toBeGreaterThan(1);
+	expect(ride(1, 0, 2)).not.toContain('overrun');
+	expect(rideBuzz('moto', 'crash', false)).not.toBeNull();
+	expect(cabinMuffle('moto')).toBe(0);
 });

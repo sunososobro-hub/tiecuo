@@ -1,6 +1,6 @@
 import type {BuildingColors, BuildingMaterialNumbers, LandBox, PartHouseSize, ShopSignShape} from "../../../../../mapmoor/buildings";
 import {ArcadeDepth, HouseDepth, HouseWidth} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
-import {ShopSignCount} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
+import {ShopSignCount, ShopSignTops} from "~/lib/tile-processing/tile3d/taiwan/shopSigns";
 import {ExtrudedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 // What the buildings of this game look like: colors, pictures, and the size of its own models. How they are built is in mapmoor
@@ -61,6 +61,6 @@ export const Colors = {
 
 export const HouseSize: PartHouseSize = {width: HouseWidth, depth: HouseDepth, arcadeDepth: ArcadeDepth};
 /** As the models of the signs are made, tools/built/ShopSignModels.ts */
-export const SignShape: ShopSignShape = {count: ShopSignCount, boardBottom: 2.72, boardTop: 3.56};
+export const SignShape: ShopSignShape = {count: ShopSignCount, boardBottom: 2.72, boardTop: 3.56, tops: ShopSignTops};
 /** The first street of the game, styled whether it passes for busy or not */
 export const AlwaysBusy: LandBox[] = [{south: 25.0785, north: 25.0825, west: 121.4775, east: 121.4830}];

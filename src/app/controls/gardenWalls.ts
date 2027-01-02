@@ -14,7 +14,8 @@ export interface SightWall {
 
 /** What nobody can see through: not wire, not railings */
 const Opaque: ReadonlySet<number> = new Set([
-	ProjectedTextures.StoneWall, ProjectedTextures.ConcreteWall, ProjectedTextures.Hedge, ProjectedTextures.WoodFence, ProjectedTextures.ConcreteFence
+	ProjectedTextures.StoneWall, ProjectedTextures.ConcreteWall, ProjectedTextures.Hedge, ProjectedTextures.WoodFence, ProjectedTextures.ConcreteFence,
+	ProjectedTextures.SeaWall
 ]);
 /** ax, az, bx, bz, height above the ground */
 const Size = 5;

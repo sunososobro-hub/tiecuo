@@ -1,4 +1,3 @@
-import index from "~/resources/landmarks/index.json";
 import config from "~/resources/config.json";
 import MathUtils from "~/lib/math/MathUtils";
 import type {BridgeSegment} from "../../../mapmoor/bridges";
@@ -26,8 +25,12 @@ export interface LineLandmark {
 	decks?: number[][];
 }
 
-export const LineLandmarks: LineLandmark[] = index.landmarks;
-export const LandmarkMaterials: Record<string, {texture: string; color: string; tile: number}> = index.materials;
+const index: {
+	landmarks: LineLandmark[]; materials: Record<string, {texture: string; color: string; tile: number}>;
+} = require('../../resources/landmarks/index.json');
+
+export const LineLandmarks = index.landmarks;
+export const LandmarkMaterials = index.materials;
 
 /** Names of those whose shapes are there. The decks of the others are drawn as any bridge */
 export const Dressed: Set<string> = new Set();

@@ -137,7 +137,7 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 
 		removeWalls(one);
 
-		if (!collision || !landmark.solid) {
+		if (!landmark.solid) {
 			return;
 		}
 
@@ -235,7 +235,8 @@ export default function createLineLandmarks(context: ThreeContext): ThreePart {
 
 				const {height0, height1} = systemManager.getSystem(TerrainSystem).areaLoaders;
 				const now = `${height0.loadedCount} ${height1.loadedCount}`;
-				const land = now !== one.land && createLand(landmark, getGround);
+				const isReady = now !== one.land && !!systemManager.getSystem(ControlsSystem).collision;
+				const land = isReady && createLand(landmark, getGround);
 
 				if (land) {
 					isBusy = true;

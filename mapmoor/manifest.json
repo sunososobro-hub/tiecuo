@@ -1,9 +1,11 @@
 {
   "version": "0.8.0",
-  "build": "d684556a27a4dfdc",
+  "build": "7df6bc389cd54e1f",
   "exports": [
     "ChoiceNames",
     "DitchClear",
+    "ForestStandDefaults",
+    "ForestTypes",
     "MaterialNames",
     "MostSlope",
     "OccupantRules",
@@ -34,6 +36,7 @@
     "createEarthworks",
     "createEarthworksMap",
     "createExtraLand",
+    "createForestTypes",
     "createGroundBuilder",
     "createHeightLoader",
     "createHeightProvider",
@@ -86,6 +89,10 @@
     "getFootbridges",
     "getForestRoom",
     "getForestRoomGrid",
+    "getForestStandDefaults",
+    "getForestStands",
+    "getForestTypeGrid",
+    "getForestTypes",
     "getGroundGrid",
     "getGroundMaterials",
     "getHungDecks",
@@ -143,6 +150,7 @@
     "pathRule",
     "planTown",
     "readForestRoom",
+    "readForestType",
     "readVectorTileLayers",
     "readWallWater",
     "readWaterMap",
@@ -164,9 +172,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 641745,
-      "gzip": 222584,
-      "sha256": "6c312ac5ac6f1497321717c616574daaf3ad0cb386f272477731c170d376f0d9"
+      "bytes": 644122,
+      "gzip": 223425,
+      "sha256": "fad48ea49ddac8d89ef9df3cd48c57e4b752272d44f47b02a616774db182a65a"
     },
     "loader.js": {
       "bytes": 8946,
@@ -174,9 +182,9 @@
       "sha256": "3a365f191d20d63fe55ab8c12fb423b790c5cb40dbc464ae605bd3ae399e7e68"
     },
     "vector.d.ts": {
-      "bytes": 9447,
-      "gzip": 3157,
-      "sha256": "9b777220158e9f0ebeab390c2a892b8f7b0e324ef4d11e1872bb34eee2d688ea"
+      "bytes": 9764,
+      "gzip": 3265,
+      "sha256": "44f548859d2a5b63d186459c39cafc71ba61cb3ab4d37724e87a1fd712e35e35"
     },
     "earthworks.d.ts": {
       "bytes": 9173,
@@ -214,9 +222,9 @@
       "sha256": "e1e4918efbb5098f5926268cd8063560faa96662c5be9fbffc85b76013ce70c3"
     },
     "mapmoor.d.ts": {
-      "bytes": 716,
-      "gzip": 295,
-      "sha256": "4be30c3574b66b4329e55cb67e9994d5316f34a89cb4fefc9ac826faa8a88cd7"
+      "bytes": 747,
+      "gzip": 301,
+      "sha256": "ac6d12d6d3c430fa8e50e1c8fac1f7459bee1d2161cabc0b6182fbd4f6016826"
     },
     "loader.d.ts": {
       "bytes": 3503,
@@ -257,6 +265,11 @@
       "bytes": 4359,
       "gzip": 1613,
       "sha256": "9616c4208a93314b485ae099692f7e125d602568c1e851c49e88ca9933e7537d"
+    },
+    "forestTypes.d.ts": {
+      "bytes": 3223,
+      "gzip": 1249,
+      "sha256": "1447796e98140f05a978282af58128360a4e3e2e21e7de659fd56bc97e4d937d"
     }
   }
 }

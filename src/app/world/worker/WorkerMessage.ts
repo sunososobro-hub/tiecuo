@@ -3,6 +3,7 @@ import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
+import type {RiverRules} from "~/lib/tile-processing/tile3d/rivers";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
@@ -25,6 +26,8 @@ export namespace WorkerMessage {
 		hasTrain?: boolean;
 		/** Address of the line of the scenery train, where it is driven (#1163) */
 		trainLine?: string;
+		/** Address of the index of the landmarks beside that line, where they are shown (#1539) */
+		lineLandmarks?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		/** The ground of its town (`readLands`), for the tiles that have it (#1194) */
@@ -41,6 +44,7 @@ export namespace WorkerMessage {
 		mapTags?: MapTagRules | null;
 		stairs?: Partial<StairRules> | null;
 		canals?: CanalRules | null;
+		rivers?: RiverRules | null;
 		filledWoods?: boolean;
 		forestTypes?: boolean;
 		kerbPaint?: boolean;

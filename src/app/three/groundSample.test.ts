@@ -20,6 +20,9 @@ describe('what lies at a place', () => {
 		expect(findTriangle([triangle(10000, 255)], 2, 2, undefined, -0.7).id).toBe(255);
 		// A beach that stands out of the water: nothing is laid there, the ground itself is seen
 		expect(findTriangle([triangle(10000, 255)], 2, 2, undefined, 1)).toBeNull();
+		// A river has a height of its own too (mapmoor#214): 18 m, its bed a bit lower or its bank higher
+		expect(findTriangle([triangle(30018, 255)], 2, 2, undefined, 17.8).id).toBe(255);
+		expect(findTriangle([triangle(20018, 255)], 2, 2, undefined, 19)).toBeNull();
 	});
 
 	it('tells the ground underneath apart', () => {

@@ -12,6 +12,7 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
+import type {RiverRules} from "~/lib/tile-processing/tile3d/rivers";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import {getMapTagLayers, MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
@@ -21,6 +22,7 @@ import {setExtraLayers, setFilledWoods, setForestTypes, setKerbPaint} from "~/li
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getExtraLayers} from "~/lib/tile-processing/tile3d/mappedTemples";
 import {getGameParams} from "~/app/world/worker/gameHooks";
+import {getApartWays, getOwnWays, isNearLineLandmark, LineLandmarks, loadLineLandmarks} from "~/lib/scenery/landmarks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
 import type {LineData} from "~/lib/scenery/train";
 
@@ -48,6 +50,23 @@ function getTrainLine(url: string): Promise<LineData> {
 	return trainLine;
 }
 
+/** Meters of the map around a tile that still count as near a landmark: more than from its middle to a corner */
+const NearTile = 600;
+
+/**
+ * Whether this tile is built with the landmarks beside that line: their index is asked for by the first one near them, and once it is
+ * there all tiles have them. Without it the map keeps its own bridges there
+ */
+async function hasLandmarksFor(url: string, x: number, y: number, zoom: number): Promise<boolean> {
+	const middle = MathUtils.tile2meters(x + 0.5, y + 0.5, zoom);
+
+	if (isNearLineLandmark(middle.x, middle.y, NearTile)) {
+		await loadLineLandmarks(url).catch(error => console.error('landmarks:', error));
+	}
+
+	return LineLandmarks.length > 0;
+}
+
 class WorkerInstance {
 	private static TileZoom: number = 16;
 	private requestTerrainHeight: boolean = true;
@@ -69,6 +88,8 @@ class WorkerInstance {
 
 			if (data.type === WorkerMessage.ToWorkerType.Start) {
 				const line = data.trainLine ? await getTrainLine(data.trainLine) : null;
+				const hasLandmarks = !!data.lineLandmarks && await hasLandmarksFor(data.lineLandmarks, x, y, WorkerInstance.TileZoom);
+				const given = hasLandmarks ? {own: getOwnWays(''), apart: getApartWays('')} : {};
 
 				this.requestTerrainHeight = data.isTerrainHeightEnabled;
 				setGroundChoices(data.groundChoices);
@@ -84,8 +105,8 @@ class WorkerInstance {
 					data.overpassEndpoint,
 					data.hasEarthworks,
 					data.isForestDense,
-					data.roadBridges,
-					data.footbridges,
+					data.roadBridges && {...data.roadBridges, ...given},
+					data.footbridges && {...data.footbridges, ...given},
 					data.hasTrain,
 					line,
 					data.townLand,
@@ -96,9 +117,11 @@ class WorkerInstance {
 					data.streamBeds,
 					data.drainCovers,
 					data.canals,
+					data.rivers,
 					data.barrierRoom,
 					data.mapTags,
-					data.mappedPlaces
+					data.mappedPlaces,
+					hasLandmarks
 				);
 			}
 		});
@@ -122,12 +145,14 @@ class WorkerInstance {
 		streamBeds?: Partial<StreamBedRules> | null,
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
+		rivers?: RiverRules | null,
 		barrierRoom?: Partial<BarrierRoomRules> | null,
 		mapTags?: MapTagRules | null,
-		mappedPlaces?: MappedPlaces
+		mappedPlaces?: MappedPlaces,
+		hasLineLandmarks: boolean = false
 	): void {
 		const provider = new Tile3DFromVectorProvider({
-			...getGameParams(isForestDense, hasTrain, line, !!roadBridges?.own?.length),
+			...getGameParams(isForestDense, hasTrain, line, hasLineLandmarks),
 			overpassEndpoint,
 			hasEarthworks,
 			isForestDense,
@@ -140,6 +165,7 @@ class WorkerInstance {
 			villageRoads,
 			streamBeds,
 			canals,
+			rivers,
 			barrierRoom,
 			mapTags,
 			mappedPlaces,

@@ -202,6 +202,32 @@ interface PartmoorSurf {
 	dispose(): void;
 }
 
+/** Numbers of partmoor's `seaspray` */
+interface PartmoorSprayLook {
+	amount?: number;
+	height?: number;
+	gentle?: number;
+	far?: number;
+	windSpeed?: number;
+	windFrom?: number;
+	sun?: number[];
+	sunColor?: number[];
+	skyColor?: number[];
+}
+
+/** partmoor's `seaspray`: waves that strike something hard */
+interface PartmoorSeaSpray {
+	readonly tier: 'full' | 'phone' | 'light';
+	readonly object: any;
+	readonly active: boolean;
+	set(next: PartmoorSprayLook): PartmoorSeaSpray;
+	place(next: {walls?: {line: number[][]; top?: number; slope?: number; rough?: number; thick?: number}[]; blocks?: object[]}): PartmoorSeaSpray;
+	setOrigin(x: number, z: number): void;
+	update(seconds: number, camera: any, size?: {width?: number; height?: number}): void;
+	takeHits(): {x: number; y: number; z: number; power: number; height: number; force: number; loud: number}[];
+	dispose(): void;
+}
+
 /** partmoor's `weather`: what a real place has now, by the names of `fallback` */
 interface PartmoorReport<T> {
 	/** Always the same object, gliding to `target` */
@@ -723,11 +749,13 @@ declare const Partmoor: {
 		drawnBefore(three: any, renderer: any, options?: {float?: boolean; stencil?: boolean}): {depth: any; behind: any};
 	};
 	/** The sea that rises (`seawaves`), see three/seaWaves.ts */
-	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]} & PartmoorSeaState): PartmoorSea;
+	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]; streaks?: number} & PartmoorSeaState): PartmoorSea;
 	SEA_WAVES: {shoreWidth: number};
 	seaSheet(options?: {near?: number; far?: number; around?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	/** The waves that come ashore (`surf`), see three/surf.ts */
 	createSurf(three: any, tsl: any, options: {renderer: any; sea: PartmoorSea; ground: (x: number, z: number) => number; tier?: string} & PartmoorSurfLook): PartmoorSurf;
+	/** Water that flies up at walls and rocks (`seaspray`), see three/seaSpray.ts */
+	createSeaSpray(three: any, tsl: any, options: {renderer: any; surf: PartmoorSurf; tier?: string; north?: number[]} & PartmoorSprayLook): PartmoorSeaSpray;
 	surfSheet(options: {tier: string; rim?: number; far?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	surfSheetAt(x: number, z: number, options: {tier: string; origin?: number[]}): [number, number];
 	/** The picture it reads: size x size x 4 bytes */

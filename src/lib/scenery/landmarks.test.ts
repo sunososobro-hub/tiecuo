@@ -8,7 +8,7 @@ import getMapmoor from "~/lib/mapmoor";
 import {finish} from "~/lib/steps";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import trimOwnWays, {getKeptId} from "~/lib/tile-processing/tile3d/trimOwnWays";
-import {createLand, getApartWays, getBends, getOwnDecks, getOwnWays, getPlace, isBelowLineLandmark, isOnLineLandmark, isPastDecks, LandmarkMaterials, LineLandmarks, moveOntoDeck, readShapes} from "./landmarks";
+import {createLand, getApartWays, getBends, getOwnDecks, getOwnWays, getPlace, isBelowLineLandmark, isOnLineLandmark, isPastDecks, LandmarkMaterials, LineLandmarks, moveOntoDeck, readShapes, isNearLineLandmark, LandmarksNear, setLineLandmarks} from "./landmarks";
 
 jest.mock('~/resources/config.json', () => ({__esModule: true, default: jest.requireActual('../../resources/config.json')}));
 
@@ -16,6 +16,9 @@ const Folder = path.join(__dirname, '../../resources/landmarks');
 const readJSON = (file: string): any => JSON.parse(fs.readFileSync(path.join(__dirname, '../../..', file), 'utf8'));
 const index = readJSON('src/resources/landmarks/index.json');
 const rules = readJSON('tools/train/landmarks.json');
+
+setLineLandmarks(index);
+
 const bridge = LineLandmarks.find(({decks}) => decks);
 const {x: atX, z: atZ, scale} = getPlace(bridge);
 const harbour = LineLandmarks.find(({name}) => name === 'danjiang_bridge');
@@ -38,8 +41,8 @@ const walk = (deck: number[]): [number, number][] => getBends(deck).reverse().fl
 test('the shapes are those of the pinned commit, all of them, and no picture of the reference comes with them', () => {
 	expect(index.source.commit).toBe(readJSON('tools/train/train.json').commit);
 	expect(LineLandmarks.map(({name}) => name)).toEqual(rules.landmarks.map(({name}: {name: string}) => name));
-	expect(fs.readdirSync(Folder).sort()).toEqual(['index.json', ...LineLandmarks.map(({name}) => `${name}.bin.gz`)].sort());
-	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002, 83268, 5406, 9618, 64974, 10920, 10008]);
+	expect(fs.readdirSync(Folder).sort()).toEqual(['index.json', 'near.json', ...LineLandmarks.map(({name}) => `${name}.bin.gz`)].sort());
+	expect(LineLandmarks.map(({name}) => read(name).position.length / 3)).toEqual([69966, 9780, 37002, 83268, 5406, 9618, 64974, 10920, 10008, 38970, 21480, 34386]);
 	expect(bridge.decks).toHaveLength(12);
 	expect(bridge.anchors).toHaveLength(8);
 });
@@ -121,7 +124,9 @@ test('one walks up every ramp and over the bridge without a step', () => {
 });
 
 test('the ways of the map that give way are off for both kinds of bridges, and come back with the landmarks turned off', () => {
-	const ways = [...bridge.ways, ...harbour.ways];
+	const ways = LineLandmarks.flatMap(({ways = []}) => ways);
+
+	expect(ways).toEqual(expect.arrayContaining([...bridge.ways, ...harbour.ways]));
 
 	expect(getOwnWays('')).toEqual(ways);
 	expect(new Set(ways).size).toBe(ways.length);
@@ -305,8 +310,8 @@ describe('the houses beside the line (#1435)', () => {
 		]);
 	};
 
-	test('all five are there, solid, and no name or sign of them comes along', () => {
-		expect(houses.map(({name}) => name)).toEqual(['taipei_arts_centre', 'fine_arts_museum', 'expo_dome', 'expo_market', 'expo_pavilion']);
+	test('all six are there, solid, and no name or sign of them comes along', () => {
+		expect(houses.map(({name}) => name)).toEqual(['taipei_arts_centre', 'fine_arts_museum', 'expo_dome', 'expo_market', 'expo_pavilion', 'yuanshan_water_pipe_bridge']);
 		expect(houses.every(({solid}) => solid)).toBe(true);
 		expect(rules.landmarks.find(({name}: {name: string}) => name === 'fine_arts_museum').leave).toContain('北美館_館名');
 	});
@@ -344,4 +349,27 @@ describe('the houses beside the line (#1435)', () => {
 		expect(createLand(house, ground).at(0, 0)).toBeCloseTo(4);
 		expect(createLand(house, () => null)).toBeNull();
 	});
+});
+
+test('what the game always knows says the same as the index it asks for (#1539)', () => {
+	expect(LandmarksNear).toEqual(LineLandmarks.map(({name, lat, lon, reach, within, solid}) => ({name, lat, lon, reach, within, ...(solid ? {solid} : {})})));
+
+	const {x, z, scale} = getPlace(LandmarksNear[0]);
+
+	expect(isNearLineLandmark(x, z)).toBe(true);
+	expect(isNearLineLandmark(x + 100000 * scale, z)).toBe(false);
+});
+
+test('the three bridges by 圓山 (#1539): 明治橋 and 承德橋 take the place of those of the map, and none brings the cars of the reference', () => {
+	const [meiji, chengde] = ['meiji_bridge', 'chengde_bridge'].map(name => LineLandmarks.find(one => one.name === name));
+
+	expect(meiji.ways).toEqual(expect.arrayContaining([49795831, 50289964]));
+	expect(chengde.ways).toEqual(expect.arrayContaining([24006864, 33072372]));
+	// the road of 明治橋 with its sidewalks, and both ways of 承德橋 with the paths beside them
+	expect(meiji.decks.map(deck => deck.slice(0, 4))).toEqual([[8.5, 2, 2, 3.5], [8.5, 2, 2, 3.5]]);
+	expect(chengde.decks.map(deck => deck.slice(0, 4))).toEqual([[1.2, 0, 0, 0], [1.2, 0, 0, 0], [5.8, 4, 0, 0], [5.8, 4, 0, 0]]);
+
+	for (const {name, leave} of rules.landmarks.filter(({name}: {name: string}) => name === meiji.name || name === chengde.name)) {
+		expect([name, leave]).toEqual([name, ['汽車_*']]);
+	}
 });

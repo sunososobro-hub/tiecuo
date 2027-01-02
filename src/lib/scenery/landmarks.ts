@@ -44,9 +44,15 @@ export interface LineLandmark {
 /** What a group of a landmark is drawn with. `tinted`: its runs have colors, over the picture */
 export type LandmarkMaterial = Omit<LineData['materials'][number], 'key'> & {tinted?: boolean; roughness?: number};
 
-const index: {
+/** What the game always knows of one: enough to tell when the camera, or a tile, is near it */
+export type NearLandmark = Pick<LineLandmark, 'name' | 'lat' | 'lon' | 'reach' | 'within' | 'solid'>;
+
+export const LandmarksNear: NearLandmark[] = require('../../resources/landmarks/near.json');
+
+/** resources/landmarks/index.json: asked for only near one (#1539) */
+export interface LandmarkIndex {
 	landmarks: LineLandmark[]; materials: Record<string, LandmarkMaterial>;
-} = require('../../resources/landmarks/index.json');
+}
 
 /** Numbers of a deck before its bends */
 const Head = 4;
@@ -63,8 +69,35 @@ function unpackDeck(packed: number[]): number[] {
 	return deck.map((v, i) => i < Head ? v : v / Units[(i - Head) % 3]);
 }
 
-export const LineLandmarks = index.landmarks.map(landmark => landmark.decks ? {...landmark, decks: landmark.decks.map(unpackDeck)} : landmark);
-export const LandmarkMaterials = index.materials;
+/** Empty until the index has come, see `loadLineLandmarks` */
+export const LineLandmarks: LineLandmark[] = [];
+export const LandmarkMaterials: Record<string, LandmarkMaterial> = {};
+
+export function setLineLandmarks({landmarks, materials}: LandmarkIndex): void {
+	if (!LineLandmarks.length) {
+		LineLandmarks.push(...landmarks.map(landmark => landmark.decks ? {...landmark, decks: landmark.decks.map(unpackDeck)} : landmark));
+		Object.assign(LandmarkMaterials, materials);
+	}
+}
+
+let asked: Promise<void> = null;
+
+/** Asks for the index once; after a failure the next call asks again */
+export function loadLineLandmarks(url: string): Promise<void> {
+	asked ??= fetch(url).then(response => {
+		if (!response.ok) {
+			throw new Error(`${url}: ${response.status}`);
+		}
+
+		return response.json();
+	}).then(setLineLandmarks).catch(error => {
+		asked = null;
+
+		throw error;
+	});
+
+	return asked;
+}
 
 /** Names of those whose shapes are there. The decks of the others are drawn as any bridge */
 export const Dressed: Set<string> = new Set();
@@ -76,22 +109,18 @@ export function hasLineLandmarks(search: string): boolean {
 	return asked === null ? config.landmarks.on : asked !== '0';
 }
 
-const Ways = LineLandmarks.flatMap(({ways = []}) => ways);
-
 /** The ways of the map that give way, for the rules of its bridges */
-export const getOwnWays = (search: string): number[] => hasLineLandmarks(search) ? Ways : [];
-
-const Apart = LineLandmarks.flatMap(({apart = []}) => apart);
+export const getOwnWays = (search: string): number[] => hasLineLandmarks(search) ? LineLandmarks.flatMap(({ways = []}) => ways) : [];
 
 /** The paths of the map that come down from landmarks, for the same rules */
-export const getApartWays = (search: string): number[] => hasLineLandmarks(search) ? Apart : [];
+export const getApartWays = (search: string): number[] => hasLineLandmarks(search) ? LineLandmarks.flatMap(({apart = []}) => apart) : [];
 
 interface Place {x: number; z: number; scale: number}
 
-const Places: Map<LineLandmark, Place> = new Map();
+const Places: Map<NearLandmark, Place> = new Map();
 
 /** The origin of a landmark on the map, and how many map units a meter is there */
-export function getPlace(landmark: LineLandmark): Place {
+export function getPlace(landmark: NearLandmark): Place {
 	if (!Places.has(landmark)) {
 		const {x, y} = MathUtils.degrees2meters(landmark.lat, landmark.lon);
 
@@ -100,6 +129,13 @@ export function getPlace(landmark: LineLandmark): Place {
 
 	return Places.get(landmark);
 }
+
+/** Is the place, in map units, within sight of a landmark, `more` of them beyond that */
+export const isNearLineLandmark = (x: number, z: number, more: number = 0): boolean => LandmarksNear.some(landmark => {
+	const {x: atX, z: atZ, scale} = getPlace(landmark);
+
+	return Math.hypot(x - atX, z - atZ) < landmark.within * scale + more;
+});
 
 /** Height of the land there, in map units; null where it is not known yet */
 export type GetGround = (x: number, z: number) => number | null;

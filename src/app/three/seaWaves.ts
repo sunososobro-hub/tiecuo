@@ -10,7 +10,7 @@ import type Tile from "~/app/objects/Tile";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {getLandDistance, getWaveDepth, getWayOut, readWaveDepth, SeaDepth, WaveReach} from "~/app/three/seaDepth";
-import {canSurf} from "~/app/three/surfPlace";
+import {canSurf, hasOffshore} from "~/app/three/surfPlace";
 import type {ShoreSurf, ShoreTiles} from "~/app/three/surf";
 import {FieldSide, readSeaField, SeaField, SeaTile, workSeaField} from "~/lib/scenery/seaField";
 import {createSeaReport} from "~/app/world/weather/seaReport";
@@ -61,6 +61,7 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 	const {picture, corner, size, share} = SeaDepth;
 	const report = wish.isLive ? createSeaReport(wish.state) : null;
 	let field: SeaField = null;
+	let state: PartmoorSeaState = wish.state;
 	let sea: PartmoorSea = null;
 	let mesh: any = null;
 	let isReady = false;
@@ -131,7 +132,12 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			]);
 
 			Object.assign(Partmoor, part);
-			surf = createShoreSurf(context, tiles, isBySea);
+			surf = createShoreSurf(context, tiles, {
+				isBySea, isSea: (x, z) => readSeaField(field, x, z) > 0,
+				get known(): SeaField {
+					return field;
+				}
+			});
 		} catch (e) {
 			// the sea stays as it is, and is not asked again
 			console.warn('No waves come ashore', e);
@@ -144,7 +150,8 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 		const geometry = new THREE.BufferGeometry();
 
 		sea = Partmoor.createSeaWaves(THREE, TSL, {
-			...wish.state, renderer: context.renderer, tier: phone || wish.isLight ? 'light' : 'auto', north: North
+			...wish.state, renderer: context.renderer, tier: phone || wish.isLight ? 'light' : 'auto', north: North,
+			...(hasOffshore() ? {streaks: SeaConfig.offshore.streaks} : {})
 		});
 		geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
 		geometry.setAttribute('spacing', new THREE.BufferAttribute(spacing, 1));
@@ -205,7 +212,8 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			}
 
 			if (report) {
-				sea.set(report.update(deltaTime, risen > 0));
+				state = report.update(deltaTime, risen > 0);
+				sea.set(state);
 			}
 
 			const high = THREE.MathUtils.smoothstep(camera.position.y, High[0], High[1]);
@@ -231,7 +239,7 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 			}
 
 			// it draws all of the sea while it is there
-			if (surf?.update(deltaTime, sea, isSeen && risen === 1)) {
+			if (surf?.update(deltaTime, sea, isSeen && risen === 1, state)) {
 				mesh.visible = false;
 			}
 		},

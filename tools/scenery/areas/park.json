@@ -1,0 +1,45 @@
+{
+	"note": "惜錢公園（活動中心、坡道、步道、遊戲區、長椅、路燈、牌子、回頭是岸木台）：建物和步道是轉檔，樹、棕櫚、機車用模型庫的。公尺，x 東、y 高（海面 0）、z 南。欄位說明在 README.md",
+	"box": [
+		-531,
+		-88,
+		-419,
+		113
+	],
+	"lift": 4,
+	"small": 1.6,
+	"pixels": 60,
+	"error": {
+		"far": 0.05,
+		"near": 0.02
+	},
+	"thin": 0.07,
+	"top": 40,
+	"open": [
+		[
+			-531,
+			-88,
+			-419,
+			113
+		]
+	],
+	"wood": [
+		"townRoundTree",
+		"townBanyan",
+		"townPalm",
+		"scooter"
+	],
+	"low": [
+		"scooter"
+	],
+	"rooted": [
+		"townRoundTree",
+		"townBanyan",
+		"townPalm"
+	],
+	"middle": [
+		-475,
+		4,
+		12
+	]
+}

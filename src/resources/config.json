@@ -288,6 +288,7 @@
 		}
 	},
 	"villageRoads": {"settlement": {}, "village": {}, "walls": {}},
+	"streamBeds": {},
 	"barrierRoom": {"room": 1, "most": 4.5},
 	"streetTrees": {"toRoad": 5, "steepest": 0.35, "height": [5.8, 7.4], "crown": 0.36, "lowest": 5.6,
 		"round": {"share": 0.35, "height": [5.2, 6.4], "crown": 0.39, "lowest": 5},
@@ -397,6 +398,10 @@
 		"townShopBimo": "styles/taiwan/lowpoly/buildings/shop_bimo.glb",
 		"townShopJinzhi": "styles/taiwan/lowpoly/buildings/shop_jinzhi.glb",
 		"townPavilion": "styles/taiwan/lowpoly/buildings/pavilion_mid.glb",
+		"townPalm": "styles/taiwan/lowpoly/nature/palm_mid.glb",
+		"townBicycle": "styles/taiwan/lowpoly/vehicles/bicycle.glb",
+		"townHut": "styles/taiwan/lowpoly/buildings/hut_far.glb",
+		"townHoop": "styles/taiwan/lowpoly/outdoor/basketball_hoop.glb",
 		"townRiverLantern": "styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb",
 		"townTelescope": "styles/taiwan/lowpoly/outdoor/telescope_coin.glb",
 		"townLighthouse": "styles/taiwan/lowpoly/temple/lighthouse.glb",

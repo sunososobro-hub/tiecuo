@@ -739,7 +739,8 @@
 		"quay": {"red": 0.825, "green": 0.848, "blue": 0.908, "normal": 1, "tone": 0.5, "stain": 0.42, "stainSize": 3, "stainShare": 0.4, "ring": 0.15, "salt": 0.1, "worn": 0.35, "patch": 0.3, "seam": 0.7, "seamX": 6, "seamZ": 7.5, "turn": 0, "standing": 0.08, "stainEdge": 0.22, "stainStretch": 2.2, "seamShade": 0.62, "openShade": 0.42, "gap": 0.012, "grain": 1.2, "bare": 0.45, "chip": 1, "crack": 1, "corner": 0.25, "gapDepth": 0.018, "step": 0.006, "cornerDrop": 0.008, "grassEdge": 0.5, "grassSeam": 0.08},
 		"breakwater": {"shade": 0.94, "stain": 1.1, "worn": 0.5, "bare": 1.2},
 		"quayWall": {"red": 0.72, "green": 0.725, "blue": 0.735, "tone": 0.6, "streak": 0.7, "streakShare": 0.5, "streakLength": 1.8, "moss": 0.9, "mossHeight": 1, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.35, "formHeight": 1.2},
-		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2}
+		"seaWall": {"red": 0.6, "green": 0.603, "blue": 0.61, "tone": 0.7, "streak": 0.9, "streakShare": 0.8, "streakLength": 3.4, "moss": 0.6, "mossHeight": 0.5, "mossRed": 0.42, "mossGreen": 0.45, "mossBlue": 0.33, "form": 0.5, "formHeight": 1.2},
+		"trainConcrete": {"red": 1, "green": 1, "blue": 1, "normal": 1, "tone": 0.5, "streak": 0.45, "streakShare": 0.4, "streakLength": 1.4}
 	},
 	"sounds": {
 		"rail_roll_loop": {"file": "base/sfx/vehicle/rail_roll_loop.wav", "zh": "電車・滾動", "group": "音效", "sub": "電車"},
@@ -1055,6 +1056,10 @@
 		"railParapetDiffuse": {"file": "base/textures/railway/viaduct_parapet_1024_c.webp", "zh": "列車高架護欄・顏色", "group": "貼圖", "sub": "軌道"},
 		"railParapetNormal": {"file": "base/textures/railway/viaduct_parapet_1024_n.webp", "zh": "列車高架護欄・法線", "group": "貼圖", "sub": "軌道"},
 		"railParapetSurface": {"file": "base/textures/railway/viaduct_parapet_1024_orm.webp", "zh": "列車高架護欄・遮蔽粗糙金屬", "group": "貼圖", "sub": "軌道"},
+		"castConcreteDiffuse": {"file": "base/textures/surface/concrete_formed_1024_c.webp", "zh": "列車清水模水泥・顏色", "group": "貼圖", "sub": "軌道"},
+		"castConcreteSmall": {"file": "base/textures/surface/concrete_formed_c.webp", "zh": "列車清水模水泥・顏色（手機）", "group": "貼圖", "sub": "軌道"},
+		"castConcreteNormal": {"file": "base/textures/surface/concrete_formed_n.webp", "zh": "列車清水模水泥・法線", "group": "貼圖", "sub": "軌道"},
+		"castConcreteMask": {"file": "base/textures/surface/concrete_formed_mask.webp", "zh": "列車清水模水泥・粗糙度", "group": "貼圖", "sub": "軌道"},
 		"stationTileDiffuse": {"file": "base/textures/railway/station_wall_tile_1024_c.webp", "zh": "車站牆磚・顏色", "group": "貼圖", "sub": "車站"},
 		"stationTileNormal": {"file": "base/textures/railway/station_wall_tile_1024_n.webp", "zh": "車站牆磚・法線", "group": "貼圖", "sub": "車站"},
 		"stationTileSurface": {"file": "base/textures/railway/station_wall_tile_1024_orm.webp", "zh": "車站牆磚・遮蔽粗糙金屬", "group": "貼圖", "sub": "車站"},

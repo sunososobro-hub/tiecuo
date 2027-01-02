@@ -122,13 +122,13 @@ export function showLightNotice(): void {
 export function describeLastStart(): string {
 	const {last} = startRecord;
 	const line = last ? describe(last) : '上次：沒有紀錄';
-	let loss: Loss = null;
+	let losses: Loss[] = [];
 
 	try {
-		loss = readLoss(localStorage);
+		losses = [readLoss(localStorage), readLoss(localStorage, true)].filter(Boolean);
 	} catch (e) {
 		// not allowed
 	}
 
-	return loss ? `${line}\n上次斷掉（${new Date(loss.at).toLocaleString()}）：${loss.text}` : line;
+	return [line, ...losses.map(loss => `上次斷掉（${new Date(loss.at).toLocaleString()}）：${loss.text}`)].join('\n');
 }

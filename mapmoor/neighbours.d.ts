@@ -139,7 +139,29 @@ export interface BlockRule {
     first: JudgedType;
     minSize?: number;
 }
-export type Rule = NeighbourRule | GroundRule | BlockRule;
+/** What is said of a scrap: how much of its edge runs along that. `quay`: the concrete `layQuays` has laid by then. 0 to 1, from `full` on 1, times `weight` */
+export type ScrapEvidence = {
+    weight: number;
+    full: number;
+    name?: string;
+    edge: NeighbourKind | 'quay';
+};
+/**
+ * A small piece of bare ground that was left over between what is laid and what the map draws (#152): it goes with the ground most of its edge
+ * runs along. For `layQuays`, as only that knows where the concrete ends. What lies at the edge of a tile is left alone on both sides of it
+ */
+export interface ScrapRule {
+    name: string;
+    kind: 'scrap';
+    /** Square meters */
+    maxSize: number;
+    /** Of a strip as long and as large as it is. Meters */
+    maxWidth: number;
+    evidence: readonly ScrapEvidence[];
+    threshold: number;
+    first: JudgedType;
+}
+export type Rule = NeighbourRule | GroundRule | BlockRule | ScrapRule;
 /** What `typeLines` adds to the descriptor of a line, and `typeGround` to that of an area */
 export interface Judgement extends JudgedType {
     rule: string;
@@ -176,7 +198,12 @@ export declare const moleRule: GroundRule;
 export declare const apronRule: GroundRule;
 /** `wharfRoadRule` that also knows the blocks of `harbourRule`: a road without a surface on one is a part of it. In the place of the other */
 export declare const harbourRoadRule: NeighbourRule;
-/** All the rules there are, for lines and for ground. More can come: a game names those it wants. Of two about the same thing the first counts */
+/**
+ * Wedges and teeth between the concrete of a quay and a road, and holes in it. A strip along a house is the ground of the house, and one with
+ * the water on its other side is a beach
+ */
+export declare const quayScrapRule: ScrapRule;
+/** All the rules there are, for lines, for ground and for scraps of it (those go to `layQuays`). More can come: a game names those it wants. Of two about the same thing the first counts */
 export declare function getSurroundingRules(): readonly Rule[];
 /** Other numbers for a rule, by its name; for a piece of evidence by the name that has, or what it is about (`building` for `{near: 'building'}`) */
 export type RuleChanges = Readonly<Record<string, Partial<Record<'threshold' | 'window' | 'maxWidth' | 'squares' | 'minSize' | 'rough' | 'maxSpan' | 'maxSize' | 'within' | 'width' | 'waterDepth', number>> & {

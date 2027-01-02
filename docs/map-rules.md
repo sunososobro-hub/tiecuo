@@ -114,7 +114,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 混法在 `three/materials.ts` 和 `groundNodes.ts`，邊緣另看 mapmoor `VectorAreaHandler.ts` 的 `FringeWidths`；離房子多遠算進來看 `three/BuiltUpLand.ts`。
 
-碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
+碎石顆粒取自碎石貼圖，走近也清楚；黃線、白邊線、車道虛線是著色器算出來的，只微微磨損。車道數藏在貼圖座標 U 的整數部分（`getRoadUV`；國道是負的），著色器用它算離路邊多遠，一條車道當 3 公尺；畫法在 `app/three/materials.ts` 的 `getRoad`。路口見「標線」。
 
 ### 柏油的舊化
 
@@ -129,7 +129,9 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 路緣 | 柏油崩成不整齊的邊，沙土碎石在上面，不蓋過邊線 |
 | 下雨 | `ViewUniforms.wetness`（0～1）由天氣給（#1298）：慢慢濕，輪印先積水反光，雨停慢慢乾。什麼時候下雨在 `config.json` 的 `weather`（`tuning.md`），預設一直晴天；看下雨用 `?weather=rain` |
 
-改前改後：`docs/shots/road-wear-282.jpg`。
+**依路種**（#1443）：上表是一般道路、快速道路、巷子。國道和匝道（`motorway`、`motorway_link`，平面、橋面都算）一直有人養護：沒有補丁、管線溝、裂縫、瀝青接縫、滴油，路緣不崩；只留很淡的輪印、每段鋪面微小的深淺差、石粒和下雨積水。全台同一套，不寫地點。程度在 `config.json` 的 `materials.roadWear`、`motorwayWear`（[tuning.md](tuning.md)）。哪條是國道由 mapmoor 的 `markMotorways` 寫在貼圖座標 U 裡，著色器從那裡讀。之後加在柏油上的東西（例如立體的坑洞）也要乘這張表。
+
+改前改後：`docs/shots/road-wear-282.jpg`；國道 `docs/shots/1443-motorway.jpg`（左改前、右改後：湖口、機場系統、圓山，各近看和高處往下）；國道接平面道路 `1443-junction.jpg`；市區大路和巷子不變 `1443-streets.jpg`。
 
 ## 山路
 

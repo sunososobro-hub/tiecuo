@@ -7,6 +7,7 @@ import SceneSystem from "~/app/systems/SceneSystem";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {Tuning} from "~/lib/game/tuning";
+import {getHighwayRules} from "~/app/world/bridgeRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 
 /** For the story: the power is cut, no street lamp burns */
@@ -61,6 +62,9 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 	const {systemManager, heights} = context;
 	const {positionGeometry, attribute, uv, vec3, vec4, uniform, cameraViewMatrix, cameraProjectionMatrix, modelWorldMatrix} = TSL;
 	const strength = uniform(0);
+	/** Stands for the tile of all lamps of the freeways */
+	const highway = {position: {x: 0, z: 0}} as Tile;
+	const hasHighwayPower = getHighwayRules(location.search)?.lampsBurn ?? false;
 	const poolStrength = uniform(Tuning.light.streetPoolStrength);
 	const tiles: Map<Tile, Lamps> = new Map();
 	const color = vec3(...LampColor);
@@ -147,13 +151,15 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 		return geometry;
 	};
 
+	/** The freeways may have power of their own: `highways.lampsBurn` of config.json */
+	const isLit = (tile: Tile): boolean => StreetPower.isOn || tile === highway && hasHighwayPower;
 	/** All lamps of the map: two draws, and not two for each tile */
 	const meshes: any[] = [];
 	let isJoined = true;
 	let sinceJoin = 0;
 
 	const joinLamps = (): void => {
-		const all = Array.from(tiles.values());
+		const all = Array.from(tiles.values()).filter(({tile}) => isLit(tile));
 		const origin = {x: context.pivot.x, z: context.pivot.y};
 		const join = (get: (lamps: Lamps) => Float32Array): Float32Array => {
 			const joined = new Float32Array(all.reduce((sum, lamps) => sum + get(lamps).length, 0));
@@ -204,7 +210,6 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 	const ahead = new THREE.Vector3();
 	let sinceChoice = ChooseEvery;
 	let highwayLamps = 0;
-	const highway = {position: {x: 0, z: 0}} as Tile;
 
 	const chooseLights = (): void => {
 		const {x, z} = systemManager.getSystem(SceneSystem).objects.camera.position;
@@ -215,6 +220,10 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 		const nearest: {x: number; y: number; z: number; distance: number}[] = [];
 
 		for (const {tile, heads} of tiles.values()) {
+			if (!isLit(tile)) {
+				continue;
+			}
+
 			for (let i = 0; i < heads.length; i += 3) {
 				const [wx, wz] = [tile.position.x + heads[i], tile.position.z + heads[i + 2]];
 				const distance = Math.hypot(wx - lookX, wz - lookZ);
@@ -275,7 +284,7 @@ export default function createStreetLights(context: ThreeContext): ThreePart {
 		update(deltaTime: number): void {
 			// The sun sinks below the horizon: the lamps come on over the next four degrees
 			const up = -systemManager.getSystem(MapTimeSystem).sunDirection.y;
-			const night = StreetPower.isOn ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
+			const night = StreetPower.isOn || hasHighwayPower && tiles.has(highway) ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
 
 			strength.value = night;
 			poolStrength.value = Tuning.light.streetPoolStrength;

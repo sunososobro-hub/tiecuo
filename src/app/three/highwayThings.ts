@@ -9,6 +9,7 @@ import Config from "~/app/Config";
 import MathUtils from "~/lib/math/MathUtils";
 import {allowAlike} from "~/app/three/drawAlike";
 import {isPhone} from "~/app/three/engineChoice";
+import HighwayClearing from "~/app/three/highwayClearing";
 import HighwayFaces, {Cell} from "~/app/three/highwayFaces";
 import {PoolSides, StreetPower} from "~/app/three/streetLights";
 import createSurface from "~/app/three/train/surfaces";
@@ -75,7 +76,7 @@ const PoolRadius = 12;
 const PoolLift = 0.2;
 const LightWithin = 500;
 /** How much a plate shines by itself at night: lamps and headlights are thrown back by it */
-const SignGlow = 0.3;
+const SignGlow = 0.22;
 
 /** What a part of a model is drawn with */
 type Look = 'concrete' | 'steel' | 'sign' | 'face' | 'lamp';
@@ -107,7 +108,7 @@ function mirror(glb: GLBGeometry): GLBGeometry {
 	return turned;
 }
 
-function createMaterials(scale: any, night: any, faces: HighwayFaces): {looks: Record<Look, any>; request: () => void} {
+function createMaterials(scale: any, night: any, power: any, faces: HighwayFaces): {looks: Record<Look, any>; request: () => void} {
 	const {attribute, cameraViewMatrix, cross, float, mix, normalize, positionGeometry, step, texture, uv, varying, vec2, vec3, vec4} = TSL;
 	const way = attribute('way', 'vec3');
 	const out = normalize(vec3(way.z.negate(), 0, way.x));
@@ -150,7 +151,7 @@ function createMaterials(scale: any, night: any, faces: HighwayFaces): {looks: R
 	face.colorNode = vec4(plate, 1);
 	face.emissiveNode = plate.mul(night).mul(SignGlow);
 	lamp.colorNode = vec4(1, 0.96, 0.88, 1);
-	lamp.emissiveNode = vec3(1, 0.8, 0.5).mul(night).mul(4);
+	lamp.emissiveNode = vec3(1, 0.8, 0.5).mul(power).mul(4);
 
 	return {looks: {concrete, steel, sign, face, lamp}, request: wall.request};
 }
@@ -161,8 +162,9 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 	const isSmall = isPhone();
 	const reach = isSmall ? ReachOnPhone : 1;
 	const faces = new HighwayFaces(isSmall ? 0.625 : 1);
-	const [scale, night] = [TSL.uniform(1), TSL.uniform(0)];
-	const {looks, request} = createMaterials(scale, night, faces);
+	/** `night`: 1 once the sun is down. `power`: the same where the lamps burn */
+	const [scale, night, power] = [1, 0, 0].map(value => TSL.uniform(value));
+	const {looks, request} = createMaterials(scale, night, power, faces);
 	const loaded = Names.map(name => Promise.all(Levels.map(async level =>
 		parseGLB(await ModelLibrary.loadRemote(`${Folder}${Models[name].file}${level}.glb`)))));
 	const data = fetch('./highways.json').then(async (response): Promise<HighwayData> => {
@@ -174,6 +176,7 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 	});
 	const group = new THREE.Group();
 	const batches = new Map<string, Batch>();
+	const clearing = new HighwayClearing(context.heights);
 	let signs: HighwayData = null;
 
 	request();
@@ -346,6 +349,7 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 			isNew = true;
 			yield;
 			yield* putLights(camera);
+			yield* clearing.fill(edges, meter);
 		} finally {
 			drawn = version;
 			isBusy = false;
@@ -420,8 +424,10 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 		update(deltaTime: number): void {
 			const up = -systemManager.getSystem(MapTimeSystem).sunDirection.y;
 
-			night.value = StreetPower.isOn ? THREE.MathUtils.clamp(-up / 0.07, 0, 1) : 0;
+			night.value = THREE.MathUtils.clamp(-up / 0.07, 0, 1);
+			power.value = StreetPower.isOn || rules.lampsBurn ? night.value : 0;
 			wait -= deltaTime;
+			clearing.update(deltaTime);
 
 			if (context.highways && !isBusy && context.highways.version !== drawn) {
 				isBusy = true;

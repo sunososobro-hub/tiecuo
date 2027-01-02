@@ -380,7 +380,8 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					)));
 
 					if (side === 1 ? segment.shoulderRight : segment.shoulderLeft) {
-						addQuad(road, [inner[0], pavement[0], pavement[1], inner[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+						// seen from above on either side
+						addQuad(road, side === 1 ? [inner[0], pavement[0], pavement[1], inner[1]] : [pavement[0], inner[0], inner[1], pavement[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
 						road.kinds.push(...new Array<number>(6).fill(ProjectedTextures.Asphalt));
 					}
 

@@ -15,9 +15,12 @@ export function getRoadBridgeRules(search: string): BridgeRules & {pierEvery: nu
 		{...config.bridges, own: getOwnWays(search), ...getHighwayRules(search) && {motorways: {}}} : null;
 }
 
-/** Of the national freeways (#1440): barriers, shoulders, signs and lamps, or null without them: `highways.on` of config.json, `?highways=0` in the address */
+/** Of the national freeways (#1440): barriers, shoulders, signs and lamps, or null without them: `highways.on` of config.json, `?highways=0` in the
+ * address. `lampsBurn`, `?highwaylamps`: their lamps have power although those of the streets have none */
 export function getHighwayRules(search: string): typeof config.highways | null {
-	return isOn(search, 'highways', config.highways.on) ? config.highways : null;
+	const {lampsBurn, ...rules} = config.highways;
+
+	return isOn(search, 'highways', rules.on) ? {...rules, lampsBurn: isOn(search, 'highwaylamps', lampsBurn)} : null;
 }
 
 /** Of the bridges for people (#1160), or null without them: `bridges.foot.on` of config.json, `?footbridges=0` in the address */

@@ -191,7 +191,8 @@
 	"highways": {
 		"on": true,
 		"lampEvery": 32,
-		"lampReach": 600
+		"lampReach": 600,
+		"lampsBurn": false
 	},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,

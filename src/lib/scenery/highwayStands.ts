@@ -412,7 +412,7 @@ export default function *placeHighways({edges, decks, scale, rules, data, signs,
 				const [x, y, z] = [ax + (bx - ax) * t - side[0] * back, ay + (by - ay) * t, az + (bz - az) * t - side[1] * back];
 
 				if (![...ramps.at(x, z)].some(at => Math.hypot(at.x - x, at.z - z) < reach) || !isFree(decks, x, y, z, LampHigh, scale) ||
-					[...lamps.at(x, z)].some(at => Math.hypot(at.x - x, at.z - z) < (isDouble ? 0.5 : 0.8) * every)) {
+					[...lamps.at(x, z)].some(at => Math.hypot(at.x - x, at.z - z) < (isDouble ? 0.5 : 1.25) * every)) {
 					continue;
 				}
 

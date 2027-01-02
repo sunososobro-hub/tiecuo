@@ -33,7 +33,15 @@ const exits = [];
 const signs = [];
 const lit = new Map();
 /** The kilometre each route of `Routes` begins at, one way and the other */
-const zeros = [];
+const zeros = new Map();
+/** What the exits of each road say: where they should be by the length of the road, and how far that is from their number */
+const told = new Map();
+/** Kilometres around a place whose exits count */
+const Spread = 6;
+
+// Twice: what the exits of both ways say about the kilometres is only known after the first time
+for (const isLast of [false, true]) {
+[roads, exits, signs].forEach(list => list.splice(0));
 
 for (const [ref, ids] of Object.entries(Routes)) {
 	for (const [turn, id] of ids.entries()) {
@@ -139,14 +147,27 @@ for (const [ref, ids] of Object.entries(Routes)) {
 		// Halfway between the two it is right
 		const mine = best[1] - (turn ? longest / 1000 : 0);
 
-		zeros.push(mine);
+		zeros.set(`${ref} ${turn}`, mine);
 
-		const other = zeros[turn ? zeros.length - 2 : zeros.length - 1];
-		const getKm = r => (mine + other) / 2 + (turn ? longest / 1000 : 0) + sign * r / 1000;
+		const other = zeros.get(`${ref} ${1 - turn}`) ?? mine;
+		const getEven = r => (mine + other) / 2 + (turn ? longest / 1000 : 0) + sign * r / 1000;
+
+		// The road has been moved here and there since its kilometres were counted: what the exits around say, both ways, the nearer the more
+		told.set(`${ref} ${turn}`, numbered.map(({run: r, km}) => [getEven(r), km + 0.5 - getEven(r)]));
+
+		const around = [0, 1].flatMap(either => told.get(`${ref} ${either}`) ?? []);
+
+		const getKm = r => {
+			const even = getEven(r);
+			const weights = around.map(([at, more]) => [Math.exp(-(((at - even) / Spread) ** 2) / 2) * (Math.abs(more) < 2 ? 1 : 0), more]);
+			const sum = weights.reduce((all, [w]) => all + w, 0);
+
+			return even + (sum > 0.01 ? weights.reduce((all, [w, more]) => all + w * more, 0) / sum : 0);
+		};
 		const off = numbered.map(({run: r, km}) => Math.abs(best[1] + sign * r / 1000 - km - 0.5)).sort((p, q) => p - q);
 		const way = (Ways.find(([, pattern]) => pattern.test(title)) ?? [null])[0];
 
-		console.log(`${ref} ${relation.tags.name}: ${(longest / 1000).toFixed(1)} km, ${starts.length} starts, ${ends.length} ends, ${junctions.length} junctions, ${leaving.length} exits, ` +
+		isLast && console.log(`${ref} ${relation.tags.name}: ${(longest / 1000).toFixed(1)} km, ${starts.length} starts, ${ends.length} ends, ${junctions.length} junctions, ${leaving.length} exits, ` +
 			`zero ${mine.toFixed(2)}, ${Math.floor(best[0])} of ${numbered.length} in their kilometre, half of them less than ${off[off.length >> 1].toFixed(2)} off, worst ` +
 			numbered.map(({run: r, km, name}) => [Math.abs(best[1] + sign * r / 1000 - km - 0.5), name]).sort((p, q) => q[0] - p[0]).slice(0, 3).map(([d, name]) => `${name} ${d.toFixed(1)}`).join(' '));
 
@@ -237,12 +258,13 @@ for (const [ref, ids] of Object.entries(Routes)) {
 
 				for (let km = Math.ceil(low); fits && km < high; km++) {
 					if (km > 0) {
-						put(at((km - getKm(from)) * sign * 1000), heading, Kinds.km, km);
+						put(at((km - getKm(from)) / (getKm(to) - getKm(from)) * step.length), heading, Kinds.km, km);
 					}
 				}
 			}
 		}
 	}
+}
 }
 
 signs.sort((p, q) => p[0] - q[0]);

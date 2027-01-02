@@ -13,6 +13,10 @@ export interface ShoulderShape {
 const LineHalf = 0.1;
 const PavementLift = 0.05;
 const PaintLift = 0.03;
+/** Meters the pavement goes over the edge of the road, short of the line there */
+const Overlap = 0.2;
+/** So near to the edge of the road, in meters, the line is the one the road has */
+const SameEdge = 0.5;
 /** Lines of so many shoulders between two looks at the time */
 const Many = 20;
 
@@ -43,7 +47,20 @@ export default function *addShoulders(shape: ShoulderShape, shoulders: Shoulder[
 			}
 
 			if (!isBridge) {
-				add(shape.pavement, PavementLift * scale, [road[k - 1], road[k]], [edge[k - 1], edge[k]], side);
+				// a little over the edge of the road, where the land would show through between them
+				const inner = [k - 1, k].map((n): EdgePoint => {
+					const [[x, y, z], [ex, , ez]] = [road[n], edge[n]];
+					const long = Math.hypot(ex - x, ez - z);
+
+					return long < 0.01 ? road[n] : [x - (ex - x) / long * Overlap * scale, y, z - (ez - z) / long * Overlap * scale];
+				});
+
+				add(shape.pavement, PavementLift * scale, inner, [edge[k - 1], edge[k]], side);
+			}
+
+			// The picture of the road has a line along its edge already, a little further in: where the edge is the same this would be a second one
+			if ([k - 1, k].every(n => Math.hypot(line[n][0] - road[n][0], line[n][2] - road[n][2]) < SameEdge * scale)) {
+				continue;
 			}
 
 			const rims = [-1, 1].map(out => [k - 1, k].map((n): EdgePoint => {

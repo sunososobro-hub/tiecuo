@@ -86,6 +86,8 @@ export interface Area {
 	/** Where the ground is paved unevenly: a file of heights in centimeters (int16), rows from north to south */
 	paved?: {file: string; x0: number; z0: number; step: number; columns: number; rows: number; /** Meters */ base?: number};
 	ways?: Way[];
+	/** Its ways lie on the ground as it is: nothing grows on them, and the ground itself is what is stood on */
+	laid?: boolean;
 	/** They run through the mountain: the land over them is higher than they are */
 	under?: boolean;
 	/** What is there at some hours only: a file each, and what is in the way then, as `solids` */
@@ -271,7 +273,7 @@ export function getMistAt({mist}: Area, x: number, z: number, height: number): n
 /** The highest floor at a place, or null */
 export function getFloor(area: Area, x: number, z: number): number | null {
 	let found = area.paved ? getPaved(area, x, z) : null;
-	const way = area.ways ? getNearWay(area, x, z) : null;
+	const way = area.ways && !area.laid ? getNearWay(area, x, z) : null;
 
 	if (way && way.edge <= 0) {
 		found = Math.max(found ?? -Infinity, way.y);

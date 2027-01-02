@@ -2,7 +2,8 @@ import '../../../../partmoor/people.js';
 import '../../../../partmoor/motion.js';
 import readCharacter from "./readCharacter";
 import characters, {Heroes} from "./characters";
-import loadNeighbours, {openPerson, PhoneLike} from "./modelPeople";
+import loadNeighbours, {neighbourFiles, openPerson, PhoneLike} from "./modelPeople";
+import {Tuning} from "~/lib/game/tuning";
 import {paint, pickDyes} from "./readPerson";
 import {colorOutfit, coverBody, fitOutfit} from "./outfit";
 import {Costume} from "./Cast";
@@ -168,6 +169,20 @@ async function loadWounds(): Promise<ImageBitmap | null> {
 		console.warn('Wounds can only be read about, not seen', e);
 
 		return null;
+	}
+}
+
+/**
+ * Brings the neighbours' files into the browser's cache while the home page is up, so that `loadBodies` need not wait
+ * for them (#874). One at a time, to leave room for what the home page still wants. Nothing is kept or unpacked
+ */
+export async function fetchPeopleAhead(saveData: boolean): Promise<void> {
+	if (saveData || Tuning.loading.peopleAhead !== 1) {
+		return;
+	}
+
+	for (const path of neighbourFiles(DeadLooks)) {
+		await ModelLibrary.loadRemote(path);
 	}
 }
 

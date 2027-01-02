@@ -132,6 +132,10 @@ const Ranges = {
 		pistol: [1, 0, 1],
 		rounds: [6, 0, 24]
 	},
+	// what is fetched before it is asked for (#874)
+	loading: {
+		peopleAhead: [1, 0, 1]
+	},
 	// what drives on the roads (#526): metres of lane for each vehicle, and how many of them are scooters. The longest bus fits in the least
 	traffic: {
 		townSpacing: [32, 15, 5000],
@@ -149,7 +153,16 @@ const Ranges = {
 		rampSpeed: [13.9, 5, 30],
 		heavyPace: [0.87, 0.3, 1],
 		motorwayBrake: [5, 2, 10],
-		motorwayGap: [0.9, 0.3, 4]
+		motorwayGap: [0.9, 0.3, 4],
+		// where the lanes are known (#1439): metres of each lane for a vehicle, on the road itself and on its ramps, and how many
+		// of those on the outer lane take an exit
+		motorwayLaneSpacing: [62, 15, 5000],
+		rampLaneSpacing: [110, 15, 5000],
+		exitShare: [0.25, 0, 1],
+		// whether somebody drives them in the scenery mode, 0 or 1 (#1460). The other ways to play go by `start` and the story
+		relaxDriven: [1, 0, 1],
+		// of those vehicles, how many there are on a phone: each one that drives costs more than one that stands
+		relaxPhoneShare: [0.4, 0.05, 1]
 	},
 	// the motorcycle (#1335): what each number does is in docs/tuning.md. Speeds in m/s, leanMost in degrees, the rest as
 	// partmoor's `drive` has them
@@ -163,13 +176,16 @@ const Ranges = {
 		bars: [3.4, 1.5, 10],
 		grip: [9.5, 3, 20],
 		leanMost: [45, 10, 60],
-		leanRate: [3.2, 0.5, 10],
-		leanHeavy: [30, 5, 200],
+		leanRate: [5.5, 0.5, 10],
+		leanHeavy: [60, 5, 200],
 		standUp: [0.2, 0, 0.9],
 		brakeShare: [0.5, 0, 0.95],
 		offRoad: [0.6, 0.1, 1],
-		steerIn: [2.5, 0.5, 20],
-		steerBack: [4, 0.5, 20],
+		offSpeed: [12, 2, 60],
+		offDrag: [5, 0, 20],
+		crashAt: [9, 2, 40],
+		steerIn: [5, 0.5, 20],
+		steerBack: [9, 0.5, 20],
 		noseDown: [0.09, 0, 0.3],
 		noseUp: [0.07, 0, 0.3],
 		wide: [24, 0, 40],
@@ -343,7 +359,7 @@ const MaterialRanges = {
 	}
 };
 
-const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount'];
+const Whole = ['startMeals', 'day', 'billhook', 'pistol', 'rounds', 'pistolBody', 'rifleBody', 'pistolMag', 'rifleMag', 'smgMag', 'smgBody', 'escapePresses', 'coatBlocks', 'cueCount', 'relaxDriven'];
 
 type Groups = {[G in keyof typeof Ranges]: Record<keyof typeof Ranges[G], number>};
 

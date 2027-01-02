@@ -10,6 +10,7 @@ import TileSystem from "~/app/systems/TileSystem";
 import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import getStairRules from "~/app/world/stairRules";
+import getCanalRules from "~/app/world/canalRules";
 import hasKerbPaint from "~/app/world/kerbPaint";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
@@ -167,8 +168,10 @@ export default class TileLoadingSystem extends System {
 				{trainLine: new URL('./train/line.json', location.href).href} : {}),
 			groundChoices: getGroundChoices(),
 			streetTrees: config.streetTrees,
+			drainCovers: config.drainCovers,
 			villageRoads: getVillageRoadRules(location.search),
 			stairs: getStairRules(location.search),
+			canals: getCanalRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			kerbPaint: hasKerbPaint(location.search),

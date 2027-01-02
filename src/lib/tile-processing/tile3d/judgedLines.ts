@@ -5,7 +5,7 @@ import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {DitchProfiles} from "~/lib/tile-processing/tile3d/trenches";
 import getMapmoor from "~/lib/mapmoor";
-import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
+import type {NeighbourRule, Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 import type {SettlementMap, SettlementOptions} from "../../../../mapmoor/settlement";
 
 // What the lines and the bare ground of a tile really are, by what lies around them (mapmoor#43, mapmoor#78, mapmoor#171): a "stream" between
@@ -119,5 +119,21 @@ export default async function judgeTile(
 
 /** Water that runs in concrete, a small ditch or a channel (`DitchProfiles`): drawn by `createDitches` and not as water with a bank */
 export const isDitch = ({descriptor}: VectorPolyline): boolean => (descriptor.judged?.type ?? '') in DitchProfiles;
+/**
+ * What may be a channel, by its tags alone: for the height of its water the tiles around are asked too, and those are not judged (mapmoor#214).
+ * As wide as mapmoor's rule `channel` has it, in map units
+ */
+export function getChannelLines(polylines: VectorPolyline[], scale: number): {points: [number, number][]; halfWidth: number}[] {
+	const {own} = getRules();
+	const find = (name: string): NeighbourRule => <NeighbourRule>own.find(rule => rule.name === name);
+	const [channel, drain] = [find('channel'), find('mappedDrain')];
+
+	return polylines.filter(({descriptor: {type, waterwayType, width}, nodes}) => type === 'waterway' && nodes.length > 1 &&
+		channel.judged.includes(waterwayType) && !(width > channel.maxWidth) && (width > drain.maxWidth || !drain.judged.includes(waterwayType))
+	).map(({descriptor: {width, hasMappedWidth}, nodes}) => ({
+		points: nodes.map(({x, y}): [number, number] => [x, y]), halfWidth: (hasMappedWidth ? width : channel.first.width) / 2 * scale
+	}));
+}
+
 /** One with walls so far apart and so high that nobody climbs in and no car drives over (mapmoor#171) */
 export const isChannel = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'channel';

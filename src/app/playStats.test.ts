@@ -82,6 +82,16 @@ test('only the public site, in a hand-driven browser, without ?debug, counts as 
 	expect(isTestTraffic('localhost', '', false)).toBe(true);
 });
 
+test('a crawler is not a player, a phone, the Threads browser or a foreign one is (#1579)', () => {
+	const by = (ua: string): boolean => isTestTraffic('tin.jovenven.com', '', false, ua);
+	expect(by('Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/116.0 Safari/537.36')).toBe(true);
+	expect(by('Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X) Chrome/120.0 Mobile Safari/537.36 (compatible; Googlebot/2.1)')).toBe(true);
+	expect(by('Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/128.0 Safari/537.36')).toBe(true);
+	expect(by('Mozilla/5.0 (Linux; Android 13; CUBOT P80) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36')).toBe(false);
+	expect(by('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Barcelona 300.0')).toBe(false);
+	expect(by('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0')).toBe(false);
+});
+
 test('the reason of a broken picture goes with the first one only', () => {
 	const told: string[] = [];
 	attach({event: (name, label): number => told.push(`${name} ${label}`), playing: (): void => {}, flush: (): void => {}});

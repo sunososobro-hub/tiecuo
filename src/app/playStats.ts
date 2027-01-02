@@ -414,7 +414,10 @@ export function watchPlaying(isOn: () => boolean): void {
 /** The addresses players come to */
 const PublicHosts = ['tiecuo.pages.dev', 'tin.jovenven.com'];
 
-/** Only the public site counts as players: not a local or preview build, a driven browser or `?debug` */
-export function isTestTraffic(hostname: string, search: string, isDriven: boolean): boolean {
-	return !PublicHosts.includes(hostname) || isDriven || new URLSearchParams(search).has('debug');
+/** Programs that open pages and run them, by the name they give themselves (#1579). Whole names: a phone brand may end in `bot` */
+const Crawlers = /googlebot|google-inspectiontool|googleother|adsbot-google|mediapartners-google|bingbot|bingpreview|adidxbot|applebot|duckduckbot|yandexbot|baiduspider|bytespider|petalbot|semrushbot|ahrefsbot|gptbot|claudebot|facebookexternalhit|meta-externalagent|twitterbot|linkedinbot|yahoo! slurp|chrome-lighthouse|headlesschrome|phantomjs|ptst\//i;
+
+/** Only the public site counts as players: not a local or preview build, a driven browser, a crawler or `?debug`. The name is only looked at, never sent */
+export function isTestTraffic(hostname: string, search: string, isDriven: boolean, userAgent = ''): boolean {
+	return !PublicHosts.includes(hostname) || isDriven || Crawlers.test(userAgent) || new URLSearchParams(search).has('debug');
 }

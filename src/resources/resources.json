@@ -560,7 +560,15 @@
   "type": "image"
  },
  "drainGrateDiffuse": {
-  "url": "/textures/surfaces/drain_grate_diffuse.webp",
+  "url": "/textures/surfaces/drain_covers_diffuse.webp",
+  "type": "image"
+ },
+ "drainGrateNormal": {
+  "url": "/textures/surfaces/drain_covers_normal.webp",
+  "type": "image"
+ },
+ "drainGrateMask": {
+  "url": "/textures/surfaces/drain_covers_mask.webp",
   "type": "image"
  },
  "manholeDiffuse": {

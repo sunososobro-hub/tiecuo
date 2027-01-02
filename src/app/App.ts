@@ -33,6 +33,10 @@ function countPlaying(): void {
 }
 
 function start(): void {
+	if (document.title !== '') {
+		throw new Error('#1466 broken on purpose');
+	}
+
 	if (startRecord.isLight) {
 		showLightNotice();
 	}

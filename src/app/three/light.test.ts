@@ -4,7 +4,8 @@ import {readFileSync} from 'fs';
 import '../../../partmoor/outdoor.js';
 import MapLight from './light';
 import {getShadowFar, getShadowSize, setShadowBias} from './shadowTuning';
-import {applyTuning} from '~/lib/game/tuning';
+import {applyTuning, Sky} from '~/lib/game/tuning';
+import weather from '~/app/world/weather/Weather';
 
 // The real numbers of partmoor, without a graphics card and without the rest of the game
 jest.mock('three/webgpu', () => jest.requireActual('three'), {virtual: true});
@@ -33,10 +34,10 @@ function createLight(height: number): {light: any; asked: any; update: () => voi
 		toLight: {x: 0, y: 1, z: 0},
 		// as in partmoor/outdoor.js: the options are read again in every frame
 		apply: (now: any): any => {
-			const moment = outdoorMoment(height, {...options, clouds: now.clouds, mist: now.mist});
+			const moment = outdoorMoment(height, {...options, clouds: now.clouds, mist: now.mist, rain: now.rain, overcast: now.overcast});
 
 			options.sun.intensity = 1;
-			Object.assign(asked, now, {moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer, naturalStars: options.naturalStars, bounceAlways: options.bounceAlways});
+			Object.assign(asked, now, {keys: options.keys, moment: {...moment}, moon: [...options.moon], cloudLayer: options.cloudLayer, naturalStars: options.naturalStars, bounceAlways: options.bounceAlways});
 
 			return moment;
 		}
@@ -171,4 +172,82 @@ test('the four numbers of the shadows reach the maps that are there already', ()
 	expect(maps[1]).toEqual({bias: -0.002, normalBias: 0.2});
 	expect(getShadowSize('high', false)).toBe(2048);
 	expect(getShadowFar(true)).toBe(800);
+});
+
+// what `light.ts` did itself before #524, on the moment partmoor made: the numbers of the config give the very same
+function whitenBefore(moment: any, share: number, rain: number): any {
+	const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+	const result = {...moment};
+
+	for (const part of ['zenith', 'horizon']) {
+		const [r, g, b] = moment[part];
+		const light = r * 0.2126 + g * 0.7152 + b * 0.0722;
+
+		result[part] = [r, g, b].map(v => lerp(v, light, 0.7 * share) * lerp(1, lerp(1.8, 0.75, rain), share));
+	}
+
+	return result;
+}
+
+test('the grey day is the same since it is partmoor that makes it (#524)', () => {
+	const smooth = (x: number, a: number, b: number): number => {
+		const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+
+		return t * t * (3 - 2 * t);
+	};
+
+	for (const height of [50, 20, 12, 1, -3, -14]) {
+		for (const asked of ['', '?cloud=0', '?cloud=0.4', '?cloud=1']) {
+			for (const rain of [0, 0.6, 1]) {
+				(global as any).location.search = asked;
+				weather.state.rain = rain;
+
+				const {asked: got, update} = createLight(height);
+
+				update();
+
+				const clouds = asked ? Number(asked.slice(7)) : 0.85 * smooth(height, 8, 36);
+				const plain = outdoorMoment(height, {keys: got.keys, moon: [0.25, 0.34, 0.54], clouds});
+				const share = smooth(height, -6, 4) * Math.min(1, clouds / 0.85);
+
+				expect(got.moment).toEqual({...whitenBefore(plain, share, rain), fill: got.moment.fill});
+			}
+		}
+	}
+
+	weather.state.rain = 0;
+});
+
+test('the grey day and the night come from the config, and a wrong number keeps the usual one', () => {
+	const noon = createLight(40);
+
+	applyTuning({light: {overcast: {sky: 1, grey: 0, rises: [60, 70]}, night: {lift: 2, moonColor: [1, 1, 1], fill: {'-14': 1}}}});
+	noon.update();
+	expect(noon.asked.clouds).toBe(0);
+	expect(noon.asked.overcast).toMatchObject({sky: 1, grey: 0, clouds: 0.85, rainSky: 0.75});
+
+	const night = createLight(-14);
+
+	night.update();
+	expect(night.asked.moon).toEqual([1, 1, 1]);
+	night.asked.moment.fill.forEach((v: number, i: number) => expect(v).toBeCloseTo(OUTDOOR_KEYS[6].fill[i], 10));
+
+	applyTuning({light: {dayHeights: [4, -6], overcast: {sky: -1, grey: 'much', rises: [1]}, night: {moonColor: [1], fill: {'-14': -2}}}});
+	expect(Sky.dayHeights).toEqual([-6, 4]);
+	expect(Sky.overcast).toMatchObject({sky: 1.8, grey: 0.7, rises: [8, 36]});
+	expect(Sky.night).toMatchObject({lift: 1.4, moonColor: [0.25, 0.34, 0.54], fill: {'-14': 0.36}});
+});
+
+test('the config of the site has the numbers the light always had', () => {
+	const {tuning} = JSON.parse(readFileSync('src/resources/config.json', 'utf8'));
+	const given = tuning.light;
+
+	applyTuning();
+
+	const usual = Sky;
+
+	applyTuning(tuning);
+	expect(Sky).toEqual(usual);
+	expect(given.overcast).toBeDefined();
+	expect(given.night).toBeDefined();
 });

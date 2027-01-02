@@ -23,6 +23,8 @@ export default interface Tile3DFeatureCollection {
 	lanes?: Float32Array;
 	/** What `packParking` of the game made of the parking lots. Null without any */
 	parking?: Float32Array;
+	/** Where double yellow lines are painted, see `centreLines.ts`. Null without any */
+	centreLines?: Float32Array | null;
 	/** How roads change the land; not there where they do not */
 	earthworks?: EarthworksBuffers;
 	/** Where the dense wood stands, see `forestRoom.ts`. Null without a wood, or when single trees stand for it */

@@ -2,8 +2,8 @@ import {finish} from "~/lib/steps";
 import {readShoreLand, ShoreAround, ShoreCell, ShoreLand, ShoreRules, ShoreSquares, workShoreLand} from "~/lib/scenery/shoreLand";
 import {SeaConfig} from "~/lib/scenery/seaState";
 
-const {bed, rise, calm, runUp} = SeaConfig.surf;
-const Rules: ShoreRules = {bed, rise, calm, runUp};
+const Rules: ShoreRules = SeaConfig.surf;
+const {runUp} = Rules;
 /** The sea is in the west (z below 0), the land rises to the east */
 const coast: ShoreAround = {
 	isSea: (_, z) => z < 0, isBelowWall: () => false, getLand: (_, z) => z < 0 ? -0.15 : z * 0.2, isHard: () => false, walls: [], getFloor: () => null, scale: 1

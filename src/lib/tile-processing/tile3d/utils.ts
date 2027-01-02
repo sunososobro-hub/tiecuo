@@ -35,6 +35,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.parking.buffer);
 	}
 
+	if (buffers.centreLines) {
+		transferables.push(buffers.centreLines.buffer);
+	}
+
 	if (buffers.earthworks) {
 		transferables.push(buffers.earthworks.index.buffer, buffers.earthworks.blocks.buffer);
 

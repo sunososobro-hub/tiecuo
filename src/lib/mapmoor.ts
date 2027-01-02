@@ -41,6 +41,8 @@ export const MapmoorNeeds = [
 	'getMotorways', 'getMotorwayEdgesInSteps', 'getDeckOuterEdge',
 	// buildings and the areas of the map, and the houses made of the game's parts
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// temples and parks by what the map says (mapmoor#173)
+	'markTemples', 'getTempleTilesToAsk', 'getTempleTileTypes', 'createParks',
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// and which trees a wood is of (app/three/forestKinds.ts)

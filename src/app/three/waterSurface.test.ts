@@ -15,7 +15,7 @@ jest.mock('~/app/menu/menuState', () => ({__esModule: true, default: {mode: 'zom
 const surface = jest.fn();
 
 beforeAll(() => {
-	(globalThis as any).Partmoor = {clearWaterNodes: () => ({surface})};
+	(globalThis as any).Partmoor = {clearWaterNodes: (): object => ({surface})};
 });
 
 afterAll(() => {
@@ -38,7 +38,7 @@ test('the near sea updates its palette when the player switches mode', () => {
 	expect(palette()).toEqual([[89 / 255, 105 / 255, 90 / 255], [38 / 255, 71 / 255, 74 / 255], 2.6, 13]);
 	Menu.mode = 'relax';
 	expect(palette()).toEqual([[113 / 255, 239 / 255, 203 / 255], [20 / 255, 158 / 255, 170 / 255], 7, 40]);
-	Menu.mode = 'dive';
+	Menu.mode = 'infect';
 	expect(palette()).toEqual([[89 / 255, 105 / 255, 90 / 255], [38 / 255, 71 / 255, 74 / 255], 2.6, 13]);
 });
 

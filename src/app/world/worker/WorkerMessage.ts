@@ -26,6 +26,8 @@ export namespace WorkerMessage {
 		hasTrain?: boolean;
 		/** Address of the line of the scenery train, where it is driven (#1163) */
 		trainLine?: string;
+		/** Address of the index of the landmarks beside that line, where they are shown (#1539) */
+		lineLandmarks?: string;
 		/** The island of the scenery mode is on the map (#1031) */
 		hasIsland?: boolean;
 		/** The ground of its town (`readLands`), for the tiles that have it (#1194) */

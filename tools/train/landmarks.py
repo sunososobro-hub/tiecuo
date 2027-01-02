@@ -11,9 +11,10 @@ landmarks.json; one more landmark is one more line there. Nothing of their pictu
 game or a plain color, a palette is colors of ours by the place in it, and a card (a thin box that only carries a picture with
 holes) is cut out as `card` says. What landmarks.json does not know is drawn plain and said at the end.
 
-index.json, which the game always has: where each is, how far off it is seen, which ways of the map give way, and its decks.
+near.json, which the game carries in its code: name, place, reach and `within` of each. index.json, asked for only where one of them is
+near: where each is, how far off it is seen, which ways of the map give way, and its decks.
   decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people.
-    The game carries this file in its code, so it is small: x and z in 1/20 m, y in 1/50 m, each less the one of the bend before
+    It is small: x and z in 1/20 m, y in 1/50 m, each less the one of the bend before
   widths: only where a deck changes its width, by the number of the deck: half a width at each bend
   apart: paths of the map that come down from it by themselves, not as high as the ramp beside them
   stands: [x, z, meters around] where a tower of it stands that the map has as a building
@@ -24,7 +25,9 @@ What a landmark of landmarks.json may say, besides:
   ground: {over}: it stands on one spot, its lowest corner so far over the land. {y}: a bridge, the reference has its land at that height.
     {y, ends}: its land there is not flat: every deck that ends lower than `ends` over `y` ends on the ground, which lies between those as
     the game has its own
-  decks: of each picture the lanes, or those by the width where it is widest, the sidewalks by the width, `sheet`: the box is a thin sheet on a girder and only its top is taken,
+  leave: pictures that are not taken, `*` for any rest of a name
+  card: {thick}: metres, a box up to so thick is a card of this picture, 5 cm else
+  decks: of each picture `add`: meters its deck is wider on each side than its box, the lanes, or those by the width where it is widest, the sidewalks by the width, `sheet`: the box is a thin sheet on a girder and only its top is taken,
     `varies`: its width changes along the way, `keepsRight`: one way, with the same the other way on its left
   cut: {at, to} [lat, lon]: what is beyond `at`, seen that way, is left out
   stands: [lat, lon, metres around]: the map has buildings in the place of its towers, those give way
@@ -40,6 +43,7 @@ less the one before it, three vertices to a triangle. JSON: `vertices` and `grou
 runs of [color, vertices], and how many of the first are only seen from afar, if any].
 """
 import contextlib
+import fnmatch
 import gzip
 import io
 import json
@@ -234,7 +238,7 @@ def main(ref, out, any_commit):
                 # a color of a palette alone: its name and the place of it
                 look = look_of(picture) or {}
                 swatch = swatch_of(look, data[uv_at:uv_at + 2]) if 'swatches' in look else None
-                if picture in leave or f'{picture} {swatch}' in leave:
+                if any(fnmatch.fnmatchcase(picture, k) for k in leave) or f'{picture} {swatch}' in leave:
                     continue
                 v = np.asarray(vertices_of(data), dtype=float)[:, :3]
                 if not len(v) or len(v) % 3 or not np.isfinite(v).all():
@@ -287,7 +291,7 @@ def main(ref, out, any_commit):
                 across = min(range(1, 4), key=lambda i: abs(np.linalg.norm(c[i] - c[0]) - data[7]))
                 a = (c[0] + c[across]) / 2
                 b = sum(c[i] for i in range(1, 4) if i != across) / 2
-                segments.append((a, b, data[7] / 2, picture))
+                segments.append((a, b, data[7] / 2 + deck.get('add', 0), picture))
                 if deck.get('sheet'):
                     counts[picture] = counts.get(picture, 0) + 1
                     continue
@@ -302,14 +306,15 @@ def main(ref, out, any_commit):
             if 'swatches' in look:
                 color = look['swatches'][swatch_of(look, uv)]
             sizes = sorted(data[7:10] if kind == 'building' else [data[7] * 2, data[7] * 2, data[8]] if kind == 'cylinder' else np.ptp(v, axis=0))
-            if 'card' in look and kind == 'building' and min(data[7:9]) <= CARD:
+            thick = look['card'].get('thick', CARD) if 'card' in look else CARD
+            if 'card' in look and kind == 'building' and min(data[7:9]) <= thick:
                 # from the box as it lies in itself to where it stands
                 box = np.asarray(kinds[kind][1]((data[0], 0., 0., 0., 0., 0., 0., *data[7:])), dtype=float)[:, :3]
                 # with no turn at all their parser may still turn it half round: both are the same card
                 fit, *_ = np.linalg.lstsq(np.column_stack([box, np.ones(len(box))]), place(v), rcond=None)
                 low, high = box.min(axis=0), box.max(axis=0)
                 # thin from front to back, or from side to side
-                along, flat_side = (0, 2) if data[8] <= CARD else (2, 0)
+                along, flat_side = (0, 2) if data[8] <= thick else (2, 0)
                 points = np.ones((0, 4))
                 for t in cut_out(look['card'], high[along] - low[along], data[9]):
                     corners = np.ones((3, 4))
@@ -472,6 +477,9 @@ def main(ref, out, any_commit):
     }
     with open(os.path.join(out, 'index.json'), 'w', encoding='utf-8') as f:
         json.dump(index, f, ensure_ascii=False, separators=(',', ':'))
+        f.write('\n')
+    with open(os.path.join(out, 'near.json'), 'w', encoding='utf-8') as f:
+        json.dump([{k: one[k] for k in ('name', 'lat', 'lon', 'reach', 'within', 'solid') if k in one} for one in listed], f, separators=(',', ':'))
         f.write('\n')
     print(json.dumps(report, ensure_ascii=False, indent=1))
     print('index.json', os.path.getsize(os.path.join(out, 'index.json')), 'bytes. Pictures not in landmarks.json:', unknown or 'none', '. Other kinds of shapes, left out:', other or 'none')

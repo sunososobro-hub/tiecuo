@@ -223,8 +223,9 @@
 
 列車的水泥（#1392）：`three/train/castConcrete.ts`，高架橋、橋墩、柱子、月台側面、隧道同一個材質（meshmoor `surface/concrete_formed*`，一張 2.4 公尺），數值在 `materials.trainConcrete`。貼圖怎麼鋪在 `lib/scenery/trainConcrete.ts` 的 `layCast`：牆從上緣往下量、橋沿著線往前接，圓柱一圈剛好整數張，方柱的中線落在接縫中間。`tools/train/concrete.py` 在 `stations.py` 之後跑：參考專案的橋墩有的用素面、有的用金屬，照 `train.json` 的 `concrete.piers` 依尺寸認出來改成水泥；它也把 `line.json` 的 `materials` 更新成 `train.json` 的，只改材質時單獨跑這支就好，重跑結果不變。沿線地標的水泥（關渡大橋的橋墩、引道）也是同一個材質，寫在 `landmarks.json` 的 `materials`；因為它平常也在，走近橋就會抓這幾張圖（電腦 144 KB，手機 23 KB）。
 
-列車沿線地標（#1356、#1434、#1435）：關渡大橋、淡江大橋、圓山舊兒童樂園的摩天輪和旋轉木馬、臺北表演藝術中心（只有主建築）、臺北市立美術館、花博的爭豔館、農民市集、流行館，平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
+列車沿線地標（#1356、#1434、#1435）：關渡大橋、淡江大橋、圓山舊兒童樂園的摩天輪和旋轉木馬、臺北表演藝術中心（只有主建築）、臺北市立美術館、花博的爭豔館、農民市集、流行館，圓山河岸的明治橋、中山水管橋、承德橋（#1539），平常也在，不用 `?train`。形狀由 `tools/train/landmarks.py` 從參考專案轉出來，放 `src/resources/landmarks/`，不手改。
 - **加一座**：`tools/train/landmarks.json` 的 `landmarks` 加一行（場景檔名、看多遠），重跑工具。圖怎麼換在同一個檔的 `pictures`：meshmoor 材質、純色、色票，或照輪廓剪出來的薄片；沒寫到的用素色畫，跑完會列出來。
+- **清單也是走近才下載（#1539）**：主程式只帶 `near.json`（名字、位置、多大、看多遠）；路、橋面、輪廓、材質在 `index.json`，畫面端走到 `within` 內、背景執行緒做到附近的圖磚時才抓（`loadLineLandmarks`）。兩份都是工具寫的。抓不到時那裡照地圖原本的橋畫。
 - **下載**：走到 `within` 公尺內才抓程式和形狀（關渡大橋 6 公里 135 KB、淡江大橋 7 公里 220 KB、摩天輪 2.5 公里 12 KB、旋轉木馬 1.5 公里 52 KB，#1435 的五座 2～4 公里 9～33 KB）；`near` 之外不畫細零件；每種材質一次繪製，一座一到五次（水泥、玻璃、浪板、金屬板、橘瓦、純色）。畫法 `three/train/landmarks.ts`，入口 `three/lineLandmarks.ts`。
 - **橋讓位**：`landmarks.json` 的 `ways` 寫哪些 OSM 路（橋、引道、人行道）交給地標，`bridgeRules.ts` 傳給 mapmoor 的 `own`，地圖就不畫。橋面分段由 `lib/scenery/landmarks.ts` 的 `getOwnDecks` 算，交給 `three/bridges.ts` 跟其他橋一起用：路面、車道線、擋人的牆、人和車的高度都走原本那套；形狀還沒載到時照一般的橋畫。
 - **高度**：橋照落地的幾個點抬；真實地形比橋面高的地方（東岸兩個迴圈在山坡上）順著山坡爬過去。樂園放在腳下最高的地上，底座往下伸到地面。
@@ -238,6 +239,7 @@
   - `stands`：圖資把橋塔畫成一棟 211 公尺的大樓，這個圈裡的房子不畫。
   - `ground.ends`：參考專案那裡的地有高低，低於這個高度的端點都算落地。
   - `thin`：鋼纜在遠處不到一個像素，超過 `near` 時換一份粗的、深一點的，不然只剩橋塔。
+- **圓山三座橋（#1539）**：明治橋（已拆的老橋）放在現在中山橋的位置，中山橋讓位；承德橋兩個方向和兩側步道都是自己的橋面；參考專案停在橋上的車不收（`leave: ["汽車_*"]`），車是地圖自己開的。deck 的 `add` 是橋面比那塊路面方塊每邊寬多少（明治橋的人行道）；鏤空圖的方塊比 5 公分厚時寫 `card.thick`。
 - 關掉比較：網址 `?landmarks=0`，或 `config.json` 的 `landmarks.on`。
 
 ## 起不來、畫到一半斷掉（#593）

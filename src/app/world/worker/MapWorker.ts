@@ -27,6 +27,7 @@ export interface TileRequestParams {
 	hasTrain?: boolean;
 	/** Address of the line of the scenery train, where it is driven: the map's rail along it is left out (#1163) */
 	trainLine?: string;
+	lineLandmarks?: string;
 	/** Objects with a ground material of their own, from the config on R2 */
 	groundChoices: GroundChoices;
 	/** Null where roads and paths over a bridge stay on the ground (`bridgeRules.ts`) */

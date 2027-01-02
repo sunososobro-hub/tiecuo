@@ -15,7 +15,7 @@ import type Tile from "~/app/objects/Tile";
 import {unpackRoads} from "~/lib/game/traffic";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import config from "~/resources/config.json";
-import {Dressed, getOwnDecks, getPlace, LineLandmark, LineLandmarks} from "~/lib/scenery/landmarks";
+import {Dressed, getApartWays, getOwnDecks, getOwnWays, getPlace, hasLineLandmarks, LineLandmark, LineLandmarks} from "~/lib/scenery/landmarks";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import {DeckLift, FootSlab as FootSlabSize, RoadSlab} from "~/app/three/deckSizes";
 import addShoulders, {ShoulderShape} from "~/app/three/highwayShoulders";
@@ -181,8 +181,13 @@ export default function createBridges(context: ThreeContext): ThreePart {
 	};
 
 	/** The landmarks with decks of their own (#1356), as far off as they are seen */
-	const ownLandmarks = roadRules?.own.length ? LineLandmarks.filter(({decks}) => decks) : [];
-	const getOwn = (camera: {x: number; z: number}): LineLandmark[] => ownLandmarks.filter(landmark => {
+	// their index comes only near one of them (three/lineLandmarks.ts)
+	const hasOwn = !!roadRules && hasLineLandmarks(location.search);
+	const getOwn = (camera: {x: number; z: number}): LineLandmark[] => !hasOwn ? [] : LineLandmarks.filter(landmark => {
+		if (!landmark.decks) {
+			return false;
+		}
+
 		const {x, z, scale} = getPlace(landmark);
 
 		return Math.hypot(camera.x - x, camera.z - z) < landmark.within * scale;
@@ -689,8 +694,9 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					const clear = (decks: BridgeSegment[], under: Underpass, {slope}: BridgeRules): BridgeSegment[] => under ?
 						[...clearDecks(decks.filter(deck => !isOwn.has(deck)), under, slope, scale, getBridgeMarks()), ...decks.filter(deck => isOwn.has(deck))] :
 						decks;
+					const given = {own: getOwnWays(location.search), apart: getApartWays(location.search)};
 					let segments = roadRules ?
-						clear(yield* buildBridgeDecksInSteps({...options, rules: roadRules}), overRoad, roadRules) : [];
+						clear(yield* buildBridgeDecksInSteps({...options, rules: {...roadRules, ...given}}), overRoad, roadRules) : [];
 
 					let edges: MotorwayEdges = null;
 
@@ -703,7 +709,7 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					}
 
 					if (footRules) {
-						segments.push(...clear(yield* buildBridgeDecksInSteps({...options, rules: footRules, foot: footRules}), overFoot, footRules));
+						segments.push(...clear(yield* buildBridgeDecksInSteps({...options, rules: {...footRules, ...given}, foot: {...footRules, ...given}}), overFoot, footRules));
 					}
 
 					// Heights come in for all the map around, and mostly nothing changes here

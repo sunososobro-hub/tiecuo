@@ -140,8 +140,8 @@ module.exports = (env, argv) => ([{
 				// all rights reserved, not MIT (LICENSE-RESERVED.md)
 				// the line of the scenery train (#1163): only asked for when there is a train
 				{from: './src/resources/train', to: path.resolve(__dirname, 'build/train')},
-				// landmarks beside it (#1356): only asked for near them; index.json is in the program
-				{from: './src/resources/landmarks', to: path.resolve(__dirname, 'build/landmarks'), filter: file => file.endsWith('.gz')},
+				// landmarks beside it (#1356): only asked for near them; near.json is in the program
+				{from: './src/resources/landmarks', to: path.resolve(__dirname, 'build/landmarks'), filter: file => !file.endsWith('near.json')},
 				// names, numbers and places of the signs of the freeways, asked for near one (#1440)
 				{from: './src/resources/highways.json', to: path.resolve(__dirname, 'build/highways.json')},
 				{from: './src/resources/highwayGlyphs.json', to: path.resolve(__dirname, 'build/highwayGlyphs.json')},

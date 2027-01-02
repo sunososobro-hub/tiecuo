@@ -4,8 +4,8 @@ import * as path from 'path';
 // the page is one HTML file, so its pure helpers are cut out between two marks and run here
 const html = fs.readFileSync(path.join(__dirname, 'board.html'), 'utf8');
 const source = html.slice(html.indexOf('// pure: helpers'), html.indexOf('// pure: end'));
-const {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, ago, layout, pace, limitOf, noteOf} = new Function(source +
-	'return {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, ago, layout, pace, limitOf, noteOf};')();
+const {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, span, timeText, usualText, hoverText, layout, pace, limitOf, noteOf} = new Function(source +
+	'return {parseBoards, toIssue, safeUrl, cellState, boardState, shortName, span, timeText, usualText, hoverText, layout, pace, limitOf, noteOf};')();
 
 const Minute = 60e3, Now = Date.parse('2027-01-02T02:00:00Z');
 const raw = (number: number, more: any = {}): any => ({
@@ -65,8 +65,49 @@ test('short names', () => {
 	].map(shortName)).toEqual(['固定幀數和開場紀錄', '首頁到進場', '自製島的切檔工具', '附近能做什麼', '雲蓮島', '門：開關', '【只有標籤】', '一二三四五六七八九十一二三…']);
 });
 
-test('how long ago', () => {
-	expect([0, 59e3, 60e3, 59 * Minute, 60 * Minute, 47 * 60 * Minute, 48 * 60 * Minute].map(ago)).toEqual(['剛剛', '剛剛', '1 分鐘前', '59 分鐘前', '1 小時前', '47 小時前', '2 天前']);
+const Hour = 60 * Minute, Day = 24 * Hour;
+/** opened this long ago, and closed after `spent` */
+const opened = (ms: number): any => ({created_at: new Date(Now - ms).toISOString()});
+const done = (spent: number, more: any = {}): any => ({...opened(9 * Day), state: 'closed', state_reason: 'completed', closed_at: new Date(Now - 9 * Day + spent).toISOString(), ...more});
+
+test('a length of time', () => {
+	expect([0, 59e3, 59 * Minute, 60 * Minute, 80 * Minute, 2 * Hour, 47 * Hour + 59 * Minute, 48 * Hour, 5 * Day + Hour].map(span))
+		.toEqual(['0 分', '0 分', '59 分', '1 小時', '1 小時 20 分', '2 小時', '47 小時 59 分', '2 天', '5 天']);
+	expect(span(-Minute)).toBe('0 分'); // the clock of this computer is behind
+});
+
+describe('the small line of a cell', () => {
+	test.each([
+		['green', done(80 * Minute), '花 1 小時 20 分'],
+		['green, without the time it was closed', {...done(0), closed_at: null}, '做完'],
+		['green, not planned', done(Hour, {state_reason: 'not_planned'}), '不做'],
+		['green, a duplicate', done(Hour, {state_reason: 'duplicate'}), '不做'],
+		['blue', {...label('claimed'), ...opened(80 * Minute)}, '已 1 小時 20 分'],
+		['red, quiet for long', {...label('claimed'), ...opened(80 * Minute), ...quiet(40 * Minute)}, '已 1 小時 20 分，停 40 分'],
+		['red, needs the owner', {...label('needs-owner'), ...opened(3 * Day), ...quiet(2 * Hour)}, '已 3 天，停 2 小時'],
+		['waiting', {...waiting(1), ...opened(5 * Day)}, '開單 5 天'],
+		['ready', opened(59 * Minute), '開單 59 分']
+	])('%s', (_, more, text) => expect(timeText(issue(1, more), Now)).toBe(text));
+
+	test('goes on while nothing is read, but not for one that is done', () => {
+		expect(timeText(issue(1, {...label('claimed'), ...opened(59 * Minute)}), Now + Minute)).toBe('已 1 小時');
+		expect(timeText(issue(1, done(Hour)), Now + Day)).toBe('花 1 小時');
+	});
+});
+
+test('how long one takes: the middle one of at least three that are done', () => {
+	const of = (...all: any[]): string => usualText(all.map((more, i) => issue(i + 1, more)));
+	expect(of(done(Hour), done(2 * Hour))).toBe('');
+	expect(of(done(9 * Hour), done(Hour), done(80 * Minute))).toBe('一張約 1 小時 20 分');
+	expect(of(done(4 * Hour), done(Hour), done(2 * Hour), done(9 * Hour))).toBe('一張約 3 小時');
+	// neither the open ones, nor the dropped ones, nor one without the time it was closed
+	expect(of(done(Hour), done(2 * Hour), opened(Day), done(3 * Hour, {state_reason: 'not_planned'}), done(3 * Hour, {state_reason: 'duplicate'}), {...done(0), closed_at: null})).toBe('');
+});
+
+test('what the mouse shows, in Taipei time', () => {
+	const times = {created_at: '2027-01-01T15:59:00Z', closed_at: '2027-01-01T16:05:00Z'};
+	expect(hoverText(issue(1, {...times, state: 'closed'}))).toBe('單 1\n開單 2027-01-01 23:59\n關單 2027-01-02 00:05');
+	expect(hoverText(issue(1, {...times, closed_at: null}))).toBe('單 1\n開單 2027-01-01 23:59');
 });
 
 describe('where the cells go', () => {

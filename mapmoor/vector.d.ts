@@ -24,6 +24,9 @@ export interface VectorPolylineDescriptor {
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
 	/** OSM highway value of a footway, as `roadClass` of a roadway */
 	pathClass?: string;
+	/** Of stairs (`pathClass` steps), where the tile says it: how many steps, and that they are below the ground or inside a building */
+	stepCount?: number;
+	isUnderground?: boolean;
 	/** OSM waterway value: stream, river, canal, drain, ditch */
 	waterwayType?: string;
 	/** `width` of a waterway is the map's, not the usual one of its type */

@@ -75,7 +75,9 @@ export default class MapLight {
 		// ?cloudlayer=0 restores the original cloudless sky; ?naturalstars=0 restores the previous stars.
 		this.outdoor = createOutdoorLight(THREE, TSL, {
 			sun: this.sun, moon: this.table.moon, keys: this.table.keys, cloudLayer: params.get('cloudlayer') !== '0', film: this.grade.film, layered: true,
-			naturalStars: params.get('naturalstars') !== '0'
+			naturalStars: params.get('naturalstars') !== '0',
+			// the lighter pictures and phones leave the step `bounce` out: without this all the land turned blue there (#1411)
+			bounceAlways: true
 		});
 		scene.add(this.sun, this.sun.target, this.outdoor.fill);
 		const depth = withNightDepth(this.outdoor);

@@ -3,15 +3,16 @@ import VectorFeatureCollection from "~/lib/tile-processing/vector/features/Vecto
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {DitchProfiles} from "~/lib/tile-processing/tile3d/trenches";
 import getMapmoor from "~/lib/mapmoor";
 import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 
-// What the lines and the bare ground of a tile really are, by what lies around them (mapmoor#43, mapmoor#78): a "stream" between houses is a
-// ditch, a "path" out in the land is bare earth, a "service" road on a mole is a part of its concrete. The rules are in mapmoor,
+// What the lines and the bare ground of a tile really are, by what lies around them (mapmoor#43, mapmoor#78, mapmoor#171): a "stream" between
+// houses or along a main road is a ditch, a "ditch" out in the fields one of earth, a "path" out in the land is bare earth, a "service" road on a mole is a part of its concrete. The rules are in mapmoor,
 // `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
 
 /** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
-const RuleNames = ['waterway', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron', 'quayScrap'];
+const RuleNames = ['roadDrain', 'mappedDrain', 'channel', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron', 'quayScrap'];
 /** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
 const ShoreRuleName = 'shore';
 /** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */
@@ -54,12 +55,14 @@ export interface JudgedTile {
 /**
  * To be called before anything changes the tile
  * @param toWorld moves the nodes of a tile as it comes to where the tile being built has them
+ * @param getHeights of the land itself, in the coordinates of that tile: in the hills a road along a stream makes no ditch of it (mapmoor#171)
  */
 export default async function judgeTile(
 	map: VectorFeatureCollection, provider: Pick<VectorReader, 'getFeaturesOfTypes'>,
-	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void
+	x: number, y: number, zoom: number, toWorld: (map: VectorFeatureCollection, x: number, y: number) => void,
+	getHeights: (positions: Float64Array) => Promise<Float64Array> = async (positions): Promise<Float64Array> => new Float64Array(positions.length / 2).fill(NaN)
 ): Promise<JudgedTile> {
-	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, typeLines, typeGround} = getMapmoor();
+	const {getSurroundings, getTilesToAsk, getNeighbourTileTypes, measureLand, typeLines, typeGround} = getMapmoor();
 	const {own: ownRules, shore} = getRules();
 	const own = getSurroundings(map);
 
@@ -88,17 +91,21 @@ export default async function judgeTile(
 		return surroundings;
 	};
 
+	const measured = measureLand(own, y, ownRules, getHeights);
 	const asked = await Promise.all(getTilesToAsk(own, y, [...ownRules, ...shore])
 		.map(async ([dx, dy]) => ({dx, dy, surroundings: await read(x + dx, y + dy)})));
+	const land = await measured;
 	const around = asked.filter(({surroundings}) => surroundings !== null);
 
 	return {
 		rules: ownRules,
-		polylines: <VectorPolyline[]>typeLines(map, y, around, {own, rules: ownRules, choices: getGroundChoices()}),
+		polylines: <VectorPolyline[]>typeLines(map, y, around, {own, rules: ownRules, choices: getGroundChoices(), land}),
 		quays: <VectorArea[]>typeGround(map, y, around, {own, rules: ownRules}),
 		getShingle: (drawn, isShore) => <VectorArea[]>typeGround(drawn, y, around, {own, rules: shore, isAllowed: (_, px, pz) => isShore(px, pz)})
 	};
 }
 
-/** A stream that runs in concrete, drawn by `createDitches` and not as water with a bank */
-export const isDitch = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'ditch';
+/** Water that runs in concrete, a small ditch or a channel (`DitchProfiles`): drawn by `createDitches` and not as water with a bank */
+export const isDitch = ({descriptor}: VectorPolyline): boolean => (descriptor.judged?.type ?? '') in DitchProfiles;
+/** One with walls so far apart and so high that nobody climbs in and no car drives over (mapmoor#171) */
+export const isChannel = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'channel';

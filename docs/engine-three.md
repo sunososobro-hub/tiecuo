@@ -216,6 +216,8 @@
 
 列車車站（#1328）：`tools/train/stations.py` 在 `tracks.py` 之後跑，只讀轉好的檔，把車站裡的盒子一個個認出來：哪個面換哪種材質照 `tools/train/train.json` 的 `stations.faces`，月台門、長椅、資訊牌、橫樑、八角窗的位置寫進 `line.json` 的 `fittings`（八角窗在參考專案只畫在貼圖裡，位置是用柱子間隔推的）。遊戲端：貼圖怎麼鋪在 `lib/scenery/trainStations.ts` 的 `layFaces`（沿車站方向、從月台面往上算），零件在 `three/train/fittings.ts`，一站合成幾個 mesh，140 公尺內用 `_mid`、之外用 `_far`。月台門照 `config.json` 的 `train.gates.doors`（車停妥時各車門離列車中間幾公尺）對位，車換節數要一起改。看圖：`node tools/train/station-shot.mjs <資料夾>` 只畫車站，16 站一分鐘內拍完；光影以遊戲裡為準。
 
+列車的水泥（#1392）：`three/train/castConcrete.ts`，高架橋、橋墩、柱子、月台側面、隧道同一個材質（meshmoor `surface/concrete_formed*`，一張 2.4 公尺），數值在 `materials.trainConcrete`。貼圖怎麼鋪在 `lib/scenery/trainConcrete.ts` 的 `layCast`：牆從上緣往下量、橋沿著線往前接，圓柱一圈剛好整數張，方柱的中線落在接縫中間。`tools/train/concrete.py` 在 `stations.py` 之後跑：參考專案的橋墩有的用素面、有的用金屬，照 `train.json` 的 `concrete.piers` 依尺寸認出來改成水泥；它也把 `line.json` 的 `materials` 更新成 `train.json` 的，只改材質時單獨跑這支就好，重跑結果不變。
+
 ## 起不來、畫到一半斷掉（#593）
 - `src/app/startRecord.ts` 在這個瀏覽器記下上次走到哪（`?debug` 時齒輪選單「複製效能紀錄」帶得出來）。手機連續兩次還沒玩滿兩分鐘就被關掉，自動開省電模式（WebGL、最低畫質、殭屍減半）；四次就停下來等玩家按。玩不滿兩分鐘就被收走繪圖裝置的手機，下一次直接用省電模式（#982）。網址 `?light=1` 強制開、`?light=0` 強制關。
 - 起不來：試一次省電模式（電腦和手機一樣，#1065），之後只顯示「重新開始」。繪圖裝置被收回也是，程式不會自己重載。

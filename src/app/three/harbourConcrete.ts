@@ -2,10 +2,10 @@
 // stones and the small cracks (meshmoor `concrete_aged`), partmoor `concrete` the stains, worn places, joints, water, streaks and moss. All numbers
 // are "materials.quay", "breakwater", "quayWall" and "seaWall" of config.json (docs/tuning.md). Concrete before houses is not drawn here.
 // Close to the camera joints go down, edges are broken and stones stick out (#1375, `concreteClose`, partly rewritten from GroundsJS, Apache-2.0)
-import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import {cameraPosition, float, mix, positionWorld, select, smoothstep, vec2, vec3} from 'three/tsl';
 import {GroundPlace, groundNoise, groundTexture} from "~/app/three/groundNodes";
+import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
 import {MaterialScale} from "~/app/three/materialScale";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
@@ -37,10 +37,6 @@ const getQuality = (): 'low' | 'high' => isPhone() ? 'low' : 'high';
 const SeamDirt = [1, 0.97, 0.9];
 /** The sun's shade in a joint darkens all of the colour: the light that comes from the sky is still there */
 const SunShare = 0.75;
-
-let grit: any = null;
-/** Stones and soft noise, worked out here once for the whole game: 2.8 MB of the graphics card, nothing to download. Apache-2.0, as what it comes from */
-const getGrit = (): any => grit ??= Partmoor.createConcreteGrit(THREE);
 
 /** Where a pixel is in the pattern of harbours, see `toHarbourPattern`. meters: from the pivot */
 export function getHarbourPlace(place: GroundPlace, meters: any, {harbourOffset}: {harbourOffset: any}): GroundPlace {

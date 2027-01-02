@@ -18,6 +18,7 @@ import {
 import {findHouseWindow, isWithinTownhouse} from "~/app/world/interiors/windows";
 import type {Window} from "../../lib/game/climb";
 import {getPlaceId} from "~/app/world/people/Settlement";
+import isMiddleIn, {isInTile} from "~/app/world/isMiddleIn";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
@@ -62,7 +63,7 @@ const TrunkBox = [0.2, 0.2, 4] as const;
 const AcaciaBox = [0.25, 0.25, 3] as const;
 /** The cones can be walked over */
 const Boxes: Record<string, readonly [number, number, number]> = {
-	utilityPole: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox,
+	utilityPole: PoleBox, plainPole: PoleBox, plainPoleTransformer: PoleBox, flowerPot: FlowerPotBox, betelPalm: BetelPalmBox, banana: BananaBox, acacia: AcaciaBox,
 	streetLamp: [0.13, 0.13, 7], transformerBox: [0.87, 0.49, 1.45], mailboxPair: [0.62, 0.24, 1.38]
 };
 /** Farther than this from a building nothing stands in the way of its door, in meters */
@@ -534,9 +535,13 @@ export default class WalkCollision {
 		this.onDecks.set(one, {x, z, height});
 	}
 
-	/** @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them */
+	/**
+	 * @param hasUpstairs houses get rooms, stairs and floors to climb to: only for an engine that draws them
+	 * @param isGrowing tiles that are not there yet may still come. Without it `getTiles` has all there are
+	 */
 	public constructor(
-		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false
+		private readonly getTiles: () => Iterable<CollisionTile>, private readonly tileSize: number, private readonly hasUpstairs: boolean = false,
+		private readonly isGrowing: boolean = false
 	) {
 	}
 
@@ -922,13 +927,32 @@ export default class WalkCollision {
 				const distance = Math.max(0, Math.hypot(building.x - localX, building.z - localZ) - building.reach);
 
 				// A building drawn by the next tile is hidden in this one, and is opened there
-				if (!building.done && distance <= OpenRadius && tile.isBuildingVisible(building.id)) {
+				if (!building.done && distance <= OpenRadius && tile.isBuildingVisible(building.id) && this.isOpenedIn(tile, building)) {
 					offer(distance, tile, () => this.openMapBuilding(tile, building, getGround));
 				}
 			}
 		});
 
 		return next;
+	}
+
+	/**
+	 * Two tiles may have the same building, each with other walls, other neighbors and in other numbers: rooms come out
+	 * different. So it is always opened as the tile with its middle has it, and waits for that one (#1447)
+	 */
+	private isOpenedIn(tile: CollisionTile, {id, x, z}: MapBuilding): boolean {
+		if (isInTile(x, z, this.tileSize)) {
+			return true;
+		}
+
+		for (const other of this.getTiles()) {
+			if (isInTile(x + tile.position.x - other.position.x, z + tile.position.z - other.position.z, this.tileSize)) {
+				// the map may have a row of houses there instead, or call another one by this number
+				return !!other.extrudedMesh && !(other.buildingOffsetMap?.has(id) && isMiddleIn(other, id));
+			}
+		}
+
+		return !this.isGrowing;
 	}
 
 	private *listBuildings(tile: CollisionTile): Generator<void> {

@@ -3,6 +3,7 @@
 export interface Point {x: number; y: number}
 export type OMBBResult = [Point, Point, Point, Point];
 export type SeaBarrierKind = 'breakwater' | 'groyne' | 'seawall';
+export type SidewalkSaid = 'yes' | 'no' | 'separate';
 type TreeType = 'genericBroadleaved' | 'genericNeedleleaved' | 'beech' | 'fir' | 'linden' | 'oak';
 
 export interface VectorNodeDescriptor {
@@ -21,6 +22,12 @@ export interface VectorPolylineDescriptor {
 	bridgeStructure?: string;
 	barrierKind?: SeaBarrierKind;
 	material?: string;
+	/** OSM `name` and `ref` of a road, absent when not said. Of the road itself, not of the cycleway and sidewalks made from it */
+	name?: string;
+	ref?: string;
+	/** Whether a road has a sidewalk on that side of its line, absent when the map does not say: `no` is not the same as not said. `separate`: drawn as a line of its own */
+	sidewalkLeft?: SidewalkSaid;
+	sidewalkRight?: SidewalkSaid;
 	pathType?: 'roadway' | 'footway' | 'cycleway' | 'railway' | 'tramway' | 'runway';
 	/** OSM highway value of a footway, as `roadClass` of a roadway */
 	pathClass?: string;
@@ -124,9 +131,34 @@ export interface VectorPolyline {type: 'polyline'; osmReference: OSMReference; d
 /** Ring type: 0 inner, 1 outer */
 export interface VectorAreaRing {nodes: VectorNode[]; type: number}
 export interface VectorArea {type: 'area'; osmReference: OSMReference; descriptor: VectorAreaDescriptor; rings: VectorAreaRing[]; isBuildingPartInRelation?: boolean}
+// The layers a game has to ask for (`extras` of the reader, #155). Values as in OpenStreetMap, absent where it says nothing
+/** `landUse`: residential, commercial, retail, industrial */
+export interface LandUseDescriptor {type: 'landUse'; landUse: string}
+export interface ParkDescriptor {type: 'park'}
+export interface WorshipDescriptor {type: 'placeOfWorship'; religion?: string; name?: string}
+/** `tourism`: hotel, guest_house, hostel, apartment */
+export interface LodgingDescriptor {type: 'lodging'; tourism: string; name?: string; nameEn?: string; brand?: string; brandEn?: string; operator?: string}
+/** The OSM tags `crossing` and `crossing:markings` */
+export interface CrossingDescriptor {type: 'crossing'; crossing?: string; crossingMarkings?: string}
+/** `barrier`: gate, lift_gate, swing_gate, sliding_gate, entrance */
+export interface GateDescriptor {type: 'gate'; barrier: string}
+/** It holds up the land behind it. `height` in meters, without a usual one where the map gives none */
+export interface RetainingWallDescriptor {type: 'retainingWall'; height?: number}
+/** A node, line or area that says this of itself */
+export type VectorExtra<T, D> = T extends unknown ? Omit<T, 'descriptor'> & {descriptor: D} : never;
 export interface VectorFeatureCollection {nodes: VectorNode[]; polylines: VectorPolyline[]; areas: VectorArea[]; seaBarriers?: (VectorPolyline | VectorArea)[]; bridges?: VectorPolyline[];
 	/** What kind of wood grows where, for `readForestType`. Only with the option `forestTypes` and where the tile says so */
-	forestTypes?: Uint8Array | null}
+	forestTypes?: Uint8Array | null;
+	/** What the reader was asked for in `extras`, each only where the tile has any (#155). Apart from the lists above: nothing that draws sees them */
+	landUses?: VectorExtra<VectorArea, LandUseDescriptor>[];
+	parks?: VectorExtra<VectorArea, ParkDescriptor>[];
+	worship?: VectorExtra<VectorNode | VectorArea, WorshipDescriptor>[];
+	/** In the tiles of zoom 14 */
+	lodgings?: VectorExtra<VectorNode, LodgingDescriptor>[];
+	crossings?: VectorExtra<VectorNode, CrossingDescriptor>[];
+	gates?: VectorExtra<VectorNode, GateDescriptor>[];
+	retainingWalls?: VectorExtra<VectorPolyline, RetainingWallDescriptor>[];
+}
 export interface TileAddress {x: number; y: number; zoom: number}
 export interface VectorReader {getCollection(tile: TileAddress): Promise<VectorFeatureCollection>}
 
@@ -152,11 +184,14 @@ export type FeatureTags = Record<string, string | number | boolean>;
 export type TilePoint = [number, number];
 
 export declare function createVectorTileSource(options: VectorTileSourceOptions): VectorTileSource;
+export type VectorExtraName = 'landUses' | 'parks' | 'worship' | 'lodgings' | 'crossings' | 'gates' | 'retainingWalls';
 export interface VectorTileReaderOptions {
 	/** Also read the woods OpenStreetMap does not have, as forests with `isFilled` (docs/woods.md). Left out: as if they were not there */
 	filledWoods?: boolean;
 	/** Also say what kind of wood grows where, in `forestTypes` of `getCollection` (docs/forest-types.md). Left out: as if nobody knew */
 	forestTypes?: boolean;
+	/** Also read these layers into the collection, under the same names (docs/vector.md). Left out: as if they were not there */
+	extras?: VectorExtraName[];
 }
 export declare function createVectorTileReader(fetchTile: FetchVectorTile, options?: VectorTileReaderOptions): VectorReader & {
 	getFeaturesOfTypes(x: number, y: number, zoom: number, types: string[]): Promise<VectorFeatureCollection>;

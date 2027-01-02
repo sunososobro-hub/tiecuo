@@ -1,17 +1,31 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/water.js';
+import Menu from "~/app/menu/menuState";
 import {getWaterExtras} from "~/app/three/waterExtras";
 import type {WaterBank} from "~/app/three/waterBank";
 import type {SkyUniforms} from "~/app/three/parts";
 
 // How water looks is partmoor's (`clearWaterNodes`, #1086): here only what the map knows is handed to it
-const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, varying, vec2, vec3} = TSL;
+const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, uniform, varying, vec2, vec3} = TSL;
 
 /** Height of the far bank in the mirrored sky, 0 to 1: none out at sea */
 const BankHeight = 0.1;
 /** Rivers of Taiwan carry silt: greyer and greener than the clear water of partmoor. In sRGB */
 const Look = {shallow: '#59695a', middle: '#26474a', deep: '#152f3a', foam: '#c9d2cf', strands: 0.7};
+
+// Partmoor takes palette values as sRGB components and does the lighting conversion itself.
+const paletteColor = (hex: string): any => vec3(...[1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16) / 255) as [number, number, number]);
+
+// The material can outlive a trip back to the menu and a change of mode.
+const relaxSea = uniform(0).onRenderUpdate((): number => Menu.mode === 'relax' ? 1 : 0);
+const SeaLook = {
+	bank: 0,
+	shallow: mix(paletteColor(Look.shallow), paletteColor('#71efcb'), relaxSea),
+	middle: mix(paletteColor(Look.middle), paletteColor('#149eaa'), relaxSea),
+	shelf: mix(2.6, 7, relaxSea),
+	depthAt: mix(13, 40, relaxSea)
+};
 
 /** Side of the picture of ripples, pixels */
 const PictureSize = 256;
@@ -56,7 +70,7 @@ export function getOpenSea(picture: any, at: any, time: any, strength: any, sky:
 
 /** The sea near the camera, which rises (#1293). `waves`: of partmoor's `createSeaWaves`, `shore`: meters to the land */
 export function getSeaSurface(picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, waves: any): Water {
-	return draw({picture, at, time, strength, sky, shore, waves}, {bank: 0}, true);
+	return draw({picture, at, time, strength, sky, shore, waves}, SeaLook, true);
 }
 
 /** Water with a shape of its own, which is not the map's (#1194). `shore`: meters to its edge, `flow`: the way it runs */

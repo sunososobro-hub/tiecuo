@@ -23,6 +23,9 @@ const Roads: number[] = [
 	ProjectedTextures.Asphalt + FringeFlag
 ];
 
+/** Lies on another piece of the ground */
+export const Paints: number[] = [ProjectedTextures.RoadPaint, ProjectedTextures.RedPaint, ProjectedTextures.YellowPaint];
+
 export function getGroundKind(textureId: number): GroundKind {
 	if (Roads.includes(textureId)) {
 		return GroundKind.Road;
@@ -32,7 +35,7 @@ export function getGroundKind(textureId: number): GroundKind {
 		return GroundKind.Water;
 	}
 
-	return textureId === ProjectedTextures.RoadPaint || textureId === ProjectedTextures.RedPaint ? GroundKind.Paint : GroundKind.Surface;
+	return Paints.includes(textureId) ? GroundKind.Paint : GroundKind.Surface;
 }
 
 /**

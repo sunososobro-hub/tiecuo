@@ -36,6 +36,7 @@ export namespace WorkerMessage {
 		stairs?: Partial<StairRules> | null;
 		filledWoods?: boolean;
 		forestTypes?: boolean;
+		kerbPaint?: boolean;
 		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}

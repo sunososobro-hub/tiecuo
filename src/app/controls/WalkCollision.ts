@@ -26,6 +26,7 @@ import type {DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import getMapmoor from "~/lib/mapmoor";
+import {isOnSite, type Site} from "~/app/world/landmarks/site";
 import {
 	ArcadeDepth, HouseDepth, HouseGroundFloor, HouseRecipes, HouseWidth, getHouseHeight
 } from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -70,6 +71,8 @@ const Boxes: Record<string, readonly [number, number, number]> = {
 const ObstacleReach = 4;
 const SearchStep = 0.5;
 const MaxSearchRadius = 80;
+/** From one place to the next when looking for a way out of a landmark, in a small one and in those that reach farther. Walls in between count */
+const [WayStep, LongWayStep, LongWay] = [1, 2, 30];
 /** Buildings this near to the walking person get a door and a hollow ground floor */
 const OpenRadius = 25;
 /** How near the middle of a doorway is under its lintel */
@@ -512,6 +515,9 @@ export default class WalkCollision {
 
 	/** Things that stand by themselves and block the way (the landmarks, three/landmarks.ts), each as a tile of its own */
 	public readonly solids: CollisionTile[] = [];
+
+	/** The ground the landmarks take, known before their walls have come (#1459): nobody is put down there */
+	public sites: Site[] = [];
 
 	/** Floors of things that stand by themselves (the temple of the island, three/temple.ts): a height, or null off them */
 	public readonly floors: (((x: number, z: number) => number | null) & {reach?: number})[] = [];
@@ -1844,7 +1850,10 @@ export default class WalkCollision {
 			}
 		}
 
-		for (let distance = 0; distance <= MaxSearchRadius; distance += SearchStep) {
+		// out of the middle of a big one it is farther
+		const farthest = MaxSearchRadius + (this.getSite(x, z)?.reach ?? 0);
+
+		for (let distance = 0; distance <= farthest; distance += SearchStep) {
 			const count = Math.max(1, Math.ceil(distance * 2 * Math.PI / SearchStep));
 
 			for (let i = 0; i < count; i++) {
@@ -1852,6 +1861,11 @@ export default class WalkCollision {
 
 				const angle = i / count * 2 * Math.PI;
 				const point = {x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance};
+
+				if (this.getSite(point.x, point.z)) {
+					continue;
+				}
+
 				const ground = this.isWet(point.x, point.z) ? null : getGround(point.x, point.z);
 
 				if (ground === null || this.isIndoors(point.x, point.z, ground)) {
@@ -1868,6 +1882,56 @@ export default class WalkCollision {
 		}
 
 		return null;
+	}
+
+	/** The landmark that takes the ground there, whether its walls have come or not */
+	public getSite(x: number, z: number): Site | null {
+		return this.sites.find(site => isOnSite(site, x, z)) ?? null;
+	}
+
+	/**
+	 * Whether somebody on the ground of a landmark cannot walk off it: its walls came after them (#1459). On its steps or
+	 * under its eaves one can, and is left alone. A few places at a time
+	 */
+	public *isShutInSteps(x: number, z: number, getGround: (x: number, z: number) => number | null, radius: number): Generator<void, boolean> {
+		const site = this.getSite(x, z);
+		const step = site?.reach > LongWay ? LongWayStep : WayStep;
+		const seen = new Set(['0 0']);
+		const todo = [[0, 0]];
+
+		while (site && todo.length) {
+			yield;
+
+			const [i, j] = todo.pop();
+			const from = {x: x + i * step, z: z + j * step};
+
+			if (!isOnSite(site, from.x, from.z)) {
+				return false;
+			}
+
+			const feet = getGround(from.x, from.z) ?? 0;
+			const y = feet + radius * 2;
+
+			for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+				const key = `${i + di} ${j + dj}`;
+				const to = {x: from.x + di * step, z: from.z + dj * step};
+
+				if (seen.has(key) || !this.isClear({...from, y}, {...to, y})) {
+					continue;
+				}
+
+				const pushed = this.push(to.x, to.z, feet, radius);
+				const moved = Math.hypot(pushed.x - to.x, pushed.z - to.z);
+
+				// it may touch a wall, but not be on the other side of it
+				if (moved < 0.01 || moved < radius && this.isClear({...from, y}, {...pushed, y})) {
+					seen.add(key);
+					todo.push([i + di, j + dj]);
+				}
+			}
+		}
+
+		return Boolean(site);
 	}
 
 	/** The tile that was asked about water last: nearly always the next one too */

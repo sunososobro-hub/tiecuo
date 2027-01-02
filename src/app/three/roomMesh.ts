@@ -1,5 +1,6 @@
 import type {GLBGeometry} from "~/app/objects/models/parseGLB";
 import type {FittingName, RoomShell, ShellWall} from "~/app/world/interiors/roomShell";
+import {PaintOut} from "~/app/world/interiors/wallCorners";
 import {createRandom} from "../../street/interior";
 
 // The triangles of the insides of rooms (interiors.ts): no three.js here, so it can be tested
@@ -329,7 +330,7 @@ function *addRoom(surfaces: GrowingRoom, shell: RoomShell, models: RoomModels): 
 		const [tintR, tintG, tintB] = rgb(colors.wall);
 		const meter = PictureMeters.wall * unit;
 		const right = [(wall.bx - wall.ax) / length, (wall.bz - wall.az) / length];
-		const out = 0.008 * unit;
+		const out = PaintOut * unit;
 
 		// Windows stand in front of the paint
 		for (const [s0, s1, y0, y1] of cutWall(length, floorHeight, ceilingHeight, holes.filter(h => h.kind !== 'window'))) {

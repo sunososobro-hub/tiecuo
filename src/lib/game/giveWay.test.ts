@@ -47,18 +47,18 @@ test('two rows that face each other make room for a car between them, and close 
 
 	expect(isFree(42)).toBe(false);
 	run(pleaAt(1.6, 33, 0), 3, 33);
-	expect([on, back].map(one => one.vehicles[0].aside)).toEqual([Numbers.aside, Numbers.aside]);
+	expect([on, back].map(one => one.vehicles[0].gaveWay)).toEqual([Numbers.aside, Numbers.aside]);
 	expect([38, 40, 42, 44, 46].map(isFree)).toEqual([true, true, true, true, true]);
 	// they wait meanwhile
 	expect([on, back].map(one => one.vehicles[0].s)).toEqual(before);
 
 	// not back into the one who is just passing
 	run(null, 3, 42);
-	expect(on.vehicles[0].aside).toBeGreaterThan(0.3);
+	expect(on.vehicles[0].gaveWay).toBeGreaterThan(0.3);
 	expect(isFree(42)).toBe(true);
 
 	run(null, 4, 90);
-	expect([on, back].map(one => one.vehicles[0].aside)).toEqual([0, 0]);
+	expect([on, back].map(one => one.vehicles[0].gaveWay)).toEqual([0, 0]);
 	expect(on.vehicles[0].s).toBeGreaterThan(before[0]);
 });
 
@@ -69,7 +69,7 @@ test('one that stands across backs off as far as there is room, and who is far o
 
 	expect(go(8, pleaAt(0, 0, 0))).toBe(true);
 	expect(car.s).toBeLessThan(20);
-	expect(car.aside ?? 0).toBe(0);
+	expect(car.gaveWay ?? 0).toBe(0);
 	const {s} = car;
 	expect(go(0.9, pleaAt(0, 0, 0))).toBe(false);
 	// behind the one who asks it is in nobody's way
@@ -87,5 +87,5 @@ test('without somebody who asks the traffic is as it was', () => {
 	}
 
 	expect(b).toEqual(a);
-	expect(a.vehicles.every(one => one.aside === undefined)).toBe(true);
+	expect(a.vehicles.every(one => one.gaveWay === undefined)).toBe(true);
 });

@@ -67,6 +67,7 @@ import {part, setDrawsWith} from "~/app/playStats";
 import {giveUp, isPhone, isWebGLForced, savesMemory, stopDrawing} from "~/app/three/engineChoice";
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import {SkyUniforms, ThreePart, ThreeParts} from "~/app/three/parts";
+import {markSites} from "~/app/three/landmarks";
 import {canMark, leaveMark, paintLandLast} from "~/app/three/seenOnce";
 import timing, {countEvent, measure} from "~/app/three/timing";
 import GpuClock from "~/app/three/gpuClock";
@@ -335,6 +336,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private async start(): Promise<void> {
+		markSites();
 		const canvas = <HTMLCanvasElement>document.getElementById('canvas');
 
 		// Before anything is waited for: what nobody has asked for by then is not downloaded with the rest

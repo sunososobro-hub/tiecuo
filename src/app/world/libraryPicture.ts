@@ -9,8 +9,8 @@ const Options: ImageBitmapOptions = {premultiplyAlpha: 'none', colorSpaceConvers
  * Not with `openPicture`: its one worker reads the two hundred pictures of the ground and the walls at the start, and the leaves would wait in
  * that line. The browser opens a file beside the game by itself, several at once
  */
-async function open(path: string, widest: number): Promise<ImageBitmap> {
-	const blob = new Blob([await ModelLibrary.loadRemote(path)]);
+async function open(path: string, widest: number, isDetail: boolean): Promise<ImageBitmap> {
+	const blob = new Blob([await ModelLibrary.loadRemote(path, isDetail)]);
 	const image = await createImageBitmap(blob, Options);
 	const {width, height} = image;
 
@@ -29,7 +29,8 @@ async function open(path: string, widest: number): Promise<ImageBitmap> {
 /**
  * A picture file of the model library no wider than `widest`, opened once however many models show it: the same ImageBitmap is one texture on the
  * graphics card. The woods and the trees of the map had theirs twice, each kind of litter its own (#1082). Nobody may close it
+ * @param isDetail it has no bundled copy, and who asks can do without
  */
-export default function openLibraryPicture(path: string, widest: number): Promise<ImageBitmap> {
-	return share(`${path} ${widest}`, () => open(path, widest));
+export default function openLibraryPicture(path: string, widest: number, isDetail: boolean = false): Promise<ImageBitmap> {
+	return share(`${path} ${widest}`, () => open(path, widest, isDetail));
 }

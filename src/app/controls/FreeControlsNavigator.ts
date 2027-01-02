@@ -52,6 +52,8 @@ const OpenTimeMost = 8;
 const PrepareTime = 2;
 /** While nobody walks yet: landing, or behind the cover */
 const LandingTime = 16;
+/** Milliseconds a frame for the way out of a landmark whose walls came around somebody (#1459) */
+const WayOutTime = 8;
 const NearPlane = 2;
 const FarPlane = 100000;
 // Walking: how far a click may move and still be a click
@@ -1064,6 +1066,61 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		), BodyRadius);
 	}
 
+	/** What is being looked for while somebody is on the ground of a landmark; `solids`: how many things had walls by then */
+	private wayOut: {solids: number; steps: Generator<void, {x: number; z: number} | null>} = null;
+
+	/** Out of a landmark whose walls came when one was there already (#1459), on foot or driving */
+	private leaveLandmark(): void {
+		const driven = this.ride?.state;
+		const {x, z} = driven ?? this.eye;
+
+		// carried along by something, or on a bridge over it
+		if (this.ride?.move || !this.collision.getSite(x, z) || this.collision.getDeckHeight(x, z, this.feetHeight) !== null) {
+			this.wayOut = null;
+			return;
+		}
+
+		const count = this.collision.solids.length;
+
+		// asked again only when more has come: who is not shut in then can walk
+		if (this.wayOut?.solids !== count) {
+			this.wayOut = {solids: count, steps: this.findWayOut(x, z)};
+		}
+
+		const found = this.wayOut.steps && advance(this.wayOut.steps, WayOutTime);
+
+		if (!found) {
+			return;
+		}
+
+		this.wayOut.steps = null;
+
+		if (!found.value) {
+			return;
+		}
+
+		if (driven) {
+			driven.x = found.value.x;
+			driven.z = found.value.z;
+			driven.speed = driven.slide = 0;
+		} else {
+			this.removeBoom();
+			this.standAt(x, z, found.value);
+		}
+	}
+
+	private *findWayOut(x: number, z: number): Generator<void, {x: number; z: number} | null> {
+		const {spec, scale} = this.ride ?? {};
+		const getGround = (px: number, pz: number): number | null => this.getGroundHeight(px, pz);
+
+		if (!(yield* this.collision.isShutInSteps(x, z, getGround, spec ? spec.width / 2 * scale : BodyRadius))) {
+			return null;
+		}
+
+		// room for the whole vehicle, whichever way it faces
+		return yield* this.collision.findOutdoorsInSteps(x, z, getGround, spec ? spec.length / 2 * scale : BodyRadius);
+	}
+
 	/** Puts the person on the ground at this point, or next to the house that is there */
 	private standAt(x: number, z: number, spot: {x: number; z: number} | null = finish(this.findSpot(x, z))): boolean {
 		if (!spot) {
@@ -1732,6 +1789,10 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 
 		if (this.walkState === 'walking') {
 			this.collision.prepareNear(this.camera.position.x, this.camera.position.z, PrepareTime);
+
+			if (!this.thrown && !this.falling) {
+				this.leaveLandmark();
+			}
 		}
 
 		if (this.ride) {

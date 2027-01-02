@@ -12,11 +12,12 @@ p.h = {
 	}),
 	// stands `far` metres from one of the living who is out in the open, facing them
 	tp: (far = 3) => p.evaluate(far => {
-		const q = __qa, c = q.place.controls, w = q.createWorld(1.084);
-		for (const h of q.game.humans.filter(h => !h.held && w.allows(h.x, h.z))) {
+		const q = __qa, c = q.place.controls;
+		const open = (x, z) => !c.collision.isDeep(x, z) && !c.collision.isIndoors(x, z, c.feetHeight);
+		for (const h of q.game.humans.filter(h => !h.held && open(h.x, h.z))) {
 			for (let i = 0; i < 16; i++) {
 				const a = i / 16 * Math.PI * 2, x = h.x + Math.cos(a) * far * 1.084, z = h.z + Math.sin(a) * far * 1.084;
-				if (w.allows(x, z) && w.canSee({x, z}, h)) {
+				if (open(x, z)) {
 					c.stepTo(x, z);
 					const turn = Math.atan2(h.z - z, h.x - x) - c.walkYaw;
 					c.turnView(Math.atan2(Math.sin(turn), Math.cos(turn)), 0);

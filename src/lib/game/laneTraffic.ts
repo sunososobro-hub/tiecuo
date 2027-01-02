@@ -595,7 +595,7 @@ export default class LaneTraffic {
 
 			const others = foreign[track.road.isBridge ? 1 : 0];
 
-			if ((plea || vehicle.aside) && giveWay(
+			if ((plea || vehicle.gaveWay) && giveWay(
 				vehicle, getFootprint(vehicle, placeVehicle(track, vehicle, scale)), plea, others, () => getRoomBehind(track, vehicle), seconds, scale
 			)) {
 				state.speed = 0;

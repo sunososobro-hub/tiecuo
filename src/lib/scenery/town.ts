@@ -35,6 +35,17 @@ export interface TownWater {
 	still?: boolean;
 }
 
+/** A sign that is lit, a shutter, chairs that are put out: a small file of its own for the hours it is there */
+export interface Timed {
+	file: string;
+	/** As those of people: from and to, and maybe from and to again */
+	hours: number[];
+	solids?: number[][];
+	/** Nobody is shut in: whoever is in this room (x, z of its four corners) as it comes is taken out to x, z */
+	room?: number[];
+	out?: number[];
+}
+
 export interface Area {
 	/** What it takes up: x0, z0, x1, z1 */
 	box: number[];
@@ -44,6 +55,8 @@ export interface Area {
 	top?: number;
 	/** Ground without trees: x0, z0, x1, z1 each */
 	open?: number[][];
+	/** Ground on which nothing grows, the same */
+	bare?: number[][];
 	/** From how far what is in `files.far` is seen, if it is more than a house. Meters */
 	seen?: number;
 	/**
@@ -75,6 +88,8 @@ export interface Area {
 	ways?: Way[];
 	/** They run through the mountain: the land over them is higher than they are */
 	under?: boolean;
+	/** What is there at some hours only: a file each, and what is in the way then, as `solids` */
+	timed?: Timed[];
 	/**
 	 * What is in the way, upright, each one from a height (second to last) to another (last): x0, z0, x1, z1; or for a round one
 	 * x, z, radius; or for a turned one its four corners
@@ -84,7 +99,7 @@ export interface Area {
 
 /** Their files lie beside the models, `<name>.json`: only who is near the town asks for them */
 export const AreaNames = [
-	'summit', 'street', 'river', 'harbor', 'altars',
+	'summit', 'street', 'river', 'harbor', 'altars', 'night',
 	// the trail up the mountain, and the two great figures in its cliffs
 	'south', 'creek', 'ridge', 'zen', 'mist', 'dawn', 'cave', 'top', 'descent', 'cliffs'
 ];
@@ -270,8 +285,34 @@ export function getFloor(area: Area, x: number, z: number): number | null {
 	return found;
 }
 
-/** How far from what can be stood on, and from the middle of a house or a stall, nothing grows. Meters */
-const [FloorMargin, HouseReach] = [0.6, 3.5];
+/** How far from what can be stood on, and from the middle of a house or a stall, nothing grows; and no tree from a wall. Meters */
+const [FloorMargin, HouseReach, WallMargin] = [0.6, 3.5, 1.2];
+
+const walledCells: WeakMap<Area, Set<string>> = new WeakMap();
+
+/** The squares of a meter in which a wall, a pedestal or a figure stands, or beside it. The turned ones line the ways, which keep trees away by themselves */
+function getWalled(area: Area): Set<string> {
+	let cells = walledCells.get(area);
+
+	if (!cells) {
+		cells = new Set();
+
+		// a round one is a trunk or a post
+		for (const solid of area.solids.filter(({length}) => length === 6)) {
+			const [x0, z0, x1, z1] = solid.slice(0, 4).map((v, i) => Math.floor(v + (i < 2 ? -WallMargin : WallMargin)));
+
+			for (let x = x0; x <= x1; x++) {
+				for (let z = z0; z <= z1; z++) {
+					cells.add(`${x},${z}`);
+				}
+			}
+		}
+
+		walledCells.set(area, cells);
+	}
+
+	return cells;
+}
 
 /** How far the edge of a river is, below 0 in it. Infinity beyond its ends */
 export function getShore({line}: TownWater, x: number, z: number): number {
@@ -311,8 +352,13 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 	}
 
 	if (room && (
+		getWalled(area).has(`${Math.floor(x)},${Math.floor(z)}`) ||
 		area.ways && getNearWay(area, x, z)?.edge < room || area.open?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
 	)) {
+		return true;
+	}
+
+	if (area.bare?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) {
 		return true;
 	}
 
@@ -320,8 +366,19 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 		!!area.big?.some(slot => area.props[slot].some(([px, , pz]) => Math.hypot(x - px, z - pz) < HouseReach));
 }
 
+/** Whether a place is between four corners, x and z one after another */
+export function isWithin(corners: number[], x: number, z: number): boolean {
+	const sides = [0, 2, 4, 6].map(i => {
+		const [ax, az, bx, bz] = [0, 1, 2, 3].map(k => corners[(i + k) % 8]);
+
+		return (bx - ax) * (z - az) - (bz - az) * (x - ax);
+	});
+
+	return sides.every(side => side >= 0) || sides.every(side => side <= 0);
+}
+
 /** Upright walls around all solids of an area, as triangles in Mercator meters around `center` of the map */
-export function getWalls(area: Area, center: {x: number; z: number}): number[] {
+export function getWalls(area: Pick<Area, 'solids'>, center: {x: number; z: number}): number[] {
 	const positions: number[] = [];
 
 	for (const solid of area.solids) {

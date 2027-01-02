@@ -15,6 +15,7 @@ index.json, which the game always has: where each is, how far off it is seen, wh
   decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people
   widths: only where a deck changes its width, by the number of the deck: half a width at each bend
   apart: paths of the map that come down from it by themselves, not as high as the ramp beside them
+  stands: [x, z, meters around] where a tower of it stands that the map has as a building
   trim: what of its ways goes on past the ends of its decks is the map's again
   anchors: where it stands on the ground [x, z]. Meters north and east of the origin; y over the land of the reference
 What a landmark of landmarks.json may say, besides:
@@ -24,6 +25,7 @@ What a landmark of landmarks.json may say, besides:
   decks: of each picture the lanes, or those by the width where it is widest, the sidewalks by the width, `sheet`: the box is a thin sheet on a girder and only its top is taken,
     `varies`: its width changes along the way, `keepsRight`: one way, with the same the other way on its left
   cut: {at, to} [lat, lon]: what is beyond `at`, seen that way, is left out
+  stands: [lat, lon, metres around]: the map has buildings in the place of its towers, those give way
   trim: those of `ways` that go on past the ends of the decks are only given up as far as the decks go
   small: metres, a part with two sides below it is not seen from afar
   thin: {long, wide, color}: of those the ones as long as `long` are, as cables: so wide and in that color, or nothing would be left of them
@@ -415,6 +417,8 @@ def main(ref, out, any_commit):
         if widths:
             entry['widths'] = widths
         entry.update({k: landmark[k] for k in ('trim', 'apart') if k in landmark})
+        if 'stands' in landmark:
+            entry['stands'] = [[*(round(float(v), 1) for v in (np.array(mercator(lat, lon)) - (ox, oz)) / scale), r] for lat, lon, r in landmark['stands']]
         listed.append(entry)
         report[landmark['name']] = {'objects': counts, 'vertices': len(v), 'from afar': sum(g[1] for g in groups_out), 'bytes': len(packed),
                                     'decks': len(decks), 'anchors': len(anchors), 'low': round(float(v[:, 1].min()) / 100, 2), 'high': round(float(v[:, 1].max()) / 100, 2)}

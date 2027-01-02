@@ -29,6 +29,8 @@ export interface LineLandmark {
 	decks?: number[][];
 	/** Of a deck that changes its width, by its number: half a width at each bend */
 	widths?: Record<string, number[]>;
+	/** x, z and meters around of its towers, which the map has as buildings: those give way */
+	stands?: number[][];
 	/** OSM ids of paths that come down from its decks by themselves, `apart` of the rules of bridges */
 	apart?: number[];
 	/** The ways give way only as far as the decks go, see `isPastDecks` */
@@ -381,11 +383,12 @@ export function isPastDecks(way: number, x: number, z: number): boolean {
 /** Meters around what stands on one spot where the map's own buildings and plants give way */
 const Clear = 2;
 
-/** Is this place, in map units, where a landmark that is no bridge stands */
+/** Is this place, in map units, where a landmark that is no bridge stands, or the tower of a bridge */
 export const isOnLineLandmark = (x: number, z: number): boolean => LineLandmarks.some(landmark => {
 	const {x: atX, z: atZ, scale} = getPlace(landmark);
 
-	return !landmark.decks && Math.hypot(x - atX, z - atZ) < (landmark.reach + Clear) * scale;
+	return !landmark.decks && Math.hypot(x - atX, z - atZ) < (landmark.reach + Clear) * scale ||
+		!!landmark.stands?.some(([px, pz, around]) => Math.hypot(x - atX - px * scale, z - atZ - pz * scale) < around * scale);
 });
 
 export interface LandmarkShapes {

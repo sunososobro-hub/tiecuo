@@ -172,6 +172,14 @@ test('nothing of the map is built or grows where a ride of the park stands', () 
 		expect(isTaken(place.x + 40, place.z)).toBe(false);
 	}
 
+	// the tower of a bridge, which the map has as a house of 211 m
+	const {x, z, scale: size} = getPlace(harbour);
+
+	for (const [px, pz] of [[449.2, 395.2], [451.6, 395.7]]) {
+		expect(isTaken(x + px * size, z + pz * size)).toBe(true);
+	}
+
+	expect(isTaken(x + 480 * size, z + 395 * size)).toBe(false);
 	// below a bridge there are trees and houses
 	expect(isOnLineLandmark(atX, atZ)).toBe(false);
 	expect(getGameParams(false).hooks.ownDecks).toBeUndefined();

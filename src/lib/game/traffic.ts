@@ -359,10 +359,14 @@ export function isHeldUp(
 		isOnFoot && Math.abs(ahead) < length / 2 + 1 && aside < HoldAside;
 }
 
-/** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
+/**
+ * Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it
+ * @param isSeen is this place in the picture. At the end of its road one begins again at the start, and nobody may see that (#1460):
+ * until then it stands there
+ */
 export function drive(
 	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false,
-	others: readonly Shown[] = []
+	others: readonly Shown[] = [], isSeen: (x: number, z: number) => boolean = (): boolean => false
 ): void {
 	for (const vehicle of lane.vehicles) {
 		// its model may have come since it was made, and says how long it is (#525)
@@ -384,7 +388,8 @@ export function drive(
 			if (s < lane.length) {
 				vehicle.s = s;
 			} else if (!lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
-				other.s - (s - lane.length) < (vehicle.length + other.length) / 2 + StopGap)) {
+				other.s - (s - lane.length) < (vehicle.length + other.length) / 2 + StopGap) &&
+				![lane.road.points[0], lane.road.points[lane.road.points.length - 1]].some(([x, z]) => isSeen(x, z))) {
 				// back to the start of the road only when there is room: it waits at the end
 				vehicle.s = s - lane.length;
 			}

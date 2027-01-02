@@ -472,7 +472,8 @@ export default class StreetSystem extends System {
 			if (!broken && lane.length > 0 && lane.road.kerb === undefined && !lane.road.highway) {
 				const isUp = !!lane.road.isBridge;
 
-				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before);
+				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before,
+					(px, pz) => this.isInPicture(px, pz, scale));
 			}
 
 			for (const vehicle of lane.vehicles) {

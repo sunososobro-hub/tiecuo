@@ -44,7 +44,7 @@ for (let i = 0; i < seconds * 10; i++) {
 	await go();
 	await p.evaluate(() => { window.trafficWatch(0.1); });
 	if (i % 300 === 299) console.log(`${(i + 1) / 10} s`);
-	if (isShot) await shot(`f${String(i).padStart(3, '0')}`);
+	if (isShot) { await shot(`f${String(i).padStart(3, '0')}`); await p.evaluate(() => { window.drawNow = false; }); }
 }
 const told = await p.evaluate(() => { const t = window.trafficWatch(0.1); return {...t, shown: +(t.sum / t.steps).toFixed(1), moving: +(t.moving / t.steps).toFixed(1)}; });
 for (const key of ['jumps', 'came', 'went', 'overlaps', 'stuck']) told[key] = [told[key].length, ...told[key].slice(0, 12)];

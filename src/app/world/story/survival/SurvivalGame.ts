@@ -586,12 +586,10 @@ export default class SurvivalGame {
 		});
 	}
 
-	/** The house; the nearest shop that still has something; and the filling station on the side of the shops, not one across the river */
+	/** The house; the nearest shop that still has something, and the nearest filling station: both on the side of the shops, not across the river (W8) */
 	private findTargets({x, z, lat, lon}: Here): void {
-		const [shop] = getPlaces().filter(place => ShopNames[place.shop] && this.isSelling(place))
-			.map(place => ({place, distance: distanceAndBearing(lat, lon, place.lat, place.lon).distance}))
-			.sort((a, b) => a.distance - b.distance);
 		const near = this.getHomeShop();
+		const [shop] = this.sortShops(lat, lon);
 		const far = (at: {x: number; z: number}): number => Math.hypot(at.x - x, at.z - z) + (near ? Math.hypot(at.x - near.x, at.z - near.z) : 0);
 		const [station = null] = this.place.getStations().sort((a, b) => far(a) - far(b));
 
@@ -735,12 +733,27 @@ export default class SurvivalGame {
 		return home && !this.home.isMinor ? home : !driven && this.describeShop(here) || this.station.describe(x, z, scale, now, driven) || home;
 	}
 
+	/**
+	 * Those that still have something, with the way there. The one nearest to home says on which side of the river they are wanted: one
+	 * across it may be as near in a straight line, and is three times as far to drive (W8)
+	 */
+	private sortShops(lat: number, lon: number): {place: Place; distance: number; bearing: number}[] {
+		const near = this.getHomeShop();
+		const away = (place: Place): number => {
+			const {x, y} = MathUtils.degrees2meters(place.lat, place.lon);
+
+			return near ? Math.hypot(x - near.x, y - near.z) / MathUtils.getMercatorScaleFactor(place.lat) : 0;
+		};
+
+		return getPlaces().filter(place => ShopNames[place.shop] && this.isSelling(place))
+			.map(place => ({place, ...distanceAndBearing(lat, lon, place.lat, place.lon), side: away(place)}))
+			.sort((a, b) => a.distance + a.side - b.distance - b.side);
+	}
+
 	/** 「南邊 80 公尺的超市」: the nearest one known that still has something */
 	private findShop(): string | null {
 		const {lat, lon} = this.at ?? this.scenario.outbreak.home;
-		const [found] = getPlaces().filter(place => ShopNames[place.shop] && this.isSelling(place))
-			.map(place => ({place, ...distanceAndBearing(lat, lon, place.lat, place.lon)}))
-			.sort((a, b) => a.distance - b.distance);
+		const [found] = this.sortShops(lat, lon);
 
 		return found ? `${Bearings[Math.round(found.bearing / 45) % 8]}邊 ${Math.round(found.distance / 10) * 10} 公尺的${ShopNames[found.place.shop]}` : null;
 	}

@@ -104,22 +104,23 @@ export async function readFacilities(
 	const north = radius / MetresPerDegree;
 	const east = north / Math.cos(lat * Math.PI / 180);
 	const found = new Map<string, Facility>();
+	const columns = Array.from({length: tileX(lon + east) - tileX(lon - east) + 1}, (_, i) => tileX(lon - east) + i);
+	const rows = Array.from({length: tileY(lat - north) - tileY(lat + north) + 1}, (_, i) => tileY(lat + north) + i);
 
-	for (let x = tileX(lon - east); x <= tileX(lon + east); x++) {
-		for (let y = tileY(lat + north); y <= tileY(lat - north); y++) {
-			if (!await readLayers(x, y)) {
-				throw new Error('連不上');
-			}
+	// a column of the map at a time: each tile is read twice, and only so many are remembered
+	for (const x of columns) {
+		if ((await Promise.all(rows.map(y => readLayers(x, y)))).some(layers => !layers)) {
+			throw new Error('連不上');
+		}
 
-			// some are in both
-			for (const {id, tags, ...at} of [...await readTile(x, y, 'supply'), ...await readTile(x, y, 'shops')]) {
-				const kind = kindOf(tags);
+		// some are in both
+		for (const {id, tags, ...at} of (await Promise.all(rows.flatMap(y => ['supply', 'shops'].map(name => readTile(x, y, name))))).flat()) {
+			const kind = kindOf(tags);
 
-				if (kind && distanceAndBearing(lat, lon, at.lat, at.lon).distance <= radius) {
-					const spot = MathUtils.degrees2meters(at.lat, at.lon);
+			if (kind && distanceAndBearing(lat, lon, at.lat, at.lon).distance <= radius) {
+				const spot = MathUtils.degrees2meters(at.lat, at.lon);
 
-					found.set(String(id), {id: String(id), kind, x: spot.x, z: spot.y});
-				}
+				found.set(String(id), {id: String(id), kind, x: spot.x, z: spot.y});
 			}
 		}
 	}

@@ -38,9 +38,7 @@ export interface MapGuide {
 		kinds: Record<FacilityKind, string>;
 		home: string;
 		car: string;
-		me: string;
 		target: string;
-		way: string;
 		lead: string;
 		stop: string;
 		/** Under the legend, now: the phone has no signal any more. Empty: nothing to say */

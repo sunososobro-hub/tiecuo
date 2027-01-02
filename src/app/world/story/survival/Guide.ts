@@ -384,7 +384,7 @@ export default class Guide {
 			},
 			range: this.numbers.range[isDriving ? 'drive' : 'walk'],
 			words: {
-				kinds: words.kinds, home: words.home, car: words.car, me: words.me, target: words.target, way: words.way, lead: words.lead, stop: words.stop,
+				kinds: words.kinds, home: words.home, car: words.car, target: words.target, lead: words.lead, stop: words.stop,
 				note: hasSignal ? '' : words.noSignal
 			}
 		};

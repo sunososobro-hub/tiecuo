@@ -187,9 +187,7 @@ export interface GuideWords {
 	seen: Record<Seen, string>;
 	home: string;
 	car: string;
-	me: string;
 	target: string;
-	way: string;
 	/** To be led there, and not any more */
 	lead: string;
 	stop: string;

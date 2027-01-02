@@ -106,6 +106,8 @@ export default class RideSystem extends System {
 	private current: Owned = null;
 	/** The last one the player was in, or called: what is pointed out and what comes when it is called (#1401) */
 	public mine: Owned = null;
+	/** How hard it is being driven on or back, -1 to 1 (#1148) */
+	public throttle: number = 0;
 	private finder: FindRide = null;
 	private callWait: number = 0;
 	private keepWait: number = KeepEvery;
@@ -408,6 +410,7 @@ export default class RideSystem extends System {
 			depth: (x, z, radius): number => this.getObstacleDepth(x, z, radius),
 			onDrive: (input, hit, seconds): void => {
 				this.isBraking = input.handbrake || input.throttle * owned.pose.speed < 0;
+				this.throttle = input.throttle;
 
 				if (this.ride.isStalled) {
 					return;

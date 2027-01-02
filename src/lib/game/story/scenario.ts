@@ -4,6 +4,7 @@
 
 import type {Goods} from "../foraging";
 import {findGoalMistakes, Goal} from "./goals";
+import {findGuideMistakes, GuideNumbers} from "./guide";
 import {findGroveMistakes, GroveNumbers} from "./grove";
 import {findKnockMistakes, KnockNumbers} from "./knocks";
 import {findPatrolMistakes, PatrolNumbers} from "./patrol";
@@ -112,6 +113,8 @@ export interface Outbreak {
 	trunk: TrunkNumbers;
 	sleep: SleepNumbers;
 	patrol: PatrolNumbers;
+	/** The maps and the way to where one wants to go (W9) */
+	guide: GuideNumbers;
 	order: {fallPerDay: number};
 	police: {fallPerDay: number};
 	areas: Record<string, {name: string; knowsLate: number}>;
@@ -153,7 +156,7 @@ const OutbreakRanges: Record<string, Record<string, Range>> = {
 	order: {fallPerDay: [1, 1000]},
 	police: {fallPerDay: [0, 20]}
 };
-const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'trunk', 'sleep', 'patrol', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
+const OutbreakKeys = [...Object.keys(OutbreakRanges), 'knock', 'dead', 'town', 'trunk', 'sleep', 'patrol', 'guide', 'people', 'bites', 'areas', 'leadArea', 'homeArea'];
 
 const ConditionRanges: Record<string, Range> = {
 	cases: [1, 1e8], believers: Share, orderBelow: [0, 100], emptyShop: Share, policeBelow: Share, day: Days, nightOf: Days
@@ -271,7 +274,7 @@ export function findMistakes(outbreak: any, stages: any, events: any, goals?: an
 	}
 
 	found.push(...findKnockMistakes(outbreak?.knock), ...findDeadMistakes(outbreak?.dead), ...findTownMistakes(outbreak?.town, stageIds),
-		...findTrunkMistakes(outbreak?.trunk), ...findSleepMistakes(outbreak?.sleep), ...findPatrolMistakes(outbreak?.patrol));
+		...findTrunkMistakes(outbreak?.trunk), ...findSleepMistakes(outbreak?.sleep), ...findPatrolMistakes(outbreak?.patrol), ...findGuideMistakes(outbreak?.guide));
 
 	const {least, mean, most} = outbreak?.incubation ?? {};
 

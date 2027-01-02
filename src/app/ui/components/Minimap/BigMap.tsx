@@ -1,12 +1,17 @@
-// 自己寫 大地圖：partmoor 沒有地圖零件（外框見 partmoor#97），底圖用小地圖的同一份圖磚
-import React, {useContext, useEffect, useRef} from "react";
+// Looked around in with partmoor's `mapview`; the ground is of the same tiles as the small map
+import React, {useContext, useEffect, useRef, useState} from "react";
+import {createMapView, MapView} from "../../../../../partmoor/mapview/mapview.js";
 import {ActionsContext} from "~/app/ui/UI";
 import {covers} from "~/app/framePace";
 import gameHud from "~/app/gameHud";
 import session from "~/app/duel/session";
+import {getGuide} from "~/lib/game/mapGuide";
+import type {Facility} from "~/lib/game/mapGuide";
 import {getOwnSpot, getTrack} from "~/lib/game/whereabouts";
 import MathUtils from "~/lib/math/MathUtils";
 import GoogleMapLink from "./GoogleMapLink";
+import GuidePanel from "./GuidePanel";
+import {drawGuide, drawWay, findTapped} from "./guideMarks";
 import MapTiles, {drawMark, drawMe, drawTrack, OwnMark, toTile} from "./mapTiles";
 import styles from './BigMap.scss';
 
@@ -16,17 +21,21 @@ const Most = 9;
 const Fewest = 0.6;
 /** Houses are only drawn when a tile is at least this many pixels */
 const HousesFrom = 170;
+/** With a guide: drawn again so often, ms; and pixels from the edge that the whole way is shown with */
+const LiveEvery = 250;
+const FitRoom = 90;
 
-/** The map of some kilometres around, north up (#1401). The game stands still under it */
+/** The map of some kilometres around, north up (#1401). The game stands still under it, unless it leads somewhere (#1148) */
 const BigMap: React.FC<{place: string; onClose: () => void}> = ({place, onClose}) => {
 	const actions = useContext(ActionsContext);
 	const canvas = useRef<HTMLCanvasElement>(null);
+	const [chosen, setChosen] = useState<Facility>(null);
 	const controls = useRef<{zoom: (times: number) => void; home: () => void}>(null);
 
 	useEffect(() => {
 		const me = {};
 		// with other players the world goes on without you
-		const isPausing = !session.round && !gameHud.isPaused;
+		const isPausing = !session.round && !gameHud.isPaused && !getGuide();
 
 		covers.set(me, 'all');
 		document.exitPointerLock?.();
@@ -58,7 +67,6 @@ const BigMap: React.FC<{place: string; onClose: () => void}> = ({place, onClose}
 
 	useEffect(() => {
 		const element = canvas.current;
-		const context = element.getContext('2d');
 		const start = actions.getStreetViewpoint();
 		const at = (): {x: number; y: number} => {
 			const {lat, lon} = actions.getStreetViewpoint() ?? start;
@@ -66,46 +74,43 @@ const BigMap: React.FC<{place: string; onClose: () => void}> = ({place, onClose}
 
 			return toTile({x, z: y});
 		};
-		const long = (): number => Math.max(element.clientWidth, element.clientHeight, 1);
-		const view = {...at(), size: long() / AtFirst};
-		let frame = 0;
+		const metres = 40075016.68 / 2 ** 16 * Math.cos(MathUtils.toRad(start.lat));
 
-		const draw = (): void => {
-			frame = 0;
-
-			const ratio = Math.min(2, window.devicePixelRatio || 1);
-			const [width, height] = [element.clientWidth, element.clientHeight];
-
-			if (element.width !== Math.round(width * ratio) || element.height !== Math.round(height * ratio)) {
-				element.width = Math.round(width * ratio);
-				element.height = Math.round(height * ratio);
-			}
-
-			const metres = 40075016.68 / 2 ** 16 * Math.cos(MathUtils.toRad(start.lat));
+		const draw = (context: CanvasRenderingContext2D, view: MapView): void => {
+			const {width, height} = view;
 			const pixel = metres / view.size;
+			const guide = getGuide();
 
-			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.fillStyle = '#2b2f2a';
 			context.fillRect(0, 0, width, height);
 			context.save();
-			context.translate(width / 2, height / 2);
-			context.scale(view.size, view.size);
-			context.translate(-view.x, -view.y);
+			view.over(context);
 			tiles.draw(context, view, width / 2 / view.size, height / 2 / view.size, metres, 1.5 * pixel, view.size >= HousesFrom);
 			drawTrack(context, getTrack(), 4 / view.size);
-			context.restore();
 
-			const spot = (one: {x: number; y: number}): [number, number] => (
-				[(one.x - view.x) * view.size + width / 2, (one.y - view.y) * view.size + height / 2]
-			);
-			const own = getOwnSpot();
-
-			if (own) {
-				drawMark(context, ...spot(toTile(own)), ...OwnMark);
+			if (guide) {
+				drawWay(context, guide, 6 / view.size);
 			}
 
+			context.restore();
+
+			const spot = (one: {x: number; z: number}): [number, number] => {
+				const to = toTile(one);
+
+				return view.place(to.x, to.y);
+			};
+			const own = getOwnSpot();
+
+			if (guide) {
+				drawGuide(context, guide, view, spot);
+			} else if (own) {
+				drawMark(context, ...spot(own), ...OwnMark);
+			}
+
+			const me = at();
+
 			context.save();
-			context.translate(...spot(at()));
+			context.translate(...view.place(me.x, me.y));
 			context.rotate(MathUtils.toRad((actions.getStreetViewpoint() ?? start).heading));
 			context.scale(0.8, 0.8);
 			drawMe(context);
@@ -131,85 +136,43 @@ const BigMap: React.FC<{place: string; onClose: () => void}> = ({place, onClose}
 			context.textBaseline = 'alphabetic';
 			context.fillText(long < 1000 ? `${long} 公尺` : `${long / 1000} 公里`, left + 6, bottom - 8);
 		};
-		const ask = (): void => {
-			frame = frame || requestAnimationFrame(draw);
-		};
-		const tiles = new MapTiles(ask);
-		/** The place under (x, y) of the screen stays under it */
-		const zoom = (times: number, x: number = element.clientWidth / 2, y: number = element.clientHeight / 2): void => {
-			const size = Math.max(long() / Most, Math.min(long() / Fewest, view.size * times));
-			const [dx, dy] = [x - element.clientWidth / 2, y - element.clientHeight / 2];
+		const tiles = new MapTiles(() => view.ask());
+		const view = createMapView(element, {
+			...at(), size: Math.max(element.clientWidth, element.clientHeight, 1) / AtFirst,
+			least: long => long / Most, most: long => long / Fewest, draw,
+			tap: ({px, py}) => {
+				const guide = getGuide();
 
-			view.x += dx / view.size - dx / size;
-			view.y += dy / view.size - dy / size;
-			view.size = size;
-			ask();
-		};
-
-		controls.current = {zoom, home: (): void => {
-			Object.assign(view, at());
-			ask();
-		}};
-
-		const fingers = new Map<number, {x: number; y: number}>();
-		const down = (e: PointerEvent): void => {
-			element.setPointerCapture?.(e.pointerId);
-			fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
-		};
-		const move = (e: PointerEvent): void => {
-			const last = fingers.get(e.pointerId);
-
-			if (!last) {
-				return;
-			}
-
-			const box = element.getBoundingClientRect();
-			const now = {x: e.clientX, y: e.clientY};
-			const other = Array.from(fingers).find(([id]) => id !== e.pointerId)?.[1];
-
-			fingers.set(e.pointerId, now);
-			// two fingers each bring half of the way
-			view.x -= (now.x - last.x) / view.size / fingers.size;
-			view.y -= (now.y - last.y) / view.size / fingers.size;
-
-			if (other) {
-				const before = Math.hypot(last.x - other.x, last.y - other.y);
-				const after = Math.hypot(now.x - other.x, now.y - other.y);
-
-				if (before > 10 && after > 10) {
-					zoom(after / before, (now.x + other.x) / 2 - box.left, (now.y + other.y) / 2 - box.top);
+				if (guide) {
+					setChosen(findTapped(guide, view, px, py));
 				}
 			}
+		});
+		// with a guide the game goes on under it: one moves, and so does what is on the map
+		const timer = window.setInterval(() => getGuide() && view.ask(), LiveEvery);
+		const guide = getGuide();
 
-			ask();
-		};
-		const up = (e: PointerEvent): void => {
-			fingers.delete(e.pointerId);
-		};
-		const wheel = (e: WheelEvent): void => {
-			const box = element.getBoundingClientRect();
+		if (guide?.target) {
+			// all of the way, as far as the map goes
+			view.fit([at(), toTile(guide.target), ...(guide.way ?? []).map(([x, z]) => toTile({x, z}))], FitRoom);
+		}
 
-			e.preventDefault();
-			zoom(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top);
-		};
+		controls.current = {zoom: view.zoom, home: (): void => {
+			const me = at();
 
-		element.addEventListener('pointerdown', down);
-		element.addEventListener('pointermove', move);
-		element.addEventListener('pointerup', up);
-		element.addEventListener('pointercancel', up);
-		element.addEventListener('wheel', wheel, {passive: false});
-		window.addEventListener('resize', ask);
-		ask();
+			view.go(me.x, me.y);
+		}};
 
 		return () => {
-			cancelAnimationFrame(frame);
-			window.removeEventListener('resize', ask);
+			window.clearInterval(timer);
+			view.stop();
 		};
 	}, []);
 
 	return <div className={styles.big} role='dialog' aria-label='地圖' data-big-map=''>
 		<canvas ref={canvas}/>
 		<div className={styles.place}>{place}</div>
+		<GuidePanel chosen={chosen} onChoose={setChosen}/>
 		<div className={styles.tools}>
 			<button data-stat='map-close' onClick={onClose}>回遊戲</button>
 			<button data-stat='map-zoom' aria-label='放大' onClick={(): void => controls.current.zoom(1.5)}>＋</button>

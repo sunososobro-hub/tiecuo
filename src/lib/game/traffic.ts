@@ -1,6 +1,7 @@
 // Roads as the page knows them and what drives on them (#24). Pure numbers: no drawing. Every number here is 估, a guess.
 import {CarKinds, getAxleReach, pickCarKind, RoadRank} from './cars';
 import {Footprint, isInTheWay, ScooterWidth} from './footprint';
+import {giveWay, Plea} from './giveWay';
 import {Tuning} from './tuning';
 
 /** Cars keep off footways, service lanes and tracks */
@@ -102,6 +103,10 @@ export interface Vehicle {
 	askew: number;
 	/** Would stand in another one: not shown, not to be got into (#541) */
 	hidden?: boolean;
+	/** Metres over to its right, while it lets somebody through (giveWay.ts) */
+	aside?: number;
+	/** Not there in the survival story, where fewer drive from day to day: nobody waits for it, and it does not drive (#1148) */
+	isAway?: boolean;
 	/** Where it goes from its lane and where it came from, the nearest first (laneTraffic.ts) */
 	route?: {ahead: Lane[]; behind: Lane[]};
 }
@@ -242,7 +247,7 @@ export function createScooter(number: number = 0): Vehicle {
 }
 
 /** Where a vehicle is. Traffic keeps to the right; the ones left behind stand at the kerb */
-export function place({road, length}: Lane, {s, forward, askew, type, kind}: Vehicle, scale: number, parked: boolean): Placed {
+export function place({road, length}: Lane, {s, forward, askew, type, kind, aside: over = 0}: Vehicle, scale: number, parked: boolean): Placed {
 	const {points, half, isBridge, kerb} = road;
 	const width = type === 'car' ? CarKinds[kind].width : ScooterWidth;
 	// between the railings of a bridge, also where it is hardly as wide as the car
@@ -263,7 +268,7 @@ export function place({road, length}: Lane, {s, forward, askew, type, kind}: Veh
 		const sign = forward ? 1 : -1;
 		const heading = Math.atan2((bx - ax) * sign, (bz - az) * sign);
 		const usual = kerb === undefined ? half / 2 : 0;
-		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual);
+		const aside = Math.min(room, parked ? Math.max(usual, (kerb ?? half) - (type === 'car' ? width / 2 + 0.1 : 1) * scale) : usual + over * scale);
 
 		// with x east and z south, the right of somebody heading h is (-cos h, sin h)
 		return {
@@ -349,9 +354,13 @@ export function isHeldUp(
 /** Drives everything on a lane. A vehicle waits for whoever stands before it, and the ones behind wait for it */
 export function drive(
 	lane: Lane, seconds: number, scale: number, person: {x: number; z: number} | null, isOnFoot: boolean = false,
-	others: readonly Shown[] = []
+	others: readonly Shown[] = [], plea: Plea | null = null
 ): void {
 	for (const vehicle of lane.vehicles) {
+		if (vehicle.isAway) {
+			continue;
+		}
+
 		// its model may have come since it was made, and says how long it is (#525)
 		if (vehicle.type === 'car') {
 			vehicle.length = CarKinds[vehicle.kind].length;
@@ -359,8 +368,13 @@ export function drive(
 
 		const at = place(lane, vehicle, scale, false);
 		const own = getFootprint(vehicle, at);
+
+		if ((plea || vehicle.aside) && giveWay(vehicle, own, plea, others, () => 0, seconds, scale)) {
+			continue;
+		}
+
 		const blocked = isHeldUp(own, scale, person, isOnFoot) ||
-			lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+			lane.vehicles.some(other => other !== vehicle && !other.isAway && other.forward === vehicle.forward &&
 				other.s > vehicle.s && other.s - vehicle.s < (vehicle.length + other.length) / 2 + StopGap) ||
 			others.some(other => other.vehicle !== vehicle && !lane.vehicles.includes(other.vehicle) &&
 				isInTheWay(own, other, scale, CrossGap));
@@ -370,7 +384,7 @@ export function drive(
 
 			if (s < lane.length) {
 				vehicle.s = s;
-			} else if (!lane.vehicles.some(other => other !== vehicle && other.forward === vehicle.forward &&
+			} else if (!lane.vehicles.some(other => other !== vehicle && !other.isAway && other.forward === vehicle.forward &&
 				other.s - (s - lane.length) < (vehicle.length + other.length) / 2 + StopGap)) {
 				// back to the start of the road only when there is room: it waits at the end
 				vehicle.s = s - lane.length;

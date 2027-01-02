@@ -3,11 +3,13 @@ import React, {useCallback, useContext, useEffect, useRef, useState} from "react
 import {ActionsContext} from "~/app/ui/UI";
 import {getPlaces, Place} from "~/lib/game/survival";
 import {getRadar, onRadar, Point} from "~/lib/game/radar";
+import {getGuide, onGuide} from "~/lib/game/mapGuide";
 import {getOwnSpot, getTrack, onRiding} from "~/lib/game/whereabouts";
 import {findRoadName, joinPlace} from "~/lib/game/roadName";
 import Menu from "~/app/menu/menuState";
 import gameHud from "~/app/gameHud";
 import MapTiles, {drawMark, drawMe, drawTrack, OwnMark, toTile} from "./mapTiles";
+import {drawGuideNear, drawWay} from "./guideMarks";
 import getTownName from "./townName";
 import BigMap from "./BigMap";
 import MathUtils from "~/lib/math/MathUtils";
@@ -52,9 +54,11 @@ const Minimap: React.FC = () => {
 	const [isRiding, setRiding] = useState<boolean>(false);
 	// #807: while playing the first of the dead it is always there, with everybody near on it
 	const [isHunt, setHunt] = useState<boolean>(false);
+	// a game that leads somewhere has it on foot as well (#1148)
+	const [isLed, setLed] = useState<boolean>(false);
 	const [isBig, setBig] = useState<boolean>(false);
 	const [place, setPlace] = useState<string>('');
-	const shown = isHunt || (asked ?? isRiding);
+	const shown = isHunt || (asked ?? (isRiding || isLed));
 	const latest = useRef({shown, isHunt, isBig});
 	const isRidingNow = useRef(isRiding);
 
@@ -64,6 +68,8 @@ const Minimap: React.FC = () => {
 	const closeBig = useCallback((): void => setBig(false), []);
 
 	useEffect(() => onRadar(setHunt), []);
+
+	useEffect(() => onGuide(setLed), []);
 
 	useEffect(() => onRiding(value => {
 		setRiding(value);
@@ -147,7 +153,8 @@ const Minimap: React.FC = () => {
 			const here = MathUtils.degrees2meters(view.lat, view.lon);
 			const centre = toTile({x: here.x, z: here.y});
 			const metres = 40075016.68 / 2 ** 16 * Math.cos(view.lat * Math.PI / 180);
-			const scale = GroundRadius / Range * metres;
+			const guide = getGuide();
+			const scale = GroundRadius / (guide?.range ?? Range) * metres;
 			const heading = view.heading * Math.PI / 180;
 
 			context.setTransform(1, 0, 0, 1, 0, 0);
@@ -163,6 +170,11 @@ const Minimap: React.FC = () => {
 
 			ground.current.draw(context, centre, 1, 1, metres);
 			drawTrack(context, getTrack(), 4 / metres);
+
+			if (guide) {
+				drawWay(context, guide, 9 / scale);
+			}
+
 			context.restore();
 			context.font = 'bold 18px system-ui, sans-serif';
 			context.textAlign = 'center';
@@ -183,7 +195,7 @@ const Minimap: React.FC = () => {
 			const radar = getRadar();
 
 			// where food and guns are is nothing to the dead
-			for (const place of radar ? [] : getPlaces()) {
+			for (const place of radar || guide ? [] : getPlaces()) {
 				const spot = MathUtils.degrees2meters(place.lat, place.lon);
 				const at = toTile({x: spot.x, z: spot.y});
 				const [dx, dy] = offset(at.x - centre.x, at.y - centre.y);
@@ -203,7 +215,15 @@ const Minimap: React.FC = () => {
 				}
 			}
 
-			const own = isRidingNow.current ? null : getOwnSpot();
+			if (guide) {
+				drawGuideNear(context, guide, spot => {
+					const at = toTile(spot);
+
+					return offset(at.x - centre.x, at.y - centre.y);
+				}, Size / 2, rim);
+			}
+
+			const own = isRidingNow.current || guide ? null : getOwnSpot();
 
 			// the vehicle one is not in: on the rim when it is farther than this map goes
 			if (own) {
@@ -326,7 +346,7 @@ const Minimap: React.FC = () => {
 
 	return <>
 		{shown && <div
-			className={isHunt ? `${styles.minimap} ${styles.hunt}` : styles.minimap}
+			className={isHunt ? `${styles.minimap} ${styles.hunt}` : isLed ? `${styles.minimap} ${styles.led}` : styles.minimap}
 			role='button'
 			data-stat={isHunt ? 'minimap' : 'map-big'}
 			data-minimap=''

@@ -51,6 +51,7 @@
 		"torchReach": 16,
 		"traffic": {"calm": 0.55, "panic": 0.55, "rush": 0.45, "lawless": 0.15, "firstNight": 0},
 		"jam": {"most": 18, "phoneMost": 10, "roads": 0.55, "gap": 2, "rowOf": 5, "hole": 8},
+		"giveWay": {"after": 2.5, "reach": 14, "aside": 1.7},
 		"garbage": {"perDay": 2, "kmh": 12, "stopEvery": 32, "stopSeconds": 5},
 		"delivery": {"calm": 12, "panic": 20, "rush": 8, "lawless": 0, "firstNight": 0},
 		"ambulance": {"calm": 1, "panic": 12, "rush": 18, "lawless": 0, "firstNight": 0},
@@ -61,6 +62,13 @@
 	},
 	"trunk": {"size": 24},
 	"sleep": {"until": 5.5, "pace": 30, "knockWakes": true, "needs": 0.1},
+	"guide": {
+		"reach": 4500, "seenAt": 45, "offRoute": 30, "around": [600, 1800], "range": {"walk": 180, "drive": 380},
+		"roads": {
+			"motorway": 1, "motorway_link": 1, "trunk": 1, "trunk_link": 1, "primary": 1, "primary_link": 1, "secondary": 1, "secondary_link": 1,
+			"tertiary": 1, "tertiary_link": 1, "unclassified": 1.05, "residential": 1.2, "road": 1.2, "living_street": 1.4, "service": 1.5, "track": 1.7
+		}
+	},
 	"patrol": {"people": 3, "waitHours": 3, "water": 2, "lessShare": 0.5},
 	"order": {"fallPerDay": 60},
 	"police": {"fallPerDay": 0.75},

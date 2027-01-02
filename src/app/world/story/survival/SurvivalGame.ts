@@ -4,6 +4,7 @@ import '../../../../../partmoor/caption.js';
 import Menu from "../../../menu/menuState";
 import {createOwnCar, getFootprint, Lane, place as placeVehicle, placeCar, Vehicle} from "../../../../lib/game/traffic";
 import {Footprint, isOverlapping} from "../../../../lib/game/footprint";
+import {Asking, createAsking, Plea, stepAsking} from "../../../../lib/game/giveWay";
 import {Goods, ShopNames, ShopReach} from "../../../../lib/game/foraging";
 import {share} from "../../../../lib/game/ledger";
 import {getShopKind, ShopKindName} from "../../../../lib/game/shopKinds";
@@ -38,6 +39,7 @@ import type {Owned} from "../../../systems/RideSystem";
 import CounterCard, {CardView} from "./CounterCard";
 import getVideo from "./getVideo";
 import GoalLine, {GoalView} from "./GoalLine";
+import Guide from "./Guide";
 import HomeLife, {HomeLifePlace} from "./HomeLife";
 import createPlaceKeeper from "./keepPlaces";
 import Phone from "./Phone";
@@ -83,6 +85,10 @@ export type SurvivalPlace = {
 	getStations(): {x: number; z: number}[];
 	/** What one can lie down on in the player's house, and how high the floor is there (W8) */
 	getBeds(): {x: number; z: number; floor: number}[];
+	/** How hard the one that is driven is asked to go on or back, -1 to 1 (W9) */
+	getThrottle(): number;
+	/** A car would stand in deep water there, heading that way; null where the town is not there yet (W9) */
+	isSunk(x: number, z: number, heading: number): boolean | null;
 	/** A new game */
 	restart(): void;
 } & TrunksPlace & ShopCrowdPlace & StationPlace & StreetLifePlace & Omit<HomeLifePlace, 'findShop' | 'say' | 'report' | 'getSeed'> & Omit<StreetPlace, 'report' | 'isPhone'>;
@@ -103,6 +109,12 @@ const ToldFor = 0.15;
 /** Somebody without any water starves so many times as fast */
 const Parched = 4;
 const Thirsty = 0.5;
+
+/** The shops and filling stations looked at for the shortest way, and seconds until that is done again (W9) */
+const Nearest = 6;
+const ChooseEvery = 4;
+/** Metres: a filling station of the map and the one that is drawn for it */
+const SameStation = 60;
 
 /** Metres: nearer than this no arrow is needed */
 const Arrived = 15;
@@ -141,6 +153,9 @@ export default class SurvivalGame {
 	private readonly goals: string[];
 	private goalWait: number = 0;
 	private readonly targets: Partial<Record<GoalTarget, {x: number; z: number} | null>> = {};
+	/** The maps, the way there, and what is known of the shops (W9) */
+	public readonly guide: Guide;
+	private chooseWait: number = 0;
 	private readonly shopCrowd: ShopCrowd;
 	private readonly keepPlaces = createPlaceKeeper();
 	/** What comes by, lies there and is heard in the street (W6) */
@@ -225,6 +240,10 @@ export default class SurvivalGame {
 		this.life = new StreetLife(place, outbreak.town, this.words.town, readRoadblock(saved?.roadblock));
 		this.shopCrowd = new ShopCrowd(place);
 		this.station = new Station(place, outbreak.fuel, this.words.fuel, saved?.tank ?? outbreak.fuel.start);
+		this.guide = new Guide(
+			outbreak.guide, this.words.guide, this.words.goals.distance, outbreak.home, this.home.scene.frame.scale,
+			(x, z, heading) => place.isSunk(x, z, heading), {...saved?.known}
+		);
 		this.trunks = new Trunks(place, outbreak.trunk, this.words.trunk);
 		this.cars = saved?.cars;
 		this.won = saved?.won;
@@ -487,6 +506,7 @@ export default class SurvivalGame {
 		const {full, stash} = this.words.knock.home;
 
 		this.warnHunger(here);
+		this.askTheWay(here);
 
 		if (driven) {
 			const tank = this.station.getTank(driven);
@@ -515,6 +535,29 @@ export default class SurvivalGame {
 	}
 
 	private isWarned: boolean = false;
+	private readonly asking: Asking = createAsking();
+	/** Wedged in among the cars: those around let one through. StreetSystem reads it (W9) */
+	public plea: Plea | null = null;
+
+	/** Who pushes on for some seconds and does not get anywhere sounds the horn */
+	private askTheWay({driven, seconds}: Here): void {
+		const {giveWay: numbers} = this.scenario.outbreak.town;
+
+		if (!driven) {
+			Object.assign(this.asking, createAsking());
+			this.plea = null;
+			return;
+		}
+
+		const {x, z, heading, speed} = driven.pose;
+		const throttle = this.place.getThrottle();
+
+		if (stepAsking(this.asking, numbers, speed, throttle, seconds)) {
+			this.place.playAt('horn', x, z, 0.9);
+		}
+
+		this.plea = this.asking.isAsking ? {x, z, heading: throttle < 0 ? heading + Math.PI : heading, reach: numbers.reach, aside: numbers.aside} : null;
+	}
 
 	/** What has been done, what comes next and the way there (W7) */
 	private keepGoals(here: Here): void {
@@ -524,6 +567,7 @@ export default class SurvivalGame {
 
 		if (isDead(survivor) || this.progress.over || this.isStill) {
 			this.goalLine.show(null);
+			this.guide.clear();
 			return;
 		}
 
@@ -581,21 +625,27 @@ export default class SurvivalGame {
 
 			return [fillAll(text, countGoal(one, now)), note];
 		};
-		const at = goal?.target && this.targets[goal.target];
-		const distance = goal?.target ? away(goal.target) : null;
+		const at = goal?.target && !(goal.target === 'home' && isHome) ? this.targets[goal.target] : null;
+		const {guide} = this;
+
+		guide.goalText = goal ? describe(goal)[0] : '';
+		guide.update({
+			x, z, scale, seconds, bearing, isDriving: driven !== null, goal: at, next: this.targets.shop ?? null, home: this.targets.home,
+			cars: this.place.getOwned().filter(owned => owned !== driven && (this.station.isOwn(owned) || !this.trunks.isEmpty(owned))).map(({pose}) => pose),
+			hasSignal: this.begun.noSignal === undefined
+		});
+
+		const {way: lead, asks} = guide;
 		let way: GoalView['way'] = null;
 
-		if (at && distance !== null && !(goal.target === 'home' && isHome)) {
-			const turn = Math.atan2(at.z - z, at.x - x) - bearing;
-			const [metres, kilometres] = words.distance;
+		if (lead && (asks || at)) {
+			const isThere = (asks ? Math.hypot(asks.x - x, asks.z - z) / scale : away(goal.target)) < Arrived;
 
-			way = distance < Arrived ? {turn: null, distance: words.here} : {
-				turn, distance: distance < 995 ? fillAll(metres, {n: Math.round(distance / 10) * 10}) : fillAll(kilometres, {n: (distance / 1000).toFixed(1)})
-			};
+			way = isThere ? {turn: null, distance: words.here} : {turn: lead.turn, distance: guide.say(lead.metres)};
 		}
 
 		this.goalLine.show({
-			text: goal ? describe(goal)[0] : words.none, way, isDriving: driven !== null,
+			text: asks ? fillAll(this.words.guide.to, {kind: this.words.guide.kinds[asks.kind]}) : goal ? describe(goal)[0] : words.none, way, isDriving: driven !== null,
 			list: listGoals(this.scenario, this.progress, this.area, goals, driven !== null).map(({goal: one, state}) => {
 				const [text, note] = describe(one);
 
@@ -604,22 +654,58 @@ export default class SurvivalGame {
 		});
 	}
 
-	/** The house; the nearest shop that still has something, and the nearest filling station: both on the side of the shops, not across the river (W8) */
-	private findTargets({x, z, lat, lon}: Here): void {
-		const near = this.getHomeShop();
-		const [shop] = this.sortShops(lat, lon);
-		const far = (at: {x: number; z: number}): number => Math.hypot(at.x - x, at.z - z) + (near ? Math.hypot(at.x - near.x, at.z - near.z) : 0);
-		const [station = null] = this.place.getStations().sort((a, b) => far(a) - far(b));
+	/**
+	 * The house; the shop and the filling station that are the shortest drive away, of those nothing is known against: that one is empty is
+	 * found out there, not from the arrow (W9)
+	 */
+	private findTargets({x, z, lat, lon, scale}: Here): void {
+		const {guide, targets} = this;
+		const isNews = this.lookAround({x, z, scale});
 
-		if (shop) {
-			const at = MathUtils.degrees2meters(shop.place.lat, shop.place.lon);
-			this.targets.shop = {x: at.x, z: at.y};
-		} else {
-			this.targets.shop = null;
+		targets.home = this.home.scene.door;
+		this.chooseWait -= GoalEvery;
+
+		if (this.chooseWait > 0 && !isNews && targets.shop && targets.station) {
+			return;
 		}
 
-		this.targets.station = station;
-		this.targets.home = this.home.scene.door;
+		this.chooseWait = ChooseEvery;
+
+		const far = (at: {x: number; z: number}): number => Math.hypot(at.x - x, at.z - z);
+		const shops = getPlaces().filter(({shop, id}) => ShopNames[shop] && !guide.isBad(id))
+			.map(place => ({place, ...distanceAndBearing(lat, lon, place.lat, place.lon)})).sort((a, b) => a.distance - b.distance).slice(0, Nearest)
+			.map(({place}) => MathUtils.degrees2meters(place.lat, place.lon)).map(at => ({x: at.x, z: at.y}));
+		// those of the map, and where they are drawn once the town there has been built
+		const drawn = this.place.getStations();
+		const known = guide.stations.filter(one => guide.getNote(one) === null);
+		const stations = (known.length ? known.map(one => drawn.find(at => Math.hypot(at.x - one.x, at.z - one.z) < SameStation * scale) ?? one) : drawn)
+			.sort((a, b) => far(a) - far(b)).slice(0, Nearest);
+
+		targets.shop = guide.pickNearest({x, z}, shops, targets.shop ?? null);
+		targets.station = guide.pickNearest({x, z}, stations, targets.station ?? null);
+	}
+
+	/** What one can see has become of the shops and filling stations around, and what the phone says. True when that is news */
+	private lookAround({x, z, scale}: Pick<Here, 'x' | 'z' | 'scale'>): boolean {
+		const {guide} = this;
+		const isNear = (at: {x: number; z: number}): boolean => Math.hypot(at.x - x, at.z - z) < this.scenario.outbreak.guide.seenAt * scale;
+		let isNews = getReceived(this.begun).fuelGone !== undefined && guide.hearOfFuel();
+
+		for (const place of getPlaces()) {
+			const at = ShopNames[place.shop] && MathUtils.degrees2meters(place.lat, place.lon);
+
+			if (at && isNear({x: at.x, z: at.y})) {
+				isNews = guide.see(place.id, this.getPlaceFace(place) !== 'open' ? 'shut' : this.isSelling(place) ? null : 'empty') || isNews;
+			}
+		}
+
+		for (const station of guide.stations) {
+			if (isNear(station)) {
+				isNews = guide.see(station.id, this.begun.fuelGone === undefined ? null : 'dry') || isNews;
+			}
+		}
+
+		return isNews;
 	}
 
 	private getStreetNow({x, z, scale, seconds, driven}: Pick<Here, 'x' | 'z' | 'scale' | 'seconds' | 'driven'>): StreetLifeNow {
@@ -882,6 +968,8 @@ export default class SurvivalGame {
 		this.card.show(null);
 		this.card.showTank(null, '', '');
 		this.goalLine.show(null);
+		this.guide.clear();
+		this.plea = null;
 		this.shopCrowd.clear();
 		this.station.clear();
 		this.life.clear();
@@ -948,7 +1036,7 @@ export default class SurvivalGame {
 	public write(driven: Owned | null): Game['survival'] {
 		return {
 			progress: this.progress, read: this.read, bought: this.bought, tank: this.station.getKept(driven), knocks: this.home.knocks, street: this.street.kept,
-			water: this.water, goals: this.goals, patrol: this.patrol.kept,
+			water: this.water, goals: this.goals, known: this.guide.known, patrol: this.patrol.kept,
 			...(this.life.roadblock ? {roadblock: this.life.roadblock} : {}), ...(this.won === undefined ? {} : {won: this.won}),
 			cars: this.cars ?? this.place.getOwned().map((owned): KeptCar => {
 				const {vehicle: {type, kind, paint, rider, length}, pose: {x, z, heading}} = owned;

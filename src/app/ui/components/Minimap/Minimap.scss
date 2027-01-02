@@ -146,3 +146,10 @@
 		height: 184px;
 	}
 }
+
+// With the phone of the survival story above it (#1148)
+@media (pointer: fine) and (min-width: 700px) and (min-height: 521px) {
+	:global(body) .minimap.led {
+		top: 130px;
+	}
+}

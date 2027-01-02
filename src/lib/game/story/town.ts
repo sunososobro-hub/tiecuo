@@ -2,6 +2,7 @@
 // water and a signal, how much traffic is left, and where the cars of those who fled stand. Only from the days the events began, so
 // the same street is the same again whenever one comes by, and nothing of it has to be kept. Pure numbers
 import type {ShopKindName} from "../shopKinds";
+import type {GiveWayNumbers} from "../giveWay";
 import {share} from "../ledger";
 
 type Begun = Record<string, number>;
@@ -22,6 +23,8 @@ export interface TownNumbers {
 	traffic: Record<string, number>;
 	/** The cars of those who flee: at most so many around the player, on that share of the roads that are wide enough, so many metres apart, and a gap to get through after so many */
 	jam: {most: number; phoneMost: number; roads: number; gap: number; rowOf: number; hole: number};
+	/** The traffic lets one through who is wedged in it: after so many seconds of pushing, those so many metres around move over so far (W9) */
+	giveWay: GiveWayNumbers;
 	/** The garbage truck comes so often a day, and stops for the bags every so many metres */
 	garbage: {perDay: number; kmh: number; stopEvery: number; stopSeconds: number};
 	/** How many riders who deliver, and how many ambulances, come by in a day of each stage */
@@ -146,6 +149,7 @@ export function findTownMistakes(town: any, stages: string[]): string[] {
 		thirst: {days: [0.2, 10], drink: [0.05, 1]},
 		traffic: Object.fromEntries(stages.map(stage => [stage, Share])),
 		jam: {most: [0, 40], phoneMost: [0, 24], roads: Share, gap: [0.5, 20], rowOf: [1, 40], hole: [4, 40]},
+		giveWay: {after: [0.5, 30], reach: [4, 40], aside: [0, 4]},
 		garbage: {perDay: [0, 6], kmh: [3, 40], stopEvery: [5, 300], stopSeconds: [0, 60]},
 		delivery: Object.fromEntries(stages.map(stage => [stage, PerDay])),
 		ambulance: Object.fromEntries(stages.map(stage => [stage, PerDay])),

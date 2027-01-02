@@ -470,7 +470,7 @@ export default class StreetSystem extends System {
 		if (visible && !broken) {
 			this.laneTraffic?.drive(step, scale, !this.systemManager.getSystem(ControlsSystem).ride, isBridge => ({
 				person: isBridge === (deck !== null) ? onFoot : null, others: isBridge ? beforeUp : before
-			}));
+			}), people.survival?.plea ?? null);
 		}
 
 		// no road and nobody else gets into their bays, only what somebody has driven there
@@ -490,7 +490,7 @@ export default class StreetSystem extends System {
 			if (!broken && lane.length > 0 && lane.road.kerb === undefined) {
 				const isUp = !!lane.road.isBridge;
 
-				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before);
+				drive(lane, step, scale, isUp === (deck !== null) ? onFoot : null, !this.systemManager.getSystem(ControlsSystem).ride, isUp ? beforeUp : before, people.survival?.plea ?? null);
 			}
 
 			for (const vehicle of lane.vehicles) {
@@ -498,9 +498,13 @@ export default class StreetSystem extends System {
 					continue;
 				}
 
-				if (people.survival && !people.survival.isAbout(lane, vehicle)) {
-					vehicle.hidden = true;
-					continue;
+				if (people.survival) {
+					vehicle.isAway = !people.survival.isAbout(lane, vehicle);
+
+					if (vehicle.isAway) {
+						vehicle.hidden = true;
+						continue;
+					}
 				}
 
 				if (vehicle.type === 'car') {

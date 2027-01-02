@@ -6,6 +6,7 @@ import type {LaneGraph} from "../../../mapmoor/roads";
 import {unpackCarLanes} from "./carLanes";
 import {CarKinds, RoadRank} from "./cars";
 import {isInTheWay} from "./footprint";
+import {giveWay, Plea} from "./giveWay";
 import {createLane, createVehicle, CrossGap, getFootprint, isHeldUp, Lane, place, placeCar, Shown, Speed, StopGap, Vehicle} from "./traffic";
 
 /** What of mapmoor is used here */
@@ -496,7 +497,7 @@ export default class LaneTraffic {
 			const one = createVehicle(door.road.rank, door.isMountain, this.random, Math.floor(this.random() * 1000));
 			const s = (one.length + StopGap) / 2;
 
-			if (s * 2 <= door.length && door.vehicles.every(other => other.s - s >= (one.length + other.length) / 2 + StopGap)) {
+			if (s * 2 <= door.length && door.vehicles.every(other => other.isAway || other.s - s >= (one.length + other.length) / 2 + StopGap)) {
 				door.vehicles.push({...one, s});
 				missing--;
 			}
@@ -519,8 +520,8 @@ export default class LaneTraffic {
 		return time >= 0 && time < Green;
 	}
 
-	/** Drives everything around. `getLevel` of a track: what is in the way there besides the traffic itself */
-	public drive(seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level): void {
+	/** Drives everything around. `getLevel` of a track: what is in the way there besides the traffic itself; `plea`: somebody to be let through */
+	public drive(seconds: number, scale: number, isOnFoot: boolean, getLevel: (isBridge: boolean) => Level, plea: Plea | null = null): void {
 		const [ground, up] = [getLevel(false), getLevel(true)];
 		// what is not of this traffic: cars somebody has been in, and those on roads without lanes
 		const foreign = [ground, up].map(({others}) => others.filter(({vehicle}) => !vehicle?.route));
@@ -541,6 +542,10 @@ export default class LaneTraffic {
 
 		for (const track of this.active) {
 			for (const vehicle of track.vehicles) {
+				if (vehicle.isAway) {
+					continue;
+				}
+
 				// its model may have come since it was made, and says how long it is (#525)
 				if (vehicle.type === 'car') {
 					vehicle.length = CarKinds[vehicle.kind].length;
@@ -589,6 +594,13 @@ export default class LaneTraffic {
 			this.plan(track, vehicle, Foresight);
 
 			const others = foreign[track.road.isBridge ? 1 : 0];
+
+			if ((plea || vehicle.aside) && giveWay(
+				vehicle, getFootprint(vehicle, placeVehicle(track, vehicle, scale)), plea, others, () => getRoomBehind(track, vehicle), seconds, scale
+			)) {
+				state.speed = 0;
+				continue;
+			}
 
 			if (others.length > 0 || person && Math.hypot(person.x - track.x, person.z - track.z) < track.reach + PersonReach * scale) {
 				const own = getFootprint(vehicle, placeVehicle(track, vehicle, scale));
@@ -660,7 +672,7 @@ export default class LaneTraffic {
 			const isBend = piece.way && piece.way.turn !== 'ahead';
 
 			for (const other of piece.vehicles) {
-				if (other !== vehicle && start + other.s > 0) {
+				if (other !== vehicle && !other.isAway && start + other.s > 0) {
 					free = Math.min(free, start + other.s - half - other.length / 2 - StopGap);
 				}
 			}
@@ -670,7 +682,7 @@ export default class LaneTraffic {
 				for (const other of way === piece ? [] : way.vehicles) {
 					const room = start + other.s - half - other.length / 2 - StopGap;
 
-					if (start + other.s > 0 && room < free && room < Near && getGap(getTail(way, other), piece.road.points) < ConflictGap * scale) {
+					if (!other.isAway && start + other.s > 0 && room < free && room < Near && getGap(getTail(way, other), piece.road.points) < ConflictGap * scale) {
 						free = room;
 					}
 				}
@@ -754,7 +766,7 @@ export default class LaneTraffic {
 				return others.length === 0;
 			}
 
-			const first = Math.min(...piece.vehicles.map(({s, length}) => s - length / 2));
+			const first = Math.min(...piece.vehicles.filter(({isAway}) => !isAway).map(({s, length}) => s - length / 2));
 
 			if (first < piece.length) {
 				return room + first >= needed;
@@ -819,6 +831,11 @@ export default class LaneTraffic {
 /** Where a vehicle of this traffic is */
 const placeVehicle = (track: Track, vehicle: Vehicle, scale: number): ReturnType<typeof place> =>
 	(vehicle.type === 'car' ? placeCar : place)(track, vehicle, scale, false);
+
+/** Metres it can go back on the piece of lane it is on: to the one behind it, or to where that begins */
+const getRoomBehind = (track: Track, vehicle: Vehicle): number => Math.min(vehicle.s, ...track.vehicles
+	.filter(other => other !== vehicle && !other.isAway && other.s < vehicle.s)
+	.map(other => vehicle.s - other.s - (vehicle.length + other.length) / 2));
 
 const getKey = ({road: {points}}: Track): string => `${points[0].join()} ${points[points.length - 1].join()}`;
 

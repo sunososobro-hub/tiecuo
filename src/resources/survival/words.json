@@ -560,6 +560,21 @@
 			"dawn": ["撐到天亮", "不要走動、不要開燈。有東西撞門就去門邊"]
 		}
 	},
+	"guide": {
+		"kinds": {"convenience": "超商", "supermarket": "超市", "fuel": "加油站", "pharmacy": "藥局", "hospital": "醫院", "police": "警察局"},
+		"seen": {"empty": "沒貨", "shut": "關了", "dry": "油賣完"},
+		"home": "家",
+		"car": "車",
+		"me": "你",
+		"target": "現在要去",
+		"way": "沿著路走",
+		"lead": "帶我去這裡",
+		"stop": "不用帶了",
+		"to": "去{kind}",
+		"along": "沿路 {distance}",
+		"straight": "直線 {distance}",
+		"noSignal": "沒有訊號，店家的狀況不會再更新"
+	},
 	"talk": {
 		"unheard": [
 			"吃飽沒？", "今天天氣不錯，我等一下要洗車。", "垃圾車快來了，你家的不要忘記拿出來。", "你看起來沒睡飽喔。",

@@ -6,6 +6,8 @@ import {getBelievers, Story} from "./progress";
 import type {Goods} from "../foraging";
 import {Cause, Causes, InFate, InFates, OutFate, OutFates} from "./ending";
 import {Note, Sign, Signs} from "./knocks";
+import type {FacilityKind} from "../mapGuide";
+import type {Seen} from "./guide";
 import {Wakings, Woken} from "./sleep";
 import type {GoalState} from "./goals";
 import type {Scenario} from "./scenario";
@@ -178,6 +180,27 @@ export interface EndingWords {
 export type LineEvent = 'hoarding' | 'panicBuying' | 'rationing';
 export const LineEvents: LineEvent[] = ['hoarding', 'panicBuying', 'rationing'];
 
+/** What is on the maps, and being led somewhere (W9) */
+export interface GuideWords {
+	kinds: Record<FacilityKind, string>;
+	/** Why it is no use going there, after the name */
+	seen: Record<Seen, string>;
+	home: string;
+	car: string;
+	me: string;
+	target: string;
+	way: string;
+	/** To be led there, and not any more */
+	lead: string;
+	stop: string;
+	/** `{kind}` */
+	to: string;
+	/** There is a way, `{distance}`; there is none */
+	along: string;
+	straight: string;
+	noSignal: string;
+}
+
 export interface Words {
 	/** What each app is called; `social` has names of people, the others are one sender */
 	apps: Record<string, string>;
@@ -191,6 +214,7 @@ export interface Words {
 	night: NightWords;
 	town: TownWords;
 	goals: GoalWords;
+	guide: GuideWords;
 	trunk: TrunkWords;
 	sleep: SleepWords;
 	patrol: PatrolWords;

@@ -17,6 +17,7 @@ import {Bought, readBought} from "./story/shopping";
 import {readStreet, StreetKept} from "./story/streetDead";
 import {readRoadblock, Roadblock} from "./story/roadblock";
 import {KeptCar, readCars} from "./story/trunk";
+import {Known, readKnown} from "./story/guide";
 import {PatrolKept, readPatrol} from "./story/patrol";
 import {KeptRide, readRide} from "./ownRide";
 
@@ -70,6 +71,8 @@ export interface Game {
 		progress: Story; read: string[]; bought?: Bought; tank?: number; knocks?: Knocks; street?: StreetKept; water?: number; roadblock?: Roadblock; goals?: string[];
 		/** Every vehicle somebody has been in, where it was left, with what is in it; what the neighbourhood watch was told; and the day on which it was won */
 		cars?: KeptCar[]; patrol?: PatrolKept; won?: number;
+		/** What the player knows against the shops and filling stations on the map (W9) */
+		known?: Known;
 	};
 	/** Who went down in this game (#546); games saved before it start from nothing */
 	tally?: Tally;
@@ -185,6 +188,7 @@ export function readGame(text: string | null): Game | null {
 			...(Array.isArray(raw.survival.goals) ? {goals: raw.survival.goals.filter((id: unknown) => typeof id === 'string')} : {}),
 			...(Array.isArray(raw.survival.cars) ? {cars: readCars(raw.survival.cars)} : {}),
 			...(raw.survival.patrol ? {patrol: readPatrol(raw.survival.patrol)} : {}),
+			...(raw.survival.known ? {known: readKnown(raw.survival.known)} : {}),
 			...(isAmount(raw.survival.won) ? {won: raw.survival.won} : {}),
 			...(isAmount(raw.survival.tank) ? {tank: Math.min(1, raw.survival.tank)} : {}),
 			...(isAmount(raw.survival.water) ? {water: Math.min(1, raw.survival.water)} : {})

@@ -561,6 +561,12 @@ export default class PeopleSystem extends System {
 			bringBack: car => this.systemManager.getSystem(RideSystem).bringBack(car),
 			isOnDeck: owned => this.systemManager.getSystem(RideSystem).isOnDeck(owned),
 			getBeds: () => this.findBeds(),
+			getThrottle: () => this.systemManager.getSystem(RideSystem).throttle,
+			isSunk: (x, z, heading): boolean | null => {
+				const {collision} = controls;
+
+				return collision?.isLoaded(x, z) ? collision.isDeep(x, z) && collision.getRoadDeck(x, z, heading) === null : null;
+			},
 			restart: (): void => this.playAgain(),
 			save: (): void => this.save()
 		};

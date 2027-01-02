@@ -115,6 +115,9 @@ const BigMap: React.FC<{place: string; onClose: () => void}> = ({place, onClose}
 			const long = [5000, 2000, 1000, 500, 200, 100, 50, 20].find(one => one / pixel < width * 0.3) ?? 20;
 			const [left, bottom] = [20, height - 20];
 
+			// readable over the streets of a town
+			context.fillStyle = 'rgba(20, 20, 22, 0.8)';
+			context.fillRect(left - 8, bottom - 26, Math.max(long / pixel, 66) + 16, 34);
 			context.fillStyle = context.strokeStyle = '#f3ead8';
 			context.lineWidth = 3;
 			context.beginPath();

@@ -9,10 +9,13 @@ import Config from "~/app/Config";
 import addTownGround from "~/app/controls/townGround";
 import {buildModel, fetchReserved, joinPlain, lanternLight, mergePlaced} from "~/app/three/sceneryModels";
 import {placeIslandGround} from "~/app/three/islandGround";
+import createIslandPlants, {getReplaced, IslandPlants, isPlant} from "~/app/three/islandPlants";
+import shareNear from "~/app/three/nearProps";
 import buildTownWater from "~/app/three/townWater";
 import {buildClouds, townMist} from "~/app/three/townMist";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {IslandRise, IslandScale, isIslandShown, toIsland, toMap} from "~/lib/scenery/island";
+import config from "~/resources/config.json";
 import {Area, AreaNames, getDistance, getMistAt, isBuilt, readWood, setPaving} from "~/lib/scenery/town";
 
 // The town of the island (#1194): each area is loaded when somebody comes near, its small things only from close by, and let go
@@ -28,6 +31,8 @@ const TownTop = 60;
 /** Shown a little longer than that, so that it does not come and go */
 const ShowNearWithin = 90;
 const LetGo = 1.3;
+/** Of things seen from close by: a finer model stands for those nearest to the eye (`scenery.finer` of config.json) */
+const {within: FinerWithin, models: Finer} = config.scenery.finer as {within: number; models: Record<string, string>};
 /** Seconds before a file that did not come is asked for again */
 const RetryAfter = 30;
 
@@ -129,7 +134,7 @@ async function buildProps(slot: string, places: number[][], leftOut?: string): P
 /** The things of an area which are as big as a house, as one model */
 async function buildBig(area: Area): Promise<any> {
 	const things = await Promise.all((area.big ?? []).map(async slot => ({
-		glb: await loadThing(slot, area.leaveOut?.[slot]), places: area.props[slot]
+		glb: await loadThing(slot, getReplaced(slot) ?? area.leaveOut?.[slot]), places: area.props[slot]
 	})));
 
 	if (!things.length) {
@@ -149,7 +154,7 @@ async function buildWood(area: Area, low: boolean): Promise<any> {
 	const places = readWood(area, await fetchReserved('town', area.wood.file));
 	const group = new THREE.Group();
 
-	const groves = await Promise.all(Object.entries(places).filter(([slot]) => !!area.wood.low?.includes(slot) === low).flatMap(([slot, own]) => {
+	const groves = await Promise.all(Object.entries(places).filter(([slot]) => !!area.wood.low?.includes(slot) === low && !isPlant(slot)).flatMap(([slot, own]) => {
 		const number = Math.ceil(own.length / MostInGrove);
 		const size = Math.ceil(own.length / number);
 
@@ -181,7 +186,7 @@ function dispose(group: any): void {
 	group.clear();
 }
 
-function createArea(context: ThreeContext, name: string, area: Area): (x: number, z: number, height: number, deltaTime: number) => void {
+function createArea(context: ThreeContext, name: string, area: Area, plants: IslandPlants): (x: number, z: number, height: number, deltaTime: number) => void {
 	const origin = toMap(0, 0);
 	const far: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
@@ -192,6 +197,7 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 			...area.water ? [buildTownWater(context, area.water, IslandScale)] : []
 		])
 	};
+	let finer: ReturnType<typeof shareNear>[] = [];
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
@@ -200,12 +206,16 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 			}
 
 			const small = await buildModel(parseGLB(await fetchReserved('town', area.files.near)), true);
-			const props = await Promise.all(Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot))
-				.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
+			const own = Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot) && !isPlant(slot));
+			const props = await Promise.all(own.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
+			const close = own.map(([slot], i) => ({slot: Finer[slot], coarse: props[i], places: own[i][1]})).filter(({slot}) => slot);
+			const fine = await Promise.all(close.map(({slot, places}) => buildProps(slot, places)));
+
+			finer = close.map(({coarse, places}, i) => shareNear(fine[i], coarse, places, FinerWithin));
 
 			// their shadows are too small for what they cost
 			small.children.forEach((mesh: any) => mesh.castShadow = false);
-			return [small, ...props, ...area.wood?.low ? [await buildWood(area, true)] : []];
+			return [small, ...props, ...fine, ...area.wood?.low ? [await buildWood(area, true)] : []];
 		}
 	};
 	let hasGround = false;
@@ -266,8 +276,13 @@ function createArea(context: ThreeContext, name: string, area: Area): (x: number
 			standing.delete(name);
 		}
 
+		plants.keep(name, area, far.state === 'there');
 		far.group.visible = isShown;
 		near.group.visible = isShown && distance < ShowNearWithin;
+
+		if (near.group.visible && near.state === 'there') {
+			finer.forEach(share => share(x, height, z));
+		}
 
 		const collision = context.systemManager.getSystem(ControlsSystem).collision;
 
@@ -303,6 +318,7 @@ export default function createTown(context: ThreeContext): ThreePart {
 	}
 
 	const areas: ReturnType<typeof createArea>[] = [];
+	const plants = createIslandPlants(context);
 	const waiting = new Map(AreaNames.map(name => [name, 0]));
 
 	return {
@@ -323,7 +339,7 @@ export default function createTown(context: ThreeContext): ThreePart {
 
 					waiting.delete(name);
 					fetchReserved('town', `${name}.json`).then(file => {
-						areas.push(createArea(context, name, JSON.parse(new TextDecoder().decode(file))));
+						areas.push(createArea(context, name, JSON.parse(new TextDecoder().decode(file)), plants));
 					}).catch(e => {
 						console.error('Could not load what stands in the town', e);
 						waiting.set(name, RetryAfter);
@@ -333,6 +349,7 @@ export default function createTown(context: ThreeContext): ThreePart {
 
 			townMist.share = 0;
 			areas.forEach(update => update(x, z, camera.y / IslandRise, deltaTime));
+			plants.update(deltaTime);
 		}
 	};
 }

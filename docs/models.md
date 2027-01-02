@@ -53,10 +53,7 @@
 | `templeLantern` | 廟口石燈 | `styles/taiwan/realistic/temple/stone_lantern_mid.glb` |
 | `townColumn` | 廟前紅柱 | `styles/taiwan/lowpoly/temple/column_mid.glb` |
 | `townPot` | 廟埕花盆 | `styles/taiwan/lowpoly/nature/flower_pot_large_far.glb` |
-| `townCourtTree` | 廟埕大樹 | `styles/taiwan/lowpoly/nature/court_tree_mid.glb` |
-| `townPine` | 廟旁松樹 | `styles/taiwan/lowpoly/nature/pine_mid.glb` |
-| `townRoundTree` | 廟旁圓樹 | `styles/taiwan/lowpoly/nature/tree_round_mid.glb` |
-| `townCherry` | 廟埕櫻花 | `styles/taiwan/lowpoly/nature/cherry_tree_mid.glb` |
+| `townPotNear` | 廟埕花盆（12 公尺內） | `styles/taiwan/lowpoly/nature/flower_pot_large_mid.glb` |
 | `townRail` | 廟埕石欄 | `styles/taiwan/lowpoly/outdoor/railing_mid.glb` |
 | `townBench` | 石椅 | `styles/taiwan/lowpoly/outdoor/bench_stone_mid.glb` |
 | `townLantern` | 廟簷燈籠 | `styles/taiwan/lowpoly/lighting/lantern_temple_far.glb` |
@@ -65,7 +62,9 @@
 | `townStreetLantern` | 老街紅燈籠 | `styles/taiwan/lowpoly/lighting/lantern_street_far.glb` |
 | `townShopLantern` | 店簷燈籠 | `styles/taiwan/lowpoly/lighting/lantern_shop_far.glb` |
 | `townPotStreet` | 老街花盆 | `styles/taiwan/lowpoly/nature/flower_pot_street_far.glb` |
+| `townPotStreetNear` | 老街花盆（12 公尺內） | `styles/taiwan/lowpoly/nature/flower_pot_street_mid.glb` |
 | `townPotShop` | 店口花盆 | `styles/taiwan/lowpoly/nature/flower_pot_shop_far.glb` |
+| `townPotShopNear` | 店口花盆（12 公尺內） | `styles/taiwan/lowpoly/nature/flower_pot_shop_mid.glb` |
 | `townHouseBrick` | 老街磚厝 | `styles/taiwan/lowpoly/buildings/house_brick_old_mid.glb` |
 | `townStall` | 老街攤車 | `styles/taiwan/lowpoly/buildings/stall_old_mid.glb` |
 | `townStool` | 紅板凳 | `styles/taiwan/lowpoly/outdoor/stool_red_mid.glb` |
@@ -84,16 +83,10 @@
 | `townPavilion` | 溪邊茶亭 | `styles/taiwan/lowpoly/buildings/pavilion_mid.glb` |
 | `townRiverLantern` | 茶亭燈籠 | `styles/taiwan/lowpoly/lighting/lantern_riverside_far.glb` |
 | `townTelescope` | 投幣望遠鏡 | `styles/taiwan/lowpoly/outdoor/telescope_coin.glb` |
-| `townBamboo` | 竹林小道的竹子 | `styles/taiwan/lowpoly/nature/bamboo_far.glb` |
-| `townPineFar` | 山坡松樹 | `styles/taiwan/lowpoly/nature/pine_far.glb` |
-| `townRoundTreeFar` | 山坡圓樹 | `styles/taiwan/lowpoly/nature/tree_round_far.glb` |
 | `townLighthouse` | 港口燈塔 | `styles/taiwan/lowpoly/temple/lighthouse.glb` |
 | `townFerry` | 港口渡船 | `styles/taiwan/lowpoly/vehicles/ferry_small.glb` |
 | `townMaitreya` | 港邊彌勒佛 | `styles/taiwan/lowpoly/figures/maitreya.glb` |
 | `townLionSmall` | 媽祖小廟石獅 | `styles/taiwan/lowpoly/temple/stone_lion_small_mid.glb` |
-| `townCedar` | 登山步道的柳杉 | `styles/taiwan/lowpoly/nature/cedar.glb` |
-| `townBroadleaf` | 登山步道的闊葉樹 | `styles/taiwan/lowpoly/nature/broadleaf.glb` |
-| `townFern` | 登山步道的蕨 | `styles/taiwan/lowpoly/nature/fern.glb` |
 | `broom` | 竹掃把 | `styles/taiwan/lowpoly/handheld/broom.glb` |
 | `umbrella` | 紅花傘 | `styles/taiwan/lowpoly/handheld/umbrella.glb` |
 | `hawk` | 老鷹 | `styles/taiwan/lowpoly/animals/hawk.glb` |

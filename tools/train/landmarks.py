@@ -12,7 +12,8 @@ game or a plain color, a palette is colors of ours by the place in it, and a car
 holes) is cut out as `card` says. What landmarks.json does not know is drawn plain and said at the end.
 
 index.json, which the game always has: where each is, how far off it is seen, which ways of the map give way, and its decks.
-  decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people
+  decks: [half a width, lanes one way, the other way, meters of sidewalk on each side, then x, z, y of each bend]. No lanes: for people.
+    The game carries this file in its code, so it is small: x and z in 1/20 m, y in 1/50 m, each less the one of the bend before
   widths: only where a deck changes its width, by the number of the deck: half a width at each bend
   apart: paths of the map that come down from it by themselves, not as high as the ramp beside them
   stands: [x, z, meters around] where a tower of it stands that the map has as a building
@@ -149,6 +150,12 @@ def simpler(points, across, up):
     if off[worst] <= 1:
         return [a, b]
     return simpler(points[:worst + 2], across, up)[:-1] + simpler(points[worst + 1:], across, up)
+
+
+def pack(deck, head=4, units=(20, 20, 50)):
+    """The bends of a deck as `unpackDeck` of the game reads them"""
+    bends = [round(v * units[i % 3]) for i, v in enumerate(deck[head:])]
+    return [*deck[:head], *(v - (bends[i - 3] if i >= 3 else 0) for i, v in enumerate(bends))]
 
 
 def main(ref, out, any_commit):
@@ -413,7 +420,7 @@ def main(ref, out, any_commit):
         if landmark.get('solid'):
             entry['solid'] = True
         if decks:
-            entry.update(ways=landmark['ways'], anchors=anchors, decks=decks)
+            entry.update(ways=landmark['ways'], anchors=anchors, decks=[pack(deck) for deck in decks])
         if widths:
             entry['widths'] = widths
         entry.update({k: landmark[k] for k in ('trim', 'apart') if k in landmark})

@@ -221,19 +221,19 @@ describe('the bridge over the mouth of the river', () => {
 
 		for (const deck of harbour.decks) {
 			const bends = getBends(deck);
-			let feet: number = null;
 
 			for (let i = 1; i < bends.length; i++) {
-				const [[ax, az], [bx, bz]] = [bends[i - 1], bends[i]];
-				const count = Math.ceil(Math.hypot(bx - ax, bz - az) * 2);
+				const [[ax, az, ay], [bx, bz, by]] = [bends[i - 1], bends[i]];
+				const length = Math.hypot(bx - ax, bz - az);
+				const count = Math.ceil(length * 2);
+
+				expect(Math.abs(by - ay) / length).toBeLessThan(0.12);
 
 				for (let k = 0; k <= count; k++) {
-					const heights = decks.getHeights(originX + (ax + (bx - ax) * k / count) * size, originZ + (az + (bz - az) * k / count) * size);
-					const near = heights.filter(top => feet === null || Math.abs(top - feet) < 0.35 * size);
+					const [x, z, y] = [ax + (bx - ax) * k / count, az + (bz - az) * k / count, ay + (by - ay) * k / count];
+					const heights = decks.getHeights(originX + x * size, originZ + z * size);
 
-					expect(near.length).toBeGreaterThan(0);
-					// where a ramp lies close over another deck one stays on the floor one is on
-					feet = feet === null ? (bends[0][2] + Flat) * size : near.reduce((best, top) => Math.abs(top - feet) < Math.abs(best - feet) ? top : best);
+					expect(heights.some(top => Math.abs(top / size - Flat - y) < 0.1)).toBe(true);
 				}
 			}
 		}
@@ -265,9 +265,9 @@ describe('the bridge over the mouth of the river', () => {
 		expect(isPastDecks(bridge.ways[0], originX + past(5)[0] * size, originZ + past(5)[1] * size)).toBe(false);
 
 		// where the ring ends on the ground, below the ramps, the road goes on
-		const ring = getBends(harbour.decks[16]);
+		const ring = harbour.decks.map(deck => getBends(deck)).map(bends => bends[0][2] < 1 ? bends : [...bends].reverse())
+			.find(([[x, , y]]) => x < 850 && y < 0.1);
 
-		expect(ring[0][2]).toBeLessThan(0.1);
 		expect(isPastDecks(id, originX + 821.5 * size, originZ + 588.7 * size)).toBe(true);
 		expect(isPastDecks(id, originX + ring[3][0] * size, originZ + ring[3][1] * size)).toBe(false);
 

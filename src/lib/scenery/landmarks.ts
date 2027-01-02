@@ -41,7 +41,22 @@ const index: {
 	landmarks: LineLandmark[]; materials: Record<string, Omit<LineData['materials'][number], 'key'>>;
 } = require('../../resources/landmarks/index.json');
 
-export const LineLandmarks = index.landmarks;
+/** Numbers of a deck before its bends */
+const Head = 4;
+/** x, z and height of a bend are kept in so many parts of a meter, each less the one of the bend before */
+const Units = [20, 20, 50];
+
+function unpackDeck(packed: number[]): number[] {
+	const deck = [...packed];
+
+	for (let i = Head; i < deck.length; i++) {
+		deck[i] += i < Head + 3 ? 0 : deck[i - 3];
+	}
+
+	return deck.map((v, i) => i < Head ? v : v / Units[(i - Head) % 3]);
+}
+
+export const LineLandmarks = index.landmarks.map(landmark => landmark.decks ? {...landmark, decks: landmark.decks.map(unpackDeck)} : landmark);
 export const LandmarkMaterials = index.materials;
 
 /** Names of those whose shapes are there. The decks of the others are drawn as any bridge */
@@ -81,9 +96,6 @@ export function getPlace(landmark: LineLandmark): Place {
 
 /** Height of the land there, in map units; null where it is not known yet */
 export type GetGround = (x: number, z: number) => number | null;
-
-/** Numbers of a deck before its bends */
-const Head = 4;
 
 /** The bends of a deck: x, z and height over the land */
 export const getBends = (deck: number[]): number[][] =>

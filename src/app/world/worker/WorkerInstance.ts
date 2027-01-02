@@ -14,6 +14,7 @@ import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
+import {getMapTagLayers, MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
 import {setExtraLayers, setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
@@ -75,7 +76,7 @@ class WorkerInstance {
 				setFilledWoods(data.filledWoods === true);
 				setForestTypes(data.forestTypes === true);
 				setKerbPaint(data.kerbPaint === true);
-				setExtraLayers(getExtraLayers(data.mappedPlaces));
+				setExtraLayers([...getExtraLayers(data.mappedPlaces), ...getMapTagLayers(data.mapTags)]);
 
 				this.fetchTile(
 					x,
@@ -96,6 +97,7 @@ class WorkerInstance {
 					data.drainCovers,
 					data.canals,
 					data.barrierRoom,
+					data.mapTags,
 					data.mappedPlaces
 				);
 			}
@@ -121,6 +123,7 @@ class WorkerInstance {
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
 		barrierRoom?: Partial<BarrierRoomRules> | null,
+		mapTags?: MapTagRules | null,
 		mappedPlaces?: MappedPlaces
 	): void {
 		const provider = new Tile3DFromVectorProvider({
@@ -138,6 +141,7 @@ class WorkerInstance {
 			streamBeds,
 			canals,
 			barrierRoom,
+			mapTags,
 			mappedPlaces,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?

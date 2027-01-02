@@ -853,7 +853,7 @@ export default class PeopleSystem extends System {
 					}
 				}
 			};
-			this.story = this.createStory(this.saved?.story);
+			this.story = this.createStory(this.saved && this.survival ? this.survival.resume(this.saved.story) : this.saved?.story);
 
 			if (!this.saved && !this.survival && hasDead(Menu.mode) && !session.round && getGameStorage().getItem(LessonKey) === null) {
 				this.lesson = {state: createTutorial(), hud: new TutorialHud(() => this.endLesson()), at: null, swings: 0, felled: 0};

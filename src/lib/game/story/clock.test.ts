@@ -4,7 +4,7 @@ import {readGame, SaveKey, writeGame} from "../save";
 import {applyTuning, nobodyAlive, setOwnTuning, Tuning} from "../tuning";
 import {createSurvivor} from "../hunger";
 import type {Storage} from "../slots";
-import {dayToTime, getStoryTuning, storyClock, timeToDay} from "./clock";
+import {dayToTime, getStoryTuning, resumeTime, storyClock, timeToDay} from "./clock";
 import {createStoryStorage, offStorySearch, readStoryDay, wantsStory} from "./entry";
 import {advanceStory, createStory, getDaySeconds, getLightShare, isDark} from "./progress";
 import {getSurvival} from "./survival";
@@ -119,4 +119,17 @@ test('a story goes on from the save as if nothing had been', () => {
 	delete broken.areas.city.begun;
 	expect(readGame(writeGame({...game(900), survival: {progress: broken, read: []}})).survival).toBeUndefined();
 	expect('survival' in readGame(writeGame(game(900)))).toBe(false);
+});
+
+test('a game kept while the days had another length goes on at the hour its story is at, and any other exactly where it was', () => {
+	const older = {...scenario, outbreak: {...scenario.outbreak, time: {...scenario.outbreak.time, lightSeconds: 480, darkSeconds: 240}}};
+
+	for (const day of [0, 0.3, 1.9, 3.42, 5.8]) {
+		const progress = createStory(older, 4);
+		const time = dayToTime(older, day) + 1;
+		advanceStory(older, progress, timeToDay(older, time));
+
+		expect(timeToDay(scenario, resumeTime(scenario, time, progress))).toBeCloseTo(progress.step / 96, 6);
+		expect(resumeTime(older, time, progress)).toBe(time);
+	}
 });

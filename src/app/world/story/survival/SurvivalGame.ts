@@ -15,7 +15,7 @@ import {
 } from "../../../../lib/game/story/town";
 import type {Health} from "../../../../lib/game/health";
 import {isDead, Survivor} from "../../../../lib/game/hunger";
-import {dayToTime, getStoryTuning, storyClock, timeToDay} from "../../../../lib/game/story/clock";
+import {dayToTime, getStoryTuning, resumeTime, storyClock, timeToDay} from "../../../../lib/game/story/clock";
 import {advanceStory, createStory, getDay, getDaySeconds, getEvents, getLightShare, getStage, isDark, Story} from "../../../../lib/game/story/progress";
 import type {LinePerson, LineWish} from "../../../../lib/game/story/shopLine";
 import {Bought, buyGoods, createBought, createSold, describeCounter, lookAtShops} from "../../../../lib/game/story/shopping";
@@ -912,6 +912,11 @@ export default class SurvivalGame {
 		this.ending.hide();
 		this.phone.restart();
 		this.leaveShops();
+	}
+
+	/** Seconds of the game's clock a kept game goes on at */
+	public resume(time: number): number {
+		return resumeTime(this.scenario, time, this.progress);
 	}
 
 	/** To the day asked for, 0 at the first sunrise */

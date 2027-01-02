@@ -1,7 +1,8 @@
 // The story counts its days from sunrise, the clock of the game from 17:00 (street/story.js). Here one becomes the other,
 // so that the hour on the screen, the sky and the day of the story are always the same moment.
 import {DAWN, DUSK, minutes, START} from "../../../street/story";
-import {getDaySeconds, getLightShare} from "./progress";
+import {StepsPerDay} from "./outbreak";
+import {getDay, getDaySeconds, getLightShare, Story} from "./progress";
 import type {Scenario} from "./scenario";
 
 /** Shares of a day of the game's clock: 17:00 to dark, and the dark itself */
@@ -29,6 +30,16 @@ export function timeToDay(scenario: Scenario, time: number): number {
 
 	// a hair more: the seconds of a sunrise are not one step short of it
 	return Math.max(0, time / getDaySeconds(scenario) - dusk - dark + 1e-9);
+}
+
+/**
+ * The seconds to go on with after a game was kept. They were counted in days of the length the file had then: with another one they
+ * would be another hour than the story is at, so the story has the word
+ */
+export function resumeTime(scenario: Scenario, time: number, progress: Story): number {
+	const day = getDay(progress);
+
+	return Math.abs(timeToDay(scenario, time) - day) > 2 / StepsPerDay ? dayToTime(scenario, day) : time;
 }
 
 /** 估：the lamps of the street are still on, so what one carries is only a small light of one's own (25 in a dead town) */

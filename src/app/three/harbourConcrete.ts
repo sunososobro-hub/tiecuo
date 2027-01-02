@@ -9,6 +9,8 @@ import {GroundPlace, groundNoise, groundTexture} from "~/app/three/groundNodes";
 import {isPhone} from "~/app/three/engineChoice";
 import {MaterialScale} from "~/app/three/materialScale";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
+import type GroundTones from "~/app/three/GroundTones";
+import type {ToneNodes} from "~/app/three/GroundTones";
 
 /** One repeat of the picture. Meters */
 const PictureSize = 3;
@@ -72,11 +74,12 @@ function readPictures(
 /**
  * Lying concrete. May stand inside an If(), as long as the derivatives of `place` are made outside. wetness: `view.wetness`, as on the roads
  * @param isSea on top of a sea wall
+ * @param tone what the place makes of its color (#1395)
  * @param near the sun, where it is also to be drawn close by. Not on phones: a pixel there would read the pictures up to five times more
  */
 export function getHarbourFloor(
 	pictures: Pictures, ground: GroundPlace, isBreakwater: any, wetness: any, plain: PlainPicture,
-	{isSea = false, near = null}: {isSea?: any; near?: {sun: any; sunlit: any}} = {}
+	{isSea = false, near = null, tone = null}: {isSea?: any; near?: {sun: any; sunlit: any}; tone?: ToneNodes} = {}
 ): Concrete {
 	const {quay, breakwater, seaWall} = MaterialScale;
 	const phone = isPhone();
@@ -104,10 +107,12 @@ export function getHarbourFloor(
 		ring: phone ? 0 : quay.ring, salt: phone ? 0 : quay.salt, patch: phone ? 0 : quay.patch,
 		seam: phone ? 0 : quay.seam, open: phone ? 0 : quay.seam
 	});
+	// not a word more in the shader without it
+	const toned = (light: any): any => tone ? light.mul(tone.color).mul(tone.seen) : light;
 	const sunny = close ? mix(1, close.lit, near.sunlit.mul(SunShare)) : 1;
 
 	return {
-		color: picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color).mul(sunny),
+		color: toned(picture.color.mul(isSea === false ? colour(quay) : select(isSea, colour(seaWall), colour(quay))).mul(only(breakwater.shade)).mul(color).mul(sunny)),
 		roughness,
 		bump: picture.bump.mul(quay.normal).mul(water.oneMinus()).sub(slope)
 	};
@@ -115,26 +120,33 @@ export function getHarbourFloor(
 
 /**
  * Standing concrete. place: meters along the wall and up, 0 at its upper edge. above: meters above the water, or above the foot of a wall on land;
- * isSea: the wall against the sea, or else the one of a quay
+ * isSea: the wall against the sea, or else the one of a quay; facing: out of the wall, in the world
  */
-export function getHarbourWall(pictures: Pictures, place: GroundPlace, above: any, isSea: any, wetness: any): Concrete {
+export function getHarbourWall(
+	pictures: Pictures, place: GroundPlace, above: any, isSea: any, wetness: any, {tones, tone, facing}: {tones: GroundTones; tone: ToneNodes; facing: any}
+): Concrete {
 	const {quayWall, seaWall} = MaterialScale;
 	const picture = readPictures(pictures, place);
 	const pick = (name: keyof typeof quayWall): any => select(isSea, seaWall[name], quayWall[name]);
 	// moss only where it stays damp: along the foot of a wall on land some stretches have none
 	const damp = smoothstep(0.42, 0.62, groundNoise(vec2(place.at.x.div(5.3).add(31), 4.5)));
 	const moss = vec3(pick('mossRed'), pick('mossGreen'), pick('mossBlue')).toVar();
-	const {color, roughness, slope} = kit().concreteWall({at: place.at, pixel: place.pixel, wetness, above, below: place.at.y.negate()}, {
+	const {walls} = tones.settings;
+	const aged = tones.getDamp(tone, name => select(isSea, walls.sea[name], walls.quay[name]), facing);
+	const {color, roughness, slope} = kit().concreteWall({at: place.at, pixel: place.pixel, wetness, above, below: place.at.y.negate(), ...aged.place}, {
 		quality: getQuality(), roughness: picture.roughness, tone: pick('tone'),
 		// on a low wall they end before its foot too
 		streak: pick('streak'), streakShare: pick('streakShare'), streakLength: pick('streakLength').min(above.sub(place.at.y).mul(0.8)),
 		moss: pick('moss').mul(select(isSea, damp, 1)), mossHeight: pick('mossHeight'),
 		mossColor: moss, mossDeep: moss.mul(0.5),
-		form: isPhone() ? 0 : pick('form'), formHeight: pick('formHeight')
+		form: isPhone() ? 0 : pick('form'), formHeight: pick('formHeight'),
+		...aged.look
 	});
 
+	const clean = picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color);
+
 	return {
-		color: picture.color.mul(select(isSea, colour(seaWall), colour(quayWall))).mul(color),
+		color: tone ? clean.mul(tone.color).mul(aged.light) : clean,
 		roughness,
 		bump: picture.bump.mul(MaterialScale.quay.normal).sub(slope)
 	};

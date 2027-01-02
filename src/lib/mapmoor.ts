@@ -16,11 +16,13 @@ export const MapmoorNeeds = [
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// where snow lies (app/three/SnowCover.ts)
 	'createSnowMap',
+	// how old ground looks from place to place (app/three/GroundTones.ts)
+	'getYearlyRain', 'getHarbourLight',
 	// what lies along the water (lib/tile-processing/tile3d)
 	'getShoreOnTile', 'moveShore', 'createTileCoast', 'layQuays', 'createWaterFlow', 'createShoreGround', 'getQuayWalls', 'getQuayFittings',
 	'levelSea', 'extendSeaToWalls', 'getWaterMap', 'readWaterMap', 'readWallWater',
 	'createSeaWalls', 'getSeaWallTypes',
-	'createDitches', 'digDitches', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
+	'createDitches', 'digDitches', 'createRoadBarriers', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
 	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',

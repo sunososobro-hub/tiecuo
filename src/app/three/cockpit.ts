@@ -7,6 +7,7 @@ import ModelLibrary from "~/app/world/ModelLibrary";
 import parseGLB, {GLBImage, GLBPart, GLBGeometry} from "~/app/objects/models/parseGLB";
 import weather from "~/app/world/weather/Weather";
 import {getWiperReach, turnWipers} from "~/lib/game/wipers";
+import {poseWheel, WheelMiddle} from "~/app/three/steeringWheel";
 
 // The inside of the car one drives, seen through one's own eyes (#569): the library's cockpit, hung around the eyes,
 // and the car's own body around it
@@ -15,9 +16,6 @@ const File = 'styles/modern/realistic/vehicles/offroad_cockpit.glb';
 /** Where the driver's eyes are in the model, metres: left, up, forward. Far enough back and low enough that the dials and the wheel
  * are in view at the usual 40° (#569) */
 const Eye = new THREE.Vector3(0.36, 1.43, -0.65);
-/** The middle of the steering wheel in the model, and how far it turns at full lock, radians */
-const Wheel = new THREE.Vector3(0.36, 1.115, 0.075);
-const WheelTurn = 2.2;
 /** Where the two wipers are hung in the model, how far they sweep up from rest, radians, and about what: out of the windshield */
 const Wipers: Record<string, InstanceType<typeof THREE.Vector3>> = {
 	wiper_l: new THREE.Vector3(0.431, 1.189, 0.624),
@@ -116,10 +114,7 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 	const sun = new THREE.DirectionalLight();
 	const skyLight = new THREE.HemisphereLight();
 
-	// the wheel turns about its own middle
-	wheel.position.copy(Wheel);
-	inside.add(wheel);
-	holder.add(inside, shell.group);
+	holder.add(inside, wheel, shell.group);
 	holder.visible = false;
 	scene.add(sun, sun.target, skyLight, holder);
 
@@ -131,7 +126,7 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 			const isWheel = part.node === 'steering_wheel';
 
 			if (isWheel) {
-				mesh.position.copy(Wheel).negate();
+				mesh.position.copy(WheelMiddle).negate();
 				wheel.add(mesh);
 			} else if (Wipers[part.node]) {
 				const arm = new THREE.Group();
@@ -177,7 +172,7 @@ export default function createCockpit(context: ThreeContext): ThreePart {
 			holder.rotation.y = state.heading;
 			inside.scale.x = across;
 			inside.position.set(-Eye.x * across, -Eye.y, -Eye.z);
-			wheel.rotation.z = state.steer * WheelTurn;
+			poseWheel(wheel, state.steer, across, Eye);
 			wiping = turnWipers(wiping, weather.state.rain, deltaTime);
 
 			for (const arm of wipers) {

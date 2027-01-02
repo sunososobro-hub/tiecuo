@@ -341,6 +341,7 @@
 	"landmarks": {"on": true},
 	"stairs": {"on": true, "rise": 0.16, "width": 1.8},
 	"canals": {"on": true, "most": 3},
+	"rivers": {"on": true},
 	"highways": {"on": true, "lampEvery": 32, "lampReach": 600, "lampsBurn": false, "edges": {"fillNarrowing": true}},
 	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30, "motorways": {"follow": 150},
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,

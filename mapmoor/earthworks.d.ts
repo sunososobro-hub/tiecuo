@@ -96,8 +96,16 @@ export interface CoastSource {
 	getNatural: GetHeight;
 	/** Mercator meters in a meter */
 	scale: number;
+	/** Rivers that stand lower than their banks (#214): `createTileCoast` fills it in from `createRivers`. Left out: only the sea has a height of its own */
+	rivers?: RiverLand | null;
 }
-export interface CoastEdge {a: GroundPoint; b: GroundPoint; isQuay: boolean}
+export interface RiverLand {
+	getAt(x: number, z: number): {height: number; share: number; isNarrow: boolean; isIn: boolean} | null;
+	isWall(x: number, z: number): boolean;
+	still: Set<GroundPoint[]>;
+	bank: [from: number, to: number];
+}
+export interface CoastEdge {a: GroundPoint; b: GroundPoint; isQuay: boolean; isStill?: boolean}
 export interface CoastCorner {
 	/** What to add to the height of the untouched land */
 	change: number;
@@ -106,6 +114,8 @@ export interface CoastCorner {
 	toWall: GroundPoint;
 	/** Out on the water beside a wall the ground is so much lower than `change` says */
 	drop: number;
+	/** Made by a river and not by the sea */
+	isRiver?: boolean;
 }
 
 /** How the land of a tile meets the sea */
@@ -128,6 +138,19 @@ export interface Coast {
 	getHeight(x: number, z: number): number;
 	/** 0 to 1: how much of a quay, or of the slope behind it, there is */
 	getQuay(x: number, z: number): number;
+	/** Whether there is any sea on the tile, and any river with a height of its own (#214): a coast is there for either */
+	readonly hasSea: boolean;
+	readonly hasRivers: boolean;
+	/** 0 to 1, as `getSea`: how much the water there, or beside it, is that of such a river */
+	getRiver(x: number, z: number): number;
+	/** Is that river drawn on the land from afar */
+	isNarrowRiver(x: number, z: number): boolean;
+	/** In the water of such a river or right at its edge, also below a road that goes over it */
+	isInRiver(x: number, z: number): boolean;
+	/** As `getQuayEdges`: where a river runs beside a way or a house */
+	getRiverWalls(): CoastEdge[];
+	/** From the land beside a river down to its bed */
+	getBankHeight(x: number, z: number): number;
 }
 
 /** How the land of a tile is changed by what is built into it */

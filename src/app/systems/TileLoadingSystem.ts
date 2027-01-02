@@ -11,6 +11,7 @@ import Vec2 from "~/lib/math/Vec2";
 import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import getStairRules from "~/app/world/stairRules";
 import getCanalRules from "~/app/world/canalRules";
+import getRiverRules from "~/app/world/riverRules";
 import hasKerbPaint from "~/app/world/kerbPaint";
 import getMappedPlaces from "~/app/world/mappedPlaces";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
@@ -179,6 +180,7 @@ export default class TileLoadingSystem extends System {
 			mapTags: getMapTagRules(location.search),
 			stairs: getStairRules(location.search),
 			canals: getCanalRules(location.search),
+			rivers: getRiverRules(location.search),
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			kerbPaint: hasKerbPaint(location.search),

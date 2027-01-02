@@ -12,6 +12,7 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
+import type {RiverRules} from "~/lib/tile-processing/tile3d/rivers";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import {getMapTagLayers, MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
@@ -96,6 +97,7 @@ class WorkerInstance {
 					data.streamBeds,
 					data.drainCovers,
 					data.canals,
+					data.rivers,
 					data.barrierRoom,
 					data.mapTags,
 					data.mappedPlaces
@@ -122,6 +124,7 @@ class WorkerInstance {
 		streamBeds?: Partial<StreamBedRules> | null,
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
+		rivers?: RiverRules | null,
 		barrierRoom?: Partial<BarrierRoomRules> | null,
 		mapTags?: MapTagRules | null,
 		mappedPlaces?: MappedPlaces
@@ -140,6 +143,7 @@ class WorkerInstance {
 			villageRoads,
 			streamBeds,
 			canals,
+			rivers,
 			barrierRoom,
 			mapTags,
 			mappedPlaces,

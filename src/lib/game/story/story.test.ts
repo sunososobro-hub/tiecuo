@@ -291,7 +291,7 @@ test('the table of the days', () => {
 	const {homeArea, leadArea, areas} = outbreak;
 	const story = createStory(scenario);
 	const lines = [
-		`| 時間 | 階段 | ${areas[leadArea].name}：相信／秩序／貨架 | ${areas[homeArea].name}（竹南）：相信／秩序／貨架 | 出勤警力 | 全台被咬 | 竹南新發生的事 |`,
+		`| 時間 | 階段 | ${areas[leadArea].name}：相信／秩序／貨架 | ${areas[homeArea].name}（關渡）：相信／秩序／貨架 | 出勤警力 | 全台被咬 | 關渡新發生的事 |`,
 		'|---|---|---|---|---|---|---|'
 	];
 	const light = getLightShare(scenario);

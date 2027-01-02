@@ -166,7 +166,8 @@ export default function createYardLayers({land, growth, faces, height, isWood, i
 		return random(9) < cover * clump * (1 - faces.getRock(x, z)) ? plant(slopes.kinds, x, z, random, land.getBuiltDistance(x, z), 1) : null;
 	});
 
-	return {big: growTrees, young: (...square) => [...growBushes(...square), ...growSlopes(...square)], under: () => []};
+	// what is no higher than a person ends sooner than the trees, and of it only the nearest throws a shadow
+	return {big: growTrees, under: (...square) => [...growBushes(...square), ...growSlopes(...square)]};
 }
 
 /** Meters high at scale 1, by the nearest model of each */

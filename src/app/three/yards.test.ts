@@ -20,7 +20,7 @@ const shapes = Object.fromEntries(plants.yards.map(name => {
 const sizes = Object.fromEntries(Object.entries(shapes).map(([name, {height}]) => [name, height]));
 
 /** A road along z = 0, 3 m to each side, and a house 12 m deep that stands 20 m beside it; `rise` to the north */
-function grow({rise = 0, base = 0, isWood = false, isBare = false, cover = 0, known = sizes} = {}): {big: YardPlant[]; young: YardPlant[]} {
+function grow({rise = 0, base = 0, isWood = false, isBare = false, cover = 0, known = sizes} = {}): {big: YardPlant[]; low: YardPlant[]} {
 	const road = (_x: number, z: number): number => Math.abs(z) - 3;
 	const house = (x: number, z: number): number => Math.hypot(Math.max(0, Math.abs(x % 40 - 20) - 6), Math.max(0, Math.abs(z - 29) - 6));
 	const layers = createYardLayers({
@@ -32,7 +32,7 @@ function grow({rise = 0, base = 0, isWood = false, isBare = false, cover = 0, kn
 		height: x => base + x * rise, isWood: () => isWood, isBare: () => isBare, sizes: known, rules
 	});
 
-	return {big: <YardPlant[]>layers.big(0, -60, 800, 60), young: <YardPlant[]>layers.young(0, -60, 800, 60)};
+	return {big: <YardPlant[]>layers.big(0, -60, 800, 60), low: <YardPlant[]>layers.under(0, -60, 800, 60)};
 }
 
 describe('plants of yards', () => {
@@ -51,11 +51,11 @@ describe('plants of yards', () => {
 	});
 
 	test('the same every time, and in whatever pieces it is asked for', () => {
-		const {big, young} = grow();
+		const {big, low} = grow();
 
-		expect(grow()).toEqual({big, young});
+		expect(grow()).toEqual({big, low});
 		expect(big.length).toBeGreaterThan(20);
-		expect(young.length).toBeGreaterThan(20);
+		expect(low.length).toBeGreaterThan(20);
 		expect(new Set(big.map(({kind}) => kind)).size).toBe(Object.keys(rules.trees.kinds).length);
 	});
 
@@ -70,14 +70,14 @@ describe('plants of yards', () => {
 	});
 
 	test('no bush reaches onto the road', () => {
-		for (const {z, scale, kind} of grow().young) {
+		for (const {z, scale, kind} of grow().low) {
 			expect(scale * sizes[kind] * rules.bushes.kinds[kind].crown).toBeLessThanOrEqual(Math.abs(z) - 3 + 1e-9);
 		}
 	});
 
 	test('nothing in woods, on rails and in snow, and none of a kind that did not come', () => {
-		expect(grow({isWood: true})).toEqual({big: [], young: []});
-		expect(grow({isBare: true, cover: 1})).toEqual({big: [], young: []});
+		expect(grow({isWood: true})).toEqual({big: [], low: []});
+		expect(grow({isBare: true, cover: 1})).toEqual({big: [], low: []});
 
 		const {'garden/pine': _, ...rest} = sizes;
 
@@ -85,12 +85,12 @@ describe('plants of yards', () => {
 	});
 
 	test('on a slope beside a road shell ginger and hibiscus, leaning with it, and not high up', () => {
-		const {big, young} = grow({rise: 0.6, cover: 1, isWood: true});
+		const {big, low} = grow({rise: 0.6, cover: 1, isWood: true});
 
 		expect(big).toEqual([]);
-		expect(new Set(young.map(({kind}) => kind))).toEqual(new Set(Object.keys(rules.slopes.kinds)));
-		expect(young.every(({sx}) => Math.abs(sx - 0.6) < 1e-6)).toBe(true);
-		expect(grow({rise: 0.6, cover: 1, isWood: true, base: rules.slopes.highest + 10}).young).toEqual([]);
+		expect(new Set(low.map(({kind}) => kind))).toEqual(new Set(Object.keys(rules.slopes.kinds)));
+		expect(low.every(({sx}) => Math.abs(sx - 0.6) < 1e-6)).toBe(true);
+		expect(grow({rise: 0.6, cover: 1, isWood: true, base: rules.slopes.highest + 10}).low).toEqual([]);
 	});
 
 	test('more cherries in the mountains', () => {

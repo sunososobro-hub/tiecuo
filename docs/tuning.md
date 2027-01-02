@@ -200,6 +200,7 @@
 | `motoShare` | 機車裡大型重機佔幾成，市區（#1335） | 0.05 | 0～1 |
 | `motoMountainShare` | 同上，山路 | 0.3 | 0～1 |
 | `parkedShare` | 停車場的格子幾成有車（#1324） | 0.45 | 0～1 |
+| `relaxDriven` | 放鬆模式路上的車有沒有人開（0 或 1）；0 是棄置車，跟別的模式一樣（#1460，`docs/traffic.md`） | 1 | 0～1 |
 
 ## 光影 `tuning.light`
 

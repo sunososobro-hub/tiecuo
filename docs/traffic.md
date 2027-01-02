@@ -1,4 +1,4 @@
-# 車流（#24、#1324）
+# 車流（#24、#1324、#1460）
 
 車走 mapmoor 的車道圖（[`docs/geometry.md`「車道圖」](https://github.com/sunososobro-hub/mapmoor/blob/main/docs/geometry.md)）：在路口照箭頭左轉、直走、右轉，走完一條接下一條，跨圖磚也接得上。哪裡有車道、哪條接哪條只由車道圖決定，這裡不寫特例。
 
@@ -11,6 +11,18 @@
 | `src/lib/tile-processing/tile3d/parkingLots.ts` | 背景執行緒：這塊圖磚的停車場外框、上面的房子、樹和桿子 |
 | `src/lib/game/parking.ts` | 停車場：`packBays` 在背景執行緒排格（叫 mapmoor 的 `layoutParkingLot`），`createParked` 在頁面決定哪一格停什麼車 |
 | `src/app/systems/StreetSystem.ts` | 接起來、畫出來 |
+
+## 車有沒有人開（#1460）
+只問一個地方：`src/lib/game/driven.ts` 的 `isDriven(模式, 劇情秒數)`。`StreetSystem` 每格問一次，結果放在 `StreetSystem.isTraffic`；上車（`RideSystem`）、車燈（`three/cars.ts`）、燒車（`three/carFires.ts`）都讀它，不要自己再判斷。
+
+| 模式 | 車 |
+|---|---|
+| 放鬆 | 有人開，有騎士、晚上亮燈。`tuning.traffic.relaxDriven` 設 0 就跟別的模式一樣；存檔裡生存模式過了幾天不影響 |
+| 生存、當殭屍、飆車、猜地點 | 照舊：爆發滿一天，或設定裡沒有活人（`nobodyAlive()`，現在就是），都是棄置車 |
+
+- `nobodyAlive()`、`tuning.start` 沒動：路人、劇情、存檔不跟著車流變。放鬆模式的路上還是沒有路人。
+- **紅綠燈**：停電，燈不亮（#584）。車照樣照下面的時間輪流走，路口裡有人擋就等，所以不會撞在一起。看起來就是大家自己輪流過路口。
+- **機車的燈**：速克達是一整塊純色的模型，沒有燈的材質，所以 `three/scooterLamps.ts` 在車頭和車尾各疊一個光點，跟汽車同一個時間亮，一次畫完。不照亮路面，汽車也沒有。
 
 ## 規則
 - **哪些路照舊**：高速公路和匝道、沒鋪柏油或水泥的路、台灣以外。在自己那條路上來回，`hasLanes` 是否。

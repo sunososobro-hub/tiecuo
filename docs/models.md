@@ -13,6 +13,7 @@
 - 腳步（各 4 個）和殭屍低吼、呻吟、屍群（各 3 個）是同一個聲音的幾個版本，隨機輪流（`TAKES`）；音量在 `src/street/sounds.js` 的 `LEVELS`。
 - 呼吸聲（`mask_breath`，悶在帽子裡）：多久一次、多大聲在 `src/lib/game/breathing.ts`；呻吟傳多遠在 `sounds.js` 的 `NEAR`。
 - 新檔要先在 meshmoor 裡。尺寸或掛點跟原模型不同時，config 寫成物件：`"代號": {"path": "...", "min": [x,y,z], "max": [x,y,z], "sockets": {...}}`，大小和掛點就跟著新模型走；只寫路徑字串則照原模型。這份文件本身不影響遊戲。
+- 換駕駛艙（`cockpitCar`）或機車車頭（`cockpitScooter`）不用改程式：眼睛、方向盤、雨刷的位置和轉軸寫在模型的 `extras.sockets`（meshmoor `docs/vehicle-sockets.md`，缺了那邊的檢查不過），遊戲用 `src/app/vehicles/cockpitMounts.ts` 讀；節點名要照舊（#1467）。
 - 貼圖、音效、樣品街不在這張表（音效在 `config.json` 的 `sounds`）。
 - 看得到模型長相的圖鑑頁：https://tin.jovenven.com/models.html
 

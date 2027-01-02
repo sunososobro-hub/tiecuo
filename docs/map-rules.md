@@ -177,9 +177,14 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 只畫鏡頭附近（電腦 28 公尺、手機 18 公尺），鏡頭後面和太遠看不到的不送顯示卡；一次繪製。鏡頭離地 30 公尺以上不畫。疏密跟著畫質走（`PictureQuality.ts` 的 `grass`）。圖：`shots/grass-223.jpg`（左改前、右改後）。
 
-**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river`、`canal` 照舊畫。附近沒有房子、但貼著主要道路（`tertiary` 以上）或在高架下，又直又平的也算水溝；圖上標 `ditch`／`drain` 的，靠路或靠房子是水泥溝，田中間、樹林裡的是土溝（照一般小水畫）（mapmoor#171，規則 `roadDrain`、`mappedDrain`，改前改後：`docs/shots/mapmoor-171/`）。「平」看原始地形高度（`measureLand`），所以山路旁的溪不會變水溝。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
+**小溪還是水溝**（mapmoor#43）：圖上標 `stream`、但在聚落裡（貼著房子、附近好幾間、接涵管、沿著路）的那一段畫成水泥溝：預設寬 1.2 公尺（圖上有標寬度照標的）、兩邊 0.3 公尺溝壁，溝底只有一點水；同一條線下山進聚落才變。`river` 照舊畫。附近沒有房子、但貼著主要道路（`tertiary` 以上）或在高架下，又直又平的也算水溝；圖上標 `ditch`／`drain` 的，靠路或靠房子是水泥溝，田中間、樹林裡的是土溝（照一般小水畫）（mapmoor#171，規則 `roadDrain`、`mappedDrain`，改前改後：`docs/shots/mapmoor-171/`）。「平」看原始地形高度（`measureLand`），所以山路旁的溪不會變水溝。判定規則在 mapmoor `docs/neighbours.md`，這裡只接（`tile3d/judgedLines.ts`）和畫（`handlers/DitchHandler.ts`、`three/waterBank.ts`）。`highway=path` 沒標 `surface` 的同一套判：聚落裡鋪路磚，山上鋪土。改前改後：`docs/shots/mapmoor-43/`。
 
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
+
+**大排**（mapmoor#171）：圖上標 `canal`、或寬過 4 公尺的 `ditch`／`drain`，畫成兩側直壁的深溝：沒標寬度的寬 4 公尺，深 1.8、水深 0.5（一種溝一列：`tile3d/trenches.ts` 的 `DitchProfiles`）。水面在圖上畫成面的、`river` 照舊。
+- 從牆邊就是深水：人走不進去，車開進去會熄火，跟畫面看到的一樣（`getWaterMap` 的 `isBelowWall` 加上大排）。小溝照舊踩得到底、車子跨過。
+- 路邊 5 公尺內有大排，靠路那側立 0.7 公尺的矮牆，寬過 3 公尺再加 0.5 公尺護欄（`ChannelBarriers`）；路跨過去的地方不挖，兩側像橋一樣各一道（`isCover`，小溝也一樣：路底下是涵洞，貼著路的只露出路外那一半）。牆撞得到，跟海堤同一份碰撞（`solidWalls.ts`）。做法在 mapmoor `docs/ground.md`「路邊的矮牆」。
+- 改前改後：`docs/shots/mapmoor-171/channel.jpg`；烏來山溪不變：`hill.jpg`。
 
 **溝邊、溝蓋、人孔上不長東西**（mapmoor#82、#102）：什麼會擋什麼、各留多少，是 mapmoor 的一張表（`docs/placement.md` 的「占位」）。要在地上放東西，先問 `context.occupied.mayStand(種類, x, z, 伸到多遠)`（`three/OccupiedGround.ts`），不要自己另外寫退開。
 - 草葉、坡面植物和石塊、樹林地被都照自己的實際寬度問；做圖磚時鎮上的雜草叢問同一張表（`clearWeedClumps`）。這裡只留「哪張貼圖是哪種占位」（`tile3d/occupants.ts`）。
@@ -224,6 +229,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 海堤不歸這裡，見「海堤」。圍牆照舊只有畫面、不擋人（#950）；視線和鏡頭讀的是畫出來的牆面，所以跟著開。
 - 只有缺口，還沒有門：標了大門的點要重切圖磚才有（mapmoor#156 第 2 段）。
 - 檢查：`src/app/controls/gates/gates.test.ts`（真圖磚：牆不可以橫在路中線上）。圖：`docs/shots/mapmoor-156/`（左改前、右改後；綠島發電廠、學校、工廠、社區）。
+
+## 戶外階梯（mapmoor#174）
+
+圖上的 `highway=steps` 做成一階一階，全台同一套，不寫地點。規則、參數和預設值在 mapmoor `docs/geometry.md`「戶外階梯」；這裡只有開關和想改的數字：`config.json` 的 `stairs`（`on`，和 mapmoor `StairRules` 的任何一項），`?stairs=0` 關掉看前後。
+
+- 階數照地形的實際高低差算；坡緩的幾階一組、中間平台；幾乎沒高低差的還是步道。天橋的樓梯照舊，屋內樓梯是 #1189。
+- 地形沒有為階梯改過：踏面在寬度內最高的地面上，兩側往下收進坡裡。底下那條步道還在，遠處看到的就是它。
+- **踩到的就是看到的**：`Tile.stairs` 是踏面，`WalkCollision` 的 `getFloorHeight`（自己）、`getDeckHeight`／`followDeck`（人、殭屍、車）都把它當成架在地上的東西。一階一階的起伏由 `floorLift.ts` 緩過去。階梯底下沒有空間，從側面走過來會直接站上去。
+- 「一個在橋上、一個在橋下，互相碰不到」只看橋（`getBridgeHeight`），階梯不算。
+- 材質：房子旁邊用水泥，離房子遠的用石板，有 `surface` 標籤照標籤。扶手沒做。
+- 檢查：`src/app/controls/stairs/stairs.test.ts`（從底走到頂）。圖：`docs/shots/mapmoor-174/`。
 
 ## 海堤（mapmoor#119）
 
@@ -605,7 +621,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 檳榔、香蕉 | 農地：每四塊一塊檳榔、十二塊一塊香蕉 | 1500、700 公尺；檳榔遠處換成圖（#994） |
 | 水稻 | 農地六塊一塊，整塊高差 4 公尺內、海拔 600 以下 | 180 公尺（手機 117），再遠只剩田的地面；不投影 |
 | 相思樹 | 農地六塊一塊，海拔 40 到 900 公尺（淺山） | 900 公尺；遠處換成圖（#994） |
-| 河床卵石 | 寬 2 公尺以上的水道兩側，海拔 80 以上 | 350 公尺 |
+| 河床卵石 | 寬 2 公尺以上的水道兩側，海拔 80 以上；大排沒有（mapmoor#171） | 350 公尺 |
 | 姑婆芋 | 寬 3 公尺以內的溪、溝岸邊，跟林下同一套寫實模型（#1301，見「花草樹盆栽的模型」）；林下的由 partmoor `forest` 長 | 350 公尺 |
 
 程式：`taiwan/orchard.ts`（田）、`taiwan/banks.ts`（水邊）。改後：`shots/natives-13.jpg`（真圖磚楊梅、地形設平：相思樹、水稻、卵石、姑婆芋）。

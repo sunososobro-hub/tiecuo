@@ -3,6 +3,7 @@ import VectorFeatureCollection from "~/lib/tile-processing/vector/features/Vecto
 import VectorArea from "~/lib/tile-processing/vector/features/VectorArea";
 import VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
+import {DitchProfiles} from "~/lib/tile-processing/tile3d/trenches";
 import getMapmoor from "~/lib/mapmoor";
 import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 
@@ -11,7 +12,7 @@ import type {Rule, RuleChanges} from "../../../../mapmoor/neighbours";
 // `docs/neighbours.md`; here the tiles around are fetched, and it says which rules this game goes by
 
 /** Of mapmoor's `getSurroundingRules`. Not `yard` and `woodside`: the ground by houses and woods has a look of its own here (docs/map-rules.md) */
-const RuleNames = ['roadDrain', 'mappedDrain', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron', 'quayScrap'];
+const RuleNames = ['roadDrain', 'mappedDrain', 'channel', 'path', 'harbourRoad', 'harbour', 'harbourSide', 'mole', 'apron', 'quayScrap'];
 /** Shingle between a road and the sea (#780). Apart from the others: it needs the heights */
 const ShoreRuleName = 'shore';
 /** Where this game wants other numbers than mapmoor has: `{wharf: {threshold: 0.6, evidence: {mole: {full: 30}}}}` */
@@ -104,5 +105,7 @@ export default async function judgeTile(
 	};
 }
 
-/** A stream that runs in concrete, drawn by `createDitches` and not as water with a bank */
-export const isDitch = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'ditch';
+/** Water that runs in concrete, a small ditch or a channel (`DitchProfiles`): drawn by `createDitches` and not as water with a bank */
+export const isDitch = ({descriptor}: VectorPolyline): boolean => (descriptor.judged?.type ?? '') in DitchProfiles;
+/** One with walls so far apart and so high that nobody climbs in and no car drives over (mapmoor#171) */
+export const isChannel = ({descriptor}: VectorPolyline): boolean => descriptor.judged?.type === 'channel';

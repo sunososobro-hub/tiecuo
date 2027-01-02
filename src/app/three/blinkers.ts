@@ -10,7 +10,8 @@ const Rate = 2.5;
 
 export default function createBlinkers(context: ThreeContext): ThreePart {
 	const material = new THREE.MeshBasicNodeMaterial({color: 0xffa000, fog: false, toneMapped: false});
-	const ball = new THREE.SphereGeometry(Size / 2, 8, 6);
+	// flat, turned to the camera: a spot of light, no shape
+	const square = new THREE.PlaneGeometry(Size, Size * 0.6);
 	const spots: any[] = [];
 
 	return {
@@ -19,7 +20,7 @@ export default function createBlinkers(context: ThreeContext): ThreePart {
 			const isOn = performance.now() / 1000 * Rate % 1 < 0.5;
 
 			while (spots.length < blinkers.length) {
-				const spot = new THREE.Mesh(ball, material);
+				const spot = new THREE.Mesh(square, material);
 
 				// moved every frame, and small
 				spot.frustumCulled = false;
@@ -32,6 +33,7 @@ export default function createBlinkers(context: ThreeContext): ThreePart {
 
 				if (spot.visible) {
 					spot.position.set(blinkers[i].x, blinkers[i].y, blinkers[i].z);
+					spot.quaternion.copy(context.camera.quaternion);
 					spot.updateMatrix();
 					spot.updateMatrixWorld();
 				}

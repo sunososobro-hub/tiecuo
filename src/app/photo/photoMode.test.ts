@@ -9,6 +9,7 @@ const classes = new Set<string>();
 jest.mock('~/app/sideways', () => ({default: {hold: (way: string): number => held.push(way)}, __esModule: true}));
 jest.mock('~/app/systems/ControlsSystem', () => ({default: 'controls', __esModule: true}));
 jest.mock('~/app/systems/SceneSystem', () => ({default: 'scene', __esModule: true}));
+jest.mock('~/app/systems/TerrainSystem', () => ({default: 'terrain', __esModule: true}));
 jest.mock('~/app/menu/menuState', () => ({default: {mode: 'relax', open: false}, __esModule: true}));
 jest.mock('./PhotoScreen', () => ({default: class {
 	public hasPicture = false;
@@ -24,7 +25,7 @@ jest.mock('./Selfie', () => ({default: class {
 	public aim(): null { return null; }
 	public isHit(): boolean { return false; }
 	public stop(): void {}
-}, __esModule: true}), {virtual: true});
+}, __esModule: true}));
 
 const view: View = {eye: {x: 1, y: 2, z: 3}, yaw: 0, pitch: 0, camera: {x: 1, y: 2, z: 3}, isSeated: false, aspect: 1, seconds: 0.016};
 const listeners = {

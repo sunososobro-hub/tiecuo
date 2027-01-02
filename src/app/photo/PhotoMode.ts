@@ -14,11 +14,16 @@ import {getPlaceName} from "~/lib/photo/place";
 import {fovOf, PhotoConfig, shareOf} from "~/lib/photo/settings";
 import * as config from "~/resources/config.json";
 import PhotoScreen from "./PhotoScreen";
+import Selfie, {Surroundings} from "./Selfie";
+import MathUtils from "~/lib/math/MathUtils";
+import TerrainSystem from "~/app/systems/TerrainSystem";
 
 /** Keys that still do what they do: to walk a little for a better place, and to look round */
 const GameKeys = /^(Key[WASD]|Arrow\w+|Shift\w+)$/;
 const Credit = '地圖 © OpenStreetMap 等';
 
+/** Meters: how far is looked, in what steps, how far before a wall one stops, and no nearer to the person than `least` */
+const Way = {reach: 5, step: 0.2, back: 0.3, least: 0.9};
 /** Frames drawn sharp before the one that is kept: the smoothing of edges looks at those before it */
 const FramesToSettle = 3;
 
@@ -34,12 +39,15 @@ export default class PhotoMode implements Lens {
 	private readonly screen: PhotoScreen;
 	private readonly before: {yaw: number; pitch: number; isThirdPerson: boolean};
 	private readonly undo: (() => void)[] = [];
+	private readonly selfie: Selfie;
 	private isShooting: boolean = false;
 	private place: string = '';
+	/** How one saw the scenery before the selfie; null without one */
+	private scenery: {fov: number; yaw: number; pitch: number} = null;
 
 	private readonly controls: ControlsSystem;
 
-	public constructor(systemManager: SystemManager, private readonly nameOf: NameOf, private readonly onClose: () => void) {
+	public constructor(private readonly systemManager: SystemManager, private readonly nameOf: NameOf, private readonly onClose: () => void) {
 		this.controls = systemManager.getSystem(ControlsSystem);
 		const {navigator} = this.controls;
 		const {yaw, pitch, isThirdPerson} = navigator;
@@ -60,27 +68,85 @@ export default class PhotoMode implements Lens {
 			zoom: (share): void => this.zoomTo(share)
 		});
 		this.screen.setZoom(shareOf(this.fov));
+		// before the listeners: what is pulled at the person does not reach the zoom
+		this.selfie = new Selfie(this.screen, isOn => this.changeSelfie(isOn));
 		this.listen();
 		this.findPlace();
 		pressed('photo-open');
 	}
 
-	public aim(_view: View): Aim | null {
+	public aim(view: View): Aim | null {
 		if (Menu.open || this.controls.walkState !== 'walking') {
 			// not in the middle of the frame that asks
 			setTimeout(() => this.close());
+			return null;
 		}
 
-		return null;
+		return this.selfie.isOn ? this.selfie.aim(view, this.lookAround(view), this.fov) : null;
+	}
+
+	/** For a camera that stands in front of the person: the ground there, and the walls in the way */
+	private lookAround({eye}: View): Surroundings {
+		const {controls} = this;
+		const {reach, step, back, least} = Way;
+		const heights = this.systemManager.getSystem(TerrainSystem).terrainHeightProvider;
+		const scale = MathUtils.getMercatorScaleFactor(controls.getLatLon().lat);
+		const feet = controls.feetHeight ?? eye.y;
+
+		return {
+			feet, scale,
+			ground: (x, z): number | null => heights.getHeightGlobalInterpolated(x, z, true),
+			room: (x, z, distance): number => {
+				const around = controls.collision.lookAround(eye.x, eye.z, feet, reach * scale, back);
+
+				for (let way = step; way <= distance; way += step) {
+					if (around.isInWay(eye.x + x * way * scale, eye.z + z * way * scale)) {
+						return Math.max(least, way - back);
+					}
+				}
+
+				return distance;
+			}
+		};
+	}
+
+	/** The selfie begins with a view of its own; the way one saw the scenery comes back after it */
+	private changeSelfie(isOn: boolean): void {
+		const {navigator} = this.controls;
+
+		if (isOn && !this.scenery) {
+			this.scenery = {fov: this.fov, yaw: navigator.yaw, pitch: navigator.pitch};
+			this.fov = PhotoConfig.selfie.fov;
+		} else if (!isOn && this.scenery) {
+			this.fov = this.scenery.fov;
+
+			if (!navigator.ride) {
+				navigator.yaw = this.scenery.yaw;
+				navigator.pitch = this.scenery.pitch;
+			}
+
+			this.scenery = null;
+		}
+
+		this.showZoom();
+	}
+
+	private showZoom(): void {
+		this.screen.setZoom(this.selfie.isByDistance ? this.selfie.distanceShare : shareOf(this.fov));
 	}
 
 	private zoomTo(share: number): void {
-		this.fov = fovOf(share);
-		this.screen.setZoom(shareOf(this.fov));
+		if (this.selfie.isByDistance) {
+			this.selfie.setDistance(share);
+		} else {
+			this.fov = fovOf(share);
+		}
+
+		this.showZoom();
 	}
 
 	private zoomBy(factor: number): void {
-		this.zoomTo(shareOf(this.fov * factor));
+		this.zoomTo(this.selfie.isByDistance ? this.selfie.distanceShare - Math.log(factor) : shareOf(this.fov * factor));
 	}
 
 	private on<T extends keyof WindowEventMap>(name: T, listener: (e: WindowEventMap[T]) => void): void {
@@ -110,7 +176,7 @@ export default class PhotoMode implements Lens {
 			e.stopPropagation();
 		});
 		this.on('wheel', e => {
-			if (e.target === canvas) {
+			if (e.target === canvas && !this.selfie.isHit(e.clientX, e.clientY)) {
 				e.stopPropagation();
 				e.preventDefault();
 				this.zoomBy(Math.exp(e.deltaY * 0.001));
@@ -118,7 +184,7 @@ export default class PhotoMode implements Lens {
 		});
 		// two fingers; until both are up again nothing is looked at with the one that is left
 		this.on('touchstart', e => {
-			if (e.target === canvas && e.touches.length === 2) {
+			if (e.target === canvas && e.touches.length === 2 && !this.selfie.isHit(e.touches[0].clientX, e.touches[0].clientY)) {
 				gap = far(e.touches);
 			}
 		});
@@ -155,11 +221,6 @@ export default class PhotoMode implements Lens {
 		}
 	}
 
-	/** What is drawn over the scenery before the small lines */
-	private getLayers(): PhotoLayer[] {
-		return [];
-	}
-
 	private shoot(): void {
 		if (this.isShooting || this.screen.hasPicture) {
 			return;
@@ -183,7 +244,7 @@ export default class PhotoMode implements Lens {
 				return;
 			}
 
-			const picture = composePhoto(canvas, {layers: this.getLayers(), lines: [this.place, `${PhotoConfig.mark}　${Credit}`]});
+			const picture = composePhoto(canvas, {layers: this.selfie.layers, lines: [this.place, `${PhotoConfig.mark}　${Credit}`], shadow: '#000', blur: 7});
 
 			this.isShooting = false;
 			photoFrame.isSharp = false;
@@ -193,8 +254,9 @@ export default class PhotoMode implements Lens {
 				return;
 			}
 
-			pressed('photo-shot');
-			photoFile(picture, PhotoConfig.file).then(file => this.screen.show(file), () => this.screen.say('拍不出來，再試一次'));
+			pressed(this.selfie.isOn ? 'selfie-shot' : 'photo-shot');
+			const isSelfie = this.selfie.isOn;
+			photoFile(picture, PhotoConfig.file).then(file => this.screen.show(file, isSelfie), () => this.screen.say('拍不出來，再試一次'));
 		});
 	}
 
@@ -205,6 +267,8 @@ export default class PhotoMode implements Lens {
 			return;
 		}
 
+		// the camera goes off here at the latest
+		this.selfie.stop();
 		navigator.lens = null;
 		photoFrame.isSharp = false;
 

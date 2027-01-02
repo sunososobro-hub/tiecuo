@@ -37,3 +37,5 @@
 
 ## 檢查
 `tools/own-ride.play.js`：摔 20 次、叫 20 次，用法在檔案開頭。台 7 乙（24.84278,121.33326）這段圖上沒有護欄，撞到的是樹和邊坡；護欄由 `ownRide.test.ts` 和 partmoor 的測試擋。
+
+圖：[手機改前改後](shots/1401/phone.jpg)、[電腦和大地圖](shots/1401/maps.jpg)。

@@ -37,7 +37,7 @@ interface Model {
 	isMirrored?: boolean;
 }
 
-const Barrier = {near: 35, mid: 130, end: 700, room: [160, 640, 3000]} as const;
+const Barrier = {near: 35, mid: 130, end: 700, room: [120, 400, 2000]} as const;
 const Tip = {near: 35, mid: 130, end: 500, room: [40, 80, 200]} as const;
 const Post = {near: 40, mid: 200, end: 1500, room: [24, 64, 200]} as const;
 const Small = {near: 35, mid: 120, end: 450, room: [24, 64, 120]} as const;
@@ -424,8 +424,6 @@ export default async function createHighwayThings(context: ThreeContext): Promis
 		batches.forEach(({at, way, meshes, count}, key) => {
 			if (count) {
 				[at, way].forEach(list => {
-					list.clearUpdateRanges();
-					list.addUpdateRange(0, count * 3);
 					list.needsUpdate = true;
 				});
 			}

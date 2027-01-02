@@ -31,7 +31,7 @@ import {getSteepGround, isTooSteepToPave} from './steepGround';
 import {getIslandGround} from './islandGround';
 import {getSeaSurface, getStream, getWaterSurface} from "~/app/three/waterSurface";
 import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
-import {canSurf, getSurfRoomBelow, getSurfShare} from "~/app/three/surfPlace";
+import {canSurf, getSurfRoomBelow, getSurfShare, getSurfWater} from "~/app/three/surfPlace";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
@@ -466,11 +466,17 @@ export default class MapMaterials {
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
-		const getSnow = layOnSnow(material, this.snow, marks);
+		const vSurf = varyingProperty('vec2', 'vSurf');
+		// no snow lies on a shore, and with the pictures of both there are more than a shader may have (16)
+		const getSnow = layOnSnow(material, this.snow, marks?.soak ? null : marks);
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
 			const {xz, shape} = this.shape.getGroundCorner(ivec2(corner.xz), int(corner.y));
+
+			if (marks?.soak) {
+				vSurf.assign(getSurfWater(xz).xy);
+			}
 
 			vSlope.assign(shape.yz);
 			vPlace.assign(xz);
@@ -569,7 +575,7 @@ export default class MapMaterials {
 			const normal = tilt(up, bump.xy.mul(2).sub(1).mul(MaterialScale.terrain.normal)).toVar();
 			const roughness = float(0.9).toVar();
 
-			const washed = marks?.soak?.({color, roughness, normal}, vPlace, up, () => this.getSand(ground, up));
+			const washed = marks?.soak?.({color, roughness, normal}, vPlace, vSurf, up, () => this.getSand(ground, up));
 
 			if (washed) {
 				forest.amount = forest.amount.mul(washed.oneMinus());
@@ -733,6 +739,7 @@ export default class MapMaterials {
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
+		const vSurf = varyingProperty('vec2', 'vSurf');
 		const getSnow = kind === 'surface' ? layOnSnow(material, this.snow, marks) : null;
 
 		material.positionNode = Fn(() => {
@@ -751,6 +758,10 @@ export default class MapMaterials {
 
 				if (getSnow) {
 					vHeight.assign(shape.x);
+				}
+
+				if (marks?.soak) {
+					vSurf.assign(getSurfWater(xz).xy);
 				}
 
 				const onGround = positionGeometry.y.add(kind === 'surface' && canSurf() ? shape.x.sub(getSurfRoomBelow(xz)) : shape.x);
@@ -892,7 +903,7 @@ export default class MapMaterials {
 				color.mulAssign(vec3(...ConcreteTint).mul(mix(1, yard.z, 0.6)).mul(groundNoise(at.div(6)).mul(0.14).add(0.93)));
 			});
 
-			marks?.soak?.({color, roughness, normal}, vPlace, up, () => this.getSand(place, up), select(isGreen(select(isFringe, id.sub(FringeFlag), id)), 1, 0));
+			marks?.soak?.({color, roughness, normal}, vPlace, vSurf, up, () => this.getSand(place, up), select(isGreen(select(isFringe, id.sub(FringeFlag), id)), 1, 0));
 			// Rock and grass that the map has up there
 			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
 				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));

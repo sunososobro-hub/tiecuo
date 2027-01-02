@@ -52,6 +52,11 @@ const Soft: ReadonlySet<number> = new Set([
 	T.Rock, T.Sand, T.Soil, T.Grass, T.Garden, T.ManicuredGrass, T.ForestFloor, T.Gravel, T.DirtRoad, T.SandRoad, T.Farmland0, T.Farmland1, T.Farmland2
 ]);
 
+/** From this step of the picture's quality on there is no surf (0 is the best, PictureQuality.ts) */
+const SparedFrom = 2;
+/** It comes back when the picture gets better, but only so often: where the surf itself is too much it would come and go */
+const MostDrops = 2;
+
 interface ShoreTile {
 	tile: Tile;
 	pieces: GroundPiece[];
@@ -69,7 +74,7 @@ export interface ShoreSurf {
 export interface WetShore {
 	isOn(): boolean;
 	/** TSL, inside `Fn` */
-	soak(on: SnowedGround, place: any, up: any, sand: () => SnowedGround, share?: any): any;
+	soak(on: SnowedGround, place: any, water: any, up: any, sand: () => SnowedGround, share?: any): any;
 }
 
 const isNear = ({position}: Tile, x: number, z: number, reach: number): boolean =>
@@ -90,6 +95,13 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	let amount = 0;
 	let sinceLook = Look;
 	let sinceSound = 0;
+	let isSpared = false;
+	let drops = 0;
+
+	context.quality.onChange((_, index) => {
+		drops += +(index >= SparedFrom && !isSpared);
+		isSpared = index >= SparedFrom;
+	});
 
 	const getTileAt = (x: number, z: number): ShoreTile | undefined => {
 		for (const entry of tiles.values()) {
@@ -242,13 +254,12 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	};
 
 	/** Sand gets darker and smooth, and where the last of the water has just sunk in it shines. What is left of the foam goes by noise that never repeats */
-	const soak: WetShore['soak'] = (on, place, up, sand, share = 1) => {
+	const soak: WetShore['soak'] = (on, place, {x: depth, y: near}, up, sand, share = 1) => {
 		const washed = float(0).toVar();
 
 		TSL.If(SurfPlace.amount.greaterThan(0), () => {
 			const {wet, film, bubbles} = surf.ground(place);
 			const at = place.add(view.patternOffset).toVar();
-			const {x: depth, y: near} = getSurfWater(place).toVar();
 			const ragged = groundNoise(at.div(1.7).add(7)).mul(0.6).add(groundNoise(at.div(0.4).add(19)).mul(0.4)).sub(0.5);
 			
 			washed.assign(smoothstep(-SandTop, -SandFull, depth.add(ragged.mul(0.5))).mul(smoothstep(0, 0.4, near)).mul(share));
@@ -271,7 +282,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 					groundNoise(at.div(0.19)).mul(0.5).add(groundNoise(at.div(0.07).add(31)).mul(0.5)), 0.5,
 					smoothstep(6, 18, place.distance(cameraPosition.xz))
 				);
-				const white = smoothstep(0.5, 1, lace.mul(0.9).add(bubbles.mul(0.45))).mul(smoothstep(0.05, 0.4, bubbles)).mul(0.7).toVar();
+				const white = smoothstep(0.55, 1.05, lace.mul(0.9).add(bubbles.mul(0.5))).mul(smoothstep(0.1, 0.6, bubbles)).mul(0.5).toVar();
 
 				on.color.assign(mix(on.color.mul(mix(vec3(1), vec3(0.6, 0.58, 0.58), soaked)), vec3(0.9, 0.92, 0.92), white));
 				on.normal.assign(mix(on.normal, up, shine.max(soaked.mul(0.5))).normalize());
@@ -312,7 +323,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 
 			const flat = Math.hypot(facing.x, facing.z) || 1;
 			const [x, z] = [camera.position.x + facing.x / flat * Ahead, camera.position.z + facing.z / flat * Ahead];
-			const isLow = isSeen && camera.position.y < High[1] && !isUnderSea(camera.position.y);
+			const isLow = isSeen && !isSpared && drops < MostDrops && camera.position.y < High[1] && !isUnderSea(camera.position.y);
 
 			sinceLook += seconds;
 

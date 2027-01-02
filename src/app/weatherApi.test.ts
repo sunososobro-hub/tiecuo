@@ -1,4 +1,3 @@
-import * as area from '../../tools/map/area.json';
 import {isOnMap, onRequest} from '../../functions/api/weather.js';
 
 const {DatabaseSync} = (process as any).getBuiltinModule('node:sqlite');
@@ -118,7 +117,7 @@ test('only places on the map: nothing is asked outside for others', async () => 
 });
 
 test('the whole map may be asked about', () => {
-	const [west, south, east, north] = area.bounds.split(',').map(Number);
+	const [west, south, east, north] = [118, 21.7, 122.2, 26.5];          // tools/map/area.json of mapmoor, which cuts the map
 
 	for (const kind of ['sea', 'land']) {
 		for (const [lat, lon] of [[south, west], [north, east], [24.43, 118.32], [26.37, 120.49], [22.05, 121.55]]) {

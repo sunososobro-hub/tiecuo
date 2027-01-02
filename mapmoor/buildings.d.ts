@@ -318,6 +318,32 @@ export interface RoofRoom {
 	/** Index into `rooms` */
 	room: number;
 }
+export interface BalconyPlace {
+	piece: number;
+	/** Index into `windows`: the one it is in front of */
+	window: number;
+	/** The middle of the foot of the storey under that window, on the wall */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From this floor to the next, meters */
+	storey: number;
+	/** The floor over the ground in front */
+	lift: number;
+}
+export interface WallStrip {
+	piece: number;
+	/** On the wall, where it meets the ground */
+	x: number;
+	y: number;
+	z: number;
+	/** As of a window */
+	rotation: number;
+	/** From there to the top of the wall, meters */
+	height: number;
+}
 /**
  * Where things may hang on the walls of the map's buildings and stand on their roofs (tin-apocalypse#1330); what hangs there is the
  * game's. Windows are left out that the end of a wall cuts, a sign or the ground covers, or that look at the next house from less than
@@ -348,4 +374,19 @@ export declare function findWallPlaces(options: {
 	rooms?: readonly {width: number; depth: number}[];
 	/** From such a thing to the edge of the roof at least, meters. 0.4 when left out */
 	roomClear?: number;
-}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]}>;
+	/**
+	 * Something in front of a window that is wider than it, like a balcony: `half` its width, `bottom` and `top` over the floor of that storey,
+	 * and the free air it needs in front, meters. Given for every window with room for it, so those of two windows side by side may overlap.
+	 * Without it `balconies` is empty
+	 */
+	balcony?: {
+		half: number; bottom: number; top: number; out: number;
+		/** Only for these windows, by their building and the x, z of the middle of their foot: with few of them most of the work is saved */
+		isWanted?: (piece: number, x: number, z: number) => boolean;
+	};
+	/**
+	 * Something from the ground to the top of a wall at either end of it, like a rain pipe: bare wall to the left and right of its place as seen
+	 * from the street, and the free air it needs in front, meters. No windows, shutters or signs there. Without it `strips` is empty
+	 */
+	strip?: {left: number; right: number; out: number};
+}): Promise<{windows: WindowPlace[]; roofs: RoofPlace[]; rooms: RoofRoom[]; balconies: BalconyPlace[]; strips: WallStrip[]}>;

@@ -39,7 +39,7 @@ const Trim = 0xC4C0B4;
 const RoofFloor = 0x5F8A74;
 const Glass = 0x33454B;
 const Shade = 0x8E8A80;
-const StairHouse = 0xD9D4C6;
+export const StairHouse = 0xD9D4C6;
 const Steel = 0xC9CFD1;
 /** Average brightness of the dirt on detailed walls, so houses keep their color when the level of detail changes */
 const DirtBrightness = 0.86;

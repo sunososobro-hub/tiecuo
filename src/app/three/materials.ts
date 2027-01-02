@@ -24,7 +24,7 @@ import {getBankGround} from './bankGround';
 import {getGlassLight, getGlassShare} from "~/app/three/houseGlass";
 import {createWindowPanes} from "~/app/three/windowPanes";
 import {isLeafSeen} from './sightClear';
-import {layOnSnow} from './snow';
+import {GroundMarks, layOnSnow} from './snow';
 import {getRock} from './rock';
 import type SnowCover from './SnowCover';
 import {getSteepGround, isTooSteepToPave} from './steepGround';
@@ -387,14 +387,17 @@ export default class MapMaterials {
 		})();
 	}
 
-	/** @param isOpen leaves out what lies above a ditch. Only used near one: what may be left out costs a phone more to draw */
-	public createTerrain(isOpen: boolean = false): any {
+	/**
+	 * @param isOpen leaves out what lies above a ditch. Only used near one: what may be left out costs a phone more to draw
+	 * @param marks only near snow or sand, see groundMarks.ts
+	 */
+	public createTerrain(isOpen: boolean = false, marks: GroundMarks = null): any {
 		const {view, pictures: {land, grass, water}, builtUp} = this;
 		const material = new THREE.MeshStandardNodeMaterial();
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
-		const getSnow = layOnSnow(material, this.snow);
+		const getSnow = layOnSnow(material, this.snow, marks);
 
 		material.positionNode = Fn(() => {
 			const corner = positionGeometry.toVar();
@@ -609,8 +612,13 @@ export default class MapMaterials {
 		return material;
 	}
 
+	/** As `surface`, with what has trodden on it */
+	public createSurface(marks: GroundMarks): any {
+		return this.createOnGround('surface', marks);
+	}
+
 	/** Flat things that take their height from the ground, and the fences that stand on it */
-	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence'): any {
+	private createOnGround(kind: 'surface' | 'road' | 'water' | 'paint' | 'fence', marks: GroundMarks = null): any {
 		const {view} = this;
 		const isFence = kind === 'fence';
 		const material = new THREE.MeshStandardNodeMaterial({
@@ -624,7 +632,7 @@ export default class MapMaterials {
 		const vSlope = varyingProperty('vec2', 'vSlope');
 		const vPlace = varyingProperty('vec2', 'vPlace');
 		const vHeight = varyingProperty('float', 'vHeight');
-		const getSnow = kind === 'surface' ? layOnSnow(material, this.snow) : null;
+		const getSnow = kind === 'surface' ? layOnSnow(material, this.snow, marks) : null;
 
 		material.positionNode = Fn(() => {
 			const ring = int(packed.y.mul(255).round()).toVar();
@@ -749,6 +757,8 @@ export default class MapMaterials {
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 			const roughness = picture.mask.x.toVar();
 
+			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
+				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));
 			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
 
 			return light({color, roughness, normal});

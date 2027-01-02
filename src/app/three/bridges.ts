@@ -31,8 +31,10 @@ const Within = 1500;
 const RailsWithin = 600;
 /** The barriers and shoulders of freeways (#1440): further out their decks are as the map has them, with no railing that could be seen */
 const HighwaysWithin = 1800;
-/** Meters of concrete beyond the shoulder of a freeway on a bridge: its barrier stands there */
-const BarrierFoot = 0.65;
+/** Meters of concrete beyond the pavement of a freeway on a bridge, which goes below its barrier (mapmoor's `edge`) */
+const BarrierFoot = 0.08;
+/** Meters the pavement of a shoulder goes below the edge of the road beside it: no light comes through between them */
+const Seam = 0.06;
 /** So high that nobody gets over a barrier of a freeway. Meters */
 const BarrierWall = 0.95;
 /** Meters the camera goes until that is looked at again */
@@ -380,8 +382,10 @@ export default function createBridges(context: ThreeContext): ThreePart {
 					)));
 
 					if (side === 1 ? segment.shoulderRight : segment.shoulderLeft) {
+						const below = getEnds(side, -Seam * scale, -Seam * scale / 4);
+
 						// seen from above on either side
-						addQuad(road, side === 1 ? [inner[0], pavement[0], pavement[1], inner[1]] : [pavement[0], inner[0], inner[1], pavement[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+						addQuad(road, side === 1 ? [below[0], pavement[0], pavement[1], below[1]] : [pavement[0], below[0], below[1], pavement[1]], [[0, 0], [1, 0], [1, 1], [0, 1]]);
 						road.kinds.push(...new Array<number>(6).fill(ProjectedTextures.Asphalt));
 					}
 

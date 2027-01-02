@@ -139,6 +139,8 @@ AWS 開放資料 `elevation-tiles-prod`（<https://registry.opendata.aws/terrain
 
 招牌上的字：Noto Sans CJK TC Black 的外框（SIL OFL 1.1），`tools/sign_glyphs.py` 轉成 `tools/built/signGlyphs.json`。
 
+國道牌上的字：Noto Sans CJK TC Bold 的外框（SIL OFL 1.1），`tools/highways/glyphs.py` 只挑用到的字，轉成 `src/resources/highwayGlyphs.json`。
+
 ### 自拍的去背（#1405）
 
 [@mediapipe/selfie_segmentation](https://www.npmjs.com/package/@mediapipe/selfie_segmentation) 0.1.1675465747，Google 官方套件，Apache-2.0，可商用。

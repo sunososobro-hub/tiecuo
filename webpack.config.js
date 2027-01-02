@@ -98,6 +98,7 @@ module.exports = (env, argv) => ([{
 				// the town borders of 「猜地點」 (#1100): only asked for in that mode
 				// names, numbers and places of the signs of the freeways, asked for near one (#1440)
 				{from: './src/resources/highways.json', to: path.resolve(__dirname, 'build/highways.json')},
+				{from: './src/resources/highwayGlyphs.json', to: path.resolve(__dirname, 'build/highwayGlyphs.json')},
 				{from: './src/resources/taiwanTowns.json', to: path.resolve(__dirname, 'build/guess/taiwanTowns.json')},
 				{from: './src/resources/reserved', to: path.resolve(__dirname, 'build/reserved')},
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)

@@ -204,6 +204,12 @@ export interface Lane {
 	hasSignals: boolean;
 	/** Cars wait this far before its end, behind the scooters; 0 without a box for them */
 	scooterBox: number;
+	/** The rest is only there with `motorways`. A lane of a motorway, or of a ramp */
+	motorway?: 'main' | 'ramp';
+	/** Every way on from its end comes onto a lane that others drive on: they go first */
+	givesWay?: true;
+	/** At its end one may leave the road that it goes on with */
+	leaves?: true;
 }
 /** A way through a junction, or on to where there are more or fewer lanes */
 export interface LaneConnector {
@@ -216,6 +222,10 @@ export interface LaneConnector {
 	turn: 'left' | 'ahead' | 'right' | 'back';
 	/** From the last point of the one lane to the first of the other */
 	points: GroundPoint[];
+	/** Where motorways and ramps join: it comes onto a lane that others drive on, and they go first */
+	givesWay?: true;
+	/** Where they part: it leaves the main road */
+	leaves?: true;
 }
 export interface LaneJunction {
 	x: number;
@@ -343,7 +353,7 @@ export declare function getFinerMaterials(): Record<FinerMaterial, GroundMateria
  * walls against the sea, and they are left out here. `areas`: after `layQuays`, for the ways on breakwaters it kept apart.
  * `openBarriers`: walls, fences and hedges have a gap where a way goes through (#156); without it they run on across it. `bridges` of
  * the map then says which ways go over them. `markMotorways`: the U of a motorway and of its ramps says that it is one, so that the game can
- * draw it another way: `floor(floor(U / 3) / 81)` is 16 or more there, and below that on all other roads. It is the same road, in the same place
+ * draw it another way: U is below 0 there, and never on any other road. It is the same road, in the same place
  */
 export declare function createMapObjects(options: {
 	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'> & Partial<Pick<VectorFeatureCollection, 'areas' | 'bridges'>>;
@@ -361,11 +371,22 @@ export declare function createStreet(options: StreetOptions): TilePart<GroundPie
 
 /**
  * The lanes of the hard-paved roads and the ways from one to another, as the arrows and lines of `createRoadSurface` tell them. Without
- * motorways. Nothing is worked out before it is asked for. `drivesLeft`: traffic on the left
+ * motorways, unless they are asked for. Nothing is worked out before it is asked for. `drivesLeft`: traffic on the left
  */
 export declare function createLaneGraph(options: {
-	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>; scale: number; drivesLeft?: boolean;
+	map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>; scale: number; drivesLeft?: boolean; motorways?: boolean | MotorwayLanes;
 }): LaneGraph;
+/** Motorways and ramps in the lane graph. Sizes in meters */
+export interface MotorwayLanes {
+	/** The tiles of `getLaneTilesAround`, moved as `map` is. Without them roads that part or join near the border may lie on each other */
+	around?: {dx: number; dy: number; map: Pick<VectorFeatureCollection, 'nodes' | 'polylines'>}[];
+	/** Roads that part are one junction until they have left each other, at the most for so long (250; 25 without `around`) */
+	reach?: number;
+	/** So much of their edges may still lie on each other then (0.5) */
+	overlap?: number;
+}
+/** The tiles next door that the lanes of the motorways here depend on: [to the east, to the south]. None for a tile without motorways */
+export declare function getLaneTilesAround(map: Pick<VectorFeatureCollection, 'polylines'>): [number, number][];
 /** All of it as numbers, for another thread. Only `unpackLaneGraph` of the same copy of this code is sure to read them */
 export declare function packLaneGraph(graph: LaneGraph): Float32Array;
 /** Places come back to less than a tenth of a millimeter */

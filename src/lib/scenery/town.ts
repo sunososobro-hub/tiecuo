@@ -55,6 +55,8 @@ export interface Area {
 	top?: number;
 	/** Ground without trees: x0, z0, x1, z1 each */
 	open?: number[][];
+	/** Ground on which nothing grows, the same */
+	bare?: number[][];
 	/** From how far what is in `files.far` is seen, if it is more than a house. Meters */
 	seen?: number;
 	/**
@@ -353,6 +355,10 @@ export function isBuilt(area: Area, x: number, z: number, room: number = 0): boo
 		getWalled(area).has(`${Math.floor(x)},${Math.floor(z)}`) ||
 		area.ways && getNearWay(area, x, z)?.edge < room || area.open?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)
 	)) {
+		return true;
+	}
+
+	if (area.bare?.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) {
 		return true;
 	}
 

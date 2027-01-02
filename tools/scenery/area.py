@@ -15,7 +15,7 @@ it is). wood [names]: trees, drawn a kind at a time and seen from afar; their pl
 which grow out of the ground: land.mjs sets them down on it], low [those of them which are seen from close by only]. middle [x, y, z]: an area
 far from 0 (an int16 ends at 327 m); its heights of paving are from that y on. A long path is not paved square by square: ways
 [{half: half its width, line: [[x, z, y]]}] in the capture. top: how high the area reaches; seen: from how far its big things are seen;
-open [[x0, z0, x1, z1]]: ground without trees. under: its ways run through the
+open [[x0, z0, x1, z1]]: ground without trees. bare [the same]: without grass either. under: its ways run through the
 mountain, whose ground is not lowered for them (land.mjs).
 pads [{at: [x, z], turn, half: [wide, deep], y, ease}]: the land is made flat there, at y over the sea, and runs into what is around over `ease`
 meters (land.mjs). timed [{file, hours, solids}]: what is there at some hours only, each one a file of convert.py, its solids as the game has them.
@@ -70,7 +70,7 @@ def main(source, options, folder, area):
 		more.append('\t"paved": ' + json.dumps({'file': f'{area}_floor.bin', **taken['grid'], **({'base': middle[1]} if middle[1] else {})}))
 	if taken.get('ways'):
 		more.append('\t"ways": [\n' + ',\n'.join('\t\t{"half": %s, "line": %s}' % (w['half'], json.dumps([[short(x), short(z), short(y + lift + Paving)] for x, z, y in w['line']], separators=(',', ':'))) for w in taken['ways']) + '\n\t]')
-	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('top', 'seen', 'open', 'under', 'pads') if key in opt]
+	more += [f'\t"{key}": {json.dumps(opt[key])}' for key in ('top', 'seen', 'open', 'bare', 'under', 'pads') if key in opt]
 	if 'timed' in opt:
 		more.append('\t"timed": [\n' + ',\n'.join('\t\t' + json.dumps(one) for one in opt['timed']) + '\n\t]')
 	if 'mist' in opt:

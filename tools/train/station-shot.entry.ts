@@ -1,3 +1,5 @@
+import '../../partmoor/ground.js';
+import '../../partmoor/look/concrete.js';
 import * as THREE from 'three/webgpu';
 import resourcesList from "~/resources/resources.json";
 import ResourceLoader from "~/app/world/ResourceLoader";
@@ -126,7 +128,18 @@ async function run(): Promise<void> {
 		await renderer.renderAsync(scene, camera);
 		({triangles, drawCalls: draws} = renderer.info.render);
 
-		return [draws, triangles];
+		// ms of one frame, drawn to the last pixel: reading one back waits for it. Software drawing, so only good for before and after
+		const {gl} = renderer.backend as any;
+		const times: number[] = [];
+
+		for (let i = 0; gl && query.has('time') && i < 9; i++) {
+			const start = performance.now();
+			await renderer.renderAsync(scene, camera);
+			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+			times.push(performance.now() - start);
+		}
+
+		return [draws, triangles, times.sort((a, b) => a - b)[times.length >> 1]];
 	};
 	(window as any).isReady = true;
 }

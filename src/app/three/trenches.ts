@@ -7,6 +7,7 @@ import MathUtils from "~/lib/math/MathUtils";
 import {drawOpening, findTriangle, OpeningReach, OpeningStep} from "~/app/three/openingPicture";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 import {TrenchDepth} from "~/lib/tile-processing/tile3d/trenches";
+import getMapmoor from "~/lib/mapmoor";
 import type {OpenedBuilding} from "~/app/world/interiors/openBuilding";
 
 interface Trench {
@@ -14,6 +15,19 @@ interface Trench {
 	triangles: Float32Array;
 	/** Of the triangles, in the tile */
 	box: [x0: number, z0: number, x1: number, z1: number];
+}
+
+/** One that is deeper is not climbed into: a channel (mapmoor#171). Meters */
+const ClimbDepth = 1;
+/** So far over the edge of what covers a ditch one still steps down. Meters: about half a cell of the map of water */
+const UnderEdge = 0.6;
+
+/** Whether the ditch is seen there: a road that goes over it is walked on (mapmoor#171). By the same map that says where water is */
+function isUncovered({water}: Tile, x: number, z: number, scale: number): boolean {
+	const {readWaterMap} = getMapmoor();
+	const reach = UnderEdge * scale;
+
+	return !water || [[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dz]) => readWaterMap(water, x + dx, z + dz));
 }
 
 /** The floor of an open house with land above it (mapmoor#69), x and z of each corner in the tile */
@@ -47,16 +61,18 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 	const findNear = (x: number, z: number, reach: number): Trench[] => [...trenches.values()].filter(({tile: {position}, box}) =>
 		x + reach > position.x + box[0] && x - reach < position.x + box[2] && z + reach > position.z + box[1] && z - reach < position.z + box[3]);
 
-	/** The bed, in map units. Asked for everybody in the street */
-	const getBed = (x: number, z: number): number | null => {
-		for (const {tile: {position, trenchDepths}, triangles, box} of trenches.values()) {
-			const [localX, localZ] = [x - position.x, z - position.z];
+	/** The bed, in map units, of a ditch one can climb in and out of, or of a deeper one. Asked for everybody in the street */
+	const getBed = (x: number, z: number, isPit: boolean): number | null => {
+		for (const {tile, triangles, box} of trenches.values()) {
+			const [localX, localZ] = [x - tile.position.x, z - tile.position.z];
 			const found = localX > box[0] && localX < box[2] && localZ > box[1] && localZ < box[3] ? findTriangle(triangles, localX, localZ) : -1;
 
 			if (found >= 0) {
+				const depth = tile.trenchDepths?.[found] ?? TrenchDepth;
+				const scale = MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
 				const ground = systemManager.getSystem(TerrainSystem).terrainHeightProvider.getHeightGlobalInterpolated(x, z, true);
 
-				return ground === null ? null : ground - (trenchDepths?.[found] ?? TrenchDepth) * MathUtils.getMercatorScaleFactor(MathUtils.meters2degrees(x, z).lat);
+				return ground === null || depth > ClimbDepth !== isPit || !isUncovered(tile, localX, localZ, scale) ? null : ground - depth * scale;
 			}
 		}
 
@@ -189,7 +205,8 @@ export default function createTrenches({camera, pivot, materials, view, warmup, 
 				// The controls may come after the picture, a tile never does
 				if (!hasBeds) {
 					hasBeds = true;
-					systemManager.getSystem(ControlsSystem).collision.beds.push(getBed);
+					systemManager.getSystem(ControlsSystem).collision.beds.push((x, z) => getBed(x, z, false));
+					systemManager.getSystem(ControlsSystem).collision.pits.push((x, z) => getBed(x, z, true));
 				}
 
 				if (!open) {

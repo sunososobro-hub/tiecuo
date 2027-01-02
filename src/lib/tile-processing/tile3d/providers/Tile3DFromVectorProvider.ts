@@ -80,6 +80,8 @@ import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules
 type Point = [number, number];
 
 const TileSize = 611.4962158203125;
+/** The tiles the heights of the land come in: their scale is that of `getHeightGlobalInterpolated` (`TerrainSystem`) */
+const HeightZoom = 12;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
@@ -342,6 +344,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			// The path under them stays, for the distance
 			const {steps, stands} = await map.createStairs({
 				map: {polylines: vectorTile.polylines, areas: extruded}, scale, ground: groundSettings, getHeights: heightPromise,
+				heightScale: MathUtils.getMercatorScaleFactorForTile(x >> zoom - HeightZoom, y >> zoom - HeightZoom, HeightZoom),
 				lots: mappedLots, houseSize: HouseSize, rules: this.params.stairs
 			});
 

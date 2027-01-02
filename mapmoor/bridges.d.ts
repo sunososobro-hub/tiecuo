@@ -19,6 +19,11 @@ export interface BridgeRules {
 	 * whatever the map says, a ramp it has on the ground too, and have no piece. Give them to the rules of both kinds of bridges
 	 */
 	own?: readonly number[];
+	/**
+	 * OSM ids of bridges for people that do not go as high as the road beside them, but from one end to the other by themselves, as one that
+	 * comes down from a deck of the game's own beside a ramp. Give them to the rules of both kinds of bridges
+	 */
+	apart?: readonly number[];
 }
 
 /** What people walk and cycle over. `clearance` is that of a boardwalk */
@@ -110,8 +115,8 @@ export interface BuildDecksOptions {
 	/** The footbridges instead of the roads, by these rules */
 	foot?: FootbridgeRules | null;
 	/**
-	 * Decks the game brings itself. They come with the others; paths beside them go as high. With `foot` they do not come, and a footbridge that
-	 * ends at one comes straight down from it
+	 * Decks the game brings itself. They come with the others; paths beside them go as high, and a bridge of the map that ends at one goes on
+	 * from there as high. With `foot` they do not come, and a footbridge that ends at one comes straight down from it
 	 */
 	own?: BridgeSegment[];
 }
@@ -149,10 +154,14 @@ export interface BridgeMarks {
 	hung: number;
 }
 
-/** `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same */
+/**
+ * `size`: of the tile, in map units. Two tiles that share a bridge have to be asked with the same. `markMotorways`: see `createMapObjects`,
+ * for the U in the paint of the decks
+ */
 export declare function getRoadBridges(options: {
 	map: Pick<VectorFeatureCollection, 'bridges' | 'polylines' | 'areas'>; size: number; scale: number; rules: BridgeRules;
 	materialNumbers: Pick<GroundMaterialNumbers, 'asphalt_road' | 'asphalt_unmarked_road' | 'concrete_road' | 'concrete_unmarked_road'>;
+	markMotorways?: boolean;
 }): RoadBridges;
 /** Stairs and what runs along a bridge for cars are none of these */
 export declare function getFootbridges(options: {

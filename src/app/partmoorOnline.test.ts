@@ -54,7 +54,7 @@ test('the released partmoor and the reviewed pin have every part the game uses',
 	}
 }, 120000);
 
-test('and the part that is only fetched by the sea (#1400)', () => {
+test('and the parts that are only fetched by the sea (#1400)', () => {
 	const manifest = read(Raw + 'main/versions.json');
 
 	for (const release of new Set([Pin, ...(manifest ? [pickRelease(JSON.parse(manifest.body))] : [])])) {
@@ -66,5 +66,11 @@ test('and the part that is only fetched by the sea (#1400)', () => {
 		const {createSurf, surfSheet, surfSheetAt} = load([answer.body]);
 
 		expect([createSurf, surfSheet, surfSheetAt].map(part => typeof part)).toEqual(['function', 'function', 'function']);
+
+		const spray = read(Raw + release + '/dist/seaspray.js');
+
+		if (!spray) return console.warn('partmoor not reachable, release not checked');
+		expect({release, status: spray.status}).toEqual({release, status: 200});
+		expect(typeof load([spray.body]).createSeaSpray).toBe('function');
 	}
 }, 120000);

@@ -81,6 +81,8 @@ export interface ShoreLand {
 	/** Per half square, map units: from the water's edge, above 0 out on the water, without its steps */
 	edge: Float32Array;
 	heap: ArmourHeap;
+	/** As `edge`, from that of what stands out of the water of the heap. Null without one */
+	heapEdge: Float32Array | null;
 	/** What water flies up at */
 	faces: HardFace[];
 	/** There is a shore with surf */
@@ -108,8 +110,10 @@ const BehindWall = 8;
 const Inset = 0.5;
 /** A wall against the sea that stands farther from the water is none the waves get to */
 const WallReach = 4;
-/** Above the sea: a block that is lower is only in the way below the water */
+/** Above the sea: a block that is lower is not in the way */
 const Emerged = 0.4;
+/** Map units in from the edge of a heap, and above the sea: blocks let the water through, but behind the first ones a wave comes to a stop. Farther in the water stands between them */
+const HeapRidge = [[-0.3, -2], [0.2, -0.6], [1, 1.3], [2.2, 1.3], [3, -2]];
 
 const smoothstep = (a: number, b: number, x: number): number => {
 	const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -185,7 +189,8 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 	const calm = new Uint8Array(FineSide ** 2);
 	/** Water below a wall that waves get to */
 	const wall = new Uint8Array(FineSide ** 2);
-	const heap = new ArmourHeap(around.armour ?? []);
+	// those below the water would break the waves before they get to the others
+	const heap = new ArmourHeap((around.armour ?? []).filter(({top}) => top > Emerged * scale));
 
 	for (let i = 0; i < FineSide; i++) {
 		for (let j = 0; j < FineSide; j++) {
@@ -371,6 +376,8 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 		}
 	}
 
+	let heapEdge: Float32Array = null;
+
 	if (hasBeach && !heap.isEmpty) {
 		const isIn = new Uint8Array(FineSide ** 2);
 
@@ -380,7 +387,7 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 
 		const [toHeap, toGap] = [yield* getDistances(i => isIn[i] === 1, FineSide), yield* getDistances(i => isIn[i] === 0, FineSide)];
 		// gaps between two blocks are closed
-		const heapEdge = smooth(Float32Array.from(isIn, (is, i) => is ? 0.5 - toGap[i] : toHeap[i] - 0.5).map(away => (away - 1) * FineCell));
+		heapEdge = smooth(Float32Array.from(isIn, (is, i) => is ? 0.5 - toGap[i] : toHeap[i] - 0.5).map(away => (away - 1) * FineCell));
 
 		for (const line of getEdgeLines(heapEdge, FineSide, FineCell, first)) {
 			if (isWet(getBefore(line, FineCell)) && isWet(getBefore(line, 3 * FineCell))) {
@@ -392,7 +399,7 @@ export function* workShoreLand(center: {x: number; z: number}, around: ShoreArou
 		}
 	}
 
-	return {x: x0, z: z0, ground, beach, room, share, hard, hasBeach, quay, edge, heap, faces};
+	return {x: x0, z: z0, ground, beach, room, share, hard, hasBeach, quay, edge, heap, heapEdge, faces};
 }
 
 /** Every cell with the eight around it */
@@ -422,7 +429,7 @@ function readEdge(edge: Float32Array, u: number, v: number): number {
 }
 
 /** What the waves run over at a place, map units above the still sea. NaN where nothing is known or there is no surf */
-export function readShoreLand({x: x0, z: z0, beach, share, hard, edge, heap}: ShoreLand, x: number, z: number): number {
+export function readShoreLand({x: x0, z: z0, beach, share, hard, edge, heap, heapEdge}: ShoreLand, x: number, z: number): number {
 	const [u, v] = [x / ShoreCell - x0, z / ShoreCell - z0];
 
 	if (!(u >= 0 && v >= 0 && u < ShoreSquares && v < ShoreSquares)) {
@@ -434,7 +441,9 @@ export function readShoreLand({x: x0, z: z0, beach, share, hard, edge, heap}: Sh
 	const weights = getMapmoor().getCornerWeights(i, j, u - i, v - j);
 	const read = (field: Float32Array): number =>
 		field[at] * weights[0] + field[at + Corners] * weights[1] + field[at + 1] * weights[2] + field[at + Corners + 1] * weights[3];
-	const height = Math.max(read(beach), heap.getTop(x, z));
+	const within = heapEdge ? -readEdge(heapEdge, u, v) : -Infinity;
+	const ridge = within > HeapRidge[0][0] && within < HeapRidge[HeapRidge.length - 1][0] ? getSeaDepth(within, HeapRidge) : -Infinity;
+	const height = Math.max(read(beach), heap.getTop(x, z), ridge);
 	const stop = hard[Math.floor(u * Fine) * FineSide + Math.floor(v * Fine)];
 
 	if (stop === 3) {

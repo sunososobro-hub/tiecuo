@@ -103,6 +103,7 @@ const getArmour = ({position, instanceBuffers}: Tile): ArmourBlock[] => (['tetra
 export interface SeaAround {
 	/** A shore that the surf reaches */
 	isBySea(x: number, z: number): boolean;
+	/** True too where nothing is known: what is behind one is not loaded, and a harbour is closed by what is near */
 	isSea(x: number, z: number): boolean;
 	/** Another object each time more of it is known */
 	readonly known: object;
@@ -406,6 +407,7 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 				if (surf && isReady) {
 					light();
 					spray?.blow(state);
+					spray?.follow(sea.way);
 				}
 			}
 

@@ -72,6 +72,10 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 	/** What the field was last asked for */
 	let asked = {x: Infinity, z: Infinity, tiles: ''};
 	const tiles: ShoreTiles = new Map();
+	/** The squares of the map that `tiles` are on */
+	const squares: Set<string> = new Set();
+	const getSquare = (x: number, z: number): string => `${Math.floor(x / Config.TileSize)},${Math.floor(z / Config.TileSize)}`;
+	const getSquareOf = ({position: {x, z}}: Tile): string => getSquare(x + Config.TileSize / 2, z + Config.TileSize / 2);
 	let surf: ShoreSurf = null;
 	let isLoading = false;
 
@@ -133,7 +137,7 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 
 			Object.assign(Partmoor, part);
 			surf = createShoreSurf(context, tiles, {
-				isBySea, isSea: (x, z) => readSeaField(field, x, z) > 0,
+				isBySea, isSea: (x, z) => !squares.has(getSquare(x, z)) || readSeaField(field, x, z) > 0,
 				get known(): SeaField {
 					return field;
 				}
@@ -186,11 +190,14 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 		addTile(tile, _, pieces): void {
 			if (canSurf()) {
 				tiles.set(tile, {tile, pieces});
+				squares.add(getSquareOf(tile));
 			}
 		},
 
 		removeTile(tile): void {
-			tiles.delete(tile);
+			if (tiles.delete(tile)) {
+				squares.delete(getSquareOf(tile));
+			}
 		},
 
 		update(deltaTime: number): void {

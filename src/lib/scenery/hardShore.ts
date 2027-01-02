@@ -23,6 +23,9 @@ export interface HardFace {
 	top: number;
 }
 
+/** A wave that runs along a wall strikes it a bit as well: the sine of the angle between the two */
+const LeastFacing = -0.1;
+
 /** A piece is steep at its side and round on top. Of its height that stands in the way of the water */
 const BlockHeight = 2.2;
 
@@ -106,6 +109,10 @@ export function getEdgeLines(field: Float32Array, side: number, cell: number, at
 
 	return lines;
 }
+
+/** Of these those that waves running along `way` (x, z, one long) can strike. Behind a breakwater the water only rocks to and fro */
+export const getStruckFaces = (faces: HardFace[], [x, z]: readonly number[], least: number = LeastFacing): HardFace[] => faces.filter(({ax, az, bx, bz}) =>
+	-((az - bz) * x + (bx - ax) * z) >= least * Math.hypot(bx - ax, bz - az));
 
 /** What is known of a place for `isOpenWater` */
 type IsSea = (x: number, z: number) => boolean;

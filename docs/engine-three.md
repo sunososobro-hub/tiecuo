@@ -252,7 +252,7 @@
 鏡頭附近幾公尺的地面有高低，走遠淡回平的。**一個接頭** `closeGround.ts`，不是每種地面各接一次：
 
 - 哪種地面用哪個配方、哪一份數字，寫在 `groundCatalog.ts` 那一行的 `close`；數字在 `config.json` 的 `closeGround`（[tuning.md](tuning.md)）。
-- 每個配方拿到同一組狀態：濕度、被什麼蓋住（鋪面、樹林、陡坡、雪）、草、踩實、踩痕、太陽和鏡頭。材質只問一次 `getCloseGround`（底層地面是 `getCloseLand`），拿回顏色倍率、坡度、粗糙度、積水和視線推過的位置。
+- 每個配方拿到同一組狀態：濕度、被什麼蓋住（鋪面、樹林、陡坡、雪）、草、踩實、太陽和鏡頭；踩痕 `pressed` 留了位置，現在只有雪和沙有痕跡圖，土還讀不到。材質只問一次 `getCloseGround`（底層地面是 `getCloseLand`），拿回顏色倍率、坡度、粗糙度、積水和視線推過的位置。
 - **加一種地面**：partmoor 先有配方 → `Recipes`、`WaterRoughness` 各加一行 → `groundCatalog.ts` 加 `close` → `config.json` 加一塊，`on` 是它的開關。關掉時著色器逐字不變。
 - 顆粒圖整個遊戲一張（`closeGrit.ts`），跟碼頭水泥共用：電腦 512、手機 256。
 - 花紋座標跟碼頭同一套（`harbourPattern.ts`，7,920 公尺重來一次），公釐大的石子才放得下；接頭那條線左右 3 公尺沒有近景，看不到線。

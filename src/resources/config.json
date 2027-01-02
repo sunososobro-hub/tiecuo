@@ -161,7 +161,7 @@
 			"looks": {
 				"natural": {"clods": [0.3, 0.05], "cracked": 0.2},
 				"dirtRoad": {"clods": 0, "cracked": 0.15, "craze": 0.6},
-				"site": {"clods": 0.55, "cracked": 0, "craze": 0.3, "clodDepth": 0.034}
+				"site": {"clods": 0.65, "cracked": 0, "craze": 0.55, "clodDepth": 0.04, "clodColor": [0.68, 0.62, 0.57], "clodTop": [1.42, 1.4, 1.37]}
 			},
 			"phone": {"cracked": 0}
 		}

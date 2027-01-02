@@ -12,10 +12,12 @@ import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
-import {setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
+import {setExtraLayers, setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
+import {getExtraLayers} from "~/lib/tile-processing/tile3d/mappedTemples";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
 import type {LineData} from "~/lib/scenery/train";
@@ -72,6 +74,7 @@ class WorkerInstance {
 				setFilledWoods(data.filledWoods === true);
 				setForestTypes(data.forestTypes === true);
 				setKerbPaint(data.kerbPaint === true);
+				setExtraLayers(getExtraLayers(data.mappedPlaces));
 
 				this.fetchTile(
 					x,
@@ -89,7 +92,8 @@ class WorkerInstance {
 					data.fittings,
 					data.villageRoads,
 					data.drainCovers,
-					data.canals
+					data.canals,
+					data.mappedPlaces
 				);
 			}
 		});
@@ -111,7 +115,8 @@ class WorkerInstance {
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null,
 		drainCovers?: StreetOptions['drainCovers'],
-		canals?: CanalRules | null
+		canals?: CanalRules | null,
+		mappedPlaces?: MappedPlaces
 	): void {
 		const provider = new Tile3DFromVectorProvider({
 			...getGameParams(isForestDense, hasTrain, line, !!roadBridges?.own?.length),
@@ -126,6 +131,7 @@ class WorkerInstance {
 			drainCovers,
 			villageRoads,
 			canals,
+			mappedPlaces,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,

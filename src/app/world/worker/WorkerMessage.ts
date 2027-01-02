@@ -3,6 +3,7 @@ import type {GroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
 
@@ -38,6 +39,7 @@ export namespace WorkerMessage {
 		filledWoods?: boolean;
 		forestTypes?: boolean;
 		kerbPaint?: boolean;
+		mappedPlaces?: MappedPlaces;
 		fittings?: FittingRules | null;
 		height?: Float64Array;
 	}

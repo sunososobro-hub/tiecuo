@@ -38,6 +38,8 @@ interface Places {
 	/** x, z pairs in map units in, meters out */
 	getHeights: (positions: Float64Array) => Promise<Float64Array>;
 	rules: StreetTreeRules;
+	/** Places whose trees are not of the street either, as the parks of the map (mapmoor#173) */
+	isParkland?: (x: number, z: number) => boolean;
 }
 
 type Ring = {points: [number, number][]; box: [number, number, number, number]};
@@ -124,7 +126,7 @@ const getLot = ({x, z}: Tile3DInstance, salt: number): number =>
 
 /** Changes the trees along the roads, where they stand in the end: picture, height and which way they look */
 export default async function markStreetTrees(
-	instances: Tile3DInstance[], described: Map<Tile3DInstance, {hasHeight: boolean}>, {map, space, scale, getHeights, rules}: Places
+	instances: Tile3DInstance[], described: Map<Tile3DInstance, {hasHeight: boolean}>, {map, space, scale, getHeights, rules, isParkland}: Places
 ): Promise<void> {
 	const planted = toRings(map.areas, Planted);
 	const walls = toRings(map.areas, Walls);
@@ -133,7 +135,7 @@ export default async function markStreetTrees(
 	const beside = instances.filter(tree => tree.instanceType === 'tree' && (described.has(tree) ?
 		isConifer(tree) && (isBeside(tree) || getGap(walls, tree.x, tree.z, rules.conifer.toHouse * scale) < rules.conifer.toHouse * scale) :
 		isBeside(tree)
-	) && !isInside(planted, tree.x, tree.z));
+	) && !isInside(planted, tree.x, tree.z) && !isParkland?.(tree.x, tree.z));
 
 	if (beside.length === 0) {
 		return;

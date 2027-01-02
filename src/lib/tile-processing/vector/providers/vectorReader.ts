@@ -1,6 +1,7 @@
 import VectorFeatureCollection from "~/lib/tile-processing/vector/features/VectorFeatureCollection";
 import fetchVectorTile from "~/lib/tile-processing/vector/providers/fetchVectorTile";
 import {MapmoorApi, whenMapmoor} from "~/lib/mapmoor";
+import type {VectorExtraName} from "../../../../../mapmoor/vector";
 import {hasIslandMap} from "~/lib/scenery/island";
 
 /** Our map tiles, read by mapmoor. May be asked before the map code has come */
@@ -13,6 +14,7 @@ export interface VectorReader {
 let filledWoods = false;
 let forestTypes = false;
 let kerbPaint = false;
+let extras: VectorExtraName[] = [];
 
 /** Whether the woods the map itself does not have are read as well (mapmoor#121, `woods` of config.json) */
 export function setFilledWoods(isOn: boolean): void {
@@ -29,9 +31,14 @@ export function setKerbPaint(isOn: boolean): void {
 	kerbPaint = isOn;
 }
 
+/** The layers of the tiles that are only read when asked for, like `crossings` (mapmoor#155) */
+export function setExtraLayers(names: VectorExtraName[]): void {
+	extras = names;
+}
+
 const read = async (): Promise<ReturnType<MapmoorApi['createVectorTileReader']>> => {
 	// A copy of the map code from before one of them was added takes no notice of it
-	const options = {filledWoods, forestTypes, kerbPaint};
+	const options = {filledWoods, forestTypes, kerbPaint, extras};
 
 	return (await whenMapmoor()).createVectorTileReader(fetchVectorTile, options);
 };

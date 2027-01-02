@@ -12,6 +12,7 @@ import {getFootbridgeRules, getRoadBridgeRules} from "~/app/world/bridgeRules";
 import getStairRules from "~/app/world/stairRules";
 import getCanalRules from "~/app/world/canalRules";
 import hasKerbPaint from "~/app/world/kerbPaint";
+import getMappedPlaces from "~/app/world/mappedPlaces";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
 import getFittingRules from "~/app/world/fittings/fittingRules";
@@ -175,6 +176,7 @@ export default class TileLoadingSystem extends System {
 			filledWoods: hasFilledWoods(location.search),
 			forestTypes: hasForestTypes(location.search),
 			kerbPaint: hasKerbPaint(location.search),
+			mappedPlaces: getMappedPlaces(location.search),
 			fittings: getFittingRules(location.search),
 			...(isTerrainHeightEnabled ? {
 				roadBridges: getRoadBridgeRules(location.search), footbridges: getFootbridgeRules(location.search)

@@ -52,8 +52,8 @@ const Soft: ReadonlySet<number> = new Set([
 	T.Rock, T.Sand, T.Soil, T.Grass, T.Garden, T.ManicuredGrass, T.ForestFloor, T.Gravel, T.DirtRoad, T.SandRoad, T.Farmland0, T.Farmland1, T.Farmland2
 ]);
 
-/** From this step of the picture's quality on there is no surf (0 is the best, PictureQuality.ts) */
-const SparedFrom = 2;
+/** From this step of the picture's quality on there is no surf (0 is the best, PictureQuality.ts). A phone begins at 2 */
+const SparedFrom = {auto: 2, phone: 3};
 /** It comes back when the picture gets better, but only so often: where the surf itself is too much it would come and go */
 const MostDrops = 2;
 
@@ -99,8 +99,10 @@ export default function createShoreSurf(context: ThreeContext, tiles: ShoreTiles
 	let drops = 0;
 
 	context.quality.onChange((_, index) => {
-		drops += +(index >= SparedFrom && !isSpared);
-		isSpared = index >= SparedFrom;
+		const isLeast = index >= SparedFrom[tier];
+
+		drops += +(isLeast && !isSpared);
+		isSpared = isLeast;
 	});
 
 	const getTileAt = (x: number, z: number): ShoreTile | undefined => {

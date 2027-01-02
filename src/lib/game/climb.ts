@@ -21,6 +21,8 @@ export interface ClimbWorld {
 	roof(x: number, z: number): number | null;
 	/** No wall between two places at the height of the chest */
 	isClear?(from: Spot, to: Spot): boolean;
+	/** Stood in a room of a house, not in an arcade: nothing to climb from there, a door left open or not (#1308) */
+	isInRoom?(at: Spot): boolean;
 }
 
 /** A way in or out: from where one is, through the hole, to the other side */
@@ -92,7 +94,7 @@ export function findWall(at: Person, world: ClimbWorld): {base: Spot; top: Spot}
 
 	// under a roof one is in a room, with nothing to go up, or in an arcade: up its front then
 	if (isTall(world, at.x, at.z, at.feet)) {
-		return findArcadeFront(at, world);
+		return world.isInRoom?.(at) ? null : findArcadeFront(at, world);
 	}
 
 	for (let far = 0.2; far <= Climbing.reach; far += 0.1) {

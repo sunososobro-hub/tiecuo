@@ -1272,6 +1272,25 @@ export default class WalkCollision {
 		this.noteOpened(tile, room, key);
 	}
 
+	/** On a floor or the steps inside an opened building; the pavement of a shop is outside */
+	public isInRoom(x: number, z: number, feet: number): boolean {
+		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			for (const interior of tile.interiors ?? []) {
+				if (isWithin(getBounds(interior), localX, localZ) && (
+					Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor) ||
+					interior.house && getStandingHeights(interior.house, localX, localZ, feet, FloorReach).length > 0
+				)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
 	/** The floor or the steps of an opened building or the pavement of a shop under the feet, or null outside */
 	public getFloorHeight(x: number, z: number, feet: number): number | null {
 		const heights: number[] = [];

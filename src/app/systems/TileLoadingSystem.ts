@@ -15,6 +15,7 @@ import hasKerbPaint from "~/app/world/kerbPaint";
 import hasFilledWoods, {hasForestTypes} from "~/app/world/filledWoods";
 import getBarrierRoomRules from "~/app/world/barrierRoomRules";
 import getVillageRoadRules from "~/app/world/villageRoadRules";
+import getStreamBedRules from "~/app/world/streamBedRules";
 import getFittingRules from "~/app/world/fittings/fittingRules";
 import ModelLibrary from "~/app/world/ModelLibrary";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
@@ -171,6 +172,7 @@ export default class TileLoadingSystem extends System {
 			streetTrees: config.streetTrees,
 			drainCovers: config.drainCovers,
 			villageRoads: getVillageRoadRules(location.search),
+			streamBeds: getStreamBedRules(location.search),
 			barrierRoom: getBarrierRoomRules(location.search),
 			stairs: getStairRules(location.search),
 			canals: getCanalRules(location.search),

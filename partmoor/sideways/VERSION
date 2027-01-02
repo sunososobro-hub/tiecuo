@@ -1,4 +1,4 @@
 partmoor 0.54.0
 57cf2b240c620e7e23e300c59ca2590d7f57008e
-sideways (src/control/view/sideways.js, not dist/: it must not be listed in Partmoor.parts, see src/app/sideways.ts; its comments taken out as scripts/strip.mjs does, #1400)
+sideways (src/control/view/sideways.js without its comments, not dist/: it must not be listed in Partmoor.parts, see src/app/sideways.ts)
 https://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)

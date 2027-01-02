@@ -2,6 +2,8 @@ import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/sea/seawaves.js';
 import Config from "~/app/Config";
+import evaluateParts from "~/app/partmoorEvaluate";
+import {fetchPart} from "~/app/partmoorRelease";
 import SceneSystem from "~/app/systems/SceneSystem";
 import TerrainSystem from "~/app/systems/TerrainSystem";
 import type Tile from "~/app/objects/Tile";
@@ -123,8 +125,12 @@ export default function createSeaWaves(context: ThreeContext): ThreePart {
 		isLoading = true;
 
 		try {
-			const [{default: createShoreSurf}] = await Promise.all([import('./surf'), import('../../../partmoor/surf/surf.js')]);
+			const {partmoorSource} = globalThis as {partmoorSource?: string};
+			const [{default: createShoreSurf}, {parts, ...part}] = await Promise.all([
+				import('./surf'), fetchPart('surf', partmoorSource, fetch.bind(globalThis), evaluateParts)
+			]);
 
+			Object.assign(Partmoor, part);
 			surf = createShoreSurf(context, tiles, isBySea);
 		} catch (e) {
 			// the sea stays as it is, and is not asked again

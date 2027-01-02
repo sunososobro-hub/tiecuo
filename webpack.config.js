@@ -43,8 +43,8 @@ const shrinkStreet = async (content, from) => {
 const gzipModels = (content, from) => /\.glb$/.test(from) ? zlib.gzipSync(content, {level: 9}) : content;
 
 // three.js has its extras only with all their comments: still a module of its own, with the same imports, a smaller download
-const smaller = async (content, from) => {
-	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module: true});
+const smaller = async (content, from, module = true) => {
+	const {code, errors} = await TerserPlugin.terserMinify({[from]: content.toString()}, undefined, {module});
 
 	if (!code) {
 		throw new Error(`${from}: ${errors}`);
@@ -53,17 +53,19 @@ const smaller = async (content, from) => {
 	return code;
 };
 
-// the same for the script of the garden's page (#1400), as its author ships it: what is a string in it, shaders and the code of its workers, stays
-const smallerGarden = async () => {
-	const page = makeGardenPage();
-	const [from, to] = [page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>')];
-	const {code, errors} = await TerserPlugin.terserMinify({'garden.js': page.slice(from, to)});
+// pages with their script inside: that script as small as the others
+const shrinkPage = async (content, from) => {
+	const parts = withTitle(content, from).split(/(<script(?![^>]*\bsrc=)[^>]*>)([^]*?)(<\/script>)/);
 
-	if (!code) {
-		throw new Error(`garden: ${errors}`);
+	for (let i = 1; i < parts.length; i += 4) {
+		const type = /\btype=["']?([^"'\s>]+)/.exec(parts[i])?.[1] ?? 'text/javascript';
+
+		if (type === 'module' || type === 'text/javascript') {
+			parts[i + 1] = await smaller(parts[i + 1], from, type === 'module');
+		}
 	}
 
-	return page.slice(0, from) + code.replace(/<\/script/g, '<\\/script') + page.slice(to);
+	return parts.join('');
 };
 
 const versionScript = content => content.toString().replace('__BUILD__', () => JSON.stringify({
@@ -106,7 +108,9 @@ module.exports = (env, argv) => ([{
 		minimizer: [
 			// not esbuild: it keeps the unused exports of packages, which put 8000 unused icons in the first download
 			new TerserPlugin({
-				exclude: /^street\// // browser modules: `shrinkStreet`
+				exclude: /^street\//, // browser modules: `shrinkStreet`
+				// the code is written for es2020 already; a second look finds what the first one left
+				terserOptions: {ecma: 2020, compress: {passes: 2}}
 			})
 		]
 	},
@@ -141,7 +145,7 @@ module.exports = (env, argv) => ([{
 				// what partmoor's loader falls back to without the CDN (app/three/outdoor.ts)
 				{from: './partmoor/outdoor.js', to: path.resolve(__dirname, 'build/partmoor/outdoor.js')},
 				// the world under water, a page of its own (#1118); asked for as one comes down to the water
-				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: smallerGarden},
+				{from: './abyssal-garden/source/template.html', to: path.resolve(__dirname, 'build/garden/index.html'), transform: () => shrinkPage(makeGardenPage(), 'garden.html')},
 				{from: './abyssal-garden/LICENSE', to: path.resolve(__dirname, 'build/garden/LICENSE.txt'), toType: 'file'},
 				// part of partmoor's concrete is rewritten from GroundsJS (#1375): its licence goes with the game
 				{from: './partmoor/look/groundsjs.LICENSE', to: path.resolve(__dirname, 'build/licenses/groundsjs.txt'), toType: 'file'},
@@ -155,8 +159,8 @@ module.exports = (env, argv) => ([{
 				{from: './src/resources/config.json', to: path.resolve(__dirname, 'build/config.json')},
 				// 984: the uncle's clothes in four steps, to look at on the test site. Goes away once the owner has chosen
 				{from: './docs/shots/984-uncle.jpg', to: path.resolve(__dirname, 'build/shots/984-uncle.jpg')},
-				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: withTitle},
-				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: withTitle},
+				{from: './src/models.html', to: path.resolve(__dirname, 'build/models.html'), transform: shrinkPage},
+				{from: './src/board.html', to: path.resolve(__dirname, 'build/board.html'), transform: shrinkPage},
 				{from: './src/licenses.html', to: path.resolve(__dirname, 'build/licenses.html'), transform: withTitle},
 				{from: './src/version.js', to: path.resolve(__dirname, 'build/version.js'), transform: versionScript},
 				// what is deployed now: an open game asks for this to know whether it is the newest (關於 → 版本)

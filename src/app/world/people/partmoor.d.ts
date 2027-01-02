@@ -688,6 +688,23 @@ declare const Partmoor: {
 			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; [name: string]: any};
 	};
 	SOIL: Record<string, any>;
+	/** Asphalt near the camera, with the same picture: cracks, holes and repairs that go down. Forwarded by three/closeGround.ts */
+	asphaltNodes(tsl: any, noises: {groundHash: any}): {
+		asphaltClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any; cover?: any; wetness?: any; low?: any;
+			road?: any; seed?: any; track?: any; tired?: any; mend?: {edge: any; way: any; fresh?: any};}, look?: object):
+			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; near: any; road: any; paint: any; [name: string]: any};
+	};
+	ASPHALT: Record<string, any>;
+	/** Blocks and slabs, and loose stones near the camera. Forwarded by three/closeGround.ts */
+	pavingNodes(tsl: any, noises: {groundHash: any}): {
+		pavingClose(place: {at: any; pixel: any; grit: any; tile?: any; [name: string]: any}, look?: object): {at: any; tile: any; near: any; [name: string]: any};
+	};
+	PAVING: Record<string, any>;
+	gravelNodes(tsl: any, noises: {groundHash: any}): {
+		gravelClose(place: {at: any; pixel: any; grit: any; [name: string]: any}, look?: object): {at: any; dx: any; dy: any; near: any; bare: any; [name: string]: any};
+	};
+	GRAVEL: Record<string, any>;
+	BALLAST: Record<string, any>;
 	/** Where groundSoil has grass, and where its earth is trodden: hand it over as `grown` */
 	groundSoilCover(tsl: any, input: {ground: any}, profile: {cover: number}, kit: {groundNoise: any}): {trodden: any; cover: any};
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; grown?: any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):

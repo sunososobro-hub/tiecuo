@@ -11,6 +11,7 @@ import createGlass from "~/app/three/glass";
 import createTongue from "~/app/three/tongue";
 import createWoodChips from "~/app/three/woodChips";
 import createTiltedScooters from "~/app/three/tiltedScooters";
+import createMotorcycles from "~/app/three/motorcycles";
 import createGrass from "~/app/three/grass";
 import type {GroundPiece} from "~/app/three/grassLand";
 import createHands from "~/app/three/hands";
@@ -25,6 +26,7 @@ import createFlashlight from "~/app/three/flashlight";
 import createCarFires from "~/app/three/carFires";
 import createLandmarks from "~/app/three/landmarks";
 import createTemple from "~/app/three/temple";
+import createFolkThings from "~/app/three/folkThings";
 import createTown from "~/app/three/town";
 import createBridges from "~/app/three/bridges";
 import createTrenches from "~/app/three/trenches";
@@ -130,6 +132,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['車內', createCockpit],
 	['機車龍頭', createScooterCockpit],
 	['倒車', createTiltedScooters],
+	['重機', createMotorcycles],
 	['房間', createInteriors],
 	['鐵捲門', createShutters],
 	['路燈', createStreetLights],
@@ -138,6 +141,7 @@ export const ThreeParts: [string, (context: ThreeContext) => ThreePart][] = [
 	['地標', createLandmarks],
 	['街區', createTown],
 	['廟', createTemple],
+	['島上的東西', createFolkThings],
 	['橋', createBridges],
 	['水溝', createTrenches],
 	// after the ditches, which choose the material of the land too

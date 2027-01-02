@@ -71,9 +71,8 @@ const Tall = ['suv_small', 'suv_family', 'mpv', 'van_box', 'pickup_body', 'ambul
 
 /** Same vehicle classes as the driving specs; large trucks and buses use the heavy engine. */
 export function getVehicleEngineKind(type: Vehicle['type'], kind: number): EngineKind {
-	// 估：the motorcycle has the scooter's sound until it gets its own (the second part of #1335)
 	if (type !== 'car') {
-		return 'scooter';
+		return type;
 	}
 
 	const {body} = CarKinds[kind];

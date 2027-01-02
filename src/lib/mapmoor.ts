@@ -11,7 +11,7 @@ export const MapmoorNeeds = [
 	'getSurroundings', 'getTilesToAsk', 'getNeighbourTileTypes', 'typeLines', 'typeGround', 'getSurroundingRules', 'adjustRules',
 	// what is built into the land (lib/earthworks)
 	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
-	'loadFineLand', 'getCornerWeights',
+	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
 	// where snow lies (app/three/SnowCover.ts)
@@ -35,6 +35,8 @@ export const MapmoorNeeds = [
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
+	// and which trees a wood is of (app/three/forestKinds.ts)
+	'readForestType', 'getForestStands', 'getForestTypes', 'getForestTypeGrid',
 	// the one rule for doors, shutters and windows (#1203)
 	'fitOpenings', 'findOpeningFaults', 'findPaintedWindows', 'paintOverWindows',
 	// where something may hang on a wall or stand on a roof (tile3d/fittings.ts)

@@ -1,9 +1,11 @@
+import type {GroundMaterialNumbers} from "../../../../mapmoor/roads";
 import type {ShoreMaterialNumbers} from "../../../../mapmoor/shore";
 import {ProjectedTextures} from "~/lib/tile-processing/tile3d/textures";
 
 /** The pictures of what lies along the water, under mapmoor's names for it */
-export const ShoreNumbers: ShoreMaterialNumbers = {
-	water: ProjectedTextures.Water, shore: ProjectedTextures.Shore, concrete: ProjectedTextures.Concrete
+export const ShoreNumbers: ShoreMaterialNumbers & Pick<GroundMaterialNumbers, 'quay_concrete'> = {
+	water: ProjectedTextures.Water, shore: ProjectedTextures.Shore, concrete: ProjectedTextures.Concrete,
+	quay_concrete: ProjectedTextures.QuayConcrete
 };
 
 // What mapmoor marks and the shaders read (`getShoreMarks`). The shaders are made before the map code comes, so the numbers

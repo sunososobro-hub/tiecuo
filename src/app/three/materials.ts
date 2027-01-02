@@ -34,6 +34,8 @@ import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
+import {ColorTurn, ManyColored, ShutterColors} from "~/lib/tile-processing/tile3d/wallShutters";
+import {getHarbourFloor, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
@@ -133,6 +135,17 @@ interface Surface {
 	/** Lies over it, already in linear color */
 	forest?: ForestLand;
 }
+
+/** The old concrete of `harbourConcrete.ts` */
+const isHarbour = (id: any): any => id.greaterThan(ProjectedTextures.QuayConcrete - 0.5).and(id.lessThan(ProjectedTextures.SeaWall + 0.5));
+
+/**
+ * Meters along such a wall and down from its upper edge, see `hangWalls`. The U of a sea wall goes on from corner to corner; that of a quay starts
+ * again with every picture, so there it is the place on the map
+ */
+const getWallPlace = (at: any, id: any, normal: any): any => select(
+	id.equal(ProjectedTextures.SeaWall), uv().mul(vec2(4.5, 3)), vec2(at.dot(vec2(normal.z.negate(), normal.x)), uv().y.mul(4))
+);
 
 /** One function gives all of a surface, so that nothing is sampled twice */
 function setSurface(material: any, getSurface: () => Surface, scale: {roughness: any}, mirrors: boolean = false): void {
@@ -430,6 +443,19 @@ export default class MapMaterials {
 			const landUse = readLandUse(inPicture).toVar();
 			const room = select(isLoaded, toRoom(landUse.y), guessWood(vSlope, vHeight, at)).toVar();
 			const usage = select(isLoaded, landUse.x, 0).toVar();
+			/** From tile to tile little by little: one color for 600 m would show its corners from a mountain */
+			const readNeedles = (byHeight: any): any => {
+				const from = tile.sub(0.5).toVar();
+				const share = fract(from).toVar();
+				const known = float(byHeight).toVar();
+				const at = (x: number, y: number): any => {
+					const needles = textureLoad(builtUp.map, ivec2(floor(from).add(vec2(x, y)).clamp(0, Config.TerrainMaskResolution - 1))).y.mul(255);
+
+					return select(needles.greaterThan(254.5), known, needles.div(254));
+				};
+
+				return mix(mix(at(0, 0), at(1, 0), share.x), mix(at(0, 1), at(1, 1), share.x), share.y);
+			};
 
 			// Share the existing named noise function with the other terrain layers.
 			const {color, bump, soilBump, coarse, reached} = Partmoor.groundSoil(TSL, {
@@ -471,7 +497,8 @@ export default class MapMaterials {
 			bump.assign(mix(bump, vec3(0.5, 0.5, 1), steepness));
 
 			const forest = getForestLand({
-				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus()
+				land: land.texture, room, ground, position: vec3(vPlace.x, vHeight, vPlace.y), up: slopeToNormal(vSlope), sun: view.sun, cover: rock.amount.oneMinus(),
+				needles: readNeedles
 			});
 
 			// No wood on a wall, and none on a cliff
@@ -715,24 +742,45 @@ export default class MapMaterials {
 
 			if (isFence) {
 				const curb = picture.color.rgb.toVar();
+				const wall = getGroundPlace(getWallPlace(at, id, vNormal).toVar());
+				const aboveGround = varying(positionGeometry.y);
+
+				If(isTrench, () => {
+					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
+				});
+
+				const isTop = vNormal.y.greaterThan(0.99);
+				const roughness = picture.mask.x.toVar();
+				const normal = select(isTop, up, vNormal.normalize()).toVar();
+
+				If(isHarbour(id), () => {
+					const isSea = id.equal(ProjectedTextures.SeaWall);
+
+					If(isTop, () => {
+						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, picture, isSea);
+
+						curb.assign(top.color);
+						roughness.assign(top.roughness);
+						normal.assign(tilt(up, top.bump));
+					}).Else(() => {
+						// The sea lies at 0; a wall on land counts from the ground it stands on
+						const side = getHarbourWall(this.harbourPictures, wall, select(isSea, aboveGround, positionWorld.y), isSea, view.wetness);
+
+						curb.assign(side.color);
+						roughness.assign(side.roughness);
+						normal.assign(normal.add(vec3(normal.z.negate(), 0, normal.x).mul(side.bump.x)).add(vec3(0, side.bump.y, 0)).normalize());
+					});
+				});
 
 				// The curb of a quay beside a road (mapmoor's `getQuayWalls`): yellow and black, slanted, a metre from one yellow to the next
-				If(id.equal(ProjectedTextures.Concrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
+				If(id.equal(ProjectedTextures.QuayConcrete).and(uv().y.greaterThan(StripeMark / 2)), () => {
 					const yellow = step(0.5, fract(uv().x.mul(4).add(uv().y.mul(4))));
 					const wear = groundNoise(at.div(0.7)).mul(0.25).add(0.82);
 
 					curb.assign(mix(vec3(0.035, 0.033, 0.03), vec3(0.72, 0.47, 0.025), yellow).mul(wear));
 				});
 
-				If(isTrench, () => {
-					curb.assign(getTrenchConcrete(curb, at, uv().y.sub(TrenchMark).mul(-TrenchPicture)));
-				});
-
-				return light({
-					color: curb,
-					roughness: picture.mask.x,
-					normal: select(vNormal.y.greaterThan(0.99), up, vNormal.normalize())
-				});
+				return light({color: curb, roughness, normal});
 			}
 
 			Discard(isFringe.and(this.isOutsideFringe(at)));
@@ -743,8 +791,18 @@ export default class MapMaterials {
 			Discard(picture.color.a.lessThan(fract(sin(screenCoordinate.xy.dot(vec2(12.9898, 78.233))).mul(43758.5453)).clamp(0.02, 0.98)));
 
 			const color = picture.color.rgb.toVar();
+			const roughness = picture.mask.x.toVar();
+			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
-			color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
+			If(isHarbour(id), () => {
+				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture);
+
+				color.assign(floor.color);
+				roughness.assign(floor.roughness);
+				normal.assign(tilt(up, floor.bump));
+			}).Else(() => {
+				color.mulAssign(groundGrime(at, MaterialScale.ground.grime));
+			});
 
 			// Concrete before houses: one floor with stains, a few cracks and weeds, as the ground around it (createTerrain, yardColour.ts)
 			If(id.equal(ProjectedTextures.Concrete), () => {
@@ -754,9 +812,6 @@ export default class MapMaterials {
 			});
 
 			// Rock and grass that the map has up there
-			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
-			const roughness = picture.mask.x.toVar();
-
 			marks?.lay('sand', {color, roughness, normal}, vPlace, place.pixel,
 				select(select(isFringe, id.sub(FringeFlag), id).equal(ProjectedTextures.Sand), 1, 0));
 			getSnow({color, roughness, normal}, vPlace, vHeight, up, place);
@@ -780,6 +835,12 @@ export default class MapMaterials {
 			.add(groundNoise(at.div(0.3)).mul(0.15));
 
 		return uv().x.mul(2).sub(1).abs().greaterThan(smoothstep(0.22, 0.78, patches));
+	}
+
+	private get harbourPictures(): {texture: any; layers: number[]} {
+		const {ground} = this.pictures;
+
+		return {texture: ground.texture, layers: ground.table[ProjectedTextures.QuayConcrete - 1]};
 	}
 
 	private getGroundPicture(id: any, place: any = uv()): {color: any; normal: any; mask: any; layers: any} {
@@ -955,6 +1016,14 @@ export default class MapMaterials {
 		)));
 	}
 
+	/** The color of a shutter on the plain blocks, by the number of whole rounds in its turn (wallShutters.ts): one draw for all of them */
+	private getTurnColor(): any {
+		const colors = ShutterColors.map(color => vec3(...[16, 8, 0].map(shift => (color >> shift & 255) / 255) as [number, number, number]));
+		const number = attribute('turn', 'float').div(ColorTurn).round();
+
+		return colors.slice(1).reduce((found: any, color, i) => select(number.equal(i + 1), color, found), colors[0]);
+	}
+
 	private turnInstance(v: any): any {
 		const angle = attribute('turn', 'float');
 		const c = cos(angle);
@@ -980,7 +1049,9 @@ export default class MapMaterials {
 		material.roughnessNode = materialRoughness.mul(MaterialScale.model.roughness).min(1);
 		material.colorNode = Fn(() => {
 			const isTiled = varying(uv().x.lessThan(-4).select(1, 0));
-			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)), uv().y));
+			const isManyColored = uv().x.greaterThan(4);
+			const place = varying(vec2(uv().x.add(uv().x.lessThan(-4).select(8, 0)).sub(isTownhouse ? isManyColored.select(ManyColored, 0) : 0), uv().y));
+			const tint = attribute('color', 'vec3').mul(isTownhouse ? select(isManyColored, this.getTurnColor(), vec3(1)) : 1);
 			const normal = attribute('normal', 'vec3').abs();
 			const wall = varying(vec2(select(normal.x.greaterThan(normal.z), positionGeometry.z, positionGeometry.x), positionGeometry.y));
 			const color = (hasPicture ? ownPicture('picture', place) : texture(this.palette, place)).toVar();
@@ -1001,7 +1072,7 @@ export default class MapMaterials {
 				Discard(this.getNextDoor());
 			}
 
-			return vec4(toLinear(color.rgb.mul(varying(attribute('color', 'vec3'))).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
+			return vec4(toLinear(color.rgb.mul(varying(tint)).mul(select(isTiled.greaterThan(0.5), shade, 1))), 1);
 		})();
 
 		return material;

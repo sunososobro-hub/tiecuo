@@ -63,6 +63,10 @@ export function getTile3DBuffersTransferables(buffers: Tile3DBuffers): Transfera
 		transferables.push(buffers.forestRoom.buffer);
 	}
 
+	if (buffers.forestTypes) {
+		transferables.push(buffers.forestTypes.buffer);
+	}
+
 	if (buffers.water) {
 		transferables.push(buffers.water.buffer);
 	}

@@ -187,7 +187,7 @@ interface Waiting {
 }
 
 const getHeading = ([ax, az]: [number, number], [bx, bz]: [number, number]): number => Math.atan2(bx - ax, bz - az);
-const isCarFor = ({type, kind}: Vehicle, {road}: Lane): boolean => type === 'scooter' || CarKinds[kind].from <= road.rank;
+const isCarFor = ({type, kind}: Vehicle, {road}: Lane): boolean => type !== 'car' || CarKinds[kind].from <= road.rank;
 
 export default class LaneTraffic {
 	private readonly nets: Map<Float32Array, Net> = new Map();

@@ -2,6 +2,8 @@
 // before the online selection. The bundle is always available without an external CDN.
 import '../../partmoor/share.js';
 import '../../partmoor/startlog.js';
+import '../../partmoor/pace.js';
+import '../../partmoor/device.js';
 import '../../partmoor/report.js';
 import '../../partmoor/loading.js';
 import '../../partmoor/titlesign.js';
@@ -9,6 +11,7 @@ import '../street/partmoor/sound.js';
 import '../../partmoor/screen.js';
 import '../../partmoor/buttons.js';
 import '../../partmoor/budget.js';
+import '../../partmoor/load/assets.js';
 import '../../partmoor/smooth/quality.js';
 import '../../partmoor/smooth/warmup.js';
 import '../../partmoor/smooth/sendless.js';
@@ -32,6 +35,7 @@ import '../../partmoor/random.js';
 import '../../partmoor/actions/sit.js';
 import '../../partmoor/engine/engine.js';
 import '../../partmoor/look/bodylight.js';
+import '../../partmoor/look/concrete.js';
 import '../../partmoor/sight/sight.js';
 import '../../partmoor/water.js';
 import '../../partmoor/sea/seawaves.js';

@@ -49,6 +49,8 @@ interface ForestParts {
 		trees?: Place;
 		plants?: Place;
 		edge?: Place;
+		/** Which big trees grow there, and how large; null leaves it to the height */
+		mix?: (x: number, z: number, height: number) => {kinds: Record<string, number>; scale?: number} | null;
 		ready: (x0: number, z0: number, x1: number, z1: number) => number | string | false;
 		sun: any;
 		/** Flat trees beyond `levels`, see FOREST_DISTANT in partmoor */

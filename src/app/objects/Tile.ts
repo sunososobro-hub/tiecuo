@@ -140,6 +140,8 @@ export default class Tile extends Object3D {
 	public earthworks: EarthworksBuffers = null;
 	/** Where the wood stands, see `forestRoom.ts`; null without one */
 	public forestRoom: Uint8Array = null;
+	/** What kind of wood it is, see mapmoor's `readForestType`; null where nobody says */
+	public forestTypes: Uint8Array = null;
 	/** Where a ditch opens the land, see `tile3d/trenches.ts`; null without any */
 	public trenches: Float32Array = null;
 	/** Where water is seen, see mapmoor's `getWaterMap`; null without any */
@@ -208,6 +210,7 @@ export default class Tile extends Object3D {
 		this.parking = buffers.parking ?? null;
 		this.earthworks = buffers.earthworks;
 		this.forestRoom = buffers.forestRoom;
+		this.forestTypes = buffers.forestTypes ?? null;
 		this.trenches = buffers.trenches;
 		this.water = buffers.water;
 		this.sea = buffers.sea ?? null;

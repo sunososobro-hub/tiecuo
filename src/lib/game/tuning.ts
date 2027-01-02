@@ -137,6 +137,9 @@ const Ranges = {
 		townSpacing: [32, 15, 5000],
 		mountainSpacing: [300, 15, 5000],
 		scooterShare: [0.55, 0, 1],
+		// of those, how many are motorcycles (#1335): in town, and on a road through mountains
+		motoShare: [0.05, 0, 1],
+		motoMountainShare: [0.3, 0, 1],
 		// of the bays of parking lots (#1324), how many have a car in them
 		parkedShare: [0.45, 0, 1]
 	},
@@ -291,6 +294,29 @@ const MaterialRanges = {
 	},
 	groundGrime: {
 		red: [0.74, 0, 1], green: [0.72, 0, 1], blue: [0.67, 0, 1], size: [1, 0.1, 10], patch: [0.7, 0, 3], spot: [0.45, 0, 3]
+	},
+	// old concrete of harbours (#1334), the numbers themselves too: partmoor `concrete`, by its names. Red, green and blue multiply the picture
+	quay: {
+		red: [0.825, 0, 2], green: [0.848, 0, 2], blue: [0.908, 0, 2], normal: [1, 0, 3],
+		tone: [0.5, 0, 2], stain: [0.68, 0, 1], stainSize: [3.4, 0.5, 20], stainShare: [0.4, 0, 1], ring: [0.5, 0, 1], salt: [0.3, 0, 1],
+		worn: [0.55, 0, 1], patch: [0.3, 0, 1], seam: [0.7, 0, 1], seamX: [6, 1, 50], seamZ: [7.5, 1, 50], turn: [0, -3.15, 3.15],
+		standing: [0.08, 0, 1],
+		// this game's own: how much grows at walls, poles and roads, and in the joints. Nothing grows anywhere else
+		grassEdge: [0.5, 0, 1], grassSeam: [0.08, 0, 1]
+	},
+	// what differs on top of a breakwater, where hardly anything drives: times those of `quay`
+	breakwater: {shade: [0.94, 0, 2], stain: [1.1, 0, 2], worn: [0.5, 0, 2]},
+	// the wall of a quay down to the water
+	quayWall: {
+		red: [0.79, 0, 2], green: [0.813, 0, 2], blue: [0.862, 0, 2], tone: [0.6, 0, 2],
+		streak: [0.7, 0, 1], streakShare: [0.5, 0, 1], streakLength: [1.8, 0.1, 20], moss: [0.9, 0, 1], mossHeight: [1, 0.05, 10],
+		mossRed: [0.42, 0, 1], mossGreen: [0.45, 0, 1], mossBlue: [0.33, 0, 1], form: [0.35, 0, 1], formHeight: [1.2, 0.2, 10]
+	},
+	// the wall against the sea
+	seaWall: {
+		red: [0.66, 0, 2], green: [0.68, 0, 2], blue: [0.72, 0, 2], tone: [0.7, 0, 2],
+		streak: [0.9, 0, 1], streakShare: [0.74, 0, 1], streakLength: [3.4, 0.1, 20], moss: [0.6, 0, 1], mossHeight: [0.5, 0.05, 10],
+		mossRed: [0.42, 0, 1], mossGreen: [0.45, 0, 1], mossBlue: [0.33, 0, 1], form: [0.5, 0, 1], formHeight: [1.2, 0.2, 10]
 	}
 };
 

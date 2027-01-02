@@ -12,7 +12,7 @@ export const MapmoorNeeds = [
 	// whether a place is in a town, in a village or neither (tile3d/villageRoads.ts)
 	'getSettlement', 'getSettlementTilesToAsk',
 	// what is built into the land (lib/earthworks)
-	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'loadLandHeights',
+	'createEarthworks', 'createEarthworksMap', 'getFirstCell', 'createBumps', 'getRoadStrips', 'getStreamBeds', 'loadLandHeights',
 	'loadFineLand', 'getCornerWeights', 'getBuildingPads', 'getKeptGround',
 	// the heights of the land (app/terrain)
 	'createHeightSource', 'createTerrariumSource', 'createHeightLoader', 'createHeightProvider', 'createExtraLand',
@@ -41,6 +41,8 @@ export const MapmoorNeeds = [
 	'getMotorways', 'getMotorwayEdgesInSteps', 'getDeckOuterEdge',
 	// buildings and the areas of the map, and the houses made of the game's parts
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
+	// temples and parks by what the map says (mapmoor#173)
+	'markTemples', 'getTempleTilesToAsk', 'getTempleTileTypes', 'createParks',
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)
 	'getForestRoom', 'readForestRoom', 'getForestRoomGrid',
 	// and which trees a wood is of (app/three/forestKinds.ts)

@@ -11,6 +11,8 @@ import getMapmoor from "~/lib/mapmoor";
 import {RoomLowest} from "~/lib/tile-processing/tile3d/forestRoom";
 import {getGroundKind, GroundKind} from "~/app/three/projectedRuns";
 import {Bare, getBladeReach, getGrowth, getStraw, GroundIndex, GroundPiece, Growth, smooth} from "~/app/three/grassLand";
+import {getLush, getSlopeShare} from "~/app/three/islandGrass";
+import {isIslandGround} from "~/app/three/islandGround";
 import {isPhone} from "~/app/three/engineChoice";
 import type {ThreeContext, ThreePart} from "~/app/three/parts";
 
@@ -24,6 +26,12 @@ const HighestEye = 30;
 const [WallReach, RoadReach] = [0.24, 0.3];
 /** Rise per meter from which it gets less, and where it ends: banks have plants of their own (#297) */
 const [SlopeFrom, SlopeTo] = [0.3, 0.6];
+/** On a slope the foot of a tuft stands so much in the earth for each meter of rise per meter, or its lower side hangs in the air. Meters */
+const SlopeSink = 0.05;
+/** So much of the straw in the grass of open land is green there */
+const LushGreen = 0.65;
+/** Under the first trees of a wood it goes as far in as the ground is green there, see islandGround.ts. Meters */
+const [WoodFrom, WoodTo] = [2.2, 4];
 /** Reach of the feet, meters */
 const StepReach = 0.55;
 const RetryAfter = 20000;
@@ -108,6 +116,8 @@ export default function createGrass(context: ThreeContext): ThreePart {
 	/** How tall is asked right after how much, for the same place */
 	let lastScale = 0;
 
+	const getLushAt = (x: number, z: number): number => isIslandGround(x, z) ? getLush(heights.getSlopeAt(x, z)) : 0;
+
 	/** @param lot what the density has to be above for this one to grow: the costly questions are asked last, and only then */
 	const findGrowth = (x: number, z: number, lot: number): Growth => {
 		const tile = getTile(x, z);
@@ -119,19 +129,24 @@ export default function createGrass(context: ThreeContext): ThreePart {
 
 		const [north, east] = [(x - tile.position.x) / TileSize, (z - tile.position.z) / TileSize];
 		const room = tile.forestRoom ? getMapmoor().readForestRoom(tile.forestRoom, north, east) : RoomLowest;
+		// The slopes of the island have no other plants, and its ground is greener there (#1455)
+		const ofIsland = isIslandGround(x, z) ? heights.getSlopeAt(x, z) : null;
+		const lush = ofIsland === null ? 0 : getLush(ofIsland);
 		// Dead leaves lie in the wood, and beside a road through it the shrubs come up to the asphalt: as the ground is drawn
-		const open = 1 - smooth(-0.2, 2.5, room);
+		const open = 1 - (lush > 0 ? smooth(WoodFrom, WoodTo, room) : smooth(-0.2, 2.5, room));
 		const usage = builtUp.getUsage(tile, north, east) * (1 - 0.6 * smooth(0, 2, room));
 		const {density, scale} = open > lot ?
-			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot) : Bare;
+			getGrowth(...toPattern(x, z), readTexture(x, z), usage, () => isAtEdge(x, z), lot, lush) : Bare;
 
 		if (density * open <= lot || snow.isSnowy(x, z)) {
 			return Bare;
 		}
 
-		const share = density * open * (1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)));
+		const left = ofIsland === null ? {density: 1 - smooth(SlopeFrom, SlopeTo, heights.getSlopeAt(x, z)), scale: 1} : getSlopeShare(ofIsland);
+		const share = density * open * left.density;
+		const size = scale * left.scale;
 
-		return share > lot && occupied.mayStand('grass', x, z, getBladeReach(scale) * toScale(x, z)) ? {density: share, scale} : Bare;
+		return share > lot && occupied.mayStand('grass', x, z, getBladeReach(size) * toScale(x, z)) ? {density: share, scale: size} : Bare;
 	};
 
 	const start = async (): Promise<void> => {
@@ -156,7 +171,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			tip: '#80994d',
 			dry: '#bba769',
 			dryShare: 0.03,
-			height: (x: number, z: number) => heights.getHeightAt(x, z),
+			height: (x: number, z: number) => heights.getHeightAt(x, z) - (isIslandGround(x, z) ? heights.getSlopeAt(x, z) * SlopeSink : 0),
 			density: (x: number, z: number, lot: number): number => {
 				const growth = findGrowth(x, z, lot);
 
@@ -166,7 +181,7 @@ export default function createGrass(context: ThreeContext): ThreePart {
 			},
 			scale: () => lastScale,
 			// The lawns of the map are green, open land is yellowish everywhere
-			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : 0.4 + 0.5 * getStraw(...toPattern(x, z))),
+			dryness: (x: number, z: number) => (readTexture(x, z) >= 0 ? 0.1 : (0.4 + 0.5 * getStraw(...toPattern(x, z))) * (1 - LushGreen * getLushAt(x, z))),
 			ready: (x0: number, z0: number, x1: number, z1: number) => {
 				if (!controls.collision || !heights.isKnown((x0 + x1) / 2, (z0 + z1) / 2) || !snow.isKnown((x0 + x1) / 2, (z0 + z1) / 2)) {
 					return false;

@@ -27,7 +27,8 @@ export interface WaterBank {
 	bare: any;
 }
 
-export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBank {
+/** @param narrow 0: a river, near 1: a rill. Its bank wanders less, or it would be a string of puddles (#1508) */
+export function getWaterBank(land: any, at: any, shore: any, town: any, narrow: any): WaterBank {
 	const place = getGroundPlace(at);
 	const isTown = step(0.5, town);
 	// `DitchFlag` of shoreNumbers.ts. A ditch has narrow walls and hardly any water (mapmoor#43)
@@ -35,7 +36,7 @@ export function getWaterBank(land: any, at: any, shore: any, town: any): WaterBa
 	// `TrenchFlag`: the water at the bottom of one with a depth (#1156). It lies in the shade of real walls and reaches them
 	const isTrench = step(2.5, town);
 	const wobble = groundNoise(at.div(6.1).add(5)).sub(0.5).mul(1.4).add(groundNoise(at.div(1.7).add(21)).sub(0.5).mul(0.35));
-	const line = shore.add(wobble.mul(isTown.oneMinus())).toVar();
+	const line = shore.add(wobble.mul(isTown.oneMinus()).mul(narrow.mul(0.85).oneMinus())).toVar();
 	const dry = line.negate().toVar();
 	const fine = groundNoise(at.div(0.9).add(9)).mul(0.6).add(groundNoise(at.div(0.27).add(70)).mul(0.4)).toVar();
 	const big = groundNoise(at.div(7.3).add(14)).mul(0.6).add(groundNoise(at.div(2.3).add(51)).mul(0.4)).toVar();

@@ -8,6 +8,7 @@ import {setAside} from "../../lib/game/slots";
 import {HuntKey, readHunt} from "../../lib/game/island";
 import {getGameStorage} from "../debug";
 import {getTrainStart} from "../../lib/scenery/train";
+import {getRunStart, wantsRun} from "../../lib/game/run";
 import {islandSearch, isIslandShown, offIslandSearch, showIsland, wantsIsland} from "../../lib/scenery/island";
 
 export interface Start {
@@ -32,6 +33,11 @@ const wantsMenu = (): boolean => {
 /** Where a game of this mode begins: that of the island is taken up where it was left (#768) */
 export function getStartPlace(mode: GameMode): {lat: number; lon: number; yaw?: number} {
 	try {
+		if (mode === 'race' && typeof location !== 'undefined') {
+			// of the way in the address, or of the first one of the config (#1442)
+			return getRunStart(location.search);
+		}
+
 		const saved = mode === 'infect' && readHunt(getGameStorage().getItem(HuntKey));
 
 		return saved ? {lat: saved.lat, lon: saved.lon} : StartPlaces[mode];
@@ -69,7 +75,7 @@ export function playInfectNext(): void {
 	}
 }
 
-/** The next load goes straight into the driving */
+/** The next load goes straight to 「跑山計分」 */
 export function playRaceNext(): void {
 	try {
 		sessionStorage.setItem(AgainKey, 'race');
@@ -183,6 +189,8 @@ class Menu {
 			} else {
 				this.close({who: defaultPlayer(), place: getTrainStart(location.search), mode: 'relax'});
 			}
+		} else if (typeof location !== 'undefined' && wantsRun(location.search) && !location.hash) {
+			this.close({who: defaultPlayer(), place: getStartPlace('race'), mode: 'race'});
 		} else if (typeof location !== 'undefined' && wantsIsland(location.search)) {
 			// a link to the scenery (#1031): before the first tile is asked for, as the island is on the map or is not
 			showIsland(true);

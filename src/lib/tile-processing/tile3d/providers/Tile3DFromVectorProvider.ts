@@ -21,7 +21,7 @@ import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
 import {getGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import {MaterialNumbers} from "~/lib/tile-processing/tile3d/materialNumbers";
 import getMapmoor from "~/lib/mapmoor";
-import type {Coast, Earthworks} from "../../../../../mapmoor/earthworks";
+import type {Coast, Earthworks, StreamBedRules} from "../../../../../mapmoor/earthworks";
 import type {FlowLine, ShoreOnTile, WaterFlow, WaterLevels, WaterOnTile} from "../../../../../mapmoor/shore";
 import type {HouseLot} from "../../../../../mapmoor/buildings";
 import type {RoadSurface, StreetOptions} from "../../../../../mapmoor/roads";
@@ -55,12 +55,20 @@ export interface Tile3DProviderParams {
 	streetTrees?: StreetTreeRules;
 	/** Roads through villages (mapmoor#162); null or left out: all are those of a town */
 	villageRoads?: VillageRoadRules | null;
+	/** Streams are set into the hill, level from bank to bank (#1508). Null or left out: they lie on the slope */
+	streamBeds?: Partial<StreamBedRules> | null;
+	/** Walls, fences and hedges keep off the roads beside them (mapmoor#195); null or left out: they stand where the map has them */
+	barrierRoom?: Partial<BarrierRoomRules> | null;
+	/** What of the newer tags of the map is used (mapmoor#162, `mapTags` of config.json); null for none */
+	mapTags?: MapTagRules | null;
 	/** `highway=steps` step by step (mapmoor#174); null or left out: a path on the slope */
 	stairs?: Partial<StairRules> | null;
 	/** The water of canals is level from bank to bank and never rises downstream (mapmoor#214); null or left out: it leans with the land */
 	canals?: CanalRules | null;
 	/** Windows, cages and tanks on the plain blocks of the map (#1330); null or left out for none */
 	fittings?: FittingRules | null;
+	/** Crossings, temples and parks as the map says (mapmoor#172, #173); left out: by the rules alone */
+	mappedPlaces?: MappedPlaces;
 	/** What lies on the drains along the streets (mapmoor#196): `drainCovers` of config.json. Its picture has concrete and grates side by side, so there is no street without */
 	drainCovers?: StreetOptions['drainCovers'];
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
@@ -70,8 +78,10 @@ export interface Tile3DProviderParams {
 }
 
 import {getSeaCells} from "~/lib/scenery/sea";
+import type {MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
+import getLodgings from "~/lib/tile-processing/tile3d/lodgings";
 import type {BridgeRules, FootbridgeRules} from "../../../../../mapmoor/bridges";
-import type {StairRules} from "../../../../../mapmoor/roads";
+import type {BarrierRoomRules, StairRules} from "../../../../../mapmoor/roads";
 import getArmourOnTile, {getArmourFootprint} from "~/lib/tile-processing/tile3d/armourOnTile";
 import {buildRoadWalls, getSettlementOptions, type VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import getSolidWalls from "~/lib/tile-processing/tile3d/solidWalls";
@@ -82,7 +92,11 @@ import hangWalls from "~/lib/tile-processing/tile3d/hangWalls";
 import {getAddonRoom} from "~/lib/tile-processing/tile3d/wallAddons";
 import {chooseFittings, type FittingRules, isFitted, isWindowPicture, packFittings, Rooms, type TileFittings} from "~/lib/tile-processing/tile3d/fittings";
 import {isShutter} from "~/lib/tile-processing/tile3d/wallShutters";
+import markMappedTemples from "~/lib/tile-processing/tile3d/mappedTemples";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
+import type {Parks} from "../../../../../mapmoor/places";
 import type {TileHooks, TileRoad} from "~/lib/tile-processing/tile3d/hooks";
+import getCentreLines from "~/lib/tile-processing/tile3d/centreLines";
 import getParkingLots from "~/lib/tile-processing/tile3d/parkingLots";
 import markStreetTrees, {getDescribedTrees, markTownShrubs, type StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
 
@@ -93,6 +107,8 @@ const TileSize = 611.4962158203125;
 const HeightZoom = 12;
 /** Ways that are made level on a slope; a footpath goes as the land goes */
 const BuiltPaths = ['roadway', 'railway', 'tramway'];
+/** Water that comes down the hills in a bed of its own. Ditches and canals are built */
+const NaturalWaterways = ['stream', 'river'];
 /** Land that grows wild: its banks are uneven. All other areas are built on, wet or tilled */
 const WildLand = ['forest', 'grass', 'shrubbery', 'rock', 'sand'];
 /** What of the things that stand about grows */
@@ -176,7 +192,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (isTaiwan) {
 			judged = await judgeTile(vectorTile, this.vectorProvider, x, y, zoom,
 				(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom), this.params.heightPromise,
-				this.params.villageRoads && getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)));
+				this.params.villageRoads && {
+					...getSettlementOptions(this.params.villageRoads, MathUtils.tile2meters(x, y + 1, zoom)),
+					landUses: vectorTile.landUses
+				});
 			vectorTile.polylines = judged.polylines;
 			vectorTile.areas = vectorTile.areas.concat(judged.quays);
 		}
@@ -211,8 +230,17 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		let extruded = vectorTile.areas;
 		let mappedLots: HouseLot[] = [];
 		let roadSurface: RoadSurface = null;
+		let parks: Parks | null = null;
+		const mappedPlaces = this.params.mappedPlaces;
+		// Said to the road surface and to the lanes alike, so that cars stop at the painted stop lines
+		const crossings = mappedPlaces?.crossings ? {mappedCrossings: mappedPlaces.crossings} : {};
 
 		if (isTaiwan) {
+			if (mappedPlaces?.temples) {
+				vectorTile.areas = await markMappedTemples(vectorTile, this.vectorProvider, x, y, zoom,
+					(tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom), mappedPlaces.temples);
+			}
+
 			// Before anything reads the outlines. What is in the areas and not drawn still counts as a building for the town around it
 			const {areas, polylines, drawnAreas, lots} = map.planTown({map: vectorTile, x, y, scale, houseSize: HouseSize, alwaysBusy: AlwaysBusy, offRoads: true});
 
@@ -228,8 +256,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}
 			extruded = <VectorArea[]>drawnAreas;
 			mappedLots = lots;
-			roadSurface = map.createRoadSurface({map: vectorTile, scale, materialNumbers: MaterialNumbers});
+			roadSurface = map.createRoadSurface({map: vectorTile, scale, materialNumbers: MaterialNumbers, ...crossings});
 			vectorTile.polylines = vectorTile.polylines.filter(line => !roadSurface.isViaduct(line));
+			// With the houses and roads as they will be drawn
+			parks = mappedPlaces?.parks ? map.createParks({map: vectorTile, x, y, scale, rules: mappedPlaces.parks}) : null;
 			// Before the wires are strung, so that they follow the poles
 			map.movePolesOffRoads({map: vectorTile, space: map.createMapRoadSpace({map: {...vectorTile, polylines: whole}, scale}), scale});
 		} else {
@@ -265,7 +295,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const coast = land && isTaiwan ? await this.getCoast(vectorTile, shore, land, x, y, zoom) : null;
 		const earthworks = land ? await this.getEarthworks(vectorTile, coast, land, coarse, x, y, zoom, {areas: extruded, lots: mappedLots}) : null;
 		const heightPromise = earthworks ? this.getHeightsOn(earthworks, x, y, zoom) : this.params.heightPromise;
-		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom);
+		const flow = await this.getWaterFlow({...vectorTile, polylines: waterways}, x, y, zoom, this.params.streamBeds ? heightPromise : null);
 
 		if (coast) {
 			// Shingle where the map says nothing between a road and the sea (#780)
@@ -275,6 +305,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (isForestDense) {
 			extruded = extruded.filter(({descriptor}) => descriptor.type !== 'forest');
 		}
+
+		// Hotels and guest houses are no shops (mapmoor#162)
+		const lodgings = this.params.mapTags?.lodgings ? await getLodgings(this.vectorProvider, x, y, zoom) : null;
 
 		map.setSkeletonBuilder(buildSkeleton);
 
@@ -286,12 +319,18 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const levels = coarse && channels.length > 0 && ownChannels.length > 0 ? await this.getWaterLevels(ownChannels, x, y, zoom) : null;
 		// A low wall between a road and the channel beside it, open where a way goes over (mapmoor#171)
 		const barriers = map.createRoadBarriers({drops: channels, map: vectorTile, covers: vectorTile.polylines.filter(isCover), scale, rules: ChannelBarriers});
+		const ownBarriers = new Set(<VectorPolyline[]>barriers.lines);
+		const isLowBridge = (line: unknown): boolean => !roadBridges?.isRaised(<VectorPolyline>line) && !footbridges?.isRaised(<VectorPolyline>line);
 		const objects = map.createMapObjects({
 			map: {...vectorTile, polylines: vectorTile.polylines.concat(<VectorPolyline[]>barriers.lines)}, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
 			// Their asphalt is kept better, see `getRoad` (#1443)
 			markMotorways: true,
 			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
-			openBarriers: {isLowBridge: line => !roadBridges?.isRaised(line) && !footbridges?.isRaised(line)}
+			openBarriers: {isLowBridge},
+			// and before that go aside where they would stand on a road or at its very edge (mapmoor#195). What guards a channel stays at its rim
+			clearBarriers: !!this.params.barrierRoom && {
+				...this.params.barrierRoom, isLowBridge, roadCorners: roadSurface?.shape.corners ?? [], isMovable: line => !ownBarriers.has(<VectorPolyline>line)
+			}
 		});
 		// No town everywhere: what stands along a road goes by that (mapmoor#162)
 		const roadside = {settlement: judged?.settlement ?? null, village: this.params.villageRoads?.village};
@@ -299,7 +338,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			new PartHandler(objects.points),
 			new PartHandler(objects.lines),
 			new PartHandler(map.createAreas({
-				map: vectorTile, drawnAreas: extruded, scale, ground: groundSettings, isTaiwan,
+				// The grass of the parks lies under all the map draws
+				map: vectorTile, drawnAreas: parks ? extruded.concat(<VectorArea[]>parks.ground) : extruded, scale, ground: groundSettings, isTaiwan, lodgings,
 				buildings: {
 					materialNumbers: BuildingNumbers, colors: Colors, houseWidth: HouseSize.width, signShape: SignShape,
 					smoothNormalsAngle: this.params.smoothNormalsAngle, flagBuilding: hooks.flagBuilding, houseLevels,
@@ -313,6 +353,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			// How much of a town a bank is goes by the buildings that are drawn
 			new PartHandler(map.createShoreGround({
 				map: {...drawn, polylines: drawn.polylines.filter(line => !isDitch(line))}, flow, scale, materialNumbers: ShoreNumbers,
+				// A brook of two meters is no string of puddles (#1508)
+				exactBrooks: !!this.params.streamBeds,
 				// The sea ends at the walls of its quays: no bank of a river on their concrete (mapmoor#152)
 				coast
 			})),
@@ -324,7 +366,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			handlers.push(
 				new PartHandler(roadSurface),
 				new PartHandler(map.createHouses({
-					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors,
+					map: {...vectorTile, polylines: whole}, x, y, scale, ground: groundSettings, size: HouseSize, floors: HouseRecipes.map(({floors}) => floors.length), signs: SignShape.count, lots: mappedLots, mostUpperFloors, lodgings,
 					floorToRoad: true,
 					// and the ground under the house is cut level with it (mapmoor#120)
 					isGroundCut: earthworks !== null
@@ -332,9 +374,12 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore, ...roadside,
 					drainCovers: this.params.drainCovers ?? true,
+					mappedSidewalks: this.params.mapTags?.sidewalks ?? false,
 					// no scooter and no pole on the face cut behind a house (mapmoor#120)
-					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
+					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz)),
+					...(parks && {parks})
 				})),
+				...(parks ? [new PartHandler(parks.things)] : []),
 				// no boulders between upright walls
 				new PartHandler(map.createBanks({map: {...vectorTile, polylines: vectorTile.polylines.filter(line => !isChannel(line))}, scale}))
 			);
@@ -357,7 +402,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.instances = await map.keepOffRoads({things: collection.instances, space, scale, getHeights: heightPromise});
 
 			if (this.params.streetTrees) {
-				const places = {map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees};
+				const places = {
+					map: vectorTile, space, scale, getHeights: heightPromise, rules: this.params.streetTrees,
+					isParkland: parks && ((px: number, pz: number): boolean => parks.isInside(px, pz))
+				};
 
 				await markStreetTrees(collection.instances, described, places);
 				markTownShrubs(collection.instances, places);
@@ -400,8 +448,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		// The hill beside a road through a village is held by a wall, with grass on top (mapmoor#162)
+		const isMoved = ({descriptor: {type, isSeaWall}}: VectorPolyline): boolean => (type === 'wall' || type === 'fence') && !isSeaWall;
+		const standing = !objects.barrierRoom ? vectorTile :
+			{...vectorTile, polylines: vectorTile.polylines.filter(line => !isMoved(line)).concat(<VectorPolyline[]>objects.barrierRoom.barriers)};
 		const roadWalls = judged?.settlement ? await buildRoadWalls(
-			this.params.villageRoads, vectorTile, judged.settlement, scale, heightPromise, collection.instances.filter(({instanceType}) => !Plants.includes(instanceType) && !/^(wire|house|shopSign)/.test(instanceType))
+			this.params.villageRoads, standing, judged.settlement, scale, heightPromise, collection.instances.filter(({instanceType}) => !Plants.includes(instanceType) && !/^(wire|house|shopSign)/.test(instanceType))
 		) : null;
 
 		if (roadWalls) {
@@ -510,7 +561,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				driven, this.vectorProvider, x, y, zoom, (tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom)
 			);
 
-			collection.lanes = hooks.packLanes(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale, motorways}), carriageways, scale);
+			collection.lanes = hooks.packLanes(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale, motorways, ...crossings}), carriageways, scale);
 		} else {
 			collection.lanes = null;
 		}
@@ -537,6 +588,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.getFittings = (): Promise<TileFittings> => this.getFittings(collection, others, heightPromise, this.params.fittings);
 		}
 
+		collection.centreLines = getCentreLines(collection.projected);
 		collection.bridges = bridges;
 		collection.motorways = motorways;
 
@@ -648,6 +700,17 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				}))
 		});
 		const getHeight = coast ? (px: number, pz: number): number => coast.getHeight(px, pz) : getNatural;
+		const toPoints = (nodes: {x: number; y: number}[]): [number, number][] => nodes.map(node => [node.x, node.y]);
+		const beds = this.params.streamBeds ? {
+			strips: getMapmoor().getStreamBeds(
+				collection.polylines
+					.filter(line => NaturalWaterways.includes(line.descriptor.waterwayType) && !isDitch(line) && !isChannel(line))
+					.map(({descriptor, nodes}) => ({points: toPoints(nodes), halfWidth: descriptor.width / 2 * scale})),
+				collection.areas.filter(({descriptor}) => descriptor.type === 'water').map(({rings}) => rings.map(({nodes}) => toPoints(nodes))),
+				TileSize, getHeight, this.params.streamBeds
+			),
+			roads
+		} : null;
 		const earthworks = getMapmoor().createEarthworks({
 			strips: getMapmoor().getRoadStrips(roads, TileSize, getHeight, coast), getNatural, getBump, coast,
 			getDetail: getNatural === getCoarse ? null : (px, pz): number => getNatural(px, pz) - getCoarse(px, pz),
@@ -655,7 +718,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			houses: {
 				pads: getMapmoor().getBuildingPads({areas: town.areas, polylines: collection.polylines, scale, lots: town.lots, houseSize: HouseSize}),
 				kept: getMapmoor().getKeptGround({polylines: collection.polylines, scale})
-			}
+			},
+			beds
 		});
 
 		return earthworks.isEmpty ? null : earthworks;
@@ -674,7 +738,10 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		};
 	}
 
-	private getWaterFlow(collection: VectorFeatureCollection, x: number, y: number, zoom: number): Promise<WaterFlow> {
+	/** getBedHeights: with the streams in their beds, whose steps and pools the white water goes by; null where they have none */
+	private getWaterFlow(
+		collection: VectorFeatureCollection, x: number, y: number, zoom: number, getBedHeights: Tile3DProviderParams['heightPromise']
+	): Promise<WaterFlow> {
 		const scale = MathUtils.getMercatorScaleFactorForTile(x, y, zoom);
 		const loadAround = (): Promise<WaterOnTile[]> => Promise.all(
 			Around.map(async ([dx, dy]) => {
@@ -689,7 +756,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		);
 		const own = Tile3DFromVectorProvider.getWater(collection, scale);
 
-		return getMapmoor().createWaterFlow({own, loadAround, getHeights: this.params.heightPromise, scale});
+		return getMapmoor().createWaterFlow({own, loadAround, getHeights: this.params.heightPromise, scale, tellsWidth: getBedHeights !== null, getBedHeights});
 	}
 
 	/** The canals of the tiles around belong to it: two tiles find the same height where they meet */
@@ -791,11 +858,36 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			}
 		}
 
+		for (const node of collection.crossings ?? []) {
+			this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
+		}
+
+		for (const place of [...collection.worship ?? [], ...collection.parks ?? []]) {
+			for (const node of place.type === 'area' ? place.rings.flatMap(({nodes}) => nodes) : [place]) {
+				this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
+			}
+		}
+
 		for (const barrier of collection.seaBarriers ?? []) {
 			for (const {nodes} of barrier.type === 'area' ? barrier.rings : [barrier]) {
 				for (const node of nodes) {
 					this.transformVectorNodeToWorldSpace(node, tileSize);
 				}
+			}
+		}
+
+		// Read only where they are asked for (`mapTags`)
+		for (const {rings} of collection.landUses ?? []) {
+			for (const {nodes} of rings) {
+				for (const node of nodes) {
+					this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
+				}
+			}
+		}
+
+		for (const {nodes} of collection.retainingWalls ?? []) {
+			for (const node of nodes) {
+				this.transformVectorNodeToWorldSpace(<VectorNode><unknown>node, tileSize);
 			}
 		}
 

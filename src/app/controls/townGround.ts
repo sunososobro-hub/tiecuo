@@ -31,7 +31,7 @@ export default function addTownGround(collision: WalkCollision, area: Area, tile
 		return floor === null ? null : floor * IslandRise;
 	};
 
-	getHeight.reach = area.under ? UnderReach : area.ways ? WayReach : Reach;
+	getHeight.reach = area.under ? UnderReach : area.ways && !area.laid ? WayReach : Reach;
 	(area.under ? collision.beds : collision.floors).push(getHeight);
 	collision.solids.push(buildWalls(area, tileSize));
 }

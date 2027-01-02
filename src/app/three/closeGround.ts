@@ -9,6 +9,7 @@ import startRecord from "~/app/startRecord";
 import {getGrit} from "~/app/three/closeGrit";
 import {isPhone} from "~/app/three/engineChoice";
 import {CloseRecipe, GroundMaterials, TerrainKind} from "~/app/three/groundCatalog";
+import {WornLeft} from "~/app/three/grassLand";
 import type {GroundPlace} from "~/app/three/groundNodes";
 import {getHarbourPlace} from "~/app/three/harbourConcrete";
 import {HarbourPatternSize} from "~/app/three/harbourPattern";
@@ -222,6 +223,11 @@ const Recipes: Record<CloseRecipe, Recipe> = {
 		getUsual: () => ({...Partmoor.SAND as ReturnType<Recipe['getUsual']>, shore: [0, 0]}),
 		getPicture: (near, {at, toUV}, {bumps}) => ({shift: toUV(near.at.sub(at)), flat: near.near.mul(float(1).sub(bumps))})
 	},
+	// Grains, stones and pits of old concrete (#1464): its joints, broken edges and cracks are off in config.json, the drawn ground has joints of its own
+	concrete: {
+		draw: (place, look) => ({...Partmoor.concreteNodes(TSL, getNoises()).concreteClose(forPartmoor(place), look), water: float(0)}),
+		getUsual: () => ({...Partmoor.CONCRETE.close, waterRoughness: Partmoor.CONCRETE.floor.waterRoughness}) as ReturnType<Recipe['getUsual']>
+	},
 	// `plain`: what its picture is on average, as light
 	woodland: {
 		isLight: true,
@@ -287,6 +293,28 @@ function findGrounds(id: any, ofRoads: boolean, land: TerrainKind = 'natural'): 
 	return GroundMaterials.filter(({close, ids, terrain}) => close && open.includes(close.recipe) && (id ? ids.length > 0 : terrain.includes(land)))
 		.flatMap(({close: {recipe, look}, ids}) => typeof look === 'string' ? [{ids, recipe, look}] :
 			ids.map(one => ({ids: [one], recipe, look: look[one]})));
+}
+
+/**
+ * Grains for standing or lying concrete that is drawn elsewhere and not as a ground of the catalog: the walls of ditches, and the concrete of
+ * harbours on a phone. `closeGround.concrete.<name>` over `all` of it; null where the recipe is off
+ */
+export function getConcreteLook(name: 'ditch' | 'quay'): (Look & {quality: string}) | null {
+	if (!getOpenRecipes(location.search).includes('concrete')) {
+		return null;
+	}
+
+	const {all, phone, [name]: own} = config.closeGround.concrete as any;
+	const low = isLow();
+
+	return {quality: low ? 'low' : 'high', ...all, ...own, ...(low && phone)};
+}
+
+/** The grains of a wall of concrete. place: meters along it and up, not far from 0. May stand inside an If(), as long as its derivatives are made outside */
+export function getCloseWall(place: GroundPlace): {[name: string]: any} | null {
+	const look = getConcreteLook('ditch');
+
+	return look && Partmoor.concreteNodes(TSL, getNoises()).concreteClose({...place, grit: getGrit()}, look);
 }
 
 /** Is there anything of it on a road? Asked before what it has to be told is worked out */
@@ -375,17 +403,32 @@ export function getCloseGround(id: any, ground: GroundPlace, state: CloseState):
 }
 
 /**
+ * `lush`, only where it is told: how much greener the land is, 0 to 1 (islandGround.ts).
  * The same for the ground under everything. Also gives what `groundSoil` of partmoor is to be told instead of `ground`: where to read its pictures,
  * and where grass grows, which has been worked out here already
  */
 export function getCloseLand(
-	ground: GroundPlace, state: Omit<CloseState, 'grass' | 'trodden'>, profile: PartmoorSoilProfile, noises: any
+	ground: GroundPlace, state: Omit<CloseState, 'grass' | 'trodden'>, profile: PartmoorSoilProfile, noises: any, lush: any = null
 ): {close: CloseGround | null; input: {ground: GroundPlace; grown?: any}} {
-	if (!findGrounds(null, false, 'natural').length) {
+	const isClose = findGrounds(null, false, 'natural').length > 0;
+
+	if (!isClose && !lush) {
 		return {close: null, input: {ground}};
 	}
 
 	const grown = Partmoor.groundSoilCover(TSL, {ground}, profile, noises);
+
+	if (lush) {
+		// `getLushCover` of grassLand.ts
+		const left = grown.cover.div(profile.cover).oneMinus().toVar();
+
+		grown.cover = left.sub(left.pow3().mul(WornLeft)).mul(lush).add(left.oneMinus()).mul(profile.cover).toVar();
+	}
+
+	if (!isClose) {
+		return {close: null, input: {ground, grown}};
+	}
+
 	const close = getCloseGround(null, ground, {
 		...state, grass: grown.cover, trodden: grown.trodden,
 		getCover: () => state.getCover().max(smoothstep(Lawn[0], Lawn[1], grown.cover))

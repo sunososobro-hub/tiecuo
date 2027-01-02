@@ -202,6 +202,32 @@ interface PartmoorSurf {
 	dispose(): void;
 }
 
+/** Numbers of partmoor's `seaspray` */
+interface PartmoorSprayLook {
+	amount?: number;
+	height?: number;
+	gentle?: number;
+	far?: number;
+	windSpeed?: number;
+	windFrom?: number;
+	sun?: number[];
+	sunColor?: number[];
+	skyColor?: number[];
+}
+
+/** partmoor's `seaspray`: waves that strike something hard */
+interface PartmoorSeaSpray {
+	readonly tier: 'full' | 'phone' | 'light';
+	readonly object: any;
+	readonly active: boolean;
+	set(next: PartmoorSprayLook): PartmoorSeaSpray;
+	place(next: {walls?: {line: number[][]; top?: number; slope?: number; rough?: number; thick?: number}[]; blocks?: object[]}): PartmoorSeaSpray;
+	setOrigin(x: number, z: number): void;
+	update(seconds: number, camera: any, size?: {width?: number; height?: number}): void;
+	takeHits(): {x: number; y: number; z: number; power: number; height: number; force: number; loud: number}[];
+	dispose(): void;
+}
+
 /** partmoor's `weather`: what a real place has now, by the names of `fallback` */
 interface PartmoorReport<T> {
 	/** Always the same object, gliding to `target` */
@@ -628,6 +654,19 @@ interface PartmoorDeviceFacts {
 	largestPicture?: number;
 }
 
+interface PartmoorRun {
+	readonly stage: 'ready' | 'counting' | 'running' | 'done' | 'void';
+	readonly count: number; readonly seconds: number; readonly at: number; readonly left: number; readonly length: number; readonly way: number;
+	readonly isAstray: boolean; readonly isBackwards: boolean; readonly place: {x: number; z: number}; readonly back: number;
+}
+
+interface PartmoorFault {kind: 'fault'; name: string; points: number}
+
+interface PartmoorRunResult {
+	score: number; seconds: number; top: number; length: number; isDone: boolean; why: string | null;
+	faults: {name: string; times: number; seconds: number; points: number}[];
+}
+
 declare const Partmoor: {
 	createAssets(options: {
 		game: string; newest?: boolean; slots?: Record<string, string>; copies?: Record<string, string>; levelCopyFirst?: boolean;
@@ -662,6 +701,29 @@ declare const Partmoor: {
 		road: PartmoorRoadAhead | null, place: PartmoorRoadPlace | null,
 		how: {slow?: {hold: number; brake: number; early?: number}; follow?: number; wait?: number; ease?: number; keep?: number}, seconds: number
 	): PartmoorDriveInput;
+	/** The way along the roads (`route`), see app/world/run/planRun.ts */
+	createRoadNet(options?: {scale?: number; join?: number}): {readonly size: number};
+	addRoads(net: {readonly size: number}, key: string, roads: {points: [number, number][]; oneway?: boolean; cost?: number; name?: unknown}[]): void;
+	clipRoad(points: [number, number][], box: {left: number; right: number; top: number; bottom: number}): [number, number][][];
+	findRoute(net: {readonly size: number}, from: {x: number; z: number}, to: {x: number; z: number}, options?: {reach?: number; off?: number; heading?: number}):
+		{points: [number, number][]; length: number; names: unknown[]; scale: number} | null;
+	/** A run along a way with marks off (`course`), see app/world/run/RunPlay.ts */
+	createRun(route: {points: readonly [number, number][]; scale?: number; halves?: number[]}, rules?: {
+		full?: number; least?: number; faults?: Record<string, {once?: number; each?: number; every?: number; rest?: number; after?: number}>;
+		beside?: number; finish?: number; gain?: number; slack?: number; fastest?: number;
+	}): PartmoorRun;
+	startRun(run: PartmoorRun, count?: number): void;
+	stepRun(run: PartmoorRun, at: {x: number; z: number; heading: number; speed: number; isRiding: boolean}, seconds: number): {kind: 'go' | 'done' | 'astray' | 'back'}[];
+	addFault(run: PartmoorRun, name: string): PartmoorFault | null;
+	holdFault(run: PartmoorRun, name: string, isOn: boolean, seconds: number, addOnce?: boolean): PartmoorFault | null;
+	voidRun(run: PartmoorRun, why: string): void;
+	getResult(run: PartmoorRun): PartmoorRunResult;
+	isBetter(a: {score: number; seconds: number}, b: {score: number; seconds: number} | null): boolean;
+	createLineWatch(): {side: number};
+	watchLine(
+		watch: {side: number}, lines: readonly (readonly [number, number, number, number])[], pose: {x: number; z: number; heading: number},
+		spec: {length: number; width: number}, way: number, options?: {scale?: number; reach?: number; room?: number; keep?: number}
+	): {isOver: boolean; isCrossed: boolean; hasCrossed: boolean; aside: number | null};
 	createPedals(options?: {standing?: number; slideSteer?: number}): PartmoorPedals;
 	createDrivePad(options: {
 		press: typeof Partmoor.press; speed?: () => number; parent?: HTMLElement;
@@ -687,11 +749,13 @@ declare const Partmoor: {
 		drawnBefore(three: any, renderer: any, options?: {float?: boolean; stencil?: boolean}): {depth: any; behind: any};
 	};
 	/** The sea that rises (`seawaves`), see three/seaWaves.ts */
-	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]} & PartmoorSeaState): PartmoorSea;
+	createSeaWaves(three: any, tsl: any, options: {renderer?: any; tier?: 'auto' | 'full' | 'light'; north?: number[]; streaks?: number} & PartmoorSeaState): PartmoorSea;
 	SEA_WAVES: {shoreWidth: number};
 	seaSheet(options?: {near?: number; far?: number; around?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	/** The waves that come ashore (`surf`), see three/surf.ts */
 	createSurf(three: any, tsl: any, options: {renderer: any; sea: PartmoorSea; ground: (x: number, z: number) => number; tier?: string} & PartmoorSurfLook): PartmoorSurf;
+	/** Water that flies up at walls and rocks (`seaspray`), see three/seaSpray.ts */
+	createSeaSpray(three: any, tsl: any, options: {renderer: any; surf: PartmoorSurf; tier?: string; north?: number[]} & PartmoorSprayLook): PartmoorSeaSpray;
 	surfSheet(options: {tier: string; rim?: number; far?: number}): {position: Float32Array; spacing: Float32Array; index: Uint32Array};
 	surfSheetAt(x: number, z: number, options: {tier: string; origin?: number[]}): [number, number];
 	/** The picture it reads: size x size x 4 bytes */
@@ -719,6 +783,7 @@ declare const Partmoor: {
 			{at: any; color: any; roughness: any; slope: any; water: any; lit: any; [name: string]: any};
 	};
 	SOIL: Record<string, any>;
+	CONCRETE: {floor: Record<string, any>; wall: Record<string, any>; close: Record<string, any>};
 	/** Asphalt near the camera, with the same picture: cracks, holes and repairs that go down. Forwarded by three/closeGround.ts */
 	asphaltNodes(tsl: any, noises: {groundHash: any}): {
 		asphaltClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any; cover?: any; wetness?: any; low?: any;

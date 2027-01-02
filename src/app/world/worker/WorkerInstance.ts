@@ -10,12 +10,16 @@ import {readLands} from "~/lib/scenery/town";
 import type {BridgeRules, FootbridgeRules} from "../../../../mapmoor/bridges";
 import {setGroundChoices} from "~/lib/tile-processing/tile3d/groundMaterials";
 import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
+import type {StreamBedRules} from "../../../../mapmoor/earthworks";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
+import type {MappedPlaces} from "~/lib/tile-processing/tile3d/mappedTemples";
+import {getMapTagLayers, MapTagRules} from "~/lib/tile-processing/tile3d/mapTags";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
-import {setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
+import type {BarrierRoomRules, StairRules, StreetOptions} from "../../../../mapmoor/roads";
+import {setExtraLayers, setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
+import {getExtraLayers} from "~/lib/tile-processing/tile3d/mappedTemples";
 import {getGameParams} from "~/app/world/worker/gameHooks";
 import {getApartWays, getOwnWays, isNearLineLandmark, LineLandmarks, loadLineLandmarks} from "~/lib/scenery/landmarks";
 import {receiveMapmoor} from "../../../../mapmoor/loader.js";
@@ -92,6 +96,7 @@ class WorkerInstance {
 				setFilledWoods(data.filledWoods === true);
 				setForestTypes(data.forestTypes === true);
 				setKerbPaint(data.kerbPaint === true);
+				setExtraLayers([...getExtraLayers(data.mappedPlaces), ...getMapTagLayers(data.mapTags)]);
 
 				this.fetchTile(
 					x,
@@ -108,8 +113,12 @@ class WorkerInstance {
 					data.stairs,
 					data.fittings,
 					data.villageRoads,
+					data.streamBeds,
 					data.drainCovers,
 					data.canals,
+					data.barrierRoom,
+					data.mapTags,
+					data.mappedPlaces,
 					hasLandmarks
 				);
 			}
@@ -131,8 +140,12 @@ class WorkerInstance {
 		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null,
+		streamBeds?: Partial<StreamBedRules> | null,
 		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null,
+		barrierRoom?: Partial<BarrierRoomRules> | null,
+		mapTags?: MapTagRules | null,
+		mappedPlaces?: MappedPlaces,
 		hasLineLandmarks: boolean = false
 	): void {
 		const provider = new Tile3DFromVectorProvider({
@@ -147,7 +160,11 @@ class WorkerInstance {
 			fittings,
 			drainCovers,
 			villageRoads,
+			streamBeds,
 			canals,
+			barrierRoom,
+			mapTags,
+			mappedPlaces,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),
 			finePromise: this.requestTerrainHeight && hasIslandMap(x, y, WorkerInstance.TileZoom) ?
 				(positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions, true) : null,

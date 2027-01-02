@@ -1,5 +1,5 @@
 import type {InfectionKit, InfectionPart, InfectionStep} from "./parts";
-import {canBash} from "../interiors/doors";
+import {canBash, isWayOpen} from "../interiors/doors";
 
 /** Somebody this near behind a wall: the way in is told, metres */
 const Near = 8;
@@ -57,8 +57,20 @@ export default class WayIn implements InfectionPart {
 		}
 
 		const {controls} = this.kit.place;
+		const {x: px, z: pz} = controls.personPosition;
+
+		// in a house already: nobody is sent out to look for a way in (#1313)
+		if (controls.collision.isIndoors(px, pz, controls.feetHeight)) {
+			return null;
+		}
+
 		const isTouch = window.matchMedia('(pointer: coarse)').matches;
-		const handle = controls.collision.findHandle(controls.personPosition.x, controls.personPosition.z, controls.feetHeight);
+		const handle = controls.collision.findHandle(px, pz, controls.feetHeight);
+
+		// the door at hand stands open: nothing is left to break
+		if (handle && isWayOpen(handle.door)) {
+			return null;
+		}
 
 		if (handle && canBash(handle)) {
 			return WayInWords.door(isTouch);

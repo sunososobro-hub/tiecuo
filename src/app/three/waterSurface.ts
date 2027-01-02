@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import '../../../partmoor/water.js';
-import {getWaterExtras} from "~/app/three/waterExtras";
+import {getRapids, getWaterExtras} from "~/app/three/waterExtras";
 import type {WaterBank} from "~/app/three/waterBank";
 import type {SkyUniforms} from "~/app/three/parts";
+import {SeaConfig} from "~/lib/scenery/seaState";
 
 // How water looks is partmoor's (`clearWaterNodes`, #1086): here only what the map knows is handed to it
 const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, varying, vec2, vec3} = TSL;
@@ -12,6 +13,9 @@ const {attribute, cameraPosition, Discard, float, mix, positionWorld, select, va
 const BankHeight = 0.1;
 /** Rivers of Taiwan carry silt: greyer and greener than the clear water of partmoor. In sRGB */
 const Look = {shallow: '#59695a', middle: '#26474a', deep: '#152f3a', foam: '#c9d2cf', strands: 0.7};
+
+/** The narrowest brook looks so many times deeper than it is wide, and a bit */
+const BrookDepth = 3;
 
 /** Side of the picture of ripples, pixels */
 const PictureSize = 256;
@@ -56,9 +60,12 @@ export function getOpenSea(picture: any, at: any, time: any, strength: any, sky:
 	return draw({picture, at, time, strength, sky}, {bank: 0});
 }
 
-/** The sea near the camera, which rises (#1293). `waves`: of partmoor's `createSeaWaves`, `shore`: meters to the land */
-export function getSeaSurface(picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, waves: any): Water {
-	return draw({picture, at, time, strength, sky, shore, waves}, {bank: 0}, true);
+/** The sea near the camera, which rises (#1293). `waves`: of partmoor's `createSeaWaves`, `shore`: meters to the land. `isOffshore`: with foam along the wind and light in the crests (#1400) */
+export function getSeaSurface(
+	picture: any, at: any, time: any, strength: any, sky: SkyUniforms, shore: any, waves: any, toSun: any, isOffshore: boolean
+): Water {
+	// the foam is paid with the pictures of the strands
+	return draw({picture, at, time, strength, sky, shore, waves, toSun}, {bank: 0, ...(isOffshore ? {...SeaConfig.offshore.look, strands: 0} : {})}, true);
 }
 
 /** Water with a shape of its own, which is not the map's (#1194). `shore`: meters to its edge, `flow`: the way it runs */
@@ -66,19 +73,22 @@ export function getStream(picture: any, at: any, time: any, strength: any, sky: 
 	return draw({picture, at, time, strength, sky, shore, flow}, {bank: BankHeight}, true);
 }
 
+/** Of the map's water: xy the way it runs, z how steeply, w how narrow it is (#1508). Bytes, 128 for 0: see packGround */
+export const getFlow = (): any => varying(attribute('flow', 'vec4').mul(255).sub(128).div(127)).toVar();
+
 /**
  * All water of the map: rivers with their current and their bank (#1085), ponds and the sea.
- * `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there
+ * `flow`: see `getFlow`. `isSea` (0 or 1): the sea has its coast of its own (#780), no bank is drawn there
  */
 export function getWaterSurface(
-	picture: any, at: any, distance: any, time: any, strength: any, bank: WaterBank, isSea: any, up: any, sky: SkyUniforms
+	picture: any, at: any, distance: any, time: any, strength: any, bank: WaterBank, flow: any, isSea: any, up: any, sky: SkyUniforms
 ): Water {
-	// Bytes, 128 for 0: see packGround. xy the way it runs, z how steeply
-	const flow = varying(attribute('flow', 'vec4').mul(255).sub(128).div(127)).toVar();
 	const shore = mix(bank.line, distance, isSea).toVar();
+	// The middle of a brook is as dark as that of a wider one, or it is as pale as a dirt road
+	const deeper = flow.w.max(0).mul(BrookDepth).add(1).toVar();
 	const water = draw(
-		{picture, at, time, strength, sky, shore, flow: vec2(flow.x, flow.y), slope: flow.z},
-		{bank: mix(float(BankHeight), 0, isSea)},
+		{picture, at, time, strength, sky, shore: shore.mul(select(shore.greaterThan(0), deeper, 1)), flow: vec2(flow.x, flow.y), slope: flow.z},
+		{bank: mix(float(BankHeight), 0, isSea), ...getRapids(deeper)},
 		true
 	);
 	const isLand = shore.lessThan(0).toVar();

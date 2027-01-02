@@ -22,7 +22,7 @@ import isMiddleIn, {isInTile} from "~/app/world/isMiddleIn";
 import MathUtils from "~/lib/math/MathUtils";
 import {isDeepWater, Place, stepByWater} from "~/lib/game/water";
 import {readSeaCells} from "~/lib/scenery/sea";
-import type {DeckIndex} from "../../../mapmoor/bridges";
+import type {BridgeSegment, DeckIndex} from "../../../mapmoor/bridges";
 import type {SightWall} from "./gardenWalls";
 import CollisionGrid, {getChunkBoxes, Roof, toCell, Wall} from "./collisionGrid";
 import getMapmoor from "~/lib/mapmoor";
@@ -534,6 +534,11 @@ export default class WalkCollision {
 		const height = this.getDecks?.().getAlong(x, z, heading) ?? null;
 
 		return height === null ? null : height + this.deckLift;
+	}
+
+	/** The decks there are now */
+	public getDeckSegments(): readonly BridgeSegment[] {
+		return this.getDecks?.().segments ?? [];
 	}
 
 	/** They stand up there without having come up the ramp: a car that was driving over the bridge */
@@ -1270,6 +1275,25 @@ export default class WalkCollision {
 		addInteriorLater(grid, room);
 		tile.interiors.push(room);
 		this.noteOpened(tile, room, key);
+	}
+
+	/** On a floor or the steps inside an opened building; the pavement of a shop is outside */
+	public isInRoom(x: number, z: number, feet: number): boolean {
+		for (const tile of this.getTiles()) {
+			const localX = x - tile.position.x;
+			const localZ = z - tile.position.z;
+
+			for (const interior of tile.interiors ?? []) {
+				if (isWithin(getBounds(interior), localX, localZ) && (
+					Math.abs(interior.floorHeight - feet) < (interior.floorReach ?? FloorReach) && isOnFloor(localX, localZ, interior.floor) ||
+					interior.house && getStandingHeights(interior.house, localX, localZ, feet, FloorReach).length > 0
+				)) {
+					return true;
+				}
+			}
+		}
+
+		return false;
 	}
 
 	/** The floor or the steps of an opened building or the pavement of a shop under the feet, or null outside */

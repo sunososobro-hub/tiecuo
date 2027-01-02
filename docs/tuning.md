@@ -242,9 +242,31 @@
 | `shadowFar` | 影子距離倍率（#448）：越大越遠還有影子，但近的影子變糊 | 1 | 0.25～3 |
 | `shadowSize` | 影子解析度倍率（#448）：越大邊緣越利、越吃顯示卡 | 1 | 0.25～2 |
 | `film` | 整張畫面的色調（#520，只有新引擎），四個數字見下面「色調 `film`」 | 見下 | 見下 |
+| `dayHeights` | 白天從太陽幾度開始出現、幾度全有（#524），`[低, 高]`；陰天的白天空、晚上的提亮都照這兩個高度 | [-6, 4] | -30～90，低的在前 |
+| `overcast` | 陰天（#524，算法是 partmoor `outdoor` 的 `overcast`），見下面「陰天 `overcast` 和夜晚 `night`」 | 見下 | 見下 |
+| `night` | 夜晚的天光和月色（#524），同上 | 見下 | 見下 |
 | `keys` | 太陽/天色表覆寫（#448）：`[{el, zenith:[r,g,b], horizon:[...], sun:[...], fill:[...]}]`。`zenith` 頭頂天色（舊名 `sky` 也收）、`horizon` 天邊、`sun` 太陽光、`fill` 陰影裡另外補的光。`el` 是太陽高度，要剛好是 45、20、8、2、-3、-8、-14 其中一個才生效；沒寫或寫壞的顏色用原本的。每個數字 0～10 | 無 | el -30～90 |
 
 `startMeals`、`startMoney` 只影響新遊戲。`/street/` 試玩頁不讀這份設定。
+
+### 陰天 `overcast` 和夜晚 `night`
+
+寫在 `tuning.light` 裡，也能放進 `looks` 的某一套。只寫要改的，其他用預設。例：`"overcast": {"grey": 0.5}`。
+
+| 名字 | 做什麼 | 預設 | 範圍 |
+|---|---|---|---|
+| `overcast.clouds` | 平常白天的雲量；雲量到這麼多，下面幾項算全套（少的照比例） | 0.85 | 0.01～1 |
+| `overcast.sky` | 天空（頭頂和天邊）亮幾倍 | 1.8 | 0～4 |
+| `overcast.rainSky` | 下最大雨時天空亮幾倍（濕路面會映出天空，太亮會整片白） | 0.75 | 0～4 |
+| `overcast.grey` | 天空去掉幾成顏色 | 0.7 | 0～1 |
+| `overcast.fill` | 陰影裡另外補的光幾倍 | 1 | 0～3 |
+| `overcast.exposure` | 曝光幾倍 | 1 | 0.25～2 |
+| `overcast.rises` | 平常的陰天在太陽幾度之間慢慢出現，`[低, 高]`；更低的太陽照原樣（黃昏是橘色、影子長，#534） | [8, 36] | -30～90 |
+| `night.lift` | 晚上整張畫面再亮幾倍（手機在戶外也要看得到路） | 1.4 | 0.5～3 |
+| `night.moonColor` | 月光顏色 `[紅, 綠, 藍]`；亮度再乘上面的 `moon` | [0.25, 0.34, 0.54] | 每個 0～3 |
+| `night.fill` | 天黑後四面八方來的光剩幾成，照太陽高度（寫法同 `keys` 的 `el`） | {"-3": 0.7, "-8": 0.42, "-14": 0.36} | 每個 0～3 |
+
+`?cloud=0`（藍天）到 `?cloud=1`（全陰）照舊能用。
 
 ### 色調 `film`
 
@@ -362,12 +384,25 @@
 | `on`、`phone` | 電腦開不開、手機開不開 | 開、關 |
 | `bed` | 離岸幾公尺、水深幾公尺，一組一組。越緩，碎浪帶越寬 | 20 公尺深 3 公尺 |
 | `rise` | 水邊往內幾公尺、至少高幾公尺：平的岸照這個坡度擋浪 | 20 公尺高 2.6 公尺 |
-| `calm` | 離碼頭、防波堤、河口幾公尺內沒有碎浪、幾公尺外全有 | 6、24 |
+| `wallBed`、`rockBed`、`rockRise` | 同上，用在面對開闊海的牆前面、岩石岸。牆前越深，水花越大、白沫越少（超過 2.5 公尺看不到白沫） | 牆腳 1.7 公尺 |
+| `calm` | 離港內碼頭、河口幾公尺內沒有碎浪、幾公尺外全有 | 6、24 |
 | `runUp` | 浪最多沖到水邊往內幾公尺 | 16 |
 | `look.foam`、`drops` | 泡沫、白頭和水花多少，0 是沒有 | 1、1 |
 | `look.soak`、`drySeconds` | 薄水滲進沙裡多快、濕沙幾秒乾 | 1、20 |
 | `look.clearness` | 1 / 幾公尺深就看不到底 | 2 |
 | `sound.least`、`gap`、`near` | 多小的浪不出聲（0～1）、兩聲至少隔幾秒、幾公尺外只算一半 | 0.15、1.1、12 |
+| `sound.breaks` | 沙灘上多大的浪改放碎浪聲，比它小是沖灘聲 | 0.5 |
+| `sound.same`、`back` | 幾公尺、幾秒內算同一道浪；幾秒後退水、多大聲 | 15 公尺 2.2 秒；1.9 秒、一半 |
+
+同一層還有兩塊：
+
+| 名字 | 做什麼 | 現在 |
+|---|---|---|
+| `sea.spray.on`、`openReach` | 撞擊水花開不開；牆前面幾公尺內都是海才算面對外海 | 開、350 |
+| `sea.spray.look` | 水花多濃、多高、多輕的不噴、離鏡頭幾公尺內才噴 | 1、1、0.18、46 |
+| `sea.spray.kinds` | 牆、礁石、消波塊各自多散（`rough`）、多斜（`slope`）；`sun`、`sky` 是水花吃多少日光和天光 | |
+| `sea.offshore.on`、`phone` | 外海新樣子，電腦、手機 | 開、關 |
+| `sea.offshore.streaks`、`look` | 大風時舊泡沫多少；`look` 直接交給 partmoor 的水（`offshore`、`sea`、`lit`、`shade`、`crestLight`） | 1 |
 
 ## 地面貼圖留多大 `groundPictures`（#1464）
 
@@ -422,6 +457,16 @@
 
 - 長草的地方起伏變小，草密到看不見土就收掉；鋪面、樹林、陡坡、雪蓋到六成以上也完全收掉，不花時間算。
 - 下雨時水先積在土塊之間和裂縫裡，吃同一個 `view.wetness`。
+
+水泥（`concrete`，partmoor 的 `CONCRETE.close`；#1464）只開顆粒（石子、砂、小孔）。用在屋前的水泥地和水泥鋪面、底層地面的水泥地與碎石過渡帶（`looks.yard`）、水溝壁（`ditch`）、手機的碼頭和防波堤地面（`quay`；電腦的碼頭照 `materials.quay`）：
+
+| 名字 | 是什麼 | 現在 |
+|---|---|---|
+| `all` 的 `gap` `chip` `step` `corner` `crack` `seamCracks` | 縫、崩邊、板高低、缺角、裂縫。**保持 0**：底下的畫面已經有自己的縫，開了會變兩套；手機碼頭整套開會慢超過一成 | 0 |
+| `all` 的 `seamGaps` `seamEvery` `seamColor` | 讓縫不出現用的 | 0、1000 公尺、白 |
+| `grain` `bare` | 石子多強、表皮磨掉幾成（不寫就是 partmoor 的） | 1、0.34 |
+| `ditch` `quay` | 只有水溝壁、手機碼頭要不一樣的數字 | 空 |
+| `phone.fade` | 一個像素幾公尺寬時開始淡、淡完 | 0.01、0.04 |
 
 柏油（`asphalt`）的數字，沒寫的用 partmoor 的 `ASPHALT`。`looks`：`street` 有車道線的路、`alley` 沒有車道線的巷子、`yard` 路口和停車場：
 
@@ -608,7 +653,7 @@
 
 - 種類：`clear` 晴、`fair` 多雲、`cloudy` 陰、`fog` 霧、`drizzle` 毛毛雨、`rain` 雨、`storm` 大雨（沒有閃電和雷聲）。雨、雲、霧、風的大小是 partmoor `weatherstate` 的 `WEATHERS`。
 - 網址 `?weather=` 優先：`?weather=rain` 一直下，`?weather=rain:60,clear` 下 60 秒後放晴。
-- 雨滴多少、多亮在 `three/rain.ts`，雨天的天空多亮在 `three/light.ts` 的 `RainySky`。
+- 雨滴多少、多亮在 `three/rain.ts`，雨天的天空多亮是 `tuning.light.overcast.rainSky`。
 - 雙人連線用房主的安排，見 [`multiplayer.md`](multiplayer.md)。
 
 ## 路邊溝蓋 `drainCovers`（mapmoor#196）
@@ -662,7 +707,7 @@
   - 換圖：遠端 `tiecuo-art` 上傳同名檔（先讀遠端，沒有就用隨站的 `src/resources/reserved/`）；換檔名就改 `image`。圖要 1838×856 上下、400 KB 內，左邊三分之一會被選單蓋住，主體放右邊；手機直拿只看得到寬度的四成多，`upright` 第一個數字對準主體。
   - 其他列的圖等首頁那張出來、瀏覽器閒下來才載，載好才淡入。
   - 圖：`docs/shots/1404-home-art.jpg`。
-- 雙人連線（#960）、飆車（#562）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
+- 雙人連線（#960）現在是 `hidden: true`：要放回來就拿掉那一項。雙人連線還要 `duel.on`；`?duel`、`?room` 網址照舊進得去。
 - 代號只能用 `src/lib/game/homeActions.ts` 列的；新的動作在那裡加一個，做什麼寫在 `Menu.tsx` 的 `actions`。
 - 有些列還看遊戲的狀態：`resume` 要有一局在玩，`survival` 看下面那項，`guess`、`guess-board` 看 `guess.entry`（現在關著，#1100），`relax` 的副字是 `scenery.tag`。
 - 改前改後：`docs/shots/1284-home.jpg`。

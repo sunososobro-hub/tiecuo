@@ -7,7 +7,7 @@
 | PR，改到模型、貼圖、3D 程式 | 線上模型的記憶體總量，最多 400 MB | `ONLY=online node tools/perfgate.mjs` |
 | PR，改到遊戲 | 下載大小：這張自己比 `main` 多超過一成才紅。比 `tools/perfgate-base.json` 的 `download` 多不到一成直接過，超過才打包 `main` 來比 | `tools/sizegate.mjs` |
 | 每天 | 正式站跟前一天比 | `tools/promotegate.mjs`（`daily.yml`） |
-| partmoor 換版（那邊的 `perf` 工作） | 固定場景跟基準比 | `tools/perfgate.mjs` 全部 |
+| partmoor 換版（那邊的 `perf` 工作） | 固定場景，新版跟線上那版比 | `tools/perfgate.mjs` 全部 |
 
 ## 手機記憶體上限（#883）
 貼圖＋幾何和緩衝＋離屏圖的總和（MB，`tools/memory-probe.js` 數的），超過就紅，沒有寬限。要改是改 `tools/perfgate-compare.js` 的 `MostMemory`，PR 寫原因。
@@ -52,8 +52,8 @@ WHERE v.game='tiecuo' AND v.dev=0 GROUP BY 1,2 ORDER BY 1 DESC,2 LIMIT 30;
 - **量不到**：真顯卡和真手機的幀率、每天都慢一點點的累積、市區／室內／開車／晚上、走路換圖磚時的停頓、素材庫同一個路徑換了檔（兩版拿到同一個檔）。
 
 ## partmoor 換版用的固定場景（#744）
-partmoor 改 `versions.json` 的 PR 用新版跑 `npm run build && node tools/perfgate.mjs`，任一項比 `tools/perfgate-base.json` 高超過一成就紅。
+partmoor 改 `versions.json` 的 PR 在同一台機器、同一份遊戲上，先量線上那版、再量新版，任一項多超過一成算變差；變差就兩版再量一輪，兩輪都變差才紅。量之前先用新版真的開一次遊戲（`tools/smoke.mjs`），開不起來就紅，後面不量。遊戲自己變重不會擋到換版（2027-01-02）。手機記憶體上限 400 MB 照舊，超過就紅。
+本機：`OUT=old.json node tools/perfgate.mjs` 記下舊的，再 `AGAINST=old.json node tools/perfgate.mjs`；兩次各用 `PARTMOOR=`、`PARTMOOR_SHA=` 指定版本。都不給就是跟 `tools/perfgate-base.json` 比。
 
 - `ONLY=views`：街上、低空、高空三個視角和斜坡地面的繪製次數、三角形、著色器程式數，加下載大小。`ONLY=walk`：手機大小在同一塊地來回走 7 圈，看記憶體會不會一直漲（#786，超過一半的圈都多、總共多超過 2%）、有沒有超過內附備份的上限 265 MB，和卡頓次數（#901：當場編的繪圖程式、站著每格寫給顯示卡的量、進場後才貼的皮片）。`ONLY=online`：上面的線上模型。
-- 要放寬：`node tools/perfgate.mjs --update`（用 CI 紀錄裡的數字），PR 寫原因。
 - 看它變紅：`PERFGATE_EXTRA=500`（多畫）、`PERFGATE_LEAK=2`（每圈漏 2 MB）、`PERFGATE_HITCH=64`（每格多寫）。

@@ -153,6 +153,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 速度 | 平地每秒約 0.55 公尺，坡度 5% 約 1.6，60% 約 4；靠岸剩四成 |
 | 白水 | 坡度越大越多，平地幾乎沒有 |
 
+**山溪的河床**（#1508）：有坡的溪和河（`stream`、`river`，坡 4% 起、10% 以上整個做）放在自己的河床裡：水面兩岸同高，靠山側切、靠谷側填，往下游只降不升；路優先，路面不動。平地、`canal`、水溝、埤塘、海不變。規則和量到的數字在 mapmoor `docs/ground.md`「山溪的河床」；要調的數字寫在 `config.json` 的 `streamBeds`（空的就是用那邊的預設），接線在 `Tile3DFromVectorProvider` 的 `getEarthworks`。白水照河床的一階一階算有多陡：順著河岸彎的白線，陡處多、平緩處清，岸邊另有碎沫（partmoor `clearWaterNodes` 的 `rapids`，手機預設關，`?rapids=1` 開）。窄溪的岸線起伏小一點、水色深一點，照 `flowBuffer` 第四個 byte（多窄）。比較用 `?beds=0`。改前改後（左改前、右改後，尖石真圖磚，拍圖時拿掉樹）：`docs/shots/1508-bed.jpg`。
+
 程式：mapmoor `src/tile3d/shore/flow.ts`（流向，寫進頂點的 `flowBuffer`）、`app/three/waterSurface.ts`（畫）。圖案跟著世界座標走，不靠「離起點多遠」，那個跨圖磚接不起來。看會動的東西：`BURST=6 STEP=500 node tools/preview.mjs …`，每張剛好差半秒。圖：`docs/shots/water-flow.jpg`（上兩排左改前右改後，第二排右邊那張已經有新樹林；下面六格各差半秒）。
 
 走不走得進水（#699，兩個引擎、全台和富士山）：每個圖磚算一張「看得到水面」的網格（512×512，一格約 1.1 公尺），路、碼頭畫在水上的不算水（mapmoor `src/tile3d/shore/waterMap.ts`）；步道橋有自己的橋面，橋下照樣是水（#1160）。會動的東西一律問 `WalkCollision` 的 `isWet`／`isDeep`／`pushOnFoot`，不要自己另外判斷；規則在 `lib/game/water.ts`。
@@ -242,6 +244,21 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 「一個在橋上、一個在橋下，互相碰不到」只看橋（`getBridgeHeight`），階梯不算。
 - 材質：房子旁邊用水泥，離房子遠的用石板，有 `surface` 標籤照標籤。扶手沒做。
 - 檢查：`src/app/controls/stairs/stairs.test.ts`（從底走到頂）。圖：`docs/shots/mapmoor-174/`。
+
+## 圍牆、圍籬、樹籬離路面留空地（mapmoor#195）
+
+牆朝路的那一面，離路緣至少 1 公尺；不夠的往遠離路的方向移，轉角接好，空出來的地鋪水泥（跟路肩同一種）。先讓位再開口，所以大門跟著牆走。全台同一套，不寫地點；規則在 mapmoor `src/tile3d/barrierRoom.ts`（那邊 `docs/geometry.md`「牆、圍籬、樹籬離路面留空地」），這裡只有數字。
+
+![左改前、右改後](shots/mapmoor-195/before-after.jpg)
+
+由上到下石牌兩道貼著路的牆和一個路口轉角。WebGL2 一樣：`docs/shots/mapmoor-195/webgl2.jpg`；離得夠遠的不變：`docs/shots/mapmoor-195/unchanged.jpg`。
+
+- 數字在 `config.json` 的 `barrierRoom`：`room` 空地（公尺），`most` 最多移多遠（公尺，6 公尺路的正中央要 4.4）。沒寫的用 mapmoor 的預設（`getBarrierRoomDefaults`）。
+- 不會移進房子、水、鐵路、步道；沒地方退就把牆變薄（最薄 0.2 公尺），再不行，壓在路面上的那段不立。本來就離得夠遠的牆不動。
+- 不歸它管：海堤、大排邊的矮牆（`createRoadBarriers`）、靠山的擋土牆。擋土牆讀移動後的牆，不會疊在一起（`barrierRoom.barriers`）。
+- 視線和鏡頭讀的是畫出來的牆面，跟著走。圍牆照舊只有畫面、不擋人（#950）。
+- 建磚時間（雲端容器，整塊從頭到尾，每塊 7 次取中位數）：石牌 5,130 → 5,256 ms、中壢 1,933 → 2,025、埔里 3,404 → 3,417、馬公 3,247 → 3,253；三角形多 0～2%，沒有新材質。真手機未實測。
+- 網址加 `?barriers=0` 照地圖原本的位置立，用來比對。
 
 ## 海堤（mapmoor#119）
 
@@ -349,7 +366,8 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 三種共用一張圖 `drainGrate*`（meshmoor `road/drain_covers`），所以 `materialNumbers.ts` 不用給 `drain_cover`、`drain_inlet` 編號，也不多一次繪製。**這張圖只能配有 `drainCovers` 的排法**：舊的整條畫法用它會看到四條擠在一起，因此 `getDrainCoverDefaults` 列在 `MapmoorNeeds`，線上的 mapmoor 太舊就改用副本。
 - 改前改後（左改前、右改後；由上到下大路、窄巷、路口、整條格柵）：`docs/shots/mapmoor-196/before-after.jpg`。
 
-- 斑馬線：有紅綠燈的路口每個進口都有；沒有紅綠燈的，三條以上大路交會處每口都有，巷子接大路只畫巷口。巷子和巷子交會不畫。條寬 0.4、間隔 0.5、長 3 公尺，轉角張開的地方跟著加寬
+- 斑馬線：**圖上有標的照標的位置畫**，路段中間的也畫、兩邊有停止線；明講沒漆的（`crossing=unmarked`、`crossing:markings=no`…）不畫也不猜（mapmoor#172，規則在 mapmoor `docs/geometry.md`「斑馬線照圖上標的位置」）。車道和路面用同一個設定，車停在畫出來的停止線。開關 `config.json` 的 `mappedCrossings`（`mapped`、`rules`），網址 `?crossings=0` 看只用猜的。整個路口都沒標的照下面這條：
+  有紅綠燈的路口每個進口都有；沒有紅綠燈的，三條以上大路交會處每口都有，巷子接大路只畫巷口。巷子和巷子交會不畫。條寬 0.4、間隔 0.5、長 3 公尺，轉角張開的地方跟著加寬
 - 停止線：來車方向那半邊；單行道駛出的那口不畫
 - 機車停等區：有紅綠燈、同方向兩線以上的大路，停止線後 3.5 公尺，每線一個機車圖案
 - 指向線：同方向兩線以上的大路。最左線左轉（三線以上只准左轉）、最右線右轉、中間直走；路口沒有那個方向就不畫
@@ -390,6 +408,17 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 - 擋土牆用海堤那種舊水泥（`SeaWall`），跟圍牆同一批畫，不多一次繪製。0.5 公尺以上的牆擋路（`seaWalls`）；從山坡走下來站在牆頂的平台上（`controls/ledges.ts`）。
 - 網址加 `?villages=0` 全部照市區畫，用來比對。
 - 左改前、右改後（真圖磚）：綠島南寮 `docs/shots/mapmoor-162/nanliao.jpg`、金瓜石的擋土牆 `jinguashi.jpg`、王功的農村路 `wanggong.jpg`、蘆洲（不變）`luzhou.jpg`。綠島的高度本機拿不到，圖裡是平的。
+
+## 圖上標的人行道、土地用途、擋土牆、旅宿（mapmoor#162 第 3 段）
+
+開關在 `config.json` 的 `mapTags`（四項各自開關）；網址 `?maptags=0` 整組關掉看舊的樣子。做法和每個數字在 mapmoor `docs/geometry.md`「新圖磚的標籤」。
+
+| 標籤 | 畫面 |
+|---|---|
+| `sidewalk=no` | 那一側不鋪人行道；**不拿來決定是市區還是村落** |
+| 土地用途 | `commercial`、`retail` 算市區（`villageRoads.settlement.landuse`）。工業區不算：電廠、碼頭邊的村路才不會變成市區街道 |
+| 擋土牆（內陸） | 圖上畫了牆的那一側照圖上的線和高度，8 公尺內不再照地形猜；沒標高度照地勢算 |
+| 民宿、旅館 | 那一棟不掛猜出來的店面招牌 |
 
 ## 分隔島
 
@@ -477,6 +506,12 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 
 圖上標 `building=temple`、沒標高度屋頂顏色的，蓋成虛構的廟：紅牆 4.2 公尺、橘色瓦的雙坡屋頂、兩頭翹起分叉的燕尾脊。最長的那面牆（兩面差不多就取朝南的，不一定朝路）加雙扇大門、門前台基和石柱（牆短於 5 公尺不加）。先只在[試作區](test-area.md)。數字在 `taiwan/temple.ts`。
 
+**只標宗教場所的也算廟**（mapmoor#173）：圖上另外標了道教、佛教、民間信仰的宗教場所（點或範圍；沒標宗教的看名字有沒有廟、宮、寺、殿、祠、壇），它對到的那棟建物就跟標 `building=temple` 的一樣：不開店面、不掛招牌、不算住家。教堂、清真寺等不會變。規則在 mapmoor `docs/temples-and-parks.md`。開關 `mappedTemples`，網址 `?temples=0`。
+
+## 公園
+
+圖上的公園（mapmoor#173，規則在 mapmoor `docs/temples-and-parks.md`）：沒畫東西的地方鋪草地、步道兩側是踩禿的土；球場、遊樂場、步道、水照圖壓在上面。圖上沒畫樹的公園照面積種幾棵、步道邊放少量長椅。機車、路樹、盆栽、路燈、水泥不進公園，公園裡的樹也不換成行道樹。開關 `mappedParks`，網址 `?parks=0`。
+
 ## 樹林
 
 新引擎（#250）：圖上的樹林整片種滿，樹冠連在一起，林下有蕨、灌木、姑婆芋；種法、樹和畫法在 partmoor 的 `forest`（`createForestAround`），植物在 meshmoor `styles/modern/realistic/nature/forest/`。這裡只說「哪裡可以長」：
@@ -514,7 +549,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 | 顏色 | 低海拔綠到黃綠，900 公尺起越高越黃，2,600 公尺最黃 |
 | 坡面底色 | 近處深色的土和落葉，60 公尺外是一叢一叢的草和灌木（畫在地上，沒有模型）；坡度 75% 以上才露岩石，85～125% 起全是石頭 |
 | 坡面起伏 | 路旁約 3.5～13.5 公尺，土丘和凹處約 10 公尺和 5 公尺一個，上下最多約 0.8 公尺；路不斜的地方沒有。房子、水、田、步道旁 5 公尺內慢慢收掉。寫在路面整平那一層（`lib/earthworks/bumps.ts`），所以地面、人、車、電線杆、草石讀到的是同一個高度 |
-| 天然岩壁 | 坡度 92% 開始露、130% 以上整片；離路和房子遠到放得下才放（水泥護坡歸 #283），不壓到路、房子、田；地面彎得太多、邊會懸空的地方縮小或不放。離鏡頭約 250 公尺內，再遠是地面的顏色 |
+| 天然岩壁 | 坡度 92% 開始露、130% 以上整片；150% 起岩片變少、200% 以上不放，只留地面畫的岩壁（太陡時岩片會拉成長葉片，#1542；`config.json` 的 `rockFaces.tooSteep`）；離路和房子遠到放得下才放（水泥護坡歸 #283），不壓到路、房子、田；地面彎得太多、邊會懸空的地方縮小或不放。離鏡頭約 250 公尺內，再遠是地面的顏色 |
 | 落石 | 上方是岩壁、腳下變緩的地方，石頭最多是平常的 5 倍（路邊 40 公尺內） |
 
 擺放的規則在 partmoor `forest` 的 `bankRules`（草木多密、多高、石頭聚在哪）；能長的地方在 `src/app/three/bankGrowth.ts`；離路多遠、多陡在 `landCover.ts`（每塊圖磚 0.6 公尺一格，鏡頭 260 公尺內才算）；底色在 `bankGround.ts`。岩壁在 `bankFaces.ts`。模型是 meshmoor `modern/realistic/nature/bank`；`bank_face_*` 存的是「比坡面高多少」，畫的時候加上當地的坡度，所以貼著坡不會浮起來。人走上去不會被岩壁擋住。岩壁和起伏：`docs/shots/rock-297.jpg`（左改前、右改後；上到下：太魯閣、北海岸、蘇花，真地圖真高度）。改前改後：`docs/shots/bank-297.jpg`（左改前、右改後；上到下：北海岸、觀霧用假陡坡、陽明山）。

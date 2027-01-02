@@ -235,11 +235,8 @@ function createArea(context: ThreeContext, name: string, area: Area, plants: Isl
 	const near: Piece = {
 		group: new THREE.Group(), state: 'gone', wait: 0,
 		load: async () => {
-			if (!area.files.near) {
-				return [];
-			}
-
-			const small = await buildModel(await plants.clear(name, 'near', parseGLB(await fetchReserved('town', area.files.near))), true);
+			// an area of things of the library alone has no file of its own
+			const small = area.files.near ? await buildModel(await plants.clear(name, 'near', parseGLB(await fetchReserved('town', area.files.near))), true) : new THREE.Group();
 			const own = Object.entries(area.props).filter(([slot]) => !area.big?.includes(slot) && !isPlant(slot));
 			const props = await Promise.all(own.map(([slot, places]) => buildProps(slot, places, area.leaveOut?.[slot])));
 			const close = own.map(([slot], i) => ({slot: Finer[slot], coarse: props[i], places: own[i][1]})).filter(({slot}) => slot);

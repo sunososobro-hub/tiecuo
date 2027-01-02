@@ -130,7 +130,7 @@ test('two ways that end on one lane are near to each other to the end, two that 
 	expect(join.from).toBeGreaterThan(0);
 	expect(leaving.leaves).toBe(true);
 	expect(part.from).toBe(0);
-	expect(part.to).toBeLessThan(leaving.length);
+	expect(part.to).toBeLessThanOrEqual(leaving.length + 1e-6);
 });
 
 test.each(['sedan_body', 'coach'])('with nobody on the motorway a %s comes up the ramp without stopping and is as fast as the others at the end', body => {

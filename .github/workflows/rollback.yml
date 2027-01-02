@@ -7,10 +7,10 @@ on:
       commit:
         description: 要換回哪個 commit（完整或前幾碼）。留空＝上一版
 permissions: {}
-# Waits for a deploy that is running, which would otherwise put the new version back
+# In the queue of deploy.yml, and first in it: stops a deploy that is running, which would otherwise put the new version back
 concurrency:
   group: deploy-refs/heads/main
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   rollback:
     runs-on: ubuntu-latest

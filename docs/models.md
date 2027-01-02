@@ -363,6 +363,19 @@
 | `cryptomeria_a` | 柳杉 | `styles/modern/realistic/nature/forest/cryptomeria_a.glb` |
 | `cryptomeria_b` | 柳杉（瘦、下枝少） | `styles/modern/realistic/nature/forest/cryptomeria_b.glb` |
 | `tree_round_b` | 圓冠闊葉樹（矮寬） | `styles/modern/realistic/nature/forest/tree_round_b.glb` |
+| `taiwan_red_pine_a` | 台灣二葉松 | `styles/modern/realistic/nature/forest_trees/taiwan_red_pine_a.glb` |
+| `taiwan_red_pine_b` | 台灣二葉松（矮、傘形） | `styles/modern/realistic/nature/forest_trees/taiwan_red_pine_b.glb` |
+| `taiwan_cypress_a` | 檜木 | `styles/modern/realistic/nature/forest_trees/taiwan_cypress_a.glb` |
+| `taiwan_cypress_b` | 檜木（老樹） | `styles/modern/realistic/nature/forest_trees/taiwan_cypress_b.glb` |
+| `taiwan_hemlock_a` | 鐵杉 | `styles/modern/realistic/nature/forest_trees/taiwan_hemlock_a.glb` |
+| `taiwan_hemlock_b` | 鐵杉（矮） | `styles/modern/realistic/nature/forest_trees/taiwan_hemlock_b.glb` |
+| `taiwan_fir_a` | 冷杉 | `styles/modern/realistic/nature/forest_trees/taiwan_fir_a.glb` |
+| `taiwan_fir_b` | 冷杉（矮） | `styles/modern/realistic/nature/forest_trees/taiwan_fir_b.glb` |
+| `taiwan_fir_dead` | 冷杉枯立木 | `styles/modern/realistic/nature/forest_trees/taiwan_fir_dead.glb` |
+| `casuarina_a` | 木麻黃 | `styles/modern/realistic/nature/forest_trees/casuarina_a.glb` |
+| `casuarina_b` | 木麻黃（被海風吹斜） | `styles/modern/realistic/nature/forest_trees/casuarina_b.glb` |
+| `mangrove_a` | 水筆仔（紅樹林） | `styles/modern/realistic/nature/forest_trees/mangrove_a.glb` |
+| `mangrove_b` | 水筆仔（矮） | `styles/modern/realistic/nature/forest_trees/mangrove_b.glb` |
 | `street_tree` | 行道樹（6.9 公尺，最低葉離地 2.55 公尺） | `styles/modern/realistic/nature/forest/street_tree.glb` |
 | `farm_betel_palm` | 檳榔樹 | `styles/modern/realistic/nature/farm/betel_palm.glb` |
 | `farm_rice_patch` | 水稻（一叢 2 公尺見方） | `styles/modern/realistic/nature/farm/rice_patch.glb` |

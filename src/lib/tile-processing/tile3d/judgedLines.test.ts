@@ -54,6 +54,28 @@ it('cuts a stream where it comes into a village and lays a narrow ditch from the
 	xs.forEach((x, i) => expect(u[i]).toBeCloseTo(0.6 - Math.abs(x - 300) / 1.1, 3));
 });
 
+describe('drains no house tells (mapmoor#171)', () => {
+	const drain: VectorPolylineDescriptor = {type: 'waterway', waterwayType: 'drain', width: 1};
+	const main: VectorPolylineDescriptor = {type: 'path', pathType: 'roadway', roadClass: 'primary', width: 10};
+	const along: [number, number][] = [[300, 100], [300, 500]];
+	const beside = line(2, main, [[316, 0], [316, 600]]);
+	const judge = async (line: VectorFeatureCollection['polylines'][number], road: typeof beside[], getHeight: (x: number, z: number) => number): Promise<boolean> =>
+		isDitch((await judgeLines(world([line, ...road]), empty, 100, 28000, 16, () => {}, async positions =>
+			Float64Array.from({length: positions.length / 2}, (_, i) => getHeight(positions[i * 2], positions[i * 2 + 1]))))[0]);
+	const flat = (): number => 7;
+
+	it('is a ditch along a main road on flat land, and a stream in the hills', async () => {
+		expect(await judge(line(1, stream, along), [beside], flat)).toBe(true);
+		expect(await judge(line(1, stream, along), [beside], (_, z) => z * 0.3)).toBe(false);
+		expect(await judge(line(1, stream, along), [], flat)).toBe(false);
+	});
+
+	it('takes what the map calls a drain for one of concrete beside a road, and of earth in the fields', async () => {
+		expect(await judge(line(1, drain, along), [beside], flat)).toBe(true);
+		expect(await judge(line(1, drain, along), [], flat)).toBe(false);
+	});
+});
+
 it('keeps both walls along a ditch with bends', () => {
 	const bends: [number, number][] = [[300, 100], [306, 118], [301, 131], [318, 140], [320, 170]];
 	const [{positionBuffer: p, uvBuffer: uv}] = layDitches([line(1, {...stream, width: 1.2}, bends)]);

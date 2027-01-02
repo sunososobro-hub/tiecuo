@@ -22,7 +22,7 @@
 
 ### 風景列車的軌道和車站（#1163）
 
-`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328）。
+`src/resources/train/`（`line.json`、分段的 `seg-*.bin.gz`）是 `tools/train/convert.py` 執行 [pondahai/train_sim](https://github.com/pondahai/train_sim)（鎖 `4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd`）自己的程式，把民權西路到淡水的軌道、車站、高架橋、隧道牆轉出來的形狀。最後由 `tools/train/tracks.py` 把兩條鋼軌線換成軌道中線、拿掉軌下平板、分出高架護欄（#1282），道床和鋼軌由遊戲沿中線畫。`tools/train/stations.py` 再把車站的面分給 meshmoor 的材質，門、長椅、牌子、橫樑換成 meshmoor 的模型（#1328），`tools/train/concrete.py` 把橋墩改成水泥材質（#1392）。
 
 - 形狀：MIT，Copyright (c) 2025-2026 彭大海（全文在 `partmoor/rail/vendor/train_sim.mjs` 開頭）。
 - 裡面的地圖資料：© OpenStreetMap contributors，ODbL。
@@ -102,6 +102,8 @@ react-icons 的圖示各有授權：Ant Design、Ionicons、Feather 是 MIT；Ma
 | 內政部 20 m DTM | 政府資料開放授權第 1 版 | 可，已標出處 |
 | ESA WorldCover 2021 v200（圖上沒標的樹林，mapmoor#121） | CC BY 4.0，要用官方指定的標示文字 | 可，已標出處 |
 | 農業部 第四次森林資源調查全島森林林型分布圖（樹林種哪種樹，mapmoor#141） | 政府資料開放授權條款第 1 版，要用條款附件的標示文字 | 可，已標出處 |
+| Sentinel-2 L2A 2025～2026（港區地面的深淺，#1395；算好的數字在 mapmoor `docs/tones.md`） | Copernicus 免費、可商用、可改作，要標「Contains modified Copernicus Sentinel data」 | 可，已標出處 |
+| 中央氣象署 測站年平均雨量（牆多潮，#1395） | 政府網站資料開放宣告：可重製、改作，要註明出處 | 可，已標出處 |
 | Terrain Tiles（DTM 缺的地方） | 各來源不同，見下 | 可，要標出處 |
 | Open-Meteo 風浪（海，#1293） | 資料 CC BY 4.0；免費版只限非商用 | **不可**：有廣告或收費前要換付費版，或把 `config.json` 的 `sea.live` 關掉。已標出處 |
 

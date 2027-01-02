@@ -50,7 +50,7 @@
 	},
 	"materials": [
 		{"key": "ballast", "surface": "ballast", "color": "#ffffff", "tile": 3.6, "from": ["道碴", "道碴枕木"]},
-		{"key": "concrete", "texture": "concreteDiffuse", "color": "#c9c6bf", "tile": 4, "from": ["混凝土長面", "直結道床", "電纜溝蓋", "高架護欄", "劍潭_花崗石", "室內_石材", "結構001"]},
+		{"key": "concrete", "surface": "concrete_formed", "color": "#ffffff", "tile": 2.4, "lay": "cast", "from": ["混凝土長面", "直結道床", "電纜溝蓋", "高架護欄", "劍潭_花崗石", "室內_石材", "結構001"]},
 		{"key": "platform", "texture": "pavementDiffuse", "color": "#cfcac0", "tile": 2, "from": ["月台地板", "室內_地磚", "劍潭_月台磚"]},
 		{"key": "tile", "surface": "station_wall_tile", "color": "#ffffff", "tile": 1.6, "lay": "wall", "from": ["磁磚", "車站磁磚牆", "車站大廳", "室內_軌道牆"]},
 		{"key": "wall", "texture": "facadePlasterWallDiffuse", "color": "#e4ded2", "tile": 3, "from": ["車站外牆", "車站端牆", "室內_天花板", "室內_白牆", "室內_白柱", "室內_山牆", "劍潭_天花板", "劍潭_簷下板", "劍潭_站房", "劍潭_門楣"]},
@@ -74,9 +74,9 @@
 		{"key": "ceilingWood", "surface": "station_ceiling_wood", "color": "#ffffff", "tile": 2.4, "lay": "floor", "from": []},
 		{"key": "panel", "surface": "station_metal_panel", "color": "#ffffff", "tile": 2.4, "lay": "wall", "from": []},
 		{"key": "roofTop", "surface": "roof_orange_top", "color": "#ffffff", "tile": 2.4, "lay": "slope", "from": []},
-		{"key": "roofUnder", "surface": "roof_orange_under", "color": "#ffffff", "tile": 2.4, "lay": "slope", "from": []},
-		{"key": "column", "texture": "concreteDiffuse", "color": "#d6d3cc", "tile": 1.5, "lay": "wall", "from": []}
+		{"key": "roofUnder", "surface": "roof_orange_under", "color": "#ffffff", "tile": 2.4, "lay": "slope", "from": []}
 	],
+	"concrete": {"to": "concrete", "same": ["column"], "piers": {"from": ["plain", "steel"], "size": {"low": [-9, -3], "high": [-2.5, 2], "tall": [2, 12], "long": [1.5, 3.2], "wide": [1.5, 3.2]}}},
 	"stations": {
 		"reach": 130, "beside": 45,
 		"looks_at": ["platform", "yellow", "tile", "roofOrange", "roofMetal", "roofRed", "plain", "wall", "steel", "concrete", "glass"],
@@ -95,7 +95,7 @@
 			{"from": ["plain"], "looks": ["side"], "size": {"low": [3, 20]}, "to": "panel"},
 			{"from": ["plain"], "size": {"low": [-1, 1], "tall": [3, 9], "long": [2, 20]}, "to": "panel"},
 			{"from": ["wall"], "looks": ["down"], "size": {"low": [2.5, 9], "wide": [1, 99], "tall": [0, 1]}, "to": "panel"},
-			{"from": ["wall", "steel", "concrete"], "size": {"low": [-3, 1], "long": [0.4, 1.4], "wide": [0.4, 1.4], "tall": [2.5, 9]}, "to": "column"},
+			{"from": ["wall", "steel", "concrete"], "size": {"low": [-3, 1], "long": [0.4, 1.4], "wide": [0.4, 1.4], "tall": [2.5, 9]}, "to": "concrete"},
 			{"from": ["steel"], "size": {"low": [-2, 1], "long": [2, 5.5], "wide": [2, 3.6], "tall": [2.5, 7]}, "to": "panel"}
 		],
 		"band": {"from": ["tile"], "to": "tileRed", "low": 0, "high": 1.6},

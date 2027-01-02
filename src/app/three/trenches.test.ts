@@ -97,6 +97,29 @@ it.each([['across', 1, 0, 294, 120], ['slantwise', 0.7, 0.7, 294, 114], ['along 
 	}
 );
 
+it('has nobody step down into a ditch where a road goes over it (mapmoor#171)', () => {
+	const {tile, collision, part} = createPlace();
+	const cell = Config.TileSize / 512;
+	const water = new Uint8Array(512 * 512 / 8);
+
+	// Water is seen along the ditch but for the road, from 115 to 125
+	for (let j = Math.floor(100 / cell); j <= 140 / cell; j++) {
+		for (let i = Math.floor(299 / cell); i <= 301 / cell; i++) {
+			const at = i * 512 + j;
+
+			water[at >> 3] |= (j + 0.5) * cell > 115 && (j + 0.5) * cell < 125 ? 0 : 1 << (at & 7);
+		}
+	}
+
+	part.addTile({...tile, water}, null, []);
+
+	const getFloor = (z: number): number | null => collision.getFloorHeight(300 + corner.x, z + corner.y, Ground);
+
+	expect(getFloor(110)).toBeCloseTo(Ground - TrenchDepth * scale, 3);
+	expect(getFloor(120)).toBeNull();
+	expect(getFloor(130)).toBeCloseTo(Ground - TrenchDepth * scale, 3);
+});
+
 it('opens the land over the floor of an open house with land above it, and closes it when the house goes (mapmoor#69)', async () => {
 	const {tile, land, opening, part} = createPlace();
 	const house = {landAbove: true, floor: [[[298, 118], [302, 118], [302, 122]], [[298, 118], [302, 122], [298, 122]]]};

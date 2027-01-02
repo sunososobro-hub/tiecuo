@@ -18,6 +18,7 @@ import TerrainSystem from "~/app/systems/TerrainSystem";
 import MapTimeSystem from "~/app/systems/MapTimeSystem";
 import SettingsSystem from "~/app/systems/SettingsSystem";
 import FittingsSystem from "~/app/systems/FittingsSystem";
+import StreetSystem from "~/app/systems/StreetSystem";
 import FurnitureSystem from "~/app/systems/FurnitureSystem";
 import TileSystem from "~/app/systems/TileSystem";
 import Config from "~/app/Config";
@@ -275,6 +276,8 @@ export default class ThreeRenderSystem extends System {
 	private screenHeight: number = window.innerHeight;
 	/** For a photo (#1405) */
 	private isSharp: boolean = false;
+	/** Of the screen's pixels, along each side; the quality may change them between two levels (#1464) */
+	private pixels: number = 1;
 	private pixelsPerRadian: number = 1;
 	/** `PictureLevel.coarse` on a phone */
 	private coarse: number = 1;
@@ -723,7 +726,7 @@ export default class ThreeRenderSystem extends System {
 
 	/** All of it without new shaders: the maps change their size, not their number */
 	private applyQuality(): void {
-		const {houseReach, nearReach, coarse, mapReach, furnitureReach} = this.quality.level;
+		const {houseReach, nearReach, coarse, mapReach, furnitureReach, highway} = this.quality.level;
 
 		this.resize();
 		this.lensKey = '';
@@ -731,6 +734,7 @@ export default class ThreeRenderSystem extends System {
 		this.chosen.x = Infinity;
 		this.systemManager.getSystem(SceneSystem).houseReach = houseReach;
 		this.systemManager.getSystem(FittingsSystem).share = houseReach;
+		this.systemManager.getSystem(StreetSystem).highwayShare = highway;
 
 		if (savesMemory) {
 			this.coarse = coarse;
@@ -743,7 +747,8 @@ export default class ThreeRenderSystem extends System {
 	private resize(): void {
 		// A phone has three, half of them is a fair middle
 		this.isSharp = photoFrame.isSharp;
-		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * (this.isSharp ? 1 : this.quality.level.pixels));
+		this.pixels = this.quality.pixels;
+		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5) * (this.isSharp ? 1 : this.pixels));
 		this.screenHeight = window.innerHeight;
 		this.renderer.setSize(window.innerWidth, this.screenHeight, false);
 	}
@@ -762,7 +767,7 @@ export default class ThreeRenderSystem extends System {
 	}
 
 	private draw(deltaTime: number): void {
-		if (photoFrame.isSharp !== this.isSharp) {
+		if (photoFrame.isSharp !== this.isSharp || this.quality.pixels !== this.pixels) {
 			this.resize();
 		}
 

@@ -24,12 +24,13 @@ import getMapmoor from "~/lib/mapmoor";
 import type {Coast, Earthworks} from "../../../../../mapmoor/earthworks";
 import type {FlowLine, ShoreOnTile, WaterFlow, WaterLevels, WaterOnTile} from "../../../../../mapmoor/shore";
 import type {HouseLot} from "../../../../../mapmoor/buildings";
-import type {RoadSurface} from "../../../../../mapmoor/roads";
+import type {RoadSurface, StreetOptions} from "../../../../../mapmoor/roads";
 import Tile3DTerrainMaskGeometry from "~/lib/tile-processing/tile3d/features/Tile3DTerrainMaskGeometry";
 import VectorNode from "~/lib/tile-processing/vector/features/VectorNode";
 import type VectorPolyline from "~/lib/tile-processing/vector/features/VectorPolyline";
 import Vec2 from "~/lib/math/Vec2";
 import Vec3 from "~/lib/math/Vec3";
+import getMotorwayLanes from "~/lib/tile-processing/tile3d/motorwayLanes";
 import isShingle from "~/lib/tile-processing/tile3d/shoreGravel";
 import {AlwaysBusy, BuildingNumbers, Colors, HouseSize, SignShape} from "~/lib/tile-processing/tile3d/taiwan/buildingValues";
 import {HouseRecipes} from "~/lib/tile-processing/tile3d/taiwan/houseRecipes";
@@ -60,6 +61,8 @@ export interface Tile3DProviderParams {
 	canals?: CanalRules | null;
 	/** Windows, cages and tanks on the plain blocks of the map (#1330); null or left out for none */
 	fittings?: FittingRules | null;
+	/** What lies on the drains along the streets (mapmoor#196): `drainCovers` of config.json. Its picture has concrete and grates side by side, so there is no street without */
+	drainCovers?: StreetOptions['drainCovers'];
 	/** Walls that meet at less than this look round. Degrees, 30 when left out */
 	smoothNormalsAngle?: number;
 	/** What the game wants to know of a tile, and where it builds itself */
@@ -153,6 +156,9 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			map.getRoadBridges({...mapped, rules: this.params.roadBridges, materialNumbers: MaterialNumbers, markMotorways: true}) : null;
 		const footbridges = this.params.footbridges ? map.getFootbridges({...mapped, rules: this.params.footbridges}) : null;
 		const bridges = mergeTypedArrays(Float32Array, [roadBridges, footbridges].filter(Boolean).map(({pieces}) => pieces));
+		// Where the barriers and shoulders of a freeway go is worked out with the tiles around (#1440)
+		const motorways = this.params.roadBridges?.motorways ?
+			map.getMotorways({...mapped, isRaised: line => roadBridges.isRaised(line)}).pieces : null;
 		const toGround = (lines: VectorPolyline[]): VectorPolyline[] => {
 			const low = footbridges ? lines.filter(line => !footbridges.isRaised(line)) : lines;
 
@@ -325,6 +331,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 				})),
 				new PartHandler(map.createStreet({
 					map: vectorTile, x, y, scale, ground: groundSettings, scooterColors: ScooterColors.length, houseWidth: HouseSize.width, lots: mappedLots, roadSurface, shore, ...roadside,
+					drainCovers: this.params.drainCovers ?? true,
 					// no scooter and no pole on the face cut behind a house (mapmoor#120)
 					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
@@ -498,7 +505,15 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 
 		collection.roads = hooks.packRoads?.(carriageways);
 		// The rules of its lanes are those of Taiwan, as the paint is
-		collection.lanes = isTaiwan ? hooks.packLanes?.(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale}), carriageways, scale) : null;
+		if (isTaiwan && hooks.packLanes) {
+			const motorways = await getMotorwayLanes(
+				driven, this.vectorProvider, x, y, zoom, (tile, tx, ty) => Tile3DFromVectorProvider.transformVectorFeaturesToWorldSpace(tile, tx, ty, zoom)
+			);
+
+			collection.lanes = hooks.packLanes(() => map.createLaneGraph({map: {...vectorTile, polylines: driven}, scale, motorways}), carriageways, scale);
+		} else {
+			collection.lanes = null;
+		}
 
 		if (isTaiwan && hooks.packParking) {
 			const parking = await this.vectorProvider.getFeaturesOfTypes(x, y, zoom, ['parking']);
@@ -523,6 +538,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		}
 
 		collection.bridges = bridges;
+		collection.motorways = motorways;
 
 		return collection;
 	}

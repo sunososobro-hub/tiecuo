@@ -13,7 +13,7 @@ import type {FittingRules} from "~/lib/tile-processing/tile3d/fittings";
 import type {CanalRules} from "~/lib/tile-processing/tile3d/trenches";
 import type {VillageRoadRules} from "~/lib/tile-processing/tile3d/villageRoads";
 import type {StreetTreeRules} from "~/lib/tile-processing/tile3d/streetTrees";
-import type {StairRules} from "../../../../mapmoor/roads";
+import type {StairRules, StreetOptions} from "../../../../mapmoor/roads";
 import {setFilledWoods, setForestTypes, setKerbPaint} from "~/lib/tile-processing/vector/providers/vectorReader";
 import {MapmoorNeeds, setMapmoor} from "~/lib/mapmoor";
 import {getGameParams} from "~/app/world/worker/gameHooks";
@@ -88,6 +88,7 @@ class WorkerInstance {
 					data.stairs,
 					data.fittings,
 					data.villageRoads,
+					data.drainCovers,
 					data.canals
 				);
 			}
@@ -109,6 +110,7 @@ class WorkerInstance {
 		stairs?: Partial<StairRules> | null,
 		fittings?: FittingRules | null,
 		villageRoads?: VillageRoadRules | null,
+		drainCovers?: StreetOptions['drainCovers'],
 		canals?: CanalRules | null
 	): void {
 		const provider = new Tile3DFromVectorProvider({
@@ -121,6 +123,7 @@ class WorkerInstance {
 			streetTrees,
 			stairs,
 			fittings,
+			drainCovers,
 			villageRoads,
 			canals,
 			heightPromise: (positions: Float64Array): Promise<Float64Array> => this.getTerrainHeight(x, y, positions),

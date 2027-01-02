@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+/** A build that starts is through in half a minute; a broken one waits for a button that never comes */
+const MostMs = 150000;
 const root = fileURLToPath(new URL('..', import.meta.url)), tool = name => path.join(root, 'tools', name);
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-')), probe = path.join(out, 'probe.js');
 fs.writeFileSync(probe, `${fs.readFileSync(tool('smoke-probe.js'), 'utf8')}\n${process.env.SMOKE_BREAK ?? ''}`);
@@ -17,9 +19,9 @@ const env = {
 	NO_SHOTS: '1'
 };
 for (const name of ['LIBRARY', 'MESHMOOR', 'PLAY']) delete env[name];
-const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: 150000, killSignal: 'SIGKILL'});
+const {stdout, stderr} = spawnSync('node', [tool('preview.mjs'), out], {cwd: root, env, encoding: 'utf8', maxBuffer: 1e8, timeout: MostMs, killSignal: 'SIGKILL'});
 const line = stdout.split('\n').find(text => text.startsWith('SMOKE '));
-if (!line) throw new Error(`The home page did not load\n${(stdout + stderr).slice(-3000)}`);
+if (!line) throw new Error(`The home page did not load, or the game took more than ${MostMs / 1000} seconds\n${(stdout + stderr).slice(-3000)}`);
 const {isIn, engine, stopped, errors} = JSON.parse(line.slice(6));
 // The library is out of reach here on purpose
 const wrong = errors.filter(text => !/model library/i.test(text));

@@ -26,17 +26,19 @@ export const MapmoorNeeds = [
 	'createSeaWalls', 'getSeaWallTypes',
 	'createDitches', 'digDitches', 'createWaterLevels', 'createRoadBarriers', 'isDitchGround', 'getShoreMarks', 'getBarrierTypes', 'stackArmour', 'stampArmour',
 	// roads and what stands along them, and all that is laid on the ground (lib/tile-processing/tile3d)
-	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'createRoadWalls', 'createRoadSpace', 'createMapRoadSpace',
+	'createMapObjects', 'createPowerlines', 'createBanks', 'createRoadSurface', 'createStreet', 'getDrainCoverDefaults', 'createRoadWalls', 'createRoadSpace', 'createMapRoadSpace',
 	'movePolesOffRoads', 'keepOffRoads', 'createGroundBuilder', 'useEarthworks', 'isCellChanged', 'cutInCell', 'getPolygonTools', 'isInTaiwan',
 	// outdoor stairs step by step, and who stands on them (app/controls/WalkCollision.ts)
 	'createStairs', 'createStairFinder',
 	// the lanes cars drive on: the graph in the tiles, joined together on the page (lib/game/laneTraffic.ts)
-	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs',
+	'createLaneGraph', 'packLaneGraph', 'unpackLaneGraph', 'joinLaneGraphs', 'getLaneTilesAround',
 	// where cars stand on parking lots (lib/game/parking.ts)
 	'layoutParkingLot',
 	// bridges: which ways have one (in the tiles), the decks and who stands on them (app/three/bridges.ts)
 	'getRoadBridges', 'getFootbridges', 'isInWater', 'buildBridgeDecksInSteps', 'getBridgePlacesBeyond', 'createDeckIndex', 'getDeckEdge', 'getDeckWalk',
 	'getParapetSpans', 'getRailSpan', 'getHungDecks', 'getBridgeMarks', 'getLanePaint',
+	// the edges of freeways: barriers and shoulders (app/three/bridges.ts, highways.ts)
+	'getMotorways', 'getMotorwayEdgesInSteps', 'getDeckOuterEdge',
 	// buildings and the areas of the map, and the houses made of the game's parts
 	'planTown', 'createAreas', 'createJunctions', 'createHouses', 'setSkeletonBuilder',
 	// where the dense wood has room to stand (tile3d/forestRoom.ts)

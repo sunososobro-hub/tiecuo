@@ -193,7 +193,8 @@ export default class Station {
 		const canFill = this.canFill(x, z, scale, now, driven) && this.getTank(driven) < Full;
 
 		return {
-			title, aside: queue, note: canFill ? '' : driven ? '' : words.open,
+			// seen from the road one is not at the pumps yet (W8)
+			title, aside: queue, note: canFill || driven && this.getAway(x, z, scale) < PumpReach ? '' : words.open,
 			buttons: canFill ? [{key: 'J', title: words.fill, note: `${words.tank} ${Math.ceil(this.getTank(driven) * 100)}%`, run: (): void => {
 				this.filling = {waited: 0};
 			}}] : []

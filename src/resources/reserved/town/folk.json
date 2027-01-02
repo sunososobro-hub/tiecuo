@@ -441,6 +441,23 @@
 {"at":[-17.3,4.06,128.87,6.85],"hours":[19.5,21.5],"do":"talk","who":"female old","seed":595,"says":"any","crowd":1,"start":0.15},
 {"at":[-19.07,3.9,132.39,5.91],"hours":[20.25,22.25],"do":"talk","who":"male middle","seed":596,"says":"any","crowd":1,"start":0.52},
 {"at":[-18.86,3.91,137.22,5.29],"hours":[19.5,21.5],"do":"stand","who":"male middle","seed":597,"says":"any","crowd":1,"start":0.89},
-{"at":[-12.96,4.06,128.94,8.62],"hours":[19.25,21.25],"do":"stand","who":"female young","seed":598,"says":"any","crowd":1,"start":0.26}
+{"at":[-12.96,4.06,128.94,8.62],"hours":[19.25,21.25],"do":"stand","who":"female young","seed":598,"says":"any","crowd":1,"start":0.26},
+{"at":[-24.2,18,-20.4,0.72],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"male old","seed":900,"says":"front","start":0.0,"crowd":1},
+{"at":[-22.4,18,-20.9,0.38],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"female old","seed":901,"says":"front","start":0.13,"crowd":1},
+{"at":[-20.6,18,-20.2,0.02],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"male middle","seed":902,"says":"front","start":0.26,"crowd":1},
+{"at":[-18.7,18,-20.8,-0.37],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"female middle","seed":903,"says":"front","start":0.39,"crowd":1},
+{"at":[-16.9,18,-20.3,-0.72],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"male old","seed":904,"says":"front","start":0.52,"crowd":1},
+{"at":[-21.6,18,-22.6,0.17],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"female young","seed":905,"says":"front","start":0.65,"crowd":1},
+{"at":[-19.4,18,-22.9,-0.16],"hours":[12.5,15.3,19.5,22.3],"do":"photo","who":"male young","seed":906,"says":"front","start":0.78,"crowd":1},
+{"at":[-17.4,18,-22.5,-0.46],"hours":[12.5,15.3,19.5,22.3],"do":"stand","who":"female middle","seed":907,"says":"front","start":0.91,"crowd":1},
+{"at":[-9.89,3.99,124.5,2.239],"hours":[20,5],"do":"sit","who":"female old","seed":920,"start":0.0,"crowd":1},
+{"at":[-9.52,3.99,124.98,2.239],"hours":[20,5],"do":"sit","who":"male old","seed":921,"start":0.21,"crowd":1},
+{"at":[-9.15,3.99,125.45,2.239],"hours":[20,5],"do":"sit","who":"female middle","seed":922,"start":0.42,"crowd":1},
+{"at":[-10.21,3.97,125.14,2.239],"hours":[20,5],"do":"sit","who":"male middle","seed":923,"start":0.63,"crowd":1},
+{"at":[-9.47,3.97,126.08,2.239],"hours":[20,5],"do":"sit","who":"female young","seed":924,"start":0.84,"crowd":1},
+{"at":[-28.91,4.21,157.82,-2.803],"hours":[17,2],"do":"sit","who":"female young","seed":930,"start":0.0},
+{"at":[-30.04,4.21,158.22,-2.803],"hours":[17,2],"do":"sit","who":"male young","seed":931,"start":0.3},
+{"at":[-34.57,4.21,159.81,-2.803],"hours":[17,2],"do":"sit","who":"female middle","seed":932,"start":0.6},
+{"at":[19.4,8.95,113.5,-1.571],"hours":[6,21],"do":"serve","who":"female old","seed":940}
 ]
 }

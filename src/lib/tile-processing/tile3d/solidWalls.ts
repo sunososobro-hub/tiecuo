@@ -1,5 +1,6 @@
 // The walls against the sea that are in the way (mapmoor#119). Garden walls are only drawn, one walks through them (#950); one that is
-// twice as high as a person is not. Those one can look over stay as all other garden walls
+// twice as high as a person is not. Those one can look over stay as all other garden walls. Nor does anybody go through the wall between
+// a road and a channel (mapmoor#171), low as it is: water is behind it
 
 /** Meters */
 const LeastHeight = 2;
@@ -7,8 +8,8 @@ const LeastHeight = 2;
 const Below = 1;
 
 /**
- * @param faces of mapmoor's `createSeaWalls`: x, z, x, z and the height at both ends
- * @param least lower ones are not in the way. Meters
+ * @param faces of mapmoor's `createSeaWalls`, `createRoadBarriers` or `createRoadWalls`: x, z, x, z and the height at both ends
+ * @param least those lower than this are left out, meters
  * @returns six numbers for each that is in the way: x, z, x, z, bottom, top, in the heights of the map
  */
 export default async function getSolidWalls(

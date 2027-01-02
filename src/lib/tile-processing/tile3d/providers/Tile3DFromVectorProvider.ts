@@ -12,8 +12,8 @@ import {FeatureProvider} from "~/lib/tile-processing/types";
 import Tile3DLabel from "~/lib/tile-processing/tile3d/features/Tile3DLabel";
 import {mergeTypedArrays} from "~/lib/tile-processing/typedArrays";
 import MathUtils from "~/lib/math/MathUtils";
-import judgeTile, {isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
-import digTrenches from "~/lib/tile-processing/tile3d/trenches";
+import judgeTile, {isChannel, isDitch, type JudgedTile} from "~/lib/tile-processing/tile3d/judgedLines";
+import digTrenches, {ChannelBarriers, isCover} from "~/lib/tile-processing/tile3d/trenches";
 import moveOntoDecks from "~/lib/tile-processing/tile3d/moveOntoDecks";
 import leaveOutRail from "~/lib/tile-processing/tile3d/railAside";
 import PartHandler from "~/lib/tile-processing/tile3d/handlers/PartHandler";
@@ -258,8 +258,11 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		const drawn = {...vectorTile, areas: extruded};
 		const middle = MathUtils.tile2degrees(x + 0.5, y + 0.5, zoom);
 		const {houseLevels, mostUpperFloors} = hooks.getHouseLevels?.(middle.lat, middle.lon) ?? {};
+		const channels = vectorTile.polylines.filter(isChannel);
+		// A low wall between a road and the channel beside it, open where a way goes over (mapmoor#171)
+		const barriers = map.createRoadBarriers({drops: channels, map: vectorTile, covers: vectorTile.polylines.filter(isCover), scale, rules: ChannelBarriers});
 		const objects = map.createMapObjects({
-			map: vectorTile, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
+			map: {...vectorTile, polylines: vectorTile.polylines.concat(<VectorPolyline[]>barriers.lines)}, scale, ground: groundSettings, hasRoadSurface: roadSurface !== null, hasSeaWalls: true,
 			// Garden walls, fences and hedges are open where a way goes through (mapmoor#156). A short bridge lies on the ground here
 			openBarriers: {isLowBridge: line => !roadBridges?.isRaised(line) && !footbridges?.isRaised(line)}
 		});
@@ -304,7 +307,8 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 					// no scooter and no pole on the face cut behind a house (mapmoor#120)
 					isFace: earthworks && ((px: number, pz: number): boolean => earthworks.isFace(px, pz))
 				})),
-				new PartHandler(map.createBanks({map: vectorTile, scale}))
+				// no boulders between upright walls
+				new PartHandler(map.createBanks({map: {...vectorTile, polylines: vectorTile.polylines.filter(line => !isChannel(line))}, scale}))
 			);
 		}
 
@@ -342,6 +346,13 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		if (seaWalls) {
 			collection.hugging.push(toBox(hangWalls(seaWalls.walls)));
 			collection.seaWalls = await getSolidWalls(seaWalls.faces, scale, heightPromise);
+		}
+
+		// Nobody goes through those (`solidWalls.ts`)
+		const solid = barriers.faces.length > 0 ? await getSolidWalls(barriers.faces, scale, heightPromise, 0) : null;
+
+		if (solid) {
+			collection.seaWalls = collection.seaWalls ? mergeTypedArrays(Float32Array, [collection.seaWalls, solid]) : solid;
 		}
 
 		// The hill beside a road through a village is held by a wall, with grass on top (mapmoor#162)
@@ -406,8 +417,14 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 			collection.instances.push(...armour);
 		}
 
+		// What one sees is what there is: a channel is as deep at its walls as in the middle, so nobody steps in and no car drives on
+		const channelWater = channels.length > 0 ? map.createDitchLines(channels, scale) : null;
+
 		collection.water = map.getWaterMap({
-			projected: collection.projected, isBelowWall: coast && ((px, pz): boolean => coast.isBelowWall(px, pz)), materialNumbers: ShoreNumbers
+			projected: collection.projected,
+			isBelowWall: coast || channelWater ?
+				((px, pz): boolean => !!coast?.isBelowWall(px, pz) || !!channelWater?.isNear(px, pz, 0.6 * scale)) : null,
+			materialNumbers: ShoreNumbers
 		});
 		// which of that water is the sea, for who snorkels there (#1208)
 		collection.sea = collection.water && coast ? getSeaCells((px, pz): number => coast.getSea(px, pz), TileSize) : null;
@@ -422,7 +439,7 @@ export default class Tile3DFromVectorProvider implements FeatureProvider<Tile3DF
 		digTrenches(
 			collection, vectorTile.polylines.filter(isDitch),
 			vectorTile.polylines.filter(line => line.descriptor.type === 'waterway' && !isDitch(line)),
-			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom)
+			flow, earthworks, MathUtils.getMercatorScaleFactorForTile(x, y, zoom), vectorTile.polylines.filter(isCover)
 		);
 		// mapmoor keeps the clumps of weeds clear of roads and areas only (its docs/placement.md). The ditches are still lines here
 		const occupied = map.createOccupied({

@@ -1,17 +1,10 @@
 // What this device can take, found out before the game starts (#593): the player never has to set anything. How it goes from there
 // is for the frame rate to say (#598). What a browser does not tell counts as little: an iPhone never says how much memory it has.
+// Reading and sorting is partmoor's device (#947); here are this game's numbers.
+
+import '../../partmoor/device.js';
 
 export type DeviceClass = 'weak' | 'medium' | 'computer';
-
-export interface DeviceFacts {
-	/** A finger is the main pointer */
-	isPhone: boolean;
-	/** Gigabytes, at the most 8. Undefined where the browser keeps it to itself */
-	memory?: number;
-	cores?: number;
-	/** Side of the largest picture the graphics card takes. Undefined when there is none */
-	largestPicture?: number;
-}
 
 export interface DeviceLimits {
 	/** Meters to the farthest tiles, and how many are kept, also behind the camera */
@@ -25,16 +18,11 @@ export interface DeviceLimits {
 	leafPicture: number;
 }
 
-const EnoughMemory = 6;
-const EnoughCores = 8;
-const EnoughPicture = 8192;
+/** A phone needs all three to be `medium`: gigabytes, cores, and the side of the largest picture its graphics card takes */
+const Enough = {memory: 6, cores: 8, picture: 8192};
 
-export function classifyDevice({isPhone, memory, cores, largestPicture}: DeviceFacts): DeviceClass {
-	if (!isPhone) {
-		return 'computer';
-	}
-
-	return memory >= EnoughMemory && cores >= EnoughCores && largestPicture >= EnoughPicture ? 'medium' : 'weak';
+export function classifyDevice(facts: PartmoorDeviceFacts): DeviceClass {
+	return Partmoor.classifyDevice(facts, Enough);
 }
 
 /** A tile of Taipei takes some twelve megabytes and as much again on the graphics card */
@@ -50,29 +38,4 @@ export const LightReach = {mapMeters: 1500, mapTiles: 20};
 
 export const DeviceNames: Record<DeviceClass, string> = {weak: '少', medium: '中', computer: '電腦'};
 
-function readLargestPicture(): number | undefined {
-	try {
-		const gl = document.createElement('canvas').getContext('webgl2');
-		const size = gl?.getParameter(gl.MAX_TEXTURE_SIZE);
-
-		// phones allow only a few of these at once
-		gl?.getExtension('WEBGL_lose_context')?.loseContext();
-
-		return size;
-	} catch (e) {
-		return undefined;
-	}
-}
-
-export function readDevice(): DeviceFacts {
-	if (typeof window === 'undefined' || !window.matchMedia?.('(pointer: coarse)').matches) {
-		return {isPhone: false};
-	}
-
-	const {deviceMemory: memory, hardwareConcurrency: cores} = navigator as Navigator & {deviceMemory?: number};
-
-	// not asked for where it would change nothing
-	return {isPhone: true, memory, cores, largestPicture: memory >= EnoughMemory ? readLargestPicture() : undefined};
-}
-
-export const device: DeviceClass = classifyDevice(readDevice());
+export const device: DeviceClass = classifyDevice(Partmoor.readDevice(Enough));

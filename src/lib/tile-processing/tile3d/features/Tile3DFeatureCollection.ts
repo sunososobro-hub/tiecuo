@@ -33,6 +33,8 @@ export default interface Tile3DFeatureCollection {
 	trenches?: Float32Array;
 	/** Meters from the land to the bed, for each triangle of `trenches` */
 	trenchDepths?: Float32Array;
+	/** Height of the bed at each corner of `trenches`, map units as the land is drawn. NaN: as deep as `trenchDepths` says. Null without canals */
+	trenchBeds?: Float32Array | null;
 	/** Where water is seen, see mapmoor's `getWaterMap`. Null without any */
 	water?: Uint8Array;
 	/** Which of the water is the sea, see `lib/scenery/sea.ts`. Null without any */
@@ -45,6 +47,8 @@ export default interface Tile3DFeatureCollection {
 	stairs?: Float32Array;
 	/** The roadway bridges, see mapmoor's bridges.d.ts */
 	bridges?: Float32Array;
+	/** Its freeways, see mapmoor's motorways.d.ts */
+	motorways?: Float32Array;
 	/** Works out what hangs on the plain blocks, see `fittings.ts`: takes a while, and nobody waits for it. Null where nothing does */
 	getFittings?: () => Promise<TileFittings | null>;
 }

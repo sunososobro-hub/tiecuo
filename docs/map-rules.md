@@ -185,6 +185,7 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 **水溝有深度**（#1156）：地面網格最細 2.4 公尺，挖不出 1.2 公尺的溝，所以地形高度不動，改成開洞。溝壁、溝底、溝緣、端牆、低水面由 mapmoor 的 `digDitches` 長（深 0.75 公尺、水 0.12 公尺，深度在 `tile3d/trenches.ts`）；溝上方先畫的草地、空地在做圖磚時剪掉；地形在鏡頭附近 128 公尺內有溝時才換成會讓洞的材質（`three/landOpening.ts`、`three/trenches.ts`），其他地方不多花。再遠的、`?seenonce=1` 照舊畫平的那條。人和殭屍走到溝上會踩到溝底，再走上來（`WalkCollision.beds`）；車子直接跨過。溝不伸進天然的溪，在溪岸外收頭。改前改後：`docs/shots/1156/`。
 
 **大排**（mapmoor#171）：圖上標 `canal`、或寬過 4 公尺的 `ditch`／`drain`，畫成兩側直壁的深溝：沒標寬度的寬 4 公尺，深 1.8、水深 0.5（一種溝一列：`tile3d/trenches.ts` 的 `DitchProfiles`）。水面在圖上畫成面的、`river` 照舊。
+- 水面左右一樣平、往下游不升（mapmoor#214）：離較低那一岸 1.3 公尺，斜坡上一邊牆高一邊牆低；地形不動，橋和跨過去的路不會下沉。開關和數字在 `config.json` 的 `canals`（`most`：最多挖到岸下幾公尺；其他看 mapmoor 的 `getWaterLevelDefaults`），網址 `?canallevel=0` 回到跟著地面斜。人、車掉到的溝底用同一份高度（`trenchBeds`）。算法在 mapmoor `docs/ground.md`「大排的水位」。
 - 從牆邊就是深水：人走不進去，車開進去會熄火，跟畫面看到的一樣（`getWaterMap` 的 `isBelowWall` 加上大排）。小溝照舊踩得到底、車子跨過。
 - 路邊 5 公尺內有大排，靠路那側立 0.7 公尺的矮牆，寬過 3 公尺再加 0.5 公尺護欄（`ChannelBarriers`）；路跨過去的地方不挖，兩側像橋一樣各一道（`isCover`，小溝也一樣：路底下是涵洞，貼著路的只露出路外那一半）。牆撞得到，跟海堤同一份碰撞（`solidWalls.ts`）。做法在 mapmoor `docs/ground.md`「路邊的矮牆」。
 - 改前改後：`docs/shots/mapmoor-171/channel.jpg`；烏來山溪不變：`hill.jpg`。
@@ -344,6 +345,11 @@ OpenStreetMap 有畫的一律照畫；沒畫的路邊，照下面的規則長透
 全台。程式：`taiwan/junctionPaint.ts`；車道線在 `app/three/materials.ts` 的 `getRoad`。線都是完整乾淨的白線（#203）。紅線、黃線：台北市照臺北市的開放圖資（mapmoor#175，規則在 mapmoor `docs/kerb-paint.md`；`config.json` 的 `kerbPaint.mapped`，網址 `?kerbpaint=0` 看猜的），有路緣石的漆在石頭正面和頂面，沒有的漆在柏油邊。其他地方沒有圖資：黃線不畫，紅線用猜的（#508，`taiwan/redLines.ts`）：路緣石的一邊是鋪面（路磚或水泥，含地圖畫的步道、行人區）、另一邊是柏油，就在柏油上、緊貼水溝蓋外側畫 0.12 公尺寬的紅線；後面是草地、土地的不畫，沒有路緣石的地方（巷子、車道口）不畫。
 
 路邊從路緣往路中間的順序（mapmoor#153，數字怎麼來的看 mapmoor `docs/geometry.md`「路邊誰在哪裡」）：水溝蓋 0～0.45、紅線 0.475～0.595、白邊線中心 0.7。沒有水溝蓋的路段紅線也在同一個位置。漆不蓋格柵：水溝蓋疊在所有漆上面（`ZIndexMap.DrainCover`），停止線和停等區在有水溝蓋或紅線的那側縮到白邊線，紅線到斑馬線就斷開。白邊線在著色器裡從 U 算，U 兩側各內縮 0.15 公尺要加回來；單線的路寬 4 公尺，線在 0.8 左右。
+
+**溝蓋鋪什麼**（mapmoor#196，全台）：水溝蓋那 0.45 公尺平常是水泥蓋板，每 6 公尺左右一片單片格柵；路口前、斑馬線前、路的低點一定有一片；整條格柵只在低窪處和停車場車道口，約佔 0.1%。規則和出處在 mapmoor `docs/geometry.md`「溝蓋」，數字在 `config.json` 的 `drainCovers`（[`tuning.md`](tuning.md)）。圖上沒有溝蓋樣式的資料，所以是推的。
+
+- 三種共用一張圖 `drainGrate*`（meshmoor `road/drain_covers`），所以 `materialNumbers.ts` 不用給 `drain_cover`、`drain_inlet` 編號，也不多一次繪製。**這張圖只能配有 `drainCovers` 的排法**：舊的整條畫法用它會看到四條擠在一起，因此 `getDrainCoverDefaults` 列在 `MapmoorNeeds`，線上的 mapmoor 太舊就改用副本。
+- 改前改後（左改前、右改後；由上到下大路、窄巷、路口、整條格柵）：`docs/shots/mapmoor-196/before-after.jpg`。
 
 - 斑馬線：有紅綠燈的路口每個進口都有；沒有紅綠燈的，三條以上大路交會處每口都有，巷子接大路只畫巷口。巷子和巷子交會不畫。條寬 0.4、間隔 0.5、長 3 公尺，轉角張開的地方跟著加寬
 - 停止線：來車方向那半邊；單行道駛出的那口不畫

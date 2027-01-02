@@ -1,6 +1,6 @@
 {
   "version": "0.9.0",
-  "build": "17447bac300d6f19",
+  "build": "33e7cf60d457efd8",
   "exports": [
     "ChoiceNames",
     "DitchClear",
@@ -69,6 +69,7 @@
     "createVectorTileReader",
     "createVectorTileSource",
     "createWaterFlow",
+    "createWaterLevels",
     "cutInCell",
     "decodeHeightTile",
     "decodeTerrarium",
@@ -139,6 +140,7 @@
     "getSnowAmount",
     "getSnowDefaults",
     "getStairDefaults",
+    "getStreamBeds",
     "getSurface",
     "getSurroundingRules",
     "getSurroundings",
@@ -148,6 +150,7 @@
     "getTilesToAsk",
     "getToneSources",
     "getVillageDefaults",
+    "getWaterLevelDefaults",
     "getWaterMap",
     "getYearlyRain",
     "harbourRoadRule",
@@ -204,9 +207,9 @@
   ],
   "files": {
     "mapmoor.js": {
-      "bytes": 790128,
-      "gzip": 274331,
-      "sha256": "853b9468194d38c22faa28af1be5138693d3b9610900ff568baf816224909177"
+      "bytes": 801888,
+      "gzip": 278541,
+      "sha256": "1916ad5e1d6ddfc136a987bd3e430bf9e6a06384f4c2eb814e382bb410addfd9"
     },
     "loader.js": {
       "bytes": 10016,
@@ -219,9 +222,9 @@
       "sha256": "72267616b017f249f23ba72790a470186e9f084f4d37d46963e5d991e84c2c61"
     },
     "earthworks.d.ts": {
-      "bytes": 9173,
-      "gzip": 3131,
-      "sha256": "04869bda01611f876cca197406b98a77760209e6dabb42af00ae431c3743e3f6"
+      "bytes": 10879,
+      "gzip": 3714,
+      "sha256": "bdd42ae9d49080789cce43359a58ed1446658d2d8293a7b40e8485f3ab26530c"
     },
     "terrain.d.ts": {
       "bytes": 5830,
@@ -239,9 +242,9 @@
       "sha256": "36a122b181189110d83c19f9cbb2d4aa64c00375d416cda7e5b8b1e58ec050b6"
     },
     "shore.d.ts": {
-      "bytes": 21932,
-      "gzip": 7061,
-      "sha256": "59260ed9036e8c1e0d2ec16063e2a61756b237b8bcff31095403680645a0baf0"
+      "bytes": 24824,
+      "gzip": 7952,
+      "sha256": "c3abdb2e690abaf3450a81fecbf31d7db24b7f390de769f78481a14a435dcf19"
     },
     "bridges.d.ts": {
       "bytes": 12712,

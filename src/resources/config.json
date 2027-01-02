@@ -71,6 +71,12 @@
 	],
 	"sea": {
 		"on": true, "live": true, "state": "medium", "most": 4.5,
+		"surf": {
+			"on": true, "phone": false,
+			"bed": [[0, 0.15], [3, 0.45], [20, 3], [60, 7], [120, 16]], "rise": [[0, -0.15], [2, 0.05], [20, 2.6]], "calm": [6, 24], "runUp": 16,
+			"look": {"foam": 1, "drops": 1, "soak": 1, "drySeconds": 20, "clearness": 2, "fade": 10, "hitForce": 0.12},
+			"sound": {"least": 0.15, "gap": 1.1, "near": 12}
+		},
 		"states": {
 			"calm": {"windSpeed": 3, "windFrom": 30, "fetch": 60, "swellHeight": 0.3, "swellPeriod": 6, "swellFrom": 75},
 			"medium": {"windSpeed": 7, "windFrom": 30, "fetch": 80, "swellHeight": 0.8, "swellPeriod": 7.5, "swellFrom": 75},
@@ -197,6 +203,10 @@
 		"land": {"weak": 256, "medium": 512, "computer": 512},
 		"paving": {"weak": 256, "medium": 256, "computer": 512}
 	},
+	"phonePixels": {
+		"medium": {"max": 0.85, "blindMax": 0.75},
+		"weak": {"max": 0.75, "blindMax": 0.75}
+	},
 	"closeGround": {
 		"soil": {
 			"on": true,
@@ -301,9 +311,12 @@
 		"far": 70, "fine": 45, "phone": 0.6},
 	"landmarks": {"on": true},
 	"stairs": {"on": true, "rise": 0.16, "width": 1.8},
-	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30,
+	"canals": {"on": true, "most": 3},
+	"highways": {"on": true, "lampEvery": 32, "lampReach": 600, "lampsBurn": false},
+	"bridges": {"on": true, "clearance": 5, "perLayer": 4, "slope": 0.06, "minLength": 40, "pierEvery": 30, "motorways": {"follow": 150},
 		"foot": {"on": true, "clearance": 0.5, "overWater": 1.5, "overRoad": 4.6, "perLayer": 0, "slope": 0.1, "steepest": 0.35, "minLength": 8, "minWidth": 2.5, "step": 4, "pierEvery": 30, "postEvery": 8,
 			"hung": {"inset": 0.03, "sag": 0.09, "leastSag": 3, "low": 1.2, "fall": 0.8, "every": 2.5, "main": 0.12, "hanger": 0.03}}},
+	"drainCovers": {"spacing": 6, "jitter": 0.2, "dip": 0.2, "hollow": 0.5, "hollowRow": 6, "parkingRow": 3, "shares": [2, 1, 1]},
 	"duel": {"on": true, "url": "https://tiecuo-duel.sunososobro.workers.dev/room", "seconds": 300, "headStart": 15, "apart": 60, "biteRest": 5, "bites": 3, "shots": 80, "head": 3, "pace": 1.25, "shotPace": 0.75},
 	"title": {"zh": "屍戰鬼島", "en": "", "fill": "#efe6cc", "edge": "#9c2a20", "line": "#1b100e", "image": ""},
 	"ground": {},
@@ -558,6 +571,20 @@
 		"pistol_casing": "styles/modern/realistic/weapons/pistol_casing.glb",
 		"suspension_tower": "styles/modern/realistic/street/suspension_tower.glb",
 		"steel_cable": "styles/modern/realistic/street/steel_cable.glb",
+		"concreteBarrier": "styles/modern/realistic/highway/concrete_barrier.glb",
+		"concreteBarrierEnd": "styles/modern/realistic/highway/concrete_barrier_end.glb",
+		"steelGuardrail": "styles/modern/realistic/highway/steel_guardrail.glb",
+		"steelGuardrailEnd": "styles/modern/realistic/highway/steel_guardrail_end.glb",
+		"gantryLeg": "styles/modern/realistic/highway/gantry_leg.glb",
+		"gantryBay": "styles/modern/realistic/highway/gantry_bay.glb",
+		"signCantilever": "styles/modern/realistic/highway/sign_cantilever.glb",
+		"signGreenLarge": "styles/modern/realistic/highway/sign_green_large.glb",
+		"signGreenMedium": "styles/modern/realistic/highway/sign_green_medium.glb",
+		"signGreenExit": "styles/modern/realistic/highway/sign_green_exit.glb",
+		"kilometrePlate": "styles/modern/realistic/highway/kilometre_plate.glb",
+		"speedPlate": "styles/modern/realistic/highway/speed_plate.glb",
+		"highwayLamp": "styles/modern/realistic/highway/highway_lamp.glb",
+		"highwayLampDouble": "styles/modern/realistic/highway/highway_lamp_double.glb",
 		"zombie_tongue": "styles/modern/realistic/weapons/zombie_tongue.glb",
 		"zombie_tongue_tip": "styles/modern/realistic/weapons/zombie_tongue_tip.glb",
 		"wood_chip": "styles/modern/realistic/nature/driftwood.glb",
@@ -746,7 +773,8 @@
 		"help": {"percent": 90, "leaveMe": 20},
 		"chase": {"pounceSeconds": 3, "pounceRest": 8, "pounceSpeed": 6, "pounceFrom": 3, "pounceReach": 18, "pounceHalf": 0.5, "flankShare": 0.4, "flankAhead": 9, "flankFrom": 4, "flankSpeed": 5.5},
 		"moto": {"topSpeed": 33, "pull": 6.5, "kick": 0.35, "topFade": 0.35, "brake": 11, "coast": 1.4, "bars": 3.4, "grip": 9.5, "leanMost": 45, "leanRate": 5.5, "leanHeavy": 60, "standUp": 0.2, "brakeShare": 0.5, "offRoad": 0.6, "offSpeed": 12, "offDrag": 5, "crashAt": 9, "steerIn": 5, "steerBack": 9, "noseDown": 0.09, "noseUp": 0.07, "wide": 24, "horizonEyes": 0.45, "horizonBehind": 0.15, "lookIn": 0.3, "lookBehind": 0.5, "tremble": 0.007},
-		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45, "motorwaySpacing": 45, "motorwaySpeed": 26.4, "rampSpeed": 13.9, "heavyPace": 0.87, "motorwayBrake": 5, "motorwayGap": 0.9},
+		"loading": {"peopleAhead": 1},
+		"traffic": {"townSpacing": 32, "mountainSpacing": 300, "scooterShare": 0.55, "motoShare": 0.05, "motoMountainShare": 0.3, "parkedShare": 0.45, "relaxDriven": 1, "relaxPhoneShare": 0.4, "motorwaySpacing": 45, "motorwaySpeed": 26.4, "rampSpeed": 13.9, "heavyPace": 0.87, "motorwayBrake": 5, "motorwayGap": 0.9, "motorwayLaneSpacing": 62, "rampLaneSpacing": 110, "exitShare": 0.25},
 		"tongue": {"range": 9, "rest": 4, "half": 0.45},
 		"start": {"day": 30, "hotDead": 1, "homeDead": 1, "ruralDead": 1, "weeklyRise": 0.09, "billhook": 1, "pistol": 1, "rounds": 6},
 		"game": {
@@ -1133,7 +1161,9 @@
 		"woodRoadDiffuse": {"file": "base/textures/road/wood_road_c.webp", "zh": "木棧道・顏色", "group": "貼圖", "sub": "道路"},
 		"woodRoadNormal": {"file": "base/textures/road/wood_road_n.webp", "zh": "木棧道・法線", "group": "貼圖", "sub": "道路"},
 		"woodRoadMask": {"file": "base/textures/road/wood_road_mask.webp", "zh": "木棧道・遮罩", "group": "貼圖", "sub": "道路"},
-		"drainGrateDiffuse": {"file": "base/textures/road/drain_grate_c.webp", "zh": "排水溝蓋・顏色", "group": "貼圖", "sub": "道路"},
+		"drainGrateDiffuse": {"file": "base/textures/road/drain_covers_c.webp", "zh": "排水溝蓋・顏色", "group": "貼圖", "sub": "道路"},
+		"drainGrateNormal": {"file": "base/textures/road/drain_covers_n.webp", "zh": "排水溝蓋・法線", "group": "貼圖", "sub": "道路"},
+		"drainGrateMask": {"file": "base/textures/road/drain_covers_mask.webp", "zh": "排水溝蓋・遮罩", "group": "貼圖", "sub": "道路"},
 		"manholeDiffuse": {"file": "base/textures/road/manhole_c.webp", "zh": "人孔蓋・顏色", "group": "貼圖", "sub": "道路"},
 		"helipadDiffuse": {"file": "base/textures/field/helipad_c.webp", "zh": "直升機坪・顏色", "group": "貼圖", "sub": "地面"},
 		"gardenDiffuse": {"file": "base/textures/terrain/garden_c.webp", "zh": "菜園花圃・顏色", "group": "貼圖", "sub": "地面"},

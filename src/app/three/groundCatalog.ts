@@ -86,7 +86,7 @@ export const GroundMaterials: GroundMaterial[] = [
 	own('碼頭水泥', T.QuayConcrete, ['港口的碼頭和港區地面（圖磚的 harbour 層，quays.ts）', '碼頭邊的直牆和緣石', '水漬、磨白、縫是 partmoor concrete 畫的（harbourConcrete.ts）']),
 	own('堤頂水泥', T.BreakwaterConcrete, ['防波堤的堤頂，和走在上面的車道、步道']),
 	own('海堤', T.SeaWall, ['wall=seawall 的海堤；黑水痕、青苔、模板線是 partmoor concrete 畫的']),
-	own('水溝蓋', T.DrainGrate, ['馬路邊的水溝蓋']),
+	own('水溝蓋', T.DrainGrate, ['馬路邊的水溝蓋：水泥蓋板、單片格柵、整條格柵在同一張圖，哪裡鋪哪種由 mapmoor 決定（drainCovers）']),
 	own('人孔蓋', T.Manhole, ['馬路上的人孔蓋']),
 	own('樹籬', T.Hedge, ['分隔島和圍籬的樹籬']),
 	own('木圍籬', T.WoodFence, ['木圍籬']),

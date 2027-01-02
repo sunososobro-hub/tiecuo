@@ -49,7 +49,7 @@ test('the rest of the game, and what is not known, is tested, built and started'
 		expect([file, namesOf([file, 'README.md'])]).toEqual([file, Start]);
 	}
 
-	expect(planChecks(['src/lib/a.ts'])[0].run).toMatch(/wait \$lint\n.* node tools\/smoke\.mjs\nnode tools\/sizegate\.mjs$/);
+	expect(planChecks(['src/lib/a.ts'])[0].run).toMatch(/ node tools\/smoke\.mjs\nnode tools\/sizegate\.mjs\nwait \$lint$/);
 });
 
 test('what surely does not reach the game runs only what it can break', () => {

@@ -1,4 +1,4 @@
-import {composePhoto, photoFile, PhotoLayer} from '../../../partmoor/selfie/photo.js';
+import {composePhoto, photoFile} from '../../../partmoor/selfie/photo.js';
 import ControlsSystem from "~/app/systems/ControlsSystem";
 import SceneSystem from "~/app/systems/SceneSystem";
 import type SystemManager from "~/app/SystemManager";

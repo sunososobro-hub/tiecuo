@@ -34,7 +34,7 @@ import {getSeaRoom, getWaveDepth, WavesFrom} from "~/app/three/seaDepth";
 import {getWaterBank} from "~/app/three/waterBank";
 import {getFarSea} from "~/app/three/farSea";
 import {paintSideWall} from './wallWear';
-import {getHarbourFloor, getHarbourWall} from './harbourConcrete';
+import {getHarbourFloor, getHarbourPlace, getHarbourWall} from './harbourConcrete';
 import {getRoadWear, TarColor} from './roadWear';
 import {ForestLand, getForestLand, getHold, guessWood, toRoom} from "~/app/three/forestLand";
 import {Tuning} from "~/lib/game/tuning";
@@ -73,6 +73,8 @@ export interface ViewUniforms {
 	camera: any;
 	/** From the pivot to where the patterns on the ground start */
 	patternOffset: any;
+	/** The same for the concrete of harbours, close to 0: see `toHarbourPattern` */
+	harbourOffset: any;
 	/** North-west corner of the map of tiles in `BuiltUpLand` */
 	mapCorner: any;
 	time: any;
@@ -85,6 +87,8 @@ export interface ViewUniforms {
 	wetness: any;
 	/** Points to the sun */
 	sun: any;
+	/** How much of it gets to the ground, 0..1 */
+	sunlit: any;
 	ringOrigins: any;
 	/** Where the land is open above a ditch (#1156) */
 	opening: LandOpening;
@@ -104,6 +108,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		// Shared by all that is drawn in one go: written once, and not again for every mesh
 		camera: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		patternOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
+		harbourOffset: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		mapCorner: uniform(new THREE.Vector2()).setGroup(renderGroup),
 		time: uniform(0).setGroup(renderGroup),
 		windowLight: uniform(0).setGroup(renderGroup),
@@ -113,6 +118,7 @@ export function createViewUniforms(ringCount: number): ViewUniforms {
 		wallNight: uniform(Tuning.light.wallNight).setGroup(renderGroup),
 		wetness: uniform(0).setGroup(renderGroup),
 		sun: uniform(new THREE.Vector3(0, 1, 0)).setGroup(renderGroup),
+		sunlit: uniform(0).setGroup(renderGroup),
 		ringOrigins: uniformArray(Array.from({length: ringCount}, () => new THREE.Vector2()), 'vec2').setGroup(renderGroup),
 		opening: createLandOpening(),
 		room: {
@@ -742,7 +748,7 @@ export default class MapMaterials {
 					const isSea = id.equal(ProjectedTextures.SeaWall);
 
 					If(isTop, () => {
-						const top = getHarbourFloor(this.harbourPictures, place, false, view.wetness, picture, isSea);
+						const top = getHarbourFloor(this.harbourPictures, getHarbourPlace(place, vPlace, view), false, view.wetness, picture, {isSea});
 
 						curb.assign(top.color);
 						roughness.assign(top.roughness);
@@ -780,7 +786,9 @@ export default class MapMaterials {
 			const normal = tilt(up, picture.normal.xy.mul(MaterialScale.ground.normal)).toVar();
 
 			If(isHarbour(id), () => {
-				const floor = getHarbourFloor(this.harbourPictures, place, id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture);
+				const floor = getHarbourFloor(
+					this.harbourPictures, getHarbourPlace(place, vPlace, view), id.equal(ProjectedTextures.BreakwaterConcrete), view.wetness, picture, {near: view}
+				);
 
 				color.assign(floor.color);
 				roughness.assign(floor.roughness);

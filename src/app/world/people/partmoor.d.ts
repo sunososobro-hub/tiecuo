@@ -583,9 +583,13 @@ declare const Partmoor: {
 	GRIME: Record<'wall' | 'ground', Record<string, unknown>>;
 	/** Old concrete outdoors (`concrete`). Forwarded by three/harbourConcrete.ts */
 	concreteNodes(tsl: any, noises: {groundHash?: any; paintLine?: any}): {
-		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		concreteFloor(place: {at: any; pixel: any; wetness?: any; low?: any; close?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; water: any};
+		/** The floor near the camera: joints that go down, broken edges, stones. What it gives goes to concreteFloor as `close` */
+		concreteClose(place: {at: any; dx?: any; dy?: any; pixel: any; grit: any; view?: any; sun?: any}, look?: Record<string, any>): {at: any; lit: any; [name: string]: any};
 		concreteWall(place: {at: any; pixel: any; wetness?: any; above?: any; below?: any}, look?: Record<string, any>): {color: any; roughness: any; slope: any; moss: any};
 	};
+	/** The picture concreteClose reads, worked out while it is called (0.15 s): one for the whole game */
+	createConcreteGrit(three: any, options?: {size?: number}): any;
 	groundSoil(tsl: any, input: {ground: any; land: any; grass: any; usage: any; usageAt?: (offset: any) => any; groundGrime: (at: any, strength: any) => any}, profile: PartmoorSoilProfile, kit: {groundHash?: any; groundNoise: any; groundTexture: any; groundYard: any}):
 		{color: any; bump: any; soilBump: any; coarse: any; reached: any};
 	groundAlpine(tsl: any, input: {at: any; height: any; slope: any; distance: any; usage: any; coarse: any; enabled?: any},

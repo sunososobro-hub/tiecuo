@@ -48,6 +48,7 @@ import BuiltUpLand from "~/app/three/BuiltUpLand";
 import OccupiedGround from "~/app/three/OccupiedGround";
 import PictureArray from "~/app/three/PictureArray";
 import {NearPictures} from "~/app/three/nearFacades";
+import {toHarbourPattern} from "~/app/three/harbourPattern";
 import MapMaterials, {createViewUniforms, PatternSize, ViewUniforms} from "~/app/three/materials";
 import {createWaterPicture} from "~/app/three/waterSurface";
 import {setWaterQuality, setWaterRenderer} from "~/app/three/waterExtras";
@@ -756,6 +757,7 @@ export default class ThreeRenderSystem extends System {
 		this.light.update(this.systemManager, this.camera.position);
 		this.shadowViews.update(this.shadows, this.light.sun, this.camera);
 		this.view.sun.value.copy(this.light.sun.position).sub(this.light.sun.target.position).normalize();
+		this.view.sunlit.value = this.light.sunlit;
 		this.view.windowLight.value = this.systemManager.getSystem(MapTimeSystem).windowLightThreshold;
 		this.view.windowGlow.value = Tuning.light.windowGlow;
 		// The power is cut: no window is lit and no town glows on the walls (#584)
@@ -837,6 +839,7 @@ export default class ThreeRenderSystem extends System {
 
 		this.pivot.set(Math.round(x / Config.TileSize) * Config.TileSize, Math.round(z / Config.TileSize) * Config.TileSize);
 		this.view.patternOffset.value.set(this.pivot.x % PatternSize, this.pivot.y % PatternSize);
+		this.view.harbourOffset.value.set(toHarbourPattern(this.view.patternOffset.value.x), toHarbourPattern(this.view.patternOffset.value.y));
 		this.world.position.set(-this.pivot.x, 0, -this.pivot.y);
 		this.chosen.x = Infinity;
 

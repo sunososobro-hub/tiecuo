@@ -297,12 +297,17 @@ const MaterialRanges = {
 		red: [0.825, 0, 2], green: [0.848, 0, 2], blue: [0.908, 0, 2], normal: [1, 0, 3],
 		tone: [0.5, 0, 2], stain: [0.68, 0, 1], stainSize: [3.4, 0.5, 20], stainShare: [0.4, 0, 1], ring: [0.5, 0, 1], salt: [0.3, 0, 1],
 		worn: [0.55, 0, 1], patch: [0.3, 0, 1], seam: [0.7, 0, 1], seamX: [6, 1, 50], seamZ: [7.5, 1, 50], turn: [0, -3.15, 3.15],
-		standing: [0.08, 0, 1],
+		standing: [0.08, 0, 1], stainEdge: [0.035, 0.001, 1], stainStretch: [1, 1, 10],
+		// the joints: how dark what fills them is, and the dirt where nothing does. Half as wide as `gap`
+		seamShade: [0.62, 0, 2], openShade: [0.5, 0, 2], gap: [0.012, 0, 0.1],
+		// close to the camera, computers only (#1375): partmoor `concreteClose`, by its names. Meters for the last of each line
+		grain: [1, 0, 3], bare: [0.34, 0, 1], chip: [1, 0, 2], crack: [1, 0, 1], corner: [0.25, 0, 1], gapDepth: [0.018, 0.001, 0.1],
+		step: [0.01, 0, 0.05], cornerDrop: [0.01, 0, 0.05],
 		// this game's own: how much grows at walls, poles and roads, and in the joints. Nothing grows anywhere else
 		grassEdge: [0.5, 0, 1], grassSeam: [0.08, 0, 1]
 	},
 	// what differs on top of a breakwater, where hardly anything drives: times those of `quay`
-	breakwater: {shade: [0.94, 0, 2], stain: [1.1, 0, 2], worn: [0.5, 0, 2]},
+	breakwater: {shade: [0.94, 0, 2], stain: [1.1, 0, 2], worn: [0.5, 0, 2], bare: [1.3, 0, 3]},
 	// the wall of a quay down to the water
 	quayWall: {
 		red: [0.79, 0, 2], green: [0.813, 0, 2], blue: [0.862, 0, 2], tone: [0.6, 0, 2],

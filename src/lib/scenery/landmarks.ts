@@ -391,8 +391,8 @@ export const isOnLineLandmark = (x: number, z: number): boolean => LineLandmarks
 export interface LandmarkShapes {
 	/** Meters: x, y over the land, z of each corner, three to a triangle */
 	position: Float32Array;
-	/** One after the other. `far`: how many corners of it are seen from afar. `runs`: [color, corners] */
-	groups: {key: string; far: number; runs: [string, number][]; first: number; count: number}[];
+	/** One after the other. `far`: how many corners of it are seen from afar, `only` of them not from nearby. `runs`: [color, corners] */
+	groups: {key: string; far: number; only: number; runs: [string, number][]; first: number; count: number}[];
 }
 
 /** Reads <name>.bin.gz, unpacked */
@@ -411,11 +411,11 @@ export function readShapes(data: ArrayBuffer): LandmarkShapes {
 
 	let first = 0;
 
-	return {position, groups: groups.map(([key, far, runs]: [string, number, [string, number][]]) => {
+	return {position, groups: groups.map(([key, far, runs, only = 0]: [string, number, [string, number][], number?]) => {
 		const count = runs.reduce((sum, [, corners]) => sum + corners, 0);
 
 		first += count;
 
-		return {key, far, runs, first: first - count, count};
+		return {key, far, only, runs, first: first - count, count};
 	})};
 }

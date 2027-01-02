@@ -25,14 +25,15 @@ What a landmark of landmarks.json may say, besides:
     `varies`: its width changes along the way, `keepsRight`: one way, with the same the other way on its left
   cut: {at, to} [lat, lon]: what is beyond `at`, seen that way, is left out
   trim: those of `ways` that go on past the ends of the decks are only given up as far as the decks go
-  small, long: metres, a part with two sides below `small` is not seen from afar, unless it is as long as `long`
+  small: metres, a part with two sides below it is not seen from afar
+  thin: {long, wide, color}: of those the ones as long as `long` are, as cables: so wide and in that color, or nothing would be left of them
   shorten: [lat, lon] of places on decks that end there, with what carries them: the map goes on from there
   join: metres, an end high up goes on so far at most to a deck it does not quite reach
   bends: {across, up}: metres a deck may be off where bends are left out
 
 <name>.bin.gz: the shapes. Uint32 length of the JSON that follows, the JSON, then int32 (centimetres), little endian: all x, all y, all z, each
 less the one before it, three vertices to a triangle. JSON: `vertices` and `groups`, each [material or "", how many vertices are seen from afar,
-runs of [color, vertices]].
+runs of [color, vertices], and how many of the first are only seen from afar, if any].
 """
 import contextlib
 import gzip
@@ -228,7 +229,7 @@ def main(ref, out, any_commit):
             cut = np.concatenate([at_cut, (to_cut - at_cut) / np.linalg.norm(to_cut - at_cut)])
             shapes = [s for s in shapes if (place(s[3]).mean(axis=0)[[0, 2]] - cut[:2]) @ cut[2:] < 0]
 
-        small, long, ends = landmark.get('small', rules['small']), landmark.get('long', math.inf), landmark['ground'].get('ends')
+        small, thin, ends = landmark.get('small', rules['small']), landmark.get('thin'), landmark['ground'].get('ends')
         groups = {}
         for kind, data, picture, v, uv in shapes:
             deck = decks_of.get(picture)
@@ -276,8 +277,12 @@ def main(ref, out, any_commit):
                                    for t in cut_out(look['card'], data[7], data[9]) for p in t])
                 ours = (points @ fit).reshape(-1, 3, 3)
                 sizes = [sizes[0], *([0.1, 0.1] if 'bars' in look['card'] else sizes[1:])]
-            is_small = sizes[1] < small and sizes[2] < long
-            groups.setdefault(look.get('key', ''), {}).setdefault((is_small, color), []).append(ours)
+            is_small = sizes[1] < small
+            groups.setdefault(look.get('key', ''), {}).setdefault((1 if is_small else 0, color), []).append(ours)
+            if thin and is_small and kind == 'building' and sizes[2] >= thin['long']:
+                wide = [max(size, thin['wide']) for size in data[7:10]]
+                fat = place(np.asarray(vertices_of((*data[:7], *wide, *data[10:])), dtype=float)[:, :3]).reshape(-1, 3, 3)
+                groups.setdefault('', {}).setdefault((-1, thin['color']), []).append(fat[:, [0, 2, 1]] if np.linalg.det(turn) < 0 else fat)
 
         # the decks: chains of boxes, one behind the other
         chains = []
@@ -383,13 +388,14 @@ def main(ref, out, any_commit):
 
         columns, groups_out = [], []
         for key in sorted(groups):
-            runs, far = [], 0
-            for small, color in sorted(groups[key]):
-                triangles = np.concatenate(groups[key][(small, color)])
+            runs, far, only = [], 0, 0
+            for level, color in sorted(groups[key]):
+                triangles = np.concatenate(groups[key][(level, color)])
                 columns.append(triangles.reshape(-1, 3))
                 runs.append([color, len(triangles) * 3])
-                far += 0 if small else len(triangles) * 3
-            groups_out.append([key, far, runs])
+                far += 0 if level > 0 else len(triangles) * 3
+                only += len(triangles) * 3 if level < 0 else 0
+            groups_out.append([key, far, runs, *([only] if only else [])])
         v = np.round(np.concatenate(columns) * 100).astype('<i4')
         header = json.dumps({'vertices': len(v), 'groups': groups_out}, separators=(',', ':')).encode()
         header += b' ' * (-len(header) % 4)

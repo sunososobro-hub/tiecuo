@@ -1067,8 +1067,8 @@ export default class FreeControlsNavigator extends ControlsNavigator {
 		const driven = this.ride?.state;
 		const {x, z} = driven ?? this.eye;
 
-		// carried by something, or on a bridge over it
-		if (this.ride?.move || this.mover || !this.collision.getSite(x, z) || this.collision.getDeckHeight(x, z, this.feetHeight) !== null) {
+		// carried along by something, or on a bridge over it
+		if (this.ride?.move || !this.collision.getSite(x, z) || this.collision.getDeckHeight(x, z, this.feetHeight) !== null) {
 			this.wayOut = null;
 			return;
 		}
